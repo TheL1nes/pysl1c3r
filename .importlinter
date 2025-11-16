@@ -1,0 +1,76 @@
+[importlinter]
+root_package = src
+
+
+[importlinter:contract:dir-layers-architecture]
+name = Dir Layers Architecture
+type = layers
+containers =
+    src
+layers =
+    slicer_engine
+    tests
+
+
+[importlinter:contract:application-layers-architecture]
+name = Application Layers Architecture
+type = layers
+containers =
+    src.slicer_engine
+layers =
+    engines
+    schemas
+    utils
+    core
+
+[importlinter:contract:core-layers-architecture]
+name = Core Layers Architecture
+type = layers
+containers =
+    src.slicer_engine.core
+layers =
+    consts
+    types
+
+
+[importlinter:contract:tests-layers-architecture]
+name = Tests Layers Architecture
+type = layers
+containers =
+    src.tests
+layers =
+    integration
+    unit
+    fixtures
+    test_data
+
+
+[importlinter:contract:tests-integration-layers-architecture]
+name = Tests Integration Layers Architecture
+type = layers
+containers =
+    src.tests.integration
+layers =
+    engines
+
+
+[importlinter:contract:tests-unit-layers-architecture]
+name = Tests Unit Layers Architecture
+type = layers
+containers =
+    src.tests.unit
+layers =
+    engines
+    utils
+
+
+[importlinter:contract:test-data-layers-architecture]
+name = Tests Data Layers Architecture
+type = layers
+containers =
+    src.tests.test_data
+layers =
+    schemas
+    models
+    raw_data
+

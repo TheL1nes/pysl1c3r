@@ -1,0 +1,88 @@
+[project]
+name = "slicer-engine"
+version = "0.1.0"
+description = "Slicer Engine Library"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+authors = [{ name = "Illia Bahlai", email = "layersfactory@3dcra.eu" }]
+
+
+dependencies = [
+    "aiofiles>=24.1.0",
+    "aioshutil>=1.5",
+    "more-asyncio",
+    "pydantic>=2.12.4",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/slicer_engine"]
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.3",
+    "ipython>=9.4.0",
+    "mypy>=1.16.1",
+    "pre-commit>=4.2.0",
+    "pytest>=8.4.1",
+    "pytest-asyncio>=1.0.0",
+    "ruff>=0.12.1",
+]
+
+[tool.uv.sources]
+more-asyncio = { index = "CobraPack" }
+
+
+[[tool.uv.index]]
+name = "CobraPack"
+url = "https://forgejo.3dcra.eu/api/packages/CobraPack/pypi/simple/"
+explicit = true
+
+[tool.ruff]
+exclude = [".git", "__pycache__", "build", "dist"]
+lint.fixable = ["ALL"]
+lint.unfixable = []
+lint.ignore = ["E501"]
+lint.select = ["B", "C9", "E", "F", "I", "N", "RUF", "UP", "T"]
+
+line-length = 80
+
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+"./*/__init__.py" = [
+    "F401", # module imported but unused
+    "F403", # 'from module import *' used; unable to detect undefined names
+]
+"./tests/*.py" = [
+    "T201", # test function name does not start with 'test_'
+]
+
+[tool.ruff.lint.flake8-annotations]
+mypy-init-return = true
+
+
+[tool.pydantic_settings_export]
+project_dir = "."
+default_settings = ["peapi.core.settings.app_settings:AppSettings"]
+env_file = ".env"
+
+# Generate Markdown docs
+[[tool.pydantic_settings_export.generators.markdown]]
+paths = ["docs/settings.md"]
+
+# Generate .env example
+[[tool.pydantic_settings_export.generators.dotenv]]
+paths = [".env.example"]
+
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+addopts = "-ra -vvv"
+testpaths = ["src/tests"]
+asyncio_mode = "auto"
