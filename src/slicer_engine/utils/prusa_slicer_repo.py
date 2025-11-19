@@ -1,5 +1,6 @@
 import json
 import os
+import stat
 from hashlib import sha256
 from sys import platform
 from urllib.request import urlopen
@@ -86,13 +87,13 @@ def download_prusa_slicer_for_linux(
         digest_sha256=release_asset_information.digest,
     ):
         os.makedirs(dest, exist_ok=True)
+        path_to_file = os.path.join(
+            dest,
+            EXECUTABLE_PRUSA_SLICER_FILE_NAME.format_map({"version": version}),
+        )
         download_url(
             str(release_asset_information.browser_download_url),
-            os.path.join(
-                dest,
-                EXECUTABLE_PRUSA_SLICER_FILE_NAME.format_map(
-                    {"version": version}
-                ),
-            ),
+            path_to_file,
         )
+        os.chmod(path_to_file, os.stat(path_to_file).st_mode | stat.S_IXUSR)
     return
