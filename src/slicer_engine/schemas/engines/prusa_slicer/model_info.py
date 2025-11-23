@@ -1,9 +1,9 @@
 from pydantic import BaseModel, Field, FilePath
 
-__all__ = ["PSInfomationAboutModel"]
+__all__ = ["PSModelInfomation"]
 
 
-class PSInfomationAboutModel(BaseModel):
+class PSModelInfomation(BaseModel):
     filename: str
     file_path: FilePath
     size_x: float = Field(ge=0)

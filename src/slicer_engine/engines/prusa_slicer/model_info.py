@@ -7,7 +7,7 @@ from slicer_engine.engines.base import BaseModelInfo
 from slicer_engine.schemas import (
     ActionsOptions,
     OtherOptions,
-    PSInfomationAboutModel,
+    PSModelInfomation,
     PSSlicerSettings,
 )
 from slicer_engine.utils import generate_cli_args_for_prusa_slicer, run_exec
@@ -15,8 +15,8 @@ from slicer_engine.utils import generate_cli_args_for_prusa_slicer, run_exec
 __all__ = ["PSModelInfo"]
 
 
-class PSModelInfo(BaseModelInfo[PSSlicerSettings, PSInfomationAboutModel]):
-    async def info(self, *files: Path) -> list[PSInfomationAboutModel]:
+class PSModelInfo(BaseModelInfo[PSSlicerSettings, PSModelInfomation]):
+    async def info(self, *files: Path) -> list[PSModelInfomation]:
         info_status_code, info_stdout, info_stderr = await run_exec(
             self.slicer_settings.slicer_path.as_posix(),
             *generate_cli_args_for_prusa_slicer(
@@ -39,7 +39,7 @@ class PSModelInfo(BaseModelInfo[PSSlicerSettings, PSInfomationAboutModel]):
             .replace("no", "false")
         )
         return [
-            PSInfomationAboutModel(
+            PSModelInfomation(
                 filename=file.name,
                 file_path=Path(os.path.abspath(file)),
                 **toml_data[file.name],
