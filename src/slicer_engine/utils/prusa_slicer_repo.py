@@ -18,7 +18,11 @@ from slicer_engine.schemas import (
 )
 from slicer_engine.utils.wget import download_url
 
-__all__ = ["check_if_executable_exists", "download_prusa_slicer_for_linux"]
+__all__ = [
+    "check_if_executable_exists",
+    "download_prusa_slicer_for_linux",
+    "get_prusa_slicer",
+]
 
 
 def get_release_information_for_linux(
@@ -55,7 +59,7 @@ def check_if_executable_exists(
     dest: str = DEFAULT_PRUSA_SLICER_PATH,
     version: str = LATEST_PRUSA_SLICER_VERSION_FOR_LINUX,
     digest_sha256: str,
-) -> bool:
+) -> str | None:
     file_path = os.path.join(
         dest,
         EXECUTABLE_PRUSA_SLICER_FILE_NAME.format_map({"version": version}),
@@ -64,15 +68,15 @@ def check_if_executable_exists(
         os.path.exists(file_path)
         and digest_sha256 == sha256(open(file_path, "rb").read()).hexdigest()
     ):
-        return True
-    return False
+        return file_path
+    return None
 
 
 def download_prusa_slicer_for_linux(
     *,
     version: str = LATEST_PRUSA_SLICER_VERSION_FOR_LINUX,
     dest: str = DEFAULT_PRUSA_SLICER_PATH,
-) -> None:
+) -> str:
     if platform != "linux" and platform != "linux2":
         raise Exception(
             f"The Prusa Slicer library does not support this system: {platform}"
@@ -81,19 +85,32 @@ def download_prusa_slicer_for_linux(
         get_release_information_for_linux(version=version)
     )
     version = release_information.name
-    if not check_if_executable_exists(
+    exists_file = check_if_executable_exists(
         dest=dest,
         version=version,
         digest_sha256=release_asset_information.digest,
-    ):
+    )
+    if exists_file is None:
         os.makedirs(dest, exist_ok=True)
+        tmp_suffix = ".tmp"
         path_to_file = os.path.join(
             dest,
-            EXECUTABLE_PRUSA_SLICER_FILE_NAME.format_map({"version": version}),
+            EXECUTABLE_PRUSA_SLICER_FILE_NAME.format_map({"version": version})
+            + tmp_suffix,
         )
         download_url(
             str(release_asset_information.browser_download_url),
             path_to_file,
         )
+        os.rename(path_to_file, path_to_file.removesuffix(tmp_suffix))
         os.chmod(path_to_file, os.stat(path_to_file).st_mode | stat.S_IXUSR)
-    return
+        return path_to_file
+    return exists_file
+
+
+def get_prusa_slicer(
+    *,
+    version: str = LATEST_PRUSA_SLICER_VERSION_FOR_LINUX,
+    dest: str = DEFAULT_PRUSA_SLICER_PATH,
+):
+    return download_prusa_slicer_for_linux(version=version, dest=dest)
