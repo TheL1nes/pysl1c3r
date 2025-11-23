@@ -2,6 +2,7 @@ import json
 import os
 import stat
 from hashlib import sha256
+from pathlib import Path
 from sys import platform
 from urllib.request import urlopen
 
@@ -10,6 +11,7 @@ from slicer_engine.core import (
     DEFAULT_PRUSA_SLICER_REPO_LINK_FOR_LINUX,
     EXECUTABLE_PRUSA_SLICER_FILE_NAME,
     LATEST_PRUSA_SLICER_VERSION_FOR_LINUX,
+    LATEST_TESTED_PRUSA_SLICER_VERSION_FOR_LINUX,
 )
 from slicer_engine.schemas import (
     GithubReleaseAsset,
@@ -57,7 +59,7 @@ def get_release_information_for_linux(
 def check_if_executable_exists(
     *,
     dest: str = DEFAULT_PRUSA_SLICER_PATH,
-    version: str = LATEST_PRUSA_SLICER_VERSION_FOR_LINUX,
+    version: str = LATEST_TESTED_PRUSA_SLICER_VERSION_FOR_LINUX,
     digest_sha256: str,
 ) -> str | None:
     file_path = os.path.join(
@@ -110,7 +112,12 @@ def download_prusa_slicer_for_linux(
 
 def get_prusa_slicer(
     *,
-    version: str = LATEST_PRUSA_SLICER_VERSION_FOR_LINUX,
+    version: str = LATEST_TESTED_PRUSA_SLICER_VERSION_FOR_LINUX,
     dest: str = DEFAULT_PRUSA_SLICER_PATH,
 ):
-    return download_prusa_slicer_for_linux(version=version, dest=dest)
+    path_to_ps = Path(
+        download_prusa_slicer_for_linux(version=version, dest=dest)
+    )
+    if not path_to_ps.exists():
+        raise FileNotFoundError(f"Not found PrusaSlicer: {path_to_ps}")
+    return path_to_ps

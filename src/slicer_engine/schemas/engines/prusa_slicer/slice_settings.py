@@ -1,9 +1,9 @@
-from slicer_engine.core import BaseSlicerSettings
+from slicer_engine.core import BaseSliceSettings
 
 __all__ = ["PSFDMSliceSettings", "PSSliceSettings"]
 
 
-class PSSliceSettings(BaseSlicerSettings):
+class PSSliceSettings(BaseSliceSettings):
     pass
 
 
