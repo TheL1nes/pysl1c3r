@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import gettempdir
 
 from slicer_engine.engines.base import BaseModelInfo
-from slicer_engine.schemas import (
+from slicer_engine.schemas.engines.prusa_slicer import (
     ActionsOptions,
     OtherOptions,
     PSModelInfomation,
@@ -22,7 +22,7 @@ class PSModelInfo(BaseModelInfo[PSSlicerSettings, PSModelInfomation]):
             *generate_cli_args_for_prusa_slicer(
                 ActionsOptions(info=True),
                 OtherOptions(
-                    datadir=gettempdir(),
+                    datadir=Path(gettempdir()),
                 ),
                 *files,
             ),

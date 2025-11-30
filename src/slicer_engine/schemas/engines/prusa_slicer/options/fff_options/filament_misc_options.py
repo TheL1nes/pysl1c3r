@@ -174,6 +174,7 @@ class FilamentMiscOptions(BasePrusaSlicerOptions):
             "PVDF",
             "SCAFF",
         ]
+        | str
         | None
     ) = None
 
