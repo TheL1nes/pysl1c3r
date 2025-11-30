@@ -1,9 +1,13 @@
 import os
+from itertools import chain
 from pathlib import Path
 
-from slicer_engine.schemas import PSModelInfomation
+from slicer_engine.schemas.engines.prusa_slicer import PSModelInfomation
 
 __all__ = [
+    "FDM_STLS_FILES_TO_SLICE",
+    "FDM_STLS_PATH",
+    "PRUSA_SLICER_PATH",
     "STL_FILE_1",
     "STL_FILE_1_INFO",
     "STL_FILE_2",
@@ -21,6 +25,24 @@ __all__ = [
 ]
 
 RAW_DATA_DIRNAME = os.path.dirname(__file__)
+
+PRUSA_SLICER_PATH = Path(RAW_DATA_DIRNAME, "PrusaSlicer-2.9.4-x86_64.AppImage")
+
+FDM_STLS_PATH = Path(RAW_DATA_DIRNAME, "fdm_stls")
+
+FDM_STLS_FILES_TO_SLICE = list(
+    chain(
+        *[
+            list(
+                Path(FDM_STLS_PATH, dirname, x)
+                for x in filenames
+                if x.endswith(".stl") and not x.startswith("._")
+            )
+            for dirname, _, filenames in os.walk(FDM_STLS_PATH)
+        ]
+    )
+)
+
 
 STL_FILE_1 = Path(os.path.join(RAW_DATA_DIRNAME, "3D Print Display.stl"))
 STL_FILE_1_INFO = PSModelInfomation(

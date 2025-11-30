@@ -1,16 +1,17 @@
 import pytest
 
-from slicer_engine.core import LATEST_TESTED_PRUSA_SLICER_VERSION_FOR_LINUX
-from slicer_engine.schemas import (
+from slicer_engine.schemas.engines.prusa_slicer import (
+    PSFDMSlicerSettings,
     PSSlicerSettings,
 )
-from slicer_engine.utils import get_prusa_slicer
+from tests.test_data.raw_data import PRUSA_SLICER_PATH
 
 
 @pytest.fixture
 def ps_slicer_settings():
-    return PSSlicerSettings(
-        slicer_path=get_prusa_slicer(
-            version=LATEST_TESTED_PRUSA_SLICER_VERSION_FOR_LINUX
-        )
-    )
+    return PSSlicerSettings(slicer_path=PRUSA_SLICER_PATH)
+
+
+@pytest.fixture
+def ps_fdm_slicer_settings():
+    return PSFDMSlicerSettings(slicer_path=PRUSA_SLICER_PATH)
