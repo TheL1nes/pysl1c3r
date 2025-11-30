@@ -1,0 +1,62 @@
+name: CI Pipeline - Development
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+
+
+env:
+  UV_INDEX_LAYERSFACTORY_USERNAME: ${{ secrets.FORGEJO_BOT_NAME }}
+  UV_INDEX_LAYERSFACTORY_PASSWORD: ${{ secrets.FORGEJO_BOT_TOKEN }}
+
+jobs:
+  code-quality-check:
+    name: Code Quality Check
+    runs-on: [ubuntu-latest]
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: https://github.com/astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            **/requirements*.txt
+            **/pyproject.toml
+            **/uv.lock
+
+      - name: Run Lint Imports
+        run: |
+          uv run lint-imports --verbose
+
+      - name: Run Mypy
+        run: |
+          uv run mypy .
+
+      - name: Run Ruff Check
+        run: |
+          uv run ruff check
+
+
+  run-tests:
+    name: Run Tests
+    runs-on: [ubuntu-latest]
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: https://github.com/astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            **/requirements*.txt
+            **/pyproject.toml
+            **/uv.lock
+
+      - name: Run Tests
+        run: uv run pytest
