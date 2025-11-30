@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from slicer_engine.engines import PSModelInfo
-from slicer_engine.schemas import PSModelInfomation
+from slicer_engine.schemas.engines.prusa_slicer import PSModelInfomation
 from tests.test_data.raw_data import (
     STL_FILE_1,
     STL_FILE_1_INFO,
