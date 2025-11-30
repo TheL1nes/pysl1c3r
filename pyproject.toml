@@ -13,6 +13,7 @@ dependencies = [
     "more-asyncio",
     "pydantic>=2.12.4",
     "pydantic-extra-types>=2.10.6",
+    "tempcache>=0.0.13",
     "tqdm>=4.67.1",
 ]
 
@@ -86,6 +87,6 @@ paths = [".env.example"]
 
 [tool.pytest.ini_options]
 minversion = "6.0"
-addopts = "-ra -vvv -n auto"
+addopts = "-ra -vvv -n 12"
 testpaths = ["src/tests"]
 asyncio_mode = "auto"

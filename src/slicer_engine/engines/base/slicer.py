@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import Generic, TypeVar
 
 from pydantic import BaseModel
@@ -21,15 +22,13 @@ class ISlicer(Generic[SlicerSettings, SliceSettings, ResultType], ABC):  # noqa:
         return self._slicer_settings
 
     @abstractmethod
-    async def slice(self, *, settings: SliceSettings) -> ResultType:
-        raise NotImplementedError
+    async def slice(
+        self, *files: Path, settings: SliceSettings | None = None
+    ) -> ResultType: ...
 
 
 class BaseSlicer(
     Generic[SlicerSettings, SliceSettings, ResultType],  # noqa: UP046
     ISlicer[SlicerSettings, SliceSettings, ResultType],
     ABC,
-):
-    @abstractmethod
-    async def slice(self, *, settings: SliceSettings) -> ResultType:
-        raise NotImplementedError
+): ...

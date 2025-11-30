@@ -1,16 +1,28 @@
 import asyncio
 from collections.abc import Awaitable, Callable
+from os import PathLike
 
 __all__ = ["monitor_process", "run_exec"]
 
-AfterReadLineFuncType = Callable[[str], Awaitable[None]]
+type AfterReadLineFuncType = Callable[[str], Awaitable[None]]
+type AfterStartFuncType = Callable[[], Awaitable[None]]
+type AfterFinishFuncType = Callable[[int, str | None], Awaitable[None]]
+type StrOrBytesPath = str | bytes | PathLike[str] | PathLike[bytes]
 
 
-async def __after_readline_fund(s: str):
+async def __after_readline_func(s: str):
     pass
 
 
-async def run_exec(path: str, *args: str):
+async def __after_start_func():
+    pass
+
+
+async def __after_finish_func(status_code: int, stderr: str | None = None):
+    pass
+
+
+async def run_exec(path: StrOrBytesPath, *args: StrOrBytesPath):
     process = await asyncio.create_subprocess_exec(
         path,
         *args,
@@ -23,9 +35,11 @@ async def run_exec(path: str, *args: str):
 
 
 async def monitor_process(
-    path: str,
-    *args: str,
-    handle_after_readline: AfterReadLineFuncType = __after_readline_fund,
+    path: StrOrBytesPath,
+    *args: StrOrBytesPath,
+    handle_init_process: AfterStartFuncType = __after_start_func,
+    handle_finish_process: AfterFinishFuncType = __after_finish_func,
+    handle_readline: AfterReadLineFuncType = __after_readline_func,
 ):
     process = await asyncio.create_subprocess_exec(
         path,
@@ -33,13 +47,17 @@ async def monitor_process(
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
-    if process.stdout:
+    if process.stdout and process.stderr:
         # Read output line-by-line asynchronously
+        await handle_init_process()
         while True:
             line = (await process.stdout.readline()).decode()
             if not line:
                 break
-            await handle_after_readline(line)
+            await handle_readline(line)
 
         process_status = await process.wait()
+        await handle_finish_process(
+            process_status, (await process.stderr.read()).decode() or None
+        )
         return process_status

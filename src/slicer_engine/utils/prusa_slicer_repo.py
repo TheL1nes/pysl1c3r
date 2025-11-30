@@ -12,6 +12,7 @@ from slicer_engine.core import (
     EXECUTABLE_PRUSA_SLICER_FILE_NAME,
     LATEST_PRUSA_SLICER_VERSION_FOR_LINUX,
     LATEST_TESTED_PRUSA_SLICER_VERSION_FOR_LINUX,
+    cache_func,
 )
 from slicer_engine.schemas import (
     GithubReleaseAsset,
@@ -110,6 +111,7 @@ def download_prusa_slicer_for_linux(
     return exists_file
 
 
+@cache_func
 def get_prusa_slicer(
     *,
     version: str = LATEST_TESTED_PRUSA_SLICER_VERSION_FOR_LINUX,
