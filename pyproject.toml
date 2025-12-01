@@ -11,6 +11,7 @@ dependencies = [
     "aiofiles>=24.1.0",
     "aioshutil>=1.5",
     "more-asyncio",
+    "more-itertools>=10.8.0",
     "pydantic>=2.12.4",
     "pydantic-extra-types>=2.10.6",
     "tempcache>=0.0.13",

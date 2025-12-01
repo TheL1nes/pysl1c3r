@@ -1,10 +1,14 @@
+from itertools import pairwise
 from pathlib import Path
 
+import more_itertools
 import pytest
 
 from slicer_engine.engines import PSModelInfo
 from slicer_engine.schemas.engines.prusa_slicer import PSModelInfomation
 from tests.test_data.raw_data import (
+    BAD_FDM_STLS_FILES_TO_SLICE,
+    FDM_STLS_FILES_TO_SLICE,
     STL_FILE_1,
     STL_FILE_1_INFO,
     STL_FILE_2,
@@ -65,3 +69,33 @@ async def test_prusa_slicer_info(
     assert result_one.number_of_parts == excepted_result.number_of_parts
     assert result_one.volume == excepted_result.volume
     assert result_one == excepted_result
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "files",
+    [(x,) for x in BAD_FDM_STLS_FILES_TO_SLICE + FDM_STLS_FILES_TO_SLICE]
+    + [
+        x
+        for x in pairwise(BAD_FDM_STLS_FILES_TO_SLICE + FDM_STLS_FILES_TO_SLICE)
+    ]
+    + [
+        x
+        for x in more_itertools.triplewise(
+            BAD_FDM_STLS_FILES_TO_SLICE + FDM_STLS_FILES_TO_SLICE
+        )
+    ],
+)
+async def test_prusa_slicer_just_work_many_files(
+    files: tuple[Path, ...], ps_slicer_settings
+):
+    # given
+    ps_model_info = PSModelInfo(slicer_settings=ps_slicer_settings)
+    # when
+    result = await ps_model_info.info(*files)
+    # then
+    assert len(files) == len(files)
+    assert result
+    for file, info in zip(files, result, strict=True):
+        assert info.file_path == file
+        assert info.filename == file.name

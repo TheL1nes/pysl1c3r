@@ -5,6 +5,8 @@ from pathlib import Path
 from slicer_engine.schemas.engines.prusa_slicer import PSModelInfomation
 
 __all__ = [
+    "BAD_FDM_STLS_FILES_TO_SLICE",
+    "BAD_FDM_STLS_PATH",
     "FDM_STLS_FILES_TO_SLICE",
     "FDM_STLS_PATH",
     "PRUSA_SLICER_PATH",
@@ -29,6 +31,7 @@ RAW_DATA_DIRNAME = os.path.dirname(__file__)
 PRUSA_SLICER_PATH = Path(RAW_DATA_DIRNAME, "PrusaSlicer-2.9.4-x86_64.AppImage")
 
 FDM_STLS_PATH = Path(RAW_DATA_DIRNAME, "fdm_stls")
+BAD_FDM_STLS_PATH = Path(RAW_DATA_DIRNAME, "bad_fdm_stls")
 
 FDM_STLS_FILES_TO_SLICE = list(
     chain(
@@ -44,7 +47,23 @@ FDM_STLS_FILES_TO_SLICE = list(
 )
 
 
-STL_FILE_1 = Path(os.path.join(RAW_DATA_DIRNAME, "3D Print Display.stl"))
+BAD_FDM_STLS_FILES_TO_SLICE = list(
+    chain(
+        *[
+            list(
+                Path(FDM_STLS_PATH, dirname, x)
+                for x in filenames
+                if x.endswith(".stl") and not x.startswith("._")
+            )
+            for dirname, _, filenames in os.walk(BAD_FDM_STLS_PATH)
+        ]
+    )
+)
+
+
+STL_FILE_1 = Path(
+    os.path.join(RAW_DATA_DIRNAME, "model_info_stls", "3D Print Display.stl")
+)
 STL_FILE_1_INFO = PSModelInfomation(
     filename="3D Print Display.stl",
     file_path=STL_FILE_1,
@@ -67,7 +86,9 @@ STL_FILE_1_INFO = PSModelInfomation(
 )
 
 
-STL_FILE_2 = Path(os.path.join(RAW_DATA_DIRNAME, "0105252.stl"))
+STL_FILE_2 = Path(
+    os.path.join(RAW_DATA_DIRNAME, "model_info_stls", "0105252.stl")
+)
 STL_FILE_2_INFO = PSModelInfomation(
     filename="0105252.stl",
     file_path=STL_FILE_2,
@@ -90,7 +111,11 @@ STL_FILE_2_INFO = PSModelInfomation(
 )
 
 
-STL_FILE_3 = Path(os.path.join(RAW_DATA_DIRNAME, "PIERRE_ET_CROIX_(SUPP).stl"))
+STL_FILE_3 = Path(
+    os.path.join(
+        RAW_DATA_DIRNAME, "model_info_stls", "PIERRE_ET_CROIX_(SUPP).stl"
+    )
+)
 STL_FILE_3_INFO = PSModelInfomation(
     filename="PIERRE_ET_CROIX_(SUPP).stl",
     file_path=STL_FILE_3,
@@ -113,7 +138,11 @@ STL_FILE_3_INFO = PSModelInfomation(
 )
 
 STL_FILE_4 = Path(
-    os.path.join(RAW_DATA_DIRNAME, "MUR_CIMETIERE_2_(MOYEN)_(SUPP).stl")
+    os.path.join(
+        RAW_DATA_DIRNAME,
+        "model_info_stls",
+        "MUR_CIMETIERE_2_(MOYEN)_(SUPP).stl",
+    )
 )
 STL_FILE_4_INFO = PSModelInfomation(
     filename="MUR_CIMETIERE_2_(MOYEN)_(SUPP).stl",
@@ -137,7 +166,11 @@ STL_FILE_4_INFO = PSModelInfomation(
 )
 
 STL_FILE_5 = Path(
-    os.path.join(RAW_DATA_DIRNAME, "8 sztuk MUR_CIMETIERE_1 (SUPP).stl")
+    os.path.join(
+        RAW_DATA_DIRNAME,
+        "model_info_stls",
+        "8 sztuk MUR_CIMETIERE_1 (SUPP).stl",
+    )
 )
 STL_FILE_5_INFO = PSModelInfomation(
     filename="8 sztuk MUR_CIMETIERE_1 (SUPP).stl",
@@ -162,7 +195,11 @@ STL_FILE_5_INFO = PSModelInfomation(
 
 
 STL_FILE_6 = Path(
-    os.path.join(RAW_DATA_DIRNAME, "12 sztuk ANGLE_CIMETIERE (SUPP).stl")
+    os.path.join(
+        RAW_DATA_DIRNAME,
+        "model_info_stls",
+        "12 sztuk ANGLE_CIMETIERE (SUPP).stl",
+    )
 )
 STL_FILE_6_INFO = PSModelInfomation(
     filename="12 sztuk ANGLE_CIMETIERE (SUPP).stl",
@@ -186,7 +223,11 @@ STL_FILE_6_INFO = PSModelInfomation(
 )
 
 STL_FILE_7 = Path(
-    os.path.join(RAW_DATA_DIRNAME, "8 sztuk MUR CIMETIERE 2 (MOYEN).stl")
+    os.path.join(
+        RAW_DATA_DIRNAME,
+        "model_info_stls",
+        "8 sztuk MUR CIMETIERE 2 (MOYEN).stl",
+    )
 )
 STL_FILE_7_INFO = PSModelInfomation(
     filename="8 sztuk MUR CIMETIERE 2 (MOYEN).stl",
