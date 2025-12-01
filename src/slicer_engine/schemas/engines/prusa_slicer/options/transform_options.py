@@ -25,7 +25,7 @@ class TransformOptions(BasePrusaSlicerSchema):
     duplicate_grid: tuple[int, int] | None = None
 
     # --ensure-on-bed (default True, disable with --no-ensure-on-bed)
-    ensure_on_bed: bool = True
+    ensure_on_bed: bool | None = None
 
     # --merge / -m
     merge: bool = False
