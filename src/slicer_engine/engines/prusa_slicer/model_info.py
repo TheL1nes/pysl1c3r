@@ -32,17 +32,26 @@ class PSModelInfo(BaseModelInfo[PSSlicerSettings, PSModelInfomation]):
                 f"Error in getting information about files {files}: {info_stderr}"
             )
 
-        toml_data = tomllib.loads(
+        raw_toml_with_warnings = (
             info_stdout.replace("[", '["')
             .replace("]", '"]')
             .replace("yes", "true")
             .replace("no", "false")
         )
+        file_warnings = raw_toml_with_warnings.split('["')[0] or None
+        toml_data = tomllib.loads(
+            raw_toml_with_warnings.removeprefix(file_warnings)
+            if file_warnings
+            else raw_toml_with_warnings
+        )
         return [
             PSModelInfomation(
                 filename=file.name,
                 file_path=Path(os.path.abspath(file)),
-                **toml_data[file.name],
+                **toml_data[ps_model_info_key],
+                warnings=file_warnings,
             )
-            for file in files
+            for file, ps_model_info_key in zip(
+                files, toml_data.keys(), strict=True
+            )
         ]

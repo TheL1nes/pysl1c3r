@@ -22,3 +22,4 @@ class PSModelInfomation(BaseModel):
     backwards_edges: int | None = None
     number_of_parts: int
     volume: float = Field(ge=0)
+    warnings: str | None = None
