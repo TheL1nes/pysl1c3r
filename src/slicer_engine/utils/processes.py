@@ -47,17 +47,21 @@ async def monitor_process(
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
-    if process.stdout and process.stderr:
+
+    if process.stdout:
         # Read output line-by-line asynchronously
         await handle_init_process()
-        while True:
-            line = (await process.stdout.readline()).decode()
-            if not line:
-                break
+        async for line_bytes in process.stdout.__aiter__():
+            line = (line_bytes).decode().strip()
             await handle_readline(line)
 
         process_status = await process.wait()
+
         await handle_finish_process(
-            process_status, (await process.stderr.read()).decode() or None
+            process_status,
+            (await process.stderr.read()).decode().strip()
+            if process.stderr
+            else None,
         )
+
         return process_status
