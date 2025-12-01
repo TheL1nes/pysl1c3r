@@ -5,8 +5,10 @@ from tempfile import gettempdir
 from slicer_engine.core import (
     PATH_TO_PRUSA_SCLIER_FDM_DATADIR,
     PRUSA_SLICER_ALLOWED_MESH_FILES,
+    ModelToSmallError,
 )
-from slicer_engine.engines.base import BaseSlicer
+from slicer_engine.engines.base import BaseSlicer, IModelInfo
+from slicer_engine.engines.prusa_slicer.model_info import PSModelInfo
 from slicer_engine.schemas.engines.prusa_slicer import (
     ActionsOptions,
     InputOptions,
@@ -15,6 +17,7 @@ from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSliceResultSettings,
     PSFDMSlicerSettings,
     PSFDMSliceSettings,
+    PSModelInfomation,
 )
 from slicer_engine.utils import (
     generate_cli_args_for_prusa_slicer,
@@ -30,6 +33,17 @@ __all__ = ["PSFDMSlicer"]
 class PSFDMSlicer(
     BaseSlicer[PSFDMSlicerSettings, PSFDMSliceSettings, PSFDMSliceResult]
 ):
+    def __init__(
+        self,
+        *,
+        slicer_settings: PSFDMSlicerSettings,
+        model_info: IModelInfo[PSModelInfomation] | None = None,
+    ):
+        super().__init__(slicer_settings=slicer_settings)
+        self._model_info = model_info or PSModelInfo(
+            slicer_settings=slicer_settings
+        )
+
     async def _validate_files(self, *files: Path):
         if not files:
             raise ValueError("Not provide files")
@@ -48,6 +62,13 @@ class PSFDMSlicer(
             )
         ):
             raise FileExistsError(f"Not exists files : {not_exists_files}")
+
+        models_information = await self._model_info.info(*files)
+        for model_info in models_information:
+            if model_info.volume < 0.1:
+                raise ModelToSmallError(
+                    None, f"Model {model_info.filename} to small", [], {}
+                )
 
     async def _get_settings(
         self, settings: PSFDMSliceSettings | None
