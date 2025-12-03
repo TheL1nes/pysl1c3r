@@ -40,7 +40,6 @@ jobs:
         run: |
           uv run ruff check
 
-
   run-tests:
     name: Run Tests
     runs-on: [ubuntu-latest, amd64]
@@ -49,16 +48,14 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Install uv
-        uses: https://github.com/astral-sh/setup-uv@v5
-        with:
-          enable-cache: true
-          cache-dependency-glob: |
-            **/requirements*.txt
-            **/pyproject.toml
-            **/uv.lock
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
       - name: Run Tests
         run: |
           export APPIMAGE_EXTRACT_AND_RUN=1
-          uv run pytest
+          docker build . --file Dockerfile.test -t run_tests
+          docker run --rm --privileged run_tests

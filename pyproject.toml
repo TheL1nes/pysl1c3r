@@ -88,6 +88,6 @@ paths = [".env.example"]
 
 [tool.pytest.ini_options]
 minversion = "6.0"
-addopts = "-ra -vvv -n 12"
+addopts = "-ra -vvv -n auto"
 testpaths = ["src/tests"]
 asyncio_mode = "auto"
