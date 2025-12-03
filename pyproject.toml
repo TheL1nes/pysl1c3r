@@ -11,7 +11,11 @@ dependencies = [
     "aiofiles>=24.1.0",
     "aioshutil>=1.5",
     "more-asyncio",
+    "more-itertools>=10.8.0",
     "pydantic>=2.12.4",
+    "pydantic-extra-types>=2.10.6",
+    "tempcache>=0.0.13",
+    "tqdm>=4.67.1",
 ]
 
 [build-system]
@@ -29,6 +33,7 @@ dev = [
     "pre-commit>=4.2.0",
     "pytest>=8.4.1",
     "pytest-asyncio>=1.0.0",
+    "pytest-xdist[psutil]>=3.8.0",
     "ruff>=0.12.1",
 ]
 
@@ -83,6 +88,6 @@ paths = [".env.example"]
 
 [tool.pytest.ini_options]
 minversion = "6.0"
-addopts = "-ra -vvv"
+addopts = "-ra -vvv -n auto"
 testpaths = ["src/tests"]
 asyncio_mode = "auto"
