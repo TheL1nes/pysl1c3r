@@ -1,0 +1,33 @@
+name: Publish to PyPI on Tag
+
+on:
+  push:
+    tags:
+      - '*'
+
+jobs:
+  build-and-publish:
+    name: Build and Publish
+    runs-on: [docker]
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: https://github.com/astral-sh/setup-uv@v5
+
+      - name: Write pypirc
+        run: |
+          echo "[distutils]" > ~/.pypirc
+          echo "index-servers = forgejo" >> ~/.pypirc
+          echo "" >> ~/.pypirc
+          echo "[forgejo]" >> ~/.pypirc
+          echo "repository=https://forgejo.3dcra.eu/api/packages/LayersFactory/pypi" >> ~/.pypirc
+          echo "username=${{ secrets.FORGEJO_BOT_NAME }}" >> ~/.pypirc
+          echo "password=${{ secrets.FORGEJO_BOT_TOKEN }}" >> ~/.pypirc
+
+      - name: Publish to PyPI
+        run: |
+          uv build
+          uvx uv-publish

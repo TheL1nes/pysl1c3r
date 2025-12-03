@@ -46,14 +46,6 @@ repos:
         language: system
         types: [ python ]
 
-      - id: pydantic-settings-export
-        name: pydantic-settings-export
-        entry: pydantic-settings-export
-        language: python
-        types: [python]
-        files: \.py$
-        require_serial: true
-
   - repo: https://github.com/astral-sh/uv-pre-commit
     # uv version.
     rev: 0.8.10
