@@ -5,6 +5,9 @@ from slicer_engine.core import (
     PrusaSlicerFDMMaterialProfileType,
     PrusaSlicerFDMPrinterProfileType,
     PrusaSlicerFDMPrintProfileType,
+    PrusaSlicerSLAMaterialProfileType,
+    PrusaSlicerSLAPrinterProfileType,
+    PrusaSlicerSLAPrintProfileType,
 )
 from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
     AdvancedOptions,
@@ -30,17 +33,18 @@ from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
     WipeTowerMiscTowerOptions,
 )
 
-__all__ = ["PSFDMSlicerSettings", "PSSlicerSettings"]
+__all__ = ["PSFDMSlicerSettings", "PSSLASlicerSettings", "PSSlicerSettings"]
 
 
 class PSSlicerSettings(BaseSlicerSettings):
-    pass
+    config: Path | None = None
+    material_profile: str | None = None
+    print_profile: str | None = None
+    printer_profile: str | None = None
 
 
 class PSFDMSlicerSettings(PSSlicerSettings):
-    config: Path | None = None
-
-    material_profile: PrusaSlicerFDMMaterialProfileType | str | None = (
+    material_profile: str | PrusaSlicerFDMMaterialProfileType | None = (
         "Bambu PLA"
     )
     print_profile: str | PrusaSlicerFDMPrintProfileType | None = (
@@ -71,3 +75,15 @@ class PSFDMSlicerSettings(PSSlicerSettings):
     travel_misc_options: TravelMiscOptions | None = None
     wipe_options: WipeOptions | None = None
     wipe_tower_misc_options: WipeTowerMiscTowerOptions | None = None
+
+
+class PSSLASlicerSettings(PSSlicerSettings):
+    material_profile: str | PrusaSlicerSLAMaterialProfileType | None = (
+        "Generic Resin @M7 MAX 0.05"
+    )
+    print_profile: str | PrusaSlicerSLAPrintProfileType | None = (
+        "0.05 Normal @ANYCUBIC M7 MAX"
+    )
+    printer_profile: str | PrusaSlicerSLAPrinterProfileType | None = (
+        "Anycubic M7 Max"
+    )

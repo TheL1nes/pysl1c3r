@@ -1,55 +1,55 @@
 repos:
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0  # Use the ref you want to point at
-    hooks:
-      - id: trailing-whitespace
-      - id: check-ast
-      - id: check-yaml
-      - id: check-case-conflict
-      - id: check-illegal-windows-names
-      - id: check-merge-conflict
-      - id: check-toml
-      - id: debug-statements
-      - id: detect-private-key
-      - id: end-of-file-fixer
-      - id: mixed-line-ending
-      - id: no-commit-to-branch
-        args: [--branch, staging, --branch, main, --branch, development]
-      - id: trailing-whitespace
+    - repo: https://github.com/pre-commit/pre-commit-hooks
+      rev: v6.0.0 # Use the ref you want to point at
+      hooks:
+          - id: trailing-whitespace
+          - id: check-ast
+          - id: check-yaml
+          - id: check-case-conflict
+          - id: check-illegal-windows-names
+          - id: check-merge-conflict
+          - id: check-toml
+          - id: debug-statements
+          - id: detect-private-key
+          - id: end-of-file-fixer
+          - id: mixed-line-ending
+          - id: no-commit-to-branch
+            args: [--branch, staging, --branch, main, --branch, development]
+          - id: trailing-whitespace
 
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    # Ruff version.
-    rev: v0.12.8
-    hooks:
-      # Run the linter.
-      - id: ruff-check
-        args: [ --fix ]
-      # Run the formatter.
-      - id: ruff-format
+    - repo: https://github.com/astral-sh/ruff-pre-commit
+      # Ruff version.
+      rev: v0.12.8
+      hooks:
+          # Run the linter.
+          - id: ruff-check
+            args: [--fix]
+          # Run the formatter.
+          - id: ruff-format
 
-  - repo: local
-    hooks:
-      - id: import-linter
-        name: import-linter
-        entry: echo | lint-imports --verbose
-        language: python
-        types: [python]
-        files: \.py$
+    - repo: local
+      hooks:
+          - id: import-linter
+            name: import-linter
+            entry: echo | uv run lint-imports --verbose
+            language: python
+            types: [python]
+            files: \.py$
 
-      - id: mypy
-        name: mypy
-        # or `entry: poetry run mypy`, but perhaps both are the same
-        entry: mypy --explicit-package-bases --no-incremental
-        files: \.py$
-        require_serial: true
-        # From the docs it is not clear the difference between `language: python` VS `language: system`
-        language: system
-        types: [ python ]
+          - id: pyright
+            name: pyright
+            # or `entry: poetry run mypy`, but perhaps both are the same
+            entry: uv run pyright
+            files: \.py$
+            require_serial: true
+            # From the docs it is not clear the difference between `language: python` VS `language: system`
+            language: system
+            types: [python]
 
-  - repo: https://github.com/astral-sh/uv-pre-commit
-    # uv version.
-    rev: 0.8.10
-    hooks:
-      - id: uv-sync
-      - id: uv-lock
-      - id: uv-export
+    - repo: https://github.com/astral-sh/uv-pre-commit
+      # uv version.
+      rev: 0.8.10
+      hooks:
+          - id: uv-sync
+          - id: uv-lock
+          - id: uv-export

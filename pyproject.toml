@@ -1,6 +1,6 @@
 [project]
 name = "slicer-engine"
-version = "0.1.0"
+version = "0.2.0"
 description = "Slicer Engine Library"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -10,12 +10,12 @@ authors = [{ name = "Illia Bahlai", email = "layersfactory@3dcra.eu" }]
 dependencies = [
     "aiofiles>=24.1.0",
     "aioshutil>=1.5",
-    "more-asyncio",
     "more-itertools>=10.8.0",
     "pydantic>=2.12.4",
     "pydantic-extra-types>=2.10.6",
     "tempcache>=0.0.13",
     "tqdm>=4.67.1",
+    "uvtools>=0.2.0",
 ]
 
 [build-system]
@@ -29,22 +29,31 @@ packages = ["src/slicer_engine"]
 dev = [
     "import-linter>=2.3",
     "ipython>=9.4.0",
-    "mypy>=1.16.1",
     "pre-commit>=4.2.0",
     "pytest>=8.4.1",
     "pytest-asyncio>=1.0.0",
     "pytest-xdist[psutil]>=3.8.0",
     "ruff>=0.12.1",
+    "pytest-cov>=7.0.0",
+    "pyright>=1.1.407",
 ]
 
 [tool.uv.sources]
 more-asyncio = { index = "CobraPack" }
+uvtools = { index = "layersfactory" }
 
 
 [[tool.uv.index]]
 name = "CobraPack"
 url = "https://forgejo.3dcra.eu/api/packages/CobraPack/pypi/simple/"
 explicit = true
+
+[[tool.uv.index]]
+name = "layersfactory"
+url = "https://forgejo.3dcra.eu/api/packages/LayersFactory/pypi/simple/"
+authenticate = "always"
+explicit = true
+
 
 [tool.ruff]
 exclude = [".git", "__pycache__", "build", "dist"]
@@ -88,6 +97,6 @@ paths = [".env.example"]
 
 [tool.pytest.ini_options]
 minversion = "6.0"
-addopts = "-ra -vvv -n auto"
+addopts = "-ra -vvv -n auto --cov=slicer_engine"
 testpaths = ["src/tests"]
 asyncio_mode = "auto"

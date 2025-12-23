@@ -9,7 +9,7 @@ class GithubReleaseAsset(BaseModel):
     name: str
     browser_download_url: str
     digest: Annotated[
-        str,
+        str | None,
         BeforeValidator(
             lambda x: x.split(":")[-1] if isinstance(x, str) else None
         ),

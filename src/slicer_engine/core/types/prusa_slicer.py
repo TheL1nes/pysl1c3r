@@ -1,14 +1,14 @@
 from typing import Literal
 
 __all__ = [
-    "PrusaSlicerFDMConfigType",
     "PrusaSlicerFDMMaterialProfileType",
     "PrusaSlicerFDMPrintProfileType",
     "PrusaSlicerFDMPrinterProfileType",
+    "PrusaSlicerSLAMaterialProfileType",
+    "PrusaSlicerSLAPrintProfileType",
+    "PrusaSlicerSLAPrinterProfileType",
 ]
 
-
-type PrusaSlicerFDMConfigType = Literal["bambu-lab-p1p-bundle",]
 
 type PrusaSlicerFDMPrinterProfileType = Literal[
     "Bambu Lab P1P",
@@ -32,3 +32,10 @@ type PrusaSlicerFDMMaterialProfileType = Literal[
     "Bambu PLA",
     "Bambu TPU",
 ]
+
+
+type PrusaSlicerSLAPrinterProfileType = Literal["Anycubic M7 Max",]
+
+type PrusaSlicerSLAPrintProfileType = Literal["0.05 Normal @ANYCUBIC M7 MAX"]
+
+type PrusaSlicerSLAMaterialProfileType = Literal["Generic Resin @M7 MAX 0.05",]
