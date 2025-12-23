@@ -22,7 +22,6 @@ from slicer_engine.schemas import (
 from slicer_engine.utils.wget import download_url
 
 __all__ = [
-    "check_if_executable_exists",
     "download_prusa_slicer_for_linux",
     "get_prusa_slicer",
 ]
@@ -91,7 +90,7 @@ def download_prusa_slicer_for_linux(
     exists_file = check_if_executable_exists(
         dest=dest,
         version=version,
-        digest_sha256=release_asset_information.digest,
+        digest_sha256=release_asset_information.digest or "",
     )
     if exists_file is None:
         os.makedirs(dest, exist_ok=True)
@@ -106,7 +105,10 @@ def download_prusa_slicer_for_linux(
             path_to_file,
         )
         os.rename(path_to_file, path_to_file.removesuffix(tmp_suffix))
-        os.chmod(path_to_file, os.stat(path_to_file).st_mode | stat.S_IXUSR)
+        os.chmod(
+            path_to_file.removesuffix(tmp_suffix),
+            os.stat(path_to_file).st_mode | stat.S_IXUSR,
+        )
         return path_to_file
     return exists_file
 

@@ -1,2 +1,3 @@
 /src/tests/test_data/raw_data/PrusaSlicer-2.9.4-x86_64.AppImage filter=lfs diff=lfs merge=lfs -text
 /src/tests/test_data/raw_data/fdm_stls/62-smk-inv-200.stl filter=lfs diff=lfs merge=lfs -text
+/src/slicer_engine/resources/bin/PrusaSlicer-2.9.4-x86_64.AppImage filter=lfs diff=lfs merge=lfs -text

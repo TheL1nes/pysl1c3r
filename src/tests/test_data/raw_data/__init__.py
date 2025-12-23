@@ -28,7 +28,9 @@ __all__ = [
 
 RAW_DATA_DIRNAME = os.path.dirname(__file__)
 
-PRUSA_SLICER_PATH = Path(RAW_DATA_DIRNAME, "PrusaSlicer-2.9.4-x86_64.AppImage")
+PRUSA_SLICER_PATH = Path(
+    "./src/slicer_engine/resources/bin", "PrusaSlicer-2.9.4-x86_64.AppImage"
+)
 
 FDM_STLS_PATH = Path(RAW_DATA_DIRNAME, "fdm_stls")
 BAD_FDM_STLS_PATH = Path(RAW_DATA_DIRNAME, "bad_fdm_stls")

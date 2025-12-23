@@ -5,6 +5,9 @@ from slicer_engine.core import (
     PrusaSlicerFDMMaterialProfileType,
     PrusaSlicerFDMPrinterProfileType,
     PrusaSlicerFDMPrintProfileType,
+    PrusaSlicerSLAMaterialProfileType,
+    PrusaSlicerSLAPrinterProfileType,
+    PrusaSlicerSLAPrintProfileType,
 )
 from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
     AdvancedOptions,
@@ -30,16 +33,18 @@ from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
     WipeTowerMiscTowerOptions,
 )
 
-__all__ = ["PSFDMSliceSettings", "PSSliceSettings"]
+__all__ = ["PSFDMSliceSettings", "PSSLASliceSettings", "PSSliceSettings"]
 
 
 class PSSliceSettings(BaseSliceSettings):
-    pass
+    output: DirectoryPath
+    material_profile: str | None = None
+    print_profile: str | None = None
+    printer_profile: str | None = None
 
 
 class PSFDMSliceSettings(PSSliceSettings):
-    output: DirectoryPath
-    material_profile: PrusaSlicerFDMMaterialProfileType | str | None = None
+    material_profile: str | PrusaSlicerFDMMaterialProfileType | None = None
     print_profile: str | PrusaSlicerFDMPrintProfileType | None = None
     printer_profile: str | PrusaSlicerFDMPrinterProfileType | None = None
 
@@ -64,3 +69,9 @@ class PSFDMSliceSettings(PSSliceSettings):
     travel_misc_options: TravelMiscOptions | None = None
     wipe_options: WipeOptions | None = None
     wipe_tower_misc_options: WipeTowerMiscTowerOptions | None = None
+
+
+class PSSLASliceSettings(PSSliceSettings):
+    material_profile: str | PrusaSlicerSLAMaterialProfileType | None = None
+    print_profile: str | PrusaSlicerSLAPrintProfileType | None = None
+    printer_profile: str | PrusaSlicerSLAPrinterProfileType | None = None
