@@ -76,6 +76,10 @@ class PSFDMSlicer(
                 x
                 for x in (
                     (
+                        settings.transform_options
+                        or self.slicer_settings.transform_options
+                    ),
+                    (
                         settings.advanced_options
                         or self.slicer_settings.advanced_options
                     ),
