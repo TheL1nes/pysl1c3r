@@ -19,7 +19,11 @@ WORKDIR /app
 COPY uv.lock pyproject.toml README.md /app
 
 # Build dependencies into `.venv`
-RUN uv sync --frozen --no-cache
+RUN --mount=type=secret,id=UV_INDEX_LAYERSFACTORY_USERNAME \
+    --mount=type=secret,id=UV_INDEX_LAYERSFACTORY_PASSWORD \
+    UV_INDEX_LAYERSFACTORY_USERNAME=$(cat /run/secrets/UV_INDEX_LAYERSFACTORY_USERNAME) \
+    UV_INDEX_LAYERSFACTORY_PASSWORD=$(cat /run/secrets/UV_INDEX_LAYERSFACTORY_PASSWORD) \
+    uv sync --frozen --no-cache
 
 
 FROM python:3.12-slim-bookworm AS runtime
@@ -39,7 +43,7 @@ COPY uv.lock pyproject.toml README.md /app
 # Copy prebuilt venv from builder
 COPY --from=builder /app/.venv /app/.venv
 
-RUN uv sync --frozen --no-cache
+RUN uv sync --frozen
 COPY src/__init__.py /app/src/uvtools/__init__.py
 COPY src/tests/__init__.py src/tests/conftest.py /app/src/tests/
 COPY src/tests/test_data /app/src/tests/test_data
