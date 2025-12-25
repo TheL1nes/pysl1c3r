@@ -5,7 +5,9 @@ from typing import Generic, TypeVar
 from pydantic import BaseModel
 
 from slicer_engine.core import BaseSlicerSettings
-from slicer_engine.engines.base.model_validator import IModelValidator
+
+from .engine_settings import BaseEngineSettings
+from .model_validator import IModelValidator
 
 __all__ = ["BaseSlicer", "ISlicer"]
 
@@ -28,6 +30,7 @@ class ISlicer(
 class BaseSlicer(
     Generic[SlicerSettings, SliceSettings, ResultType, ModelValidator],  # noqa: UP046
     ISlicer[SlicerSettings, SliceSettings, ResultType, ModelValidator],
+    BaseEngineSettings[SlicerSettings],
     ABC,
 ):
     def __init__(
@@ -36,9 +39,5 @@ class BaseSlicer(
         slicer_settings: SlicerSettings,
         model_validator: ModelValidator,
     ):
-        self._slicer_settings = slicer_settings
+        super().__init__(slicer_settings=slicer_settings)
         self._model_validator = model_validator
-
-    @property
-    def slicer_settings(self):
-        return self._slicer_settings
