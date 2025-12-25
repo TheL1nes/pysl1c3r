@@ -6,7 +6,7 @@ import aiofiles.os
 from uvtools import UVTools
 from uvtools.core import UVToolsSettings
 
-from slicer_engine.core.consts.prusa_slicer import (
+from slicer_engine.core import (
     PATH_TO_PRUSA_SLICER_SLA_DATADIR,
 )
 from slicer_engine.engines.base import BaseSlicer
@@ -18,22 +18,16 @@ from slicer_engine.schemas.engines.prusa_slicer import (
     InputOptions,
     OtherOptions,
     PSSLASliceResult,
+    PSSLASliceResultSettings,
     PSSLASlicerSettings,
     PSSLASliceSettings,
-)
-from slicer_engine.schemas.engines.prusa_slicer.slicer_result_sla import (
-    PSSLASliceResultSettings,
 )
 from slicer_engine.utils import (
     generate_cli_args_for_prusa_slicer,
     monitor_process,
 )
 
-from .slicer_run_result import (
-    PSSLARunResult,
-)
-
-__all__ = ["PSSLASlicer"]
+from .slicer_run_result import PSSLARunResult
 
 
 class PSSLASlicer(
