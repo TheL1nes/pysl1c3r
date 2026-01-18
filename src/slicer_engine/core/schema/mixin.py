@@ -4,32 +4,28 @@ from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
-from slicer_engine.core.consts import PRUSA_SLICER_NONE
+from slicer_engine.core import STR_NONE_VALUES
 
-__all__ = [
-    "BasePrusaSlicerOptions",
-    "BasePrusaSlicerSchema",
-    "BaseSliceSettings",
-    "BaseSlicerResult",
-    "BaseSlicerSettings",
-]
+__all__ = ["BaseSlicerSchema"]
 
 
-def _base_validate_model_before_init(data: Any):
+def base_validate_model_before_init(data: Any):
     if isinstance(data, dict):
         for key, value in data.items():
-            if value == PRUSA_SLICER_NONE:
-                data[key] = None
+            for none_str in STR_NONE_VALUES:
+                if value == none_str:
+                    data[key] = None
+                    break
     return data
 
 
-class BasePrusaSlicerSchema(BaseModel):
-    params_priority_: int = Field(ge=1, le=4)
+class BaseSlicerSchema(BaseModel):
+    params_priority_: int = Field(ge=1)
 
     @model_validator(mode="before")
     @classmethod
     def validate_model_before_init(cls, data):
-        return _base_validate_model_before_init(data)
+        return base_validate_model_before_init(data)
 
     def _convert_field_name_to_cli(self, field_name: str) -> str:
         return field_name.replace("_", "-")
@@ -65,7 +61,7 @@ class BasePrusaSlicerSchema(BaseModel):
             )
         return list_of_args
 
-    def convert_to_prusa_slicer_cli_args(self) -> list[str]:
+    def convert_to_cli_args(self) -> list[str]:
         list_of_args: list[str] = []
         for field_name in self.model_fields_set:
             list_of_args.extend(
@@ -74,25 +70,3 @@ class BasePrusaSlicerSchema(BaseModel):
                 )
             )
         return list_of_args
-
-
-class BasePrusaSlicerOptions(BasePrusaSlicerSchema):
-    params_priority_: int = 2
-
-
-class BaseSlicerSettings(BaseModel):
-    slicer_path: Path
-
-
-class BaseSliceSettings(BaseModel):
-    @model_validator(mode="before")
-    @classmethod
-    def validate_model_before_init(cls, data):
-        return _base_validate_model_before_init(data)
-
-
-class BaseSlicerResult(BaseModel):
-    @model_validator(mode="before")
-    @classmethod
-    def validate_model_before_init(cls, data):
-        return _base_validate_model_before_init(data)

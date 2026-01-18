@@ -10,9 +10,6 @@ from slicer_engine.core import (
     PATH_TO_PRUSA_SLICER_SLA_DATADIR,
 )
 from slicer_engine.engines.base import BaseSlicer
-from slicer_engine.engines.prusa_slicer.model_validator import (
-    PSSLAModelValidator,
-)
 from slicer_engine.schemas.engines.prusa_slicer import (
     ActionsOptions,
     InputOptions,
@@ -23,10 +20,13 @@ from slicer_engine.schemas.engines.prusa_slicer import (
     PSSLASliceSettings,
 )
 from slicer_engine.utils import (
-    generate_cli_args_for_prusa_slicer,
+    generate_cli_args_for_slicer,
     monitor_process,
 )
 
+from ..model_validator import (
+    PSSLAModelValidator,
+)
 from .slicer_run_result import PSSLARunResult
 
 
@@ -64,7 +64,7 @@ class PSSLASlicer(
     async def _generate_cli_args(
         self, *files: Path, settings: PSSLASliceSettings
     ) -> list[str]:
-        return generate_cli_args_for_prusa_slicer(
+        return generate_cli_args_for_slicer(
             ActionsOptions(slice=True),
             *files,
             OtherOptions(
@@ -74,9 +74,6 @@ class PSSLASlicer(
                 ),
             ),
             InputOptions(
-                load=[self.slicer_settings.config]
-                if self.slicer_settings.config
-                else None,
                 material_profile=(
                     settings.material_profile
                     or self._slicer_settings.material_profile
@@ -93,10 +90,9 @@ class PSSLASlicer(
             ),
         )
 
-    async def slice(
+    async def _slice(
         self, *files: Path, settings: PSSLASliceSettings | None = None
     ) -> PSSLASliceResult:
-        await self._model_validator.validate(*files)
         settings = await self._get_settings(settings)
 
         run_result = PSSLARunResult()

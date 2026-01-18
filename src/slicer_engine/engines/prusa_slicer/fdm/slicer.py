@@ -6,9 +6,6 @@ from slicer_engine.core import (
     PATH_TO_PRUSA_SLICER_FDM_DATADIR,
 )
 from slicer_engine.engines.base import BaseSlicer
-from slicer_engine.engines.prusa_slicer.model_validator import (
-    PSFDMModelValidator,
-)
 from slicer_engine.schemas.engines.prusa_slicer import (
     ActionsOptions,
     InputOptions,
@@ -19,11 +16,14 @@ from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSliceSettings,
 )
 from slicer_engine.utils import (
-    generate_cli_args_for_prusa_slicer,
+    generate_cli_args_for_slicer,
     get_toml_slicer_infomation_from_gcode,
     monitor_process,
 )
 
+from ..model_validator import (
+    PSFDMModelValidator,
+)
 from .slicer_run_result import PSFDMRunResult
 
 __all__ = ["PSFDMSlicer"]
@@ -45,7 +45,7 @@ class PSFDMSlicer(
     async def _generate_cli_args(
         self, *files: Path, settings: PSFDMSliceSettings
     ) -> list[str]:
-        return generate_cli_args_for_prusa_slicer(
+        return generate_cli_args_for_slicer(
             ActionsOptions(slice=True),
             *files,
             OtherOptions(
@@ -55,9 +55,6 @@ class PSFDMSlicer(
                 ),
             ),
             InputOptions(
-                load=[self.slicer_settings.config]
-                if self.slicer_settings.config
-                else None,
                 material_profile=(
                     settings.material_profile
                     or self._slicer_settings.material_profile
@@ -168,10 +165,9 @@ class PSFDMSlicer(
             ),
         )
 
-    async def slice(
+    async def _slice(
         self, *files: Path, settings: PSFDMSliceSettings | None = None
     ) -> PSFDMSliceResult:
-        await self._model_validator.validate(*files)
         settings = await self._get_settings(settings)
 
         run_result = PSFDMRunResult()

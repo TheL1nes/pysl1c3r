@@ -6,8 +6,12 @@ from pydantic import BaseModel
 from uvtools.core import UVToolsSettings
 
 from slicer_engine.core.schema import BaseSlicerSettings, BaseSliceSettings
-from slicer_engine.engines.base import BaseSlicerEngine
-from slicer_engine.engines.base.engine import ISlicerEngine
+from slicer_engine.engines.base import (
+    BaseFDMSlicerEngine,
+    BaseSLASlicerEngine,
+    BaseSlicerEngine,
+    ISlicerEngine,
+)
 from slicer_engine.engines.prusa_slicer.fdm.slicer import PSFDMSlicer
 from slicer_engine.engines.prusa_slicer.model_info import PSModelInfo
 from slicer_engine.engines.prusa_slicer.model_validator import (
@@ -83,7 +87,13 @@ class PrusaSlicer(
         PSFDMSlicerSettings,
         PSFDMSliceSettings,
         PSFDMSliceResult,
-    ]
+    ],
+    BaseFDMSlicerEngine[
+        PSFDMSlicerSettings,
+        PSFDMSliceSettings,
+        PSFDMSliceResult,
+        PSModelInfomation,
+    ],
 ):
     def __init__(self, *, slicer_settings: PSFDMSlicerSettings | None = None):
         super().__init__(
@@ -94,7 +104,8 @@ class PrusaSlicer(
         )
         self._model_info = PSModelInfo(slicer_settings=self.slicer_settings)
         self.__model_validator = PSFDMModelValidator(
-            slicer_settings=self.slicer_settings, model_info=self._model_info
+            slicer_settings=self.slicer_settings,
+            model_info=self._model_info,  # type: ignore
         )
         self._ps_slicer = PSFDMSlicer(  # pyright: ignore[reportAttributeAccessIssue]
             slicer_settings=self.slicer_settings,
@@ -107,7 +118,13 @@ class PrusaSlicerSLA(
         PSSLASlicerSettings,
         PSSLASliceSettings,
         PSSLASliceResult,
-    ]
+    ],
+    BaseSLASlicerEngine[
+        PSSLASlicerSettings,
+        PSSLASliceSettings,
+        PSSLASliceResult,
+        PSModelInfomation,
+    ],
 ):
     def __init__(
         self,
@@ -123,7 +140,8 @@ class PrusaSlicerSLA(
         )
         self._model_info = PSModelInfo(slicer_settings=self.slicer_settings)
         self.__model_validator = PSSLAModelValidator(
-            slicer_settings=self.slicer_settings, model_info=self._model_info
+            slicer_settings=self.slicer_settings,
+            model_info=self._model_info,  # pyright: ignore[reportArgumentType]
         )
         self._ps_slicer = PSSLASlicer(  # pyright: ignore[reportAttributeAccessIssue]
             slicer_settings=self.slicer_settings,

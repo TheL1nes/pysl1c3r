@@ -1,0 +1,32 @@
+from enum import Enum
+from typing import Generic, TypeVar
+
+from pydantic import BaseModel, DirectoryPath, Field
+
+from slicer_engine.schemas.engines.orca_slicer.options import TransformOptions
+
+__all__ = ["BaseOrcaSlicerSettings"]
+
+
+ProfileType = TypeVar("ProfileType", bound=Enum)
+PrinterType = TypeVar("PrinterType", bound=str)
+FilamentType = TypeVar("FilamentType", bound=str)
+ProcessType = TypeVar("ProcessType", bound=str)
+
+
+class BaseOrcaSlicerSettings(
+    BaseModel,
+    Generic[  # noqa: UP046
+        ProfileType, PrinterType, FilamentType, ProcessType
+    ],
+):
+    profile: ProfileType | None = None
+    printer: PrinterType | None = None
+    filaments: list[FilamentType] | None = Field(default=None, min_length=1)
+    process: ProcessType | None = None
+
+    outputdir: DirectoryPath | None = None
+
+    transform_options: TransformOptions = Field(
+        default_factory=TransformOptions
+    )

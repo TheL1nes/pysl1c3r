@@ -1,0 +1,83 @@
+import re
+import tomllib
+from pathlib import Path
+from uuid import uuid4
+
+from pydantic.types import FilePath
+from pydantic.validate_call_decorator import validate_call
+
+from slicer_engine.core import ORCA_SLICER_DATADIR_PATH
+from slicer_engine.core.consts import (
+    REGEX_ORCA_SLICER_LOG_INFO,
+    REGEX_TOML_LABEL_KEY,
+)
+from slicer_engine.engines.base import BaseModelInfo
+from slicer_engine.schemas.engines.orca_slicer import (
+    ActionsOptions,
+    OrcaSlicerModelInfomation,
+    OrcaSlicerSlicerSettingsType,
+    OtherOptions,
+)
+from slicer_engine.utils import generate_cli_args_for_slicer, run_exec
+
+__all__ = ["OrcaSlicerModelInfo"]
+
+
+class OrcaSlicerModelInfo(
+    BaseModelInfo[OrcaSlicerSlicerSettingsType, OrcaSlicerModelInfomation]
+):
+    @validate_call
+    async def info(self, *files: FilePath) -> list[OrcaSlicerModelInfomation]:
+        files = tuple(set(files))
+        status_code, stdout, stderr = await run_exec(
+            self.slicer_settings.slicer_path.as_posix(),
+            *generate_cli_args_for_slicer(
+                ActionsOptions(info=True),
+                OtherOptions(datadir=Path(ORCA_SLICER_DATADIR_PATH), debug=0),
+                *files,
+            ),
+        )
+        stdout = re.sub(
+            REGEX_ORCA_SLICER_LOG_INFO, "", stdout, flags=re.MULTILINE
+        )
+
+        if status_code != 0 or stderr:
+            raise Exception(
+                f"Error in getting information about files {files}: {stderr}"
+            )
+
+        raw_toml_with_warnings = (
+            stdout.replace("[", '["')
+            .replace("]", '"]')
+            .replace("yes", "true")
+            .replace("no", "false")
+        )
+        file_warnings = raw_toml_with_warnings.split('["')[0].strip() or None
+        stdout = (
+            (
+                raw_toml_with_warnings.removeprefix(file_warnings)
+                if file_warnings
+                else raw_toml_with_warnings
+            )
+            .strip()
+            .split("\n")
+        )
+        map_label_to_filename: dict[str, str] = {}
+        map_filename_to_path: dict[str, Path] = {x.name: x for x in files}
+        for i, line in enumerate(stdout):
+            if regex_result := re.findall(REGEX_TOML_LABEL_KEY, line):
+                filename, *_ = regex_result
+                new_label = f"{uuid4().hex}__{filename}"
+                map_label_to_filename.update({new_label: filename})
+                stdout[i] = f'["{new_label}"]'
+
+        toml_data = tomllib.loads("\n".join(stdout))
+        return [
+            OrcaSlicerModelInfomation(
+                filename=map_label_to_filename[label],
+                file_path=map_filename_to_path[map_label_to_filename[label]],
+                **part_data,
+                warnings=file_warnings,
+            )
+            for label, part_data in toml_data.items()
+        ]

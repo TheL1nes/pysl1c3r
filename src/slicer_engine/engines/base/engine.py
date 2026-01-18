@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import Generic, TypeVar
 
 from pydantic import BaseModel, FilePath
@@ -7,7 +8,12 @@ from slicer_engine.core import BaseSlicerSettings, BaseSliceSettings
 
 from .engine_settings import BaseEngineSettings
 
-__all__ = ["BaseSlicerEngine", "ISlicerEngine"]
+__all__ = [
+    "BaseFDMSlicerEngine",
+    "BaseSLASlicerEngine",
+    "BaseSlicerEngine",
+    "ISlicerEngine",
+]
 
 SlicerSettingsType = TypeVar("SlicerSettingsType", bound=BaseSlicerSettings)
 SliceSettingsType = TypeVar("SliceSettingsType", bound=BaseSliceSettings)
@@ -51,3 +57,47 @@ class BaseSlicerEngine(
     ],
     ABC,
 ): ...
+
+
+class BaseSLASlicerEngine(
+    ISlicerEngine[
+        SlicerSettingsType,
+        SliceSettingsType,
+        BaseSliceResultType,
+        BaseModelInfoResultType,
+    ],
+    Generic[  # noqa: UP046
+        SlicerSettingsType,
+        SliceSettingsType,
+        BaseSliceResultType,
+        BaseModelInfoResultType,
+    ],
+    ABC,
+):
+    @abstractmethod
+    async def export_sla(
+        self, *files: FilePath, output_file_path: Path
+    ) -> FilePath:
+        raise NotImplementedError()
+
+
+class BaseFDMSlicerEngine(
+    ISlicerEngine[
+        SlicerSettingsType,
+        SliceSettingsType,
+        BaseSliceResultType,
+        BaseModelInfoResultType,
+    ],
+    Generic[  # noqa: UP046
+        SlicerSettingsType,
+        SliceSettingsType,
+        BaseSliceResultType,
+        BaseModelInfoResultType,
+    ],
+    ABC,
+):
+    @abstractmethod
+    async def export_3mf(
+        self, *files: FilePath, output_file_path: Path
+    ) -> FilePath:
+        raise NotImplementedError()
