@@ -1,18 +1,15 @@
-import os
 from enum import Enum
 from pathlib import Path
 
 from slicer_engine.core.types.core import ConstType
 
+from .core import PATH_TO_RESOURCES
+
 __all__ = [
     "MAP_ID_TO_PRUSA_SLICER_FDM_STATUS",
     "MAP_ID_TO_PRUSA_SLICER_SLA_STATUS",
-    "PATH_TO_PRUSA_SLICER_CONFIGS",
     "PATH_TO_PRUSA_SLICER_FDM_DATADIR",
     "PATH_TO_PRUSA_SLICER_SLA_DATADIR",
-    "PRUSA_SLICER_ALLOWED_MESH_FILES",
-    "PRUSA_SLICER_GCODE_RESULT_TO_TOML",
-    "PRUSA_SLICER_NONE",
     "PRUSA_SLICER_SLICING_RESULT_EXPORTED_TO",
     "REGEX_PRUSA_SLICER_SLA_STATUS_CODE",
     "REGEX_PRUSA_SLICER_STATUS_CODE",
@@ -111,38 +108,12 @@ REGEX_PRUSA_SLICER_STATUS_CODE: ConstType[str] = (
 REGEX_PRUSA_SLICER_SLA_STATUS_CODE: ConstType[str] = r"^(\d*)\% => (.*)$"
 
 
-PRUSA_SLICER_GCODE_RESULT_TO_TOML: ConstType[dict[str, str]] = {
-    "estimated first layer printing time (normal mode)": "estimated_first_layer_printing_time_normal_mode",
-    "estimated printing time (normal mode)": "estimated_printing_time_normal_mode",
-    "total filament used for wipe tower [g]": "total_filament_used_for_wipe_tower_g",
-    "total filament cost": "total_filament_cost",
-    "total filament used [g]": "total_filament_used_g",
-    "filament used [cm3]": "filament_used_cm3",
-    "filament used [mm]": "filament_used_mm",
-    "filament used [g]": "filament_used_g",
-    "filament cost": "filament_cost_value",
-}
-
-PRUSA_SLICER_ALLOWED_MESH_FILES: ConstType[list[str]] = [
-    ".stl",
-    ".obj",
-    ".3mf",
-    ".step",
-    ".stp",
-]
-
-PATH_TO_PRUSA_SLICER_CONFIGS: ConstType[Path] = Path(
-    os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "resources"
-)
-
 PATH_TO_PRUSA_SLICER_FDM_DATADIR: ConstType[Path] = Path(
-    PATH_TO_PRUSA_SLICER_CONFIGS,
+    PATH_TO_RESOURCES,
     "prusa_slicer_fdm_datadir",
 )
 
 PATH_TO_PRUSA_SLICER_SLA_DATADIR: ConstType[Path] = Path(
-    PATH_TO_PRUSA_SLICER_CONFIGS,
+    PATH_TO_RESOURCES,
     "prusa_slicer_sla_datadir",
 )
-
-PRUSA_SLICER_NONE: ConstType[str] = "nil"

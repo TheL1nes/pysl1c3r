@@ -1,13 +1,24 @@
 import re
 from datetime import timedelta
+from typing import Annotated
 
-from slicer_engine.core.consts.prusa_slicer import PRUSA_SLICER_NONE
+from pydantic import BeforeValidator
+from pydantic_extra_types.color import Color
+
+from slicer_engine.core import STR_NONE_VALUES
 
 __all__ = [
+    "ColorType",
+    "FloatListType",
+    "FloatTupleType",
+    "IntegerNoneType",
+    "ProcentType",
+    "StringNoneType",
+    "TimeDeltaType",
     "convert_empty_string_to_none",
     "convert_list_of_values_to_list_of_float",
     "convert_procents_to_float",
-    "convert_ps_time_to_timedelta",
+    "convert_string_time_to_timedelta",
     "convert_string_to_float_tuple",
 ]
 
@@ -23,7 +34,7 @@ def convert_procents_to_float(value: str | float) -> float:
 def convert_list_of_values_to_list_of_float(value: str) -> list[float]:
     if "," in value:
         return [float(x) for x in value.split(",")]
-    elif value == "0" or value == PRUSA_SLICER_NONE:
+    elif value == "0" or value in STR_NONE_VALUES:
         return []
     raise ValueError(f'Not found "," in value: {value}')
 
@@ -43,12 +54,15 @@ def convert_string_to_float_tuple(
 
 
 def convert_empty_string_to_none(value: str | None) -> str | None:
-    if isinstance(value, str) and value:
-        return value
+    if isinstance(value, str):
+        if value in (*STR_NONE_VALUES, '\\"'):
+            return None
+        elif value:
+            return value
     return None
 
 
-def convert_ps_time_to_timedelta(ps_time: str) -> timedelta:
+def convert_string_time_to_timedelta(ps_time: str) -> timedelta:
     result_1 = re.findall(r"^(\d*)h (\d*)m (\d*)s$", ps_time)
     result_2 = re.findall(r"^(\d*)m (\d*)s$", ps_time)
     result_3 = re.findall(r"^(\d*)d (\d*)h (\d*)m (\d*)s$", ps_time)
@@ -74,3 +88,33 @@ def convert_ps_time_to_timedelta(ps_time: str) -> timedelta:
         s = result_4[0]
         return timedelta(seconds=int(s))
     return timedelta()
+
+
+type FloatListType = Annotated[
+    list[float], BeforeValidator(convert_list_of_values_to_list_of_float)
+]
+
+type ColorType = Annotated[
+    Color | None,
+    BeforeValidator(
+        lambda x: convert_empty_string_to_none(x) if isinstance(x, str) else x
+    ),
+]
+
+type IntegerNoneType = Annotated[
+    int | None,
+    BeforeValidator(
+        lambda x: convert_empty_string_to_none(x) if isinstance(x, str) else x
+    ),
+]
+
+type StringNoneType = Annotated[
+    str | None, BeforeValidator(convert_empty_string_to_none)
+]
+type TimeDeltaType = Annotated[
+    timedelta, BeforeValidator(convert_string_time_to_timedelta)
+]
+type FloatTupleType = Annotated[
+    tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
+]
+type ProcentType = Annotated[float, BeforeValidator(convert_procents_to_float)]

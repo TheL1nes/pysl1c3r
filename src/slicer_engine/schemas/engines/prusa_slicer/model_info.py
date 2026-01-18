@@ -1,11 +1,11 @@
-from pydantic import BaseModel, Field, FilePath
+from pydantic import Field
+
+from slicer_engine.core import BaseModelInfomation
 
 __all__ = ["PSModelInfomation"]
 
 
-class PSModelInfomation(BaseModel):
-    filename: str
-    file_path: FilePath
+class PSModelInfomation(BaseModelInfomation):
     size_x: float = Field(ge=0)
     size_y: float = Field(ge=0)
     size_z: float = Field(ge=0)
@@ -21,5 +21,4 @@ class PSModelInfomation(BaseModel):
     facets_reversed: int | None = None
     backwards_edges: int | None = None
     number_of_parts: int
-    volume: float = Field(ge=0)
     warnings: str | None = None

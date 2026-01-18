@@ -1,8 +1,8 @@
 import os
 import tomllib
 from pathlib import Path
-from tempfile import gettempdir
 
+from slicer_engine.core import PATH_TO_PRUSA_SLICER_FDM_DATADIR
 from slicer_engine.engines.base import BaseModelInfo
 from slicer_engine.schemas.engines.prusa_slicer import (
     ActionsOptions,
@@ -10,7 +10,7 @@ from slicer_engine.schemas.engines.prusa_slicer import (
     PSModelInfomation,
     PSSlicerSettings,
 )
-from slicer_engine.utils import generate_cli_args_for_prusa_slicer, run_exec
+from slicer_engine.utils import generate_cli_args_for_slicer, run_exec
 
 __all__ = ["PSModelInfo"]
 
@@ -19,10 +19,12 @@ class PSModelInfo(BaseModelInfo[PSSlicerSettings, PSModelInfomation]):
     async def info(self, *files: Path) -> list[PSModelInfomation]:
         info_status_code, info_stdout, info_stderr = await run_exec(
             self.slicer_settings.slicer_path.as_posix(),
-            *generate_cli_args_for_prusa_slicer(
+            *generate_cli_args_for_slicer(
                 ActionsOptions(info=True),
                 OtherOptions(
-                    datadir=Path(gettempdir()),
+                    datadir=Path(
+                        PATH_TO_PRUSA_SLICER_FDM_DATADIR,
+                    ),
                 ),
                 *files,
             ),

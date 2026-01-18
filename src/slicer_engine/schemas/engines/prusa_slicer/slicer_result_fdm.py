@@ -6,12 +6,12 @@ from pydantic_extra_types.color import Color
 
 from slicer_engine.core import (
     BaseSlicerResult,
+    FloatListType,
+    FloatTupleType,
+    ProcentType,
     PrusaSlicerFDMStatusEnum,
-    convert_empty_string_to_none,
-    convert_list_of_values_to_list_of_float,
-    convert_procents_to_float,
-    convert_ps_time_to_timedelta,
-    convert_string_to_float_tuple,
+    StringNoneType,
+    TimeDeltaType,
 )
 
 __all__ = ["PSFDMSliceResult", "PSFDMSliceResultSettings"]
@@ -32,9 +32,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
 
     # Maximum layer height for combining infill when automatic infill combining is enabled.
     # Can be absolute in mm or percentage of nozzle diameter. (default: 100%)
-    automatic_infill_combination_max_layer_height: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ]
+    automatic_infill_combination_max_layer_height: ProcentType
 
     # Avoid areas where filament may curl up; slows down print and G-code generation
     avoid_crossing_curled_overhangs: bool = False
@@ -56,14 +54,10 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     bed_temperature_extruder: int
 
     # Custom G-code inserted before each layer change
-    before_layer_gcode: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    before_layer_gcode: StringNoneType = None
 
     # Custom G-code inserted between objects when sequential printing
-    between_objects_gcode: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    between_objects_gcode: StringNoneType = None
 
     # Enable binary G-code output if firmware supports it
     binary_gcode: bool = False
@@ -125,19 +119,13 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     cooling_tube_retraction: float
 
     # JSON string defining extra filament parameters for custom G-code
-    custom_parameters_filament: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    custom_parameters_filament: StringNoneType = None
 
     # JSON string defining extra print parameters for custom G-code
-    custom_parameters_print: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    custom_parameters_print: StringNoneType = None
 
     # JSON string defining extra printer parameters for custom G-code
-    custom_parameters_printer: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    custom_parameters_printer: StringNoneType = None
 
     # Acceleration reset after role-specific values are used. 0 prevents resetting. (mm/s², default: 0)
     default_acceleration: float
@@ -182,9 +170,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     external_perimeter_extrusion_width: float
 
     # Speed of external perimeters (visible ones). Can be percentage of perimeters speed. Zero = auto. (mm/s or %, default: 50)
-    external_perimeter_speed: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ] = Field(ge=0)
+    external_perimeter_speed: ProcentType = Field(ge=0)
 
     # Print contour perimeters from outermost to innermost instead of default inverse order.
     external_perimeters_first: bool = False
@@ -210,9 +196,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     ] = None
 
     # XY displacement of extruders for firmware without built-in offset handling. (mm, default: 0x0)
-    extruder_offset: Annotated[
-        tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-    ]
+    extruder_offset: FloatTupleType
 
     # Axis letter for extruder (usually E). (default: E)
     extrusion_axis: str
@@ -283,36 +267,24 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     filament_multitool_ramming_volume: float
 
     # Notes regarding the filament (default: "")
-    filament_notes: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    filament_notes: StringNoneType = None
 
     # Purge volume modifier for filament level (% of default, default: 100)
-    filament_purge_multiplier: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ]
+    filament_purge_multiplier: ProcentType
 
     # Ramming parameters string used by RammingDialog (default provided)
     filament_ramming_parameters: str
 
     # Distance between closed loop endpoints to reduce seam. 0 = disabled (mm or %, default: 15)
-    filament_seam_gap_distance: Annotated[
-        float | None, BeforeValidator(convert_procents_to_float)
-    ] = None
+    filament_seam_gap_distance: ProcentType | None = None
 
-    filament_settings_id: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    filament_settings_id: StringNoneType = None
 
     # Filament shrinkage compensation in XY axis (% of scale, default: 0)
-    filament_shrinkage_compensation_xy: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ]
+    filament_shrinkage_compensation_xy: ProcentType
 
     # Filament shrinkage compensation in Z axis (% of scale, default: 0)
-    filament_shrinkage_compensation_z: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ]
+    filament_shrinkage_compensation_z: ProcentType
 
     # Soluble filament flag (default: 0 = False)
     filament_soluble: bool = False
@@ -369,7 +341,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     fill_angle: float
 
     # Density of internal infill, 0% - 100%. (%, default: 20)
-    fill_density: Annotated[float, BeforeValidator(convert_procents_to_float)]
+    fill_density: ProcentType
     # Fill pattern for general low-density infill.
     # Options: rectilinear, alignedrectilinear, grid, triangles, stars, cubic, line, concentric, honeycomb, 3dhoneycomb,
     # gyroid, hilbertcurve, archimedeanchords, octagramspiral, adaptivecubic, supportcubic, lightning, zigzag
@@ -405,9 +377,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     first_layer_bed_temperature: float
 
     # Manual extrusion width for first layer. Zero = default. Can be percentage (default: 200%)
-    first_layer_extrusion_width: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ]
+    first_layer_extrusion_width: ProcentType
 
     # Thicker first layer for low layer heights to improve adhesion. (mm, default: 0.35)
     first_layer_height: float
@@ -457,9 +427,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     gcode_resolution: float
 
     # G-code find/replace substitutions (default: empty)
-    gcode_substitutions: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    gcode_substitutions: StringNoneType = None
 
     # Increase extruder motor current during filament swap
     high_current_on_filament_swap: bool = False
@@ -468,12 +436,10 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     infill_acceleration: float
 
     # Length of perimeter segment to anchor infill lines. 0 disables anchoring. (mm or %, default: 600)
-    infill_anchor: Annotated[float, BeforeValidator(convert_procents_to_float)]
+    infill_anchor: ProcentType
 
     # Maximum length of perimeter segment for anchoring infill. 0 disables. (mm or %, default: 50)
-    infill_anchor_max: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ]
+    infill_anchor_max: ProcentType
 
     # Combine infill and speed up print by extruding thicker layers while preserving perimeters. (layers, default: 1)
     infill_every_layers: int
@@ -488,7 +454,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     infill_first: bool = False
 
     # Additional overlap between infill and perimeters for better bonding. (mm or %, default: 25)
-    infill_overlap: Annotated[float, BeforeValidator(convert_procents_to_float)]
+    infill_overlap: ProcentType
 
     # Speed for printing internal fill. Zero = auto. (mm/s, default: 80)
     infill_speed: float = Field(ge=0)
@@ -518,9 +484,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     ironing: bool = False
 
     # Percent of flow rate relative to object's normal layer height. (%, default: 15)
-    ironing_flowrate: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ]
+    ironing_flowrate: ProcentType
 
     # Distance between ironing lines. (mm, default: 0.1)
     ironing_spacing: float
@@ -529,9 +493,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     ironing_type: Literal["top", "topmost", "solid"]
 
     # Custom G-code inserted at every layer change
-    layer_gcode: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    layer_gcode: StringNoneType = None
 
     # Controls the height of layers. Thinner layers = better accuracy but longer print. (mm, default: 0.3)
     layer_height: float
@@ -542,118 +504,57 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     ]
 
     # Maximum acceleration of the E axis (mm/s², default: 10000,5000)
-    machine_max_acceleration_e: Annotated[
-        tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-    ]
+    machine_max_acceleration_e: FloatTupleType
 
     # Maximum acceleration when extruding (mm/s², default: 1500,1250)
-    machine_max_acceleration_extruding: Annotated[
-        tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-    ]
+    machine_max_acceleration_extruding: FloatTupleType
 
     # Maximum acceleration when retracting. Not used for RepRapFirmware. (mm/s², default: 1500,1250)
-    machine_max_acceleration_retracting: Annotated[
-        tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-    ]
+    machine_max_acceleration_retracting: FloatTupleType
 
     # Maximum acceleration for travel moves. (mm/s², default: 1500,1250)
-    machine_max_acceleration_travel: Annotated[
-        tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-    ]
+    machine_max_acceleration_travel: FloatTupleType
 
     # Maximum acceleration of the X axis (mm/s², default: 9000,1000)
-    machine_max_acceleration_x: Annotated[
-        tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-    ]
+    machine_max_acceleration_x: FloatTupleType
 
     # Maximum acceleration of the Y axis (mm/s², default: 9000,1000)
-    machine_max_acceleration_y: Annotated[
-        tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-    ]
+    machine_max_acceleration_y: FloatTupleType
 
     # Maximum acceleration of the Z axis (mm/s², default: 500,200)
-    machine_max_acceleration_z: Annotated[
-        tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-    ]
+    machine_max_acceleration_z: FloatTupleType
 
     # Maximum feedrate of the E axis (mm/s, default: 120,120)
-    machine_max_feedrate_e: Annotated[
-        tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-    ]
+    machine_max_feedrate_e: FloatTupleType
 
     # Maximum feedrate of the X axis (mm/s, default: 500,200)
-    machine_max_feedrate_x: Annotated[
-        tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-    ]
+    machine_max_feedrate_x: FloatTupleType
 
     # Maximum feedrate of the Y axis (mm/s, default: 500,200)
-    machine_max_feedrate_y: Annotated[
-        tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-    ]
+    machine_max_feedrate_y: FloatTupleType
 
     # Maximum feedrate of the Z axis (mm/s, default: 12,12)
-    machine_max_feedrate_z: Annotated[
-        Annotated[
-            tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-        ],
-        BeforeValidator(convert_string_to_float_tuple),
-    ]
+    machine_max_feedrate_z: FloatTupleType
 
     # Maximum jerk of the E axis (mm/s, default: 2.5,2.5)
-    machine_max_jerk_e: Annotated[
-        Annotated[
-            tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-        ],
-        BeforeValidator(convert_string_to_float_tuple),
-    ]
+    machine_max_jerk_e: FloatTupleType
 
     # Maximum jerk of the X axis (mm/s, default: 10,10)
-    machine_max_jerk_x: Annotated[
-        Annotated[
-            tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-        ],
-        BeforeValidator(convert_string_to_float_tuple),
-    ]
+    machine_max_jerk_x: FloatTupleType
 
     # Maximum jerk of the Y axis (mm/s, default: 10,10)
-    machine_max_jerk_y: Annotated[
-        Annotated[
-            tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-        ],
-        BeforeValidator(convert_string_to_float_tuple),
-    ]
+    machine_max_jerk_y: FloatTupleType
 
     # Maximum jerk of the Z axis (mm/s, default: 0.2,0.4)
-    machine_max_jerk_z: Annotated[
-        Annotated[
-            tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-        ],
-        BeforeValidator(convert_string_to_float_tuple),
-    ]
+    machine_max_jerk_z: FloatTupleType
 
     # Maximum Junction Deviation (M205 J). Applies only if JD > 0 on Marlin. Used for time estimates and G-code Viewer speeds instead of Jerk. (mm, default: 0,0)
-    machine_max_junction_deviation: Annotated[
-        Annotated[
-            tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-        ],
-        BeforeValidator(convert_string_to_float_tuple),
-    ]
+    machine_max_junction_deviation: FloatTupleType
 
-    # Minimum feedrate when extruding (M205 S) (mm/s, default: 0,0)
-    machine_min_extruding_rate: Annotated[
-        Annotated[
-            tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-        ],
-        BeforeValidator(convert_string_to_float_tuple),
-    ]
+    machine_min_extruding_rate: FloatTupleType
 
     # Minimum travel feedrate (M205 T) (mm/s, default: 0,0)
-    machine_min_travel_rate: Annotated[
-        Annotated[
-            tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
-        ],
-        BeforeValidator(convert_string_to_float_tuple),
-    ]
+    machine_min_travel_rate: FloatTupleType
 
     # Maximum fan speed (%, default: 100)
     max_fan_speed: float
@@ -677,15 +578,13 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     max_volumetric_speed: float
 
     # Width of perimeter replacing thin features. Can be percentage. (mm or %, default: 85)
-    min_bead_width: Annotated[float, BeforeValidator(convert_procents_to_float)]
+    min_bead_width: ProcentType
 
     # Minimum PWM for the fan. (%, default: 35)
     min_fan_speed: int
 
     # Minimum thickness of thin features. Can be percentage. (mm or %, default: 25)
-    min_feature_size: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ]
+    min_feature_size: ProcentType
 
     # Minimum printable layer height for the extruder. (mm, default: 0.07)
     min_layer_height: float
@@ -706,9 +605,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     multimaterial_purging: float
 
     # Personal notes added to G-code header comments.
-    notes: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    notes: StringNoneType = None
 
     # Diameter of the extruder nozzle. (mm, default: 0.4)
     nozzle_diameter: float
@@ -784,35 +681,23 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     # Number of perimeters per layer. May increase automatically for sloping surfaces if Extra Perimeters enabled. (minimum, default: 3)
     perimeters: int
 
-    physical_printer_settings_id: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    physical_printer_settings_id: StringNoneType = None
 
     # Absolute paths of scripts to process output G-code. Separate multiple scripts with semicolon. (default: None)
-    post_process: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    post_process: StringNoneType = None
 
     # Print loops clockwise instead of counterclockwise.
     prefer_clockwise_movements: bool = False
 
-    print_settings_id: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    print_settings_id: StringNoneType = None
 
     # Type of the printer.
-    printer_model: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    printer_model: StringNoneType = None
 
     # Notes regarding the printer.
-    printer_notes: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    printer_notes: StringNoneType = None
 
-    printer_settings_id: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    printer_settings_id: StringNoneType = None
 
     # Printer technology. Options: FFF, SLA; default: FFF
     printer_technology: Literal["FFF", "SLA"]
@@ -824,9 +709,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     raft_expansion: float
 
     # Density of the first raft or support layer. (%, default: 90%)
-    raft_first_layer_density: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ] = Field(ge=0, le=100)
+    raft_first_layer_density: ProcentType = Field(ge=0, le=100)
 
     # Expansion of the first raft or support layer to improve adhesion to print bed. (mm, default: 3)
     raft_first_layer_expansion: float = Field(ge=0)
@@ -844,9 +727,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     retract_before_travel: float = Field(ge=0)
 
     # Quick retract before wipe movement with Bowden extruders. (%, default: 0)
-    retract_before_wipe: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ] = Field(ge=0)
+    retract_before_wipe: ProcentType = Field(ge=0)
 
     # Enforce retraction whenever a Z move occurs. 0 = disabled. (default: 0)
     retract_layer_change: int = Field(ge=0)
@@ -894,14 +775,10 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     scarf_seam_placement: Literal["nowhere", "contours", "everywhere"]
 
     # Start height of scarf joint as fraction of current layer height. (%, default: 0)
-    scarf_seam_start_height: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ]
+    scarf_seam_start_height: ProcentType
 
     # Distance between endpoints of a closed loop perimeter. Positive = shorten loop, Negative = extend. Can be percentage of nozzle diameter. Zero disables feature. (mm or %, default: 15)
-    seam_gap_distance: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ]
+    seam_gap_distance: ProcentType
 
     # Position of perimeter starting points. Options: random, nearest, aligned, rear; default: aligned
     seam_position: Literal["random", "nearest", "aligned", "rear"]
@@ -934,9 +811,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     slowdown_below_layer_time: float
 
     # Speed for small perimeters (radius <= 6.5mm, usually holes). Can be percentage of perimeter speed. Zero = auto. (mm/s or %, default: 15)
-    small_perimeter_speed: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ] = Field(ge=0)
+    small_perimeter_speed: ProcentType = Field(ge=0)
 
     # Acceleration used for solid infill. Zero = use infill acceleration. (mm/s², default: 0)
     solid_infill_acceleration: float
@@ -1015,9 +890,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     support_material_interface_spacing: float = Field(ge=0)
 
     # Speed for printing support interface layers. Can be a percentage of support material speed. (mm/s or %, default: 100)
-    support_material_interface_speed: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ]
+    support_material_interface_speed: ProcentType
 
     # Pattern used to generate support material. (rectilinear, rectilinear-grid, honeycomb; default: rectilinear)
     support_material_pattern: Literal[
@@ -1043,9 +916,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     support_material_with_sheath: bool = False
 
     # XY separation between object and support. Can be % of external perimeter width. (mm or %, default: 50)
-    support_material_xy_spacing: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ]
+    support_material_xy_spacing: ProcentType
 
     # Maximum angle of tree branches when avoiding the model. Lower = vertical/stable, higher = more reach. (°, default: 40)
     support_tree_angle: float
@@ -1069,17 +940,13 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     support_tree_tip_diameter: float = Field(ge=0)
 
     # Adjust density of support tips. Higher = better overhangs but harder removal. Use top support interfaces for dense needs. (%, default: 15)
-    support_tree_top_rate: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ] = Field(ge=0, le=100)
+    support_tree_top_rate: ProcentType = Field(ge=0, le=100)
 
     # Nozzle temperature for layers after first. Zero disables temperature control in output G-code. (°C, default: 200)
     temperature: float
 
     # Custom G-code template to be used.
-    template_custom_gcode: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    template_custom_gcode: StringNoneType = None
 
     # If enabled, bridges are more reliable but may look worse. Disabled = better-looking bridges, shorter reliable distances.
     thick_bridges: bool = False
@@ -1088,17 +955,13 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     thin_walls: bool = False
 
     # Picture sizes to store in G-code/SL1 files. Format: "XxY/EXT, XxY/EXT,...". Supported: PNG, QOI, JPG.
-    thumbnails: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    thumbnails: StringNoneType = None
 
     # Format of G-code thumbnails. Options: PNG, JPG, QOI. Default: PNG
     thumbnails_format: Literal["PNG", "JPG", "QOI"] | str
 
     # Custom code inserted before every toolchange. Supports placeholders: {toolchange_z}, {previous_extruder}, {next_extruder}, etc.
-    toolchange_gcode: Annotated[
-        str | None, BeforeValidator(convert_empty_string_to_none)
-    ] = None
+    toolchange_gcode: StringNoneType = None
 
     # Fill pattern for top infill (only affects top visible layer).
     # Options same as bottom-fill-pattern. Default: monotonic
@@ -1177,19 +1040,13 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     wall_transition_angle: float
 
     # Margin to prevent frequent transitions between perimeter counts. Can be percentage. (mm or %, default: 25)
-    wall_transition_filter_deviation: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ]
+    wall_transition_filter_deviation: ProcentType
 
     # Space allotted for splitting/joining perimeter segments when transitioning. Can be percentage. (mm or %, default: 100)
-    wall_transition_length: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ]
+    wall_transition_length: ProcentType
 
     # Matrix of volumes in mm³ to purge new filament for any tool pair.
-    wiping_volumes_matrix: Annotated[
-        list[float], BeforeValidator(convert_list_of_values_to_list_of_float)
-    ]
+    wiping_volumes_matrix: FloatListType
 
     # Use a custom wiping volume matrix.
     wiping_volumes_use_custom_matrix: bool = False
@@ -1251,17 +1108,13 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     wipe_tower_cone_angle: float
 
     # Extra flow for purge lines on wipe tower. (%, default: 100)
-    wipe_tower_extra_flow: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ] = Field(ge=0, le=100)
+    wipe_tower_extra_flow: ProcentType = Field(ge=0, le=100)
 
     # The extruder to use for the perimeter of the wipe tower. 0 = use available extruder. (default: 0)
     wipe_tower_extruder: int
 
     # Spacing of purge lines on wipe tower. (%, default: 100)
-    wipe_tower_extra_spacing: Annotated[
-        float, BeforeValidator(convert_procents_to_float)
-    ] = Field(ge=0, le=100)
+    wipe_tower_extra_spacing: ProcentType = Field(ge=0, le=100)
 
     # Do not print wipe tower on layers without toolchanges.
     wipe_tower_no_sparse_layers: bool = False
@@ -1271,12 +1124,8 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
 
 
 class PSFDMSliceResult(BaseSlicerResult):
-    estimated_first_layer_printing_time_normal_mode: Annotated[
-        timedelta, BeforeValidator(convert_ps_time_to_timedelta)
-    ]
-    estimated_printing_time_normal_mode: Annotated[
-        timedelta, BeforeValidator(convert_ps_time_to_timedelta)
-    ]
+    estimated_first_layer_printing_time_normal_mode: TimeDeltaType
+    estimated_printing_time_normal_mode: TimeDeltaType
 
     filament_used_cm3: float
     filament_used_mm: float

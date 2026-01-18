@@ -105,8 +105,9 @@ def download_prusa_slicer_for_linux(
             path_to_file,
         )
         os.rename(path_to_file, path_to_file.removesuffix(tmp_suffix))
+        path_to_file = path_to_file.removesuffix(tmp_suffix)
         os.chmod(
-            path_to_file.removesuffix(tmp_suffix),
+            path_to_file,
             os.stat(path_to_file).st_mode | stat.S_IXUSR,
         )
         return path_to_file

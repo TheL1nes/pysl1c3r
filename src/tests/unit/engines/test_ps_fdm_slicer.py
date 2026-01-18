@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from slicer_engine.core.exceptions.prusa_slicer import BasePrusaSlicerError
+from slicer_engine.core import BaseSlicerError
 from tests.test_data.raw_data import (
     BAD_FDM_STLS_FILES_TO_SLICE,
     FDM_STLS_FILES_TO_SLICE,
@@ -30,6 +30,6 @@ async def test_prusa_slicer_slice(file: Path, ps_fdm_slicer):
 async def test_prusa_slicer_slice_error(file: Path, ps_fdm_slicer):
     # given
     # when
-    with pytest.raises(BasePrusaSlicerError):
+    with pytest.raises(BaseSlicerError):
         # then
         await ps_fdm_slicer.slice(file)
