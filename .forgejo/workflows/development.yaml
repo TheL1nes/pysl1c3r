@@ -39,6 +39,7 @@ jobs:
                   uv run ruff check
 
     run-tests:
+        needs: [code-quality-check]
         name: Run Tests (Group ${{ matrix.group }})
         runs-on: [ubuntu-latest, amd64]
         strategy:
