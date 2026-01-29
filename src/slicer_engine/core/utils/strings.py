@@ -1,3 +1,4 @@
+import contextlib
 import re
 from datetime import timedelta
 from typing import Annotated
@@ -34,8 +35,10 @@ def convert_procents_to_float(value: str | float) -> float:
 def convert_list_of_values_to_list_of_float(value: str) -> list[float]:
     if "," in value:
         return [float(x) for x in value.split(",")]
-    elif value == "0" or value in STR_NONE_VALUES:
+    elif not value or value == "0" or value in STR_NONE_VALUES:
         return []
+    with contextlib.suppress(TypeError, ValueError):
+        return [float(value)]
     raise ValueError(f'Not found "," in value: {value}')
 
 
