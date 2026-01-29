@@ -50,11 +50,13 @@ class OrcaSlicerModelInfo(
                 f"Error in getting information about files {files}: {stderr}"
             )
 
-        raw_toml_with_warnings = (
-            stdout.replace("[", '["')
-            .replace("]", '"]')
-            .replace("yes", "true")
-            .replace("no", "false")
+        raw_toml_with_warnings = stdout.replace("[", '["').replace("]", '"]')
+        # Replace "yes" and "no" only when they are standalone TOML values
+        raw_toml_with_warnings = re.sub(
+            r"= yes\b", "= true", raw_toml_with_warnings
+        )
+        raw_toml_with_warnings = re.sub(
+            r"= no\b", "= false", raw_toml_with_warnings
         )
         file_warnings = raw_toml_with_warnings.split('["')[0].strip() or None
         stdout = (
