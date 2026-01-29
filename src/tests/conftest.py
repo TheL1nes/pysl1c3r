@@ -1,17 +1,26 @@
 import pytest
 
+from slicer_engine.engines.orca_slicer.model_info import OrcaSlicerModelInfo
+from slicer_engine.engines.orca_slicer.model_validator import (
+    OrcaSlicerModelValidator,
+)
+from slicer_engine.engines.orca_slicer.slicer import OrcaSlicerSlicer
 from slicer_engine.engines.prusa_slicer.fdm.slicer import PSFDMSlicer
 from slicer_engine.engines.prusa_slicer.model_info import PSModelInfo
 from slicer_engine.engines.prusa_slicer.model_validator import (
     PSFDMModelValidator,
 )
+from slicer_engine.schemas.engines.orca_slicer import (
+    OrcaSlicerBBLSlicerSettings,
+)
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
     PSSlicerSettings,
 )
-from tests.test_data.raw_data import PRUSA_SLICER_PATH
+from tests.test_data.raw_data import ORCA_SLICER_PATH, PRUSA_SLICER_PATH
 
 
+# Prusa Slicer Fixtures
 @pytest.fixture
 def ps_slicer_settings():
     return PSSlicerSettings(slicer_path=PRUSA_SLICER_PATH)
@@ -40,3 +49,31 @@ def ps_fdm_slicer(ps_fdm_slicer_settings, ps_fdm_model_validator):
         slicer_settings=ps_fdm_slicer_settings,
         model_validator=ps_fdm_model_validator,
     )
+
+
+# Orca Slicer Fixtures
+
+
+@pytest.fixture
+def orca_slicer_slicer(orca_slicer_settings, orca_slicer_model_validator):
+    return OrcaSlicerSlicer(
+        slicer_settings=orca_slicer_settings,
+        model_validator=orca_slicer_model_validator,
+    )
+
+
+@pytest.fixture
+def orca_slicer_model_validator(orca_slicer_settings, orca_slicer_model_info):
+    return OrcaSlicerModelValidator(
+        slicer_settings=orca_slicer_settings, model_info=orca_slicer_model_info
+    )
+
+
+@pytest.fixture
+def orca_slicer_model_info(orca_slicer_settings):
+    return OrcaSlicerModelInfo(slicer_settings=orca_slicer_settings)
+
+
+@pytest.fixture
+def orca_slicer_settings():
+    return OrcaSlicerBBLSlicerSettings(slicer_path=ORCA_SLICER_PATH)
