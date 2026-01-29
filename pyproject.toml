@@ -99,6 +99,6 @@ paths = [".env.example"]
 
 [tool.pytest.ini_options]
 minversion = "6.0"
-addopts = "-ra -vvv -n auto --cov=slicer_engine --dist=worksteal"
+addopts = "-ra -vvv -n auto --maxprocesses 6 --cov=slicer_engine --dist=worksteal --durations-path=.test_durations"
 testpaths = ["src/tests"]
 asyncio_mode = "auto"
