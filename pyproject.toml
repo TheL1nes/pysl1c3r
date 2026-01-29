@@ -37,6 +37,7 @@ dev = [
     "ruff>=0.12.1",
     "pytest-cov>=7.0.0",
     "pyright>=1.1.407",
+    "pytest-split>=0.10.0",
 ]
 
 [tool.uv.sources]
@@ -98,6 +99,6 @@ paths = [".env.example"]
 
 [tool.pytest.ini_options]
 minversion = "6.0"
-addopts = "-ra -vvv -n auto --cov=slicer_engine"
+addopts = "-ra -vvv -n auto --cov=slicer_engine --dist=worksteal"
 testpaths = ["src/tests"]
 asyncio_mode = "auto"
