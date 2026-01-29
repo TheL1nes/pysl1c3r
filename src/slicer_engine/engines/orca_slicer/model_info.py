@@ -6,8 +6,8 @@ from uuid import uuid4
 from pydantic.types import FilePath
 from pydantic.validate_call_decorator import validate_call
 
-from slicer_engine.core import ORCA_SLICER_DATADIR_PATH
-from slicer_engine.core.consts import (
+from slicer_engine.core import (
+    ORCA_SLICER_DATADIR_PATH,
     REGEX_ORCA_SLICER_LOG_INFO,
     REGEX_TOML_LABEL_KEY,
 )
@@ -18,7 +18,11 @@ from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerSlicerSettingsType,
     OtherOptions,
 )
-from slicer_engine.utils import generate_cli_args_for_slicer, run_exec
+from slicer_engine.utils import (
+    found_the_base_match,
+    generate_cli_args_for_slicer,
+    run_exec,
+)
 
 __all__ = ["OrcaSlicerModelInfo"]
 
@@ -30,7 +34,7 @@ class OrcaSlicerModelInfo(
     async def info(self, *files: FilePath) -> list[OrcaSlicerModelInfomation]:
         files = tuple(set(files))
         status_code, stdout, stderr = await run_exec(
-            self.slicer_settings.slicer_path.as_posix(),
+            self.slicer_settings.slicer_path,
             *generate_cli_args_for_slicer(
                 ActionsOptions(info=True),
                 OtherOptions(datadir=Path(ORCA_SLICER_DATADIR_PATH), debug=0),
@@ -67,6 +71,20 @@ class OrcaSlicerModelInfo(
         for i, line in enumerate(stdout):
             if regex_result := re.findall(REGEX_TOML_LABEL_KEY, line):
                 filename, *_ = regex_result
+                if (
+                    filename not in map_filename_to_path
+                    and len(map_filename_to_path) > 1
+                ):
+                    found_filename = found_the_base_match(
+                        filename, map_filename_to_path.keys()
+                    )
+                    if found_filename is None:
+                        raise ValueError(
+                            f"Filename {filename} not found in provided files {files}"
+                        )
+                    filename = found_filename
+                elif filename not in map_filename_to_path:
+                    filename = next(iter(map_filename_to_path.keys()))
                 new_label = f"{uuid4().hex}__{filename}"
                 map_label_to_filename.update({new_label: filename})
                 stdout[i] = f'["{new_label}"]'

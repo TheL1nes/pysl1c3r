@@ -1,3 +1,4 @@
+from .difflib import *
 from .files import *
 from .orca_slicer import *
 from .orca_slicer_repo import *
