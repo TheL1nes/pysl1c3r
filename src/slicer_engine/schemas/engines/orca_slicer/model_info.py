@@ -18,7 +18,5 @@ class OrcaSlicerModelInfomation(BaseModelInfomation):
     number_of_facets: int = Field(ge=0)
     manifold: bool
     open_edges: int | None = Field(default=None, ge=0)
-    facets_reversed: int | None = None
-    backwards_edges: int | None = None
     number_of_parts: int
     warnings: str | None = None
