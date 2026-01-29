@@ -74,8 +74,12 @@ class OrcaSlicerSlicer(
                     ),
                     InputOptions(
                         outputdir=(
-                            (settings.outputdir if settings else None)
-                            or self.slicer_settings.outputdir
+                            (
+                                settings.outputdir
+                                if settings
+                                else self.slicer_settings.outputdir
+                            )
+                            or Path(tmpdir)
                         ),
                         load_filaments=(
                             (
