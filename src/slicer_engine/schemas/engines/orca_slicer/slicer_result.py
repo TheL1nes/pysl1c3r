@@ -37,7 +37,7 @@ class OrcaSliceSliceResultSettings(BaseModel):
     alternate_extra_wall: int
     auxiliary_fan: int
     bbl_calib_mark_logo: bool
-    bbl_use_printhost: bool
+    bbl_use_printhost: bool = False
     bed_custom_model: str
     bed_custom_texture: str
     bed_exclude_area: str
@@ -167,8 +167,8 @@ class OrcaSliceSliceResultSettings(BaseModel):
     flush_into_objects: bool
     flush_into_support: bool
     flush_multiplier: float
-    flush_volumes_matrix: float
-    flush_volumes_vector: FloatTupleType
+    flush_volumes_matrix: FloatListType
+    flush_volumes_vector: FloatListType
     full_fan_speed_layer: int
     fuzzy_skin: Literal["none"] | str
     fuzzy_skin_first_layer: bool
@@ -191,7 +191,7 @@ class OrcaSliceSliceResultSettings(BaseModel):
     hole_to_polyhole: bool
     hole_to_polyhole_threshold: float
     hole_to_polyhole_twisted: int
-    host_type: str
+    host_type: str | None = None
     hot_plate_temp: float
     hot_plate_temp_initial_layer: int
     idle_temperature: float | None = None
@@ -323,8 +323,8 @@ class OrcaSliceSliceResultSettings(BaseModel):
     overhang_reverse_internal_only: bool
     overhang_reverse_threshold: ProcentType
     parking_pos_retraction: int
-    pellet_flow_coefficient: float
-    pellet_modded_printer: bool
+    pellet_flow_coefficient: float | None = None
+    pellet_modded_printer: bool = False
     post_process: StringNoneType = None
     precise_outer_wall: bool
     precise_z_height: bool
@@ -348,8 +348,8 @@ class OrcaSliceSliceResultSettings(BaseModel):
     printer_structure: str
     printer_technology: str
     printer_variant: float
-    printhost_authorization_type: str
-    printhost_ssl_ignore_revoke: bool
+    printhost_authorization_type: str | None = None
+    printhost_ssl_ignore_revoke: bool = False
     printing_by_object_gcode: StringNoneType = None
     purge_in_prime_tower: bool
     raft_contact_distance: float
@@ -418,7 +418,7 @@ class OrcaSliceSliceResultSettings(BaseModel):
     small_perimeter_threshold: int
     solid_infill_direction: int
     solid_infill_filament: bool
-    solid_infill_rotate_template: FloatTupleType
+    solid_infill_rotate_template: FloatListType
     sparse_infill_acceleration: ProcentType
     sparse_infill_density: ProcentType
     sparse_infill_filament: bool
@@ -481,7 +481,7 @@ class OrcaSliceSliceResultSettings(BaseModel):
     thick_bridges: bool
     thick_internal_bridges: bool
     thumbnails: str
-    thumbnails_format: str
+    thumbnails_format: str | None = None
     time_cost: float
     time_lapse_gcode: StringNoneType = None
     timelapse_type: int
@@ -543,8 +543,8 @@ class OrcaSliceSliceResultSettings(BaseModel):
     wipe_tower_rib_width: float
     wipe_tower_rotation_angle: float
     wipe_tower_wall_type: str
-    wipe_tower_x: FloatTupleType
-    wipe_tower_y: FloatTupleType
+    wipe_tower_x: FloatListType
+    wipe_tower_y: FloatListType
     wiping_volumes_extruders: FloatListType
     xy_contour_compensation: float
     xy_hole_compensation: float

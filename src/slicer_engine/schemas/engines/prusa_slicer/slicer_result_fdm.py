@@ -398,7 +398,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     full_fan_speed_layer: int
 
     # Fuzzy skin type. Options: none, external, all; default: none
-    fuzzy_skin: Literal["none", "external", "all"] = "none"
+    fuzzy_skin: Literal["none", "external", "all", None] = None
 
     # Distance between fuzzy skin points along the perimeter. Smaller distance = more points. (mm, default: 0.8)
     fuzzy_skin_point_dist: float
@@ -983,7 +983,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     top_infill_extrusion_width: float
 
     # Use only one perimeter on flat top surface. Options: none, top, topmost; default: none
-    top_one_perimeter_type: Literal["none", "top", "topmost"]
+    top_one_perimeter_type: Literal["none", "top", "topmost"] | None = None
 
     # Acceleration used for top solid infill. Zero = use solid infill value. (mm/s², default: 0)
     top_solid_infill_acceleration: float
