@@ -4,7 +4,6 @@ on:
     cron:
       - schedule:
           - cron: '0 0 * * *'  # Runs every Sunday at midnight
-    workflow_dispatch:
 
 jobs:
     run-tests:
