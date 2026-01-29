@@ -12,6 +12,8 @@ __all__ = [
     "BAD_FDM_STLS_PATH",
     "FDM_STLS_FILES_TO_SLICE",
     "FDM_STLS_PATH",
+    "ORCA_SLICER_EXCLUDED_FROM_ERROR_TEST",
+    "ORCA_SLICER_EXCLUDED_FROM_SLICE_TEST",
     "ORCA_SLICER_PATH",
     "PRUSA_SLICER_PATH",
     "STL_FILE_1",
@@ -76,6 +78,45 @@ BAD_FDM_STLS_FILES_TO_SLICE = list(
         ]
     )
 )
+
+# Files that fail to slice in OrcaSlicer due to size/geometry issues
+# (too large for build plate, etc.)
+ORCA_SLICER_EXCLUDED_FROM_SLICE_TEST: set[str] = {
+    "iPhone 15 test slice (1).stl",
+    "sensor mount.stl",
+    "part_model.stl",
+    "Scorpion_exo_510_chinmount_v3.1.stl",
+    "MODEL 3D GALERIA_.stl",
+    "0105252 (1).stl",
+    "Ring Light - Camera Housing.stl",
+    "Dagi Dahmar 3D.stl",
+    "myjnie.stl",
+    "finger.stl",
+    "Ring Light v2 - Camera Housing Cover v2.stl",
+    "Hand+-+Minifig+Headphone+Stand.stl",
+    "Dagi Dahmar 3D (1).stl",
+    "0105252.stl",
+    "Headband 3D Model.stl",
+    "stacja budynek.stl",
+    "63Tips.stl",
+}
+
+# Files that OrcaSlicer can successfully slice despite being in "bad" category
+ORCA_SLICER_EXCLUDED_FROM_ERROR_TEST: set[str] = {
+    "iPhone16_Part 2.stl.stl",
+    "Opel Astra H CID Frame (2).stl",
+    "prison_scaled.stl",
+    "Druk3D Tekstowy.stl",
+    "Orb 5015 Back Cover.stl",
+    "Honeycomb (1).stl",
+    "Neon_Bars_TOP.stl",
+    "model1.stl",
+    "Orb 5015 Duct.stl",
+    "Druk3D Binarny.stl",
+    "Push-Pull Frame B3F-105X.stl",
+    "Stratego Game Pieces.stl",
+    "3D Print File.stl",
+}
 
 
 STL_FILE_1 = Path(
