@@ -2,6 +2,9 @@ import os
 from itertools import chain
 from pathlib import Path
 
+from slicer_engine.schemas.engines.orca_slicer import (
+    OrcaSlicerModelInfomation,
+)
 from slicer_engine.schemas.engines.prusa_slicer import PSModelInfomation
 
 __all__ = [
@@ -9,27 +12,39 @@ __all__ = [
     "BAD_FDM_STLS_PATH",
     "FDM_STLS_FILES_TO_SLICE",
     "FDM_STLS_PATH",
+    "ORCA_SLICER_PATH",
     "PRUSA_SLICER_PATH",
     "STL_FILE_1",
     "STL_FILE_1_INFO",
+    "STL_FILE_1_INFO_ORCA_SLICER",
     "STL_FILE_2",
     "STL_FILE_2_INFO",
+    "STL_FILE_2_INFO_ORCA_SLICER",
     "STL_FILE_3",
     "STL_FILE_3_INFO",
+    "STL_FILE_3_INFO_ORCA_SLICER",
     "STL_FILE_4",
     "STL_FILE_4_INFO",
+    "STL_FILE_4_INFO_ORCA_SLICER",
     "STL_FILE_5",
     "STL_FILE_5_INFO",
+    "STL_FILE_5_INFO_ORCA_SLICER",
     "STL_FILE_6",
     "STL_FILE_6_INFO",
+    "STL_FILE_6_INFO_ORCA_SLICER",
     "STL_FILE_7",
     "STL_FILE_7_INFO",
+    "STL_FILE_7_INFO_ORCA_SLICER",
 ]
 
 RAW_DATA_DIRNAME = os.path.dirname(__file__)
 
 PRUSA_SLICER_PATH = Path(
     "./src/slicer_engine/resources/bin", "PrusaSlicer-2.9.4-x86_64.AppImage"
+)
+
+ORCA_SLICER_PATH = Path(
+    "./src/slicer_engine/resources/bin", "OrcaSlicer-v2.3.1-x86_64.AppImage"
 )
 
 FDM_STLS_PATH = Path(RAW_DATA_DIRNAME, "fdm_stls")
@@ -53,7 +68,7 @@ BAD_FDM_STLS_FILES_TO_SLICE = list(
     chain(
         *[
             list(
-                Path(FDM_STLS_PATH, dirname, x)
+                Path(BAD_FDM_STLS_PATH, dirname, x)
                 for x in filenames
                 if x.endswith(".stl") and not x.startswith("._")
             )
@@ -86,6 +101,24 @@ STL_FILE_1_INFO = PSModelInfomation(
     number_of_parts=1,
     volume=4850.001953,
 )
+STL_FILE_1_INFO_ORCA_SLICER = OrcaSlicerModelInfomation(
+    filename="3D Print Display.stl",
+    file_path=STL_FILE_1,
+    size_x=39.0,
+    size_y=11.0,
+    size_z=39.0,
+    min_x=-2.0,
+    min_y=12.0,
+    min_z=-37.0,
+    max_x=37.0,
+    max_y=23.0,
+    max_z=2.0,
+    number_of_facets=600,
+    manifold=True,
+    open_edges=None,
+    number_of_parts=1,
+    volume=4850.001465,
+)
 
 
 STL_FILE_2 = Path(
@@ -109,6 +142,24 @@ STL_FILE_2_INFO = PSModelInfomation(
     facets_reversed=126,
     backwards_edges=34,
     number_of_parts=3,
+    volume=56402.6875,
+)
+STL_FILE_2_INFO_ORCA_SLICER = OrcaSlicerModelInfomation(
+    filename="0105252.stl",
+    file_path=STL_FILE_2,
+    size_x=75.02446,
+    size_y=210.0,
+    size_z=32.0,
+    min_x=0.0,
+    min_y=0.0,
+    min_z=0.0,
+    max_x=75.02446,
+    max_y=210.0,
+    max_z=32.0,
+    number_of_facets=1058,
+    manifold=False,
+    open_edges=208,
+    number_of_parts=7,
     volume=56402.6875,
 )
 
@@ -138,6 +189,24 @@ STL_FILE_3_INFO = PSModelInfomation(
     number_of_parts=78,
     volume=1031.572754,
 )
+STL_FILE_3_INFO_ORCA_SLICER = OrcaSlicerModelInfomation(
+    filename="PIERRE_ET_CROIX_(SUPP).stl",
+    file_path=STL_FILE_3,
+    size_x=11.076752,
+    size_y=18.155037,
+    size_z=26.433325,
+    min_x=-4.557729,
+    min_y=-8.101461,
+    min_z=0.0,
+    max_x=6.519023,
+    max_y=10.053576,
+    max_z=26.433325,
+    number_of_facets=23048,
+    manifold=True,
+    open_edges=None,
+    number_of_parts=78,
+    volume=1031.572876,
+)
 
 STL_FILE_4 = Path(
     os.path.join(
@@ -166,6 +235,24 @@ STL_FILE_4_INFO = PSModelInfomation(
     number_of_parts=0,
     volume=18507.080078,
 )
+STL_FILE_4_INFO_ORCA_SLICER = OrcaSlicerModelInfomation(
+    filename="MUR_CIMETIERE_2_(MOYEN)_(SUPP).stl",
+    file_path=STL_FILE_4,
+    size_x=16.763575,
+    size_y=96.140717,
+    size_z=58.674477,
+    min_x=-8.450541,
+    min_y=-49.783806,
+    min_z=0.0,
+    max_x=8.313034,
+    max_y=46.356911,
+    max_z=58.674477,
+    number_of_facets=278167,
+    manifold=False,
+    open_edges=11,
+    number_of_parts=1218,
+    volume=18507.078125,
+)
 
 STL_FILE_5 = Path(
     os.path.join(
@@ -193,6 +280,24 @@ STL_FILE_5_INFO = PSModelInfomation(
     backwards_edges=8,
     number_of_parts=0,
     volume=22479.476562,
+)
+STL_FILE_5_INFO_ORCA_SLICER = OrcaSlicerModelInfomation(
+    filename="8 sztuk MUR_CIMETIERE_1 (SUPP).stl",
+    file_path=STL_FILE_5,
+    size_x=114.190414,
+    size_y=19.005594,
+    size_z=54.722603,
+    min_x=-56.053345,
+    min_y=-9.437639,
+    min_z=0.0,
+    max_x=58.13707,
+    max_y=9.567955,
+    max_z=54.722603,
+    number_of_facets=227111,
+    manifold=False,
+    open_edges=3,
+    number_of_parts=824,
+    volume=22479.486328,
 )
 
 
@@ -223,6 +328,24 @@ STL_FILE_6_INFO = PSModelInfomation(
     number_of_parts=369,
     volume=6785.472656,
 )
+STL_FILE_6_INFO_ORCA_SLICER = OrcaSlicerModelInfomation(
+    filename="12 sztuk ANGLE_CIMETIERE (SUPP).stl",
+    file_path=STL_FILE_6,
+    size_x=30.258455,
+    size_y=20.136673,
+    size_z=51.741779,
+    min_x=-12.59104,
+    min_y=-10.140219,
+    min_z=0.0,
+    max_x=17.667416,
+    max_y=9.996454,
+    max_z=51.741779,
+    number_of_facets=67802,
+    manifold=True,
+    open_edges=None,
+    number_of_parts=369,
+    volume=6785.473145,
+)
 
 STL_FILE_7 = Path(
     os.path.join(
@@ -250,4 +373,22 @@ STL_FILE_7_INFO = PSModelInfomation(
     backwards_edges=12,
     number_of_parts=0,
     volume=12258.87207,
+)
+STL_FILE_7_INFO_ORCA_SLICER = OrcaSlicerModelInfomation(
+    filename="8 sztuk MUR CIMETIERE 2 (MOYEN).stl",
+    file_path=STL_FILE_7,
+    size_x=8.364716,
+    size_y=87.385132,
+    size_z=32.236259,
+    min_x=153.825104,
+    min_y=-26.526489,
+    min_z=0.026211,
+    max_x=162.189819,
+    max_y=60.858643,
+    max_z=32.26247,
+    number_of_facets=86527,
+    manifold=False,
+    open_edges=11,
+    number_of_parts=7,
+    volume=12258.871094,
 )
