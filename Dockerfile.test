@@ -1,9 +1,11 @@
-FROM python:3.12-slim-bookworm AS builder
+FROM ubuntu:24.04 AS builder
 
-# Install build tools (only in build stage)
+# Install build tools and Python (only in build stage)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
-    python3-dev \
+    python3.12 \
+    python3.12-dev \
+    python3.12-venv \
     libc-dev \
     git \
     && rm -rf /var/lib/apt/lists/*
@@ -26,15 +28,17 @@ RUN --mount=type=secret,id=UV_INDEX_LAYERSFACTORY_USERNAME \
     uv sync --frozen --no-cache
 
 
-FROM python:3.12-slim-bookworm AS runtime
-# Fix AppImage
-RUN apt update && apt install fuse3 -y
-
-# Fix for OrcaSlicer
-RUN apt install -y \
+FROM ubuntu:24.04 AS runtime
+# Install Python and fuse for AppImage
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.12 \
+    python3.12-venv \
+    fuse3 \
+    # Fix for OrcaSlicer
     gstreamer1.0-plugins-base \
     gstreamer1.0-plugins-good \
-    libwebkit2gtk-4.1-0
+    libwebkit2gtk-4.1-0 \
+    && rm -rf /var/lib/apt/lists/*
 
 # Copy uv from builder (instead of re-installing)
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
