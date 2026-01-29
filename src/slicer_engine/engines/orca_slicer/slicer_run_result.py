@@ -1,11 +1,11 @@
 import re
 import time
-from multiprocessing import ProcessError
 from pathlib import Path
 
 from slicer_engine.core import (
     MAP_PRUSA_SLICER_ERROR,
     NotExportedResultError,
+    OrcaSlicerError,
     OrcaSlicerFDMRunStatusEnum,
 )
 from slicer_engine.core.consts import (
@@ -94,7 +94,11 @@ class OrcaSlicerRunResult(BaseRunResult):
                 [x.name for x in self._slicer_steps],
                 self.slicer_run_warnings,
             )
-        elif status_code != 0 or stderr:
-            raise ProcessError(
-                f"Exception from Orca Slicer ({status_code=}) ({[x.name for x in self._slicer_steps]}): {stderr}"
+        # OrcaSlicer returns non-zero status codes for warnings (e.g., 156)
+        elif (status_code != 0 and not self._slicing_paths_result) or stderr:
+            raise OrcaSlicerError(
+                status_code,
+                stderr,
+                [x.name for x in self._slicer_steps],
+                self.slicer_run_warnings,
             )
