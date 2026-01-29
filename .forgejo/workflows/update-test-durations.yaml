@@ -1,9 +1,8 @@
 name: CI Pipeline - Update Test Durations
 
 on:
-    cron:
-      - schedule:
-          - cron: '0 0 * * *'  # Runs every Sunday at midnight
+    schedule:
+        - cron: '0 0 * * *'  # Runs every Sunday at midnight
 
 jobs:
     run-tests:
