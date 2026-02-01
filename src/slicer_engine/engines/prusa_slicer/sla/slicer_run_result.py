@@ -7,7 +7,10 @@ from slicer_engine.core import (
     REGEX_PRUSA_SLICER_SLA_STATUS_CODE,
     PrusaSlicerSLAStatusEnum,
 )
-from slicer_engine.engines.prusa_slicer.slicer_run_result import BasePSRunResult
+
+from ..common import (
+    BasePSRunResult,
+)
 
 __all__ = ["PSSLARunResult"]
 

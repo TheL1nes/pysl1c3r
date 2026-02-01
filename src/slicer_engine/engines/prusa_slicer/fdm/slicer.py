@@ -21,7 +21,7 @@ from slicer_engine.utils import (
     monitor_process,
 )
 
-from ..model_validator import (
+from .model_validator import (
     PSFDMModelValidator,
 )
 from .slicer_run_result import PSFDMRunResult

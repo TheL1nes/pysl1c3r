@@ -41,6 +41,12 @@ class ISlicerEngine(
     async def info(self, *files: FilePath) -> list[BaseModelInfoResultType]:
         raise NotImplementedError()
 
+    @abstractmethod
+    async def export_project(
+        self, *files: FilePath, output_file_path: Path
+    ) -> FilePath:
+        raise NotImplementedError()
+
 
 class BaseSlicerEngine(
     ISlicerEngine[
@@ -73,12 +79,7 @@ class BaseSLASlicerEngine(
         BaseModelInfoResultType,
     ],
     ABC,
-):
-    @abstractmethod
-    async def export_sla(
-        self, *files: FilePath, output_file_path: Path
-    ) -> FilePath:
-        raise NotImplementedError()
+): ...
 
 
 class BaseFDMSlicerEngine(
@@ -95,9 +96,4 @@ class BaseFDMSlicerEngine(
         BaseModelInfoResultType,
     ],
     ABC,
-):
-    @abstractmethod
-    async def export_3mf(
-        self, *files: FilePath, output_file_path: Path
-    ) -> FilePath:
-        raise NotImplementedError()
+): ...

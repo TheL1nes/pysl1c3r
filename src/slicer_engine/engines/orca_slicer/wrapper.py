@@ -80,7 +80,7 @@ class OrcaSlicer(
         """
         return await self._orca_slicer_slicer.slice(*files, settings=settings)
 
-    async def export_3mf(
+    async def export_project(
         self, *files: FilePath, output_file_path: Path
     ) -> FilePath:
         """
