@@ -83,6 +83,16 @@ class OrcaSlicer(
     async def export_3mf(
         self, *files: FilePath, output_file_path: Path
     ) -> FilePath:
+        """
+        Export the given files to a 3MF project file.
+
+        Args:
+            *files: The model files to include in the 3MF export.
+            output_file_path: The path where the 3MF file will be saved.
+
+        Returns:
+            The path to the exported 3MF file.
+        """
         return await self._orca_slicer_exporter.export(
             *files, output_file_path=output_file_path
         )
