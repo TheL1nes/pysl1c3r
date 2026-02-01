@@ -2,23 +2,18 @@ from abc import ABC
 from pathlib import Path
 from typing import TypeVar
 
-from pydantic import BaseModel
+from pydantic import BaseModel, FilePath
 from uvtools.core import UVToolsSettings
 
 from slicer_engine.core.schema import BaseSlicerSettings, BaseSliceSettings
 from slicer_engine.engines.base import (
     BaseFDMSlicerEngine,
+    BaseProjectExporter,
     BaseSLASlicerEngine,
     BaseSlicerEngine,
     ISlicerEngine,
 )
-from slicer_engine.engines.prusa_slicer.fdm.slicer import PSFDMSlicer
-from slicer_engine.engines.prusa_slicer.model_info import PSModelInfo
-from slicer_engine.engines.prusa_slicer.model_validator import (
-    PSFDMModelValidator,
-    PSSLAModelValidator,
-)
-from slicer_engine.engines.prusa_slicer.sla.slicer import PSSLASlicer
+from slicer_engine.engines.common import CommonModelValidator
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSliceResult,
     PSFDMSlicerSettings,
@@ -30,7 +25,19 @@ from slicer_engine.schemas.engines.prusa_slicer import (
 )
 from slicer_engine.utils import get_prusa_slicer
 
-__all__ = ["PrusaSlicer", "PrusaSlicerSLA"]
+from .common import PSModelInfo
+from .fdm import (
+    PSFDMModelValidator,
+    PSFDMProjectExporter,
+    PSFDMSlicer,
+)
+from .sla import (
+    PSSLAModelValidator,
+    PSSLAProjectExporter,
+    PSSLASlicer,
+)
+
+__all__ = ["PrusaSlicer", "PrusaSlicerFDM", "PrusaSlicerSLA"]
 
 SlicerResultType = TypeVar("SlicerResultType", bound=BaseModel)
 SliceSettingsType = TypeVar("SliceSettingsType", bound=BaseSliceSettings)
@@ -52,6 +59,10 @@ class BasePrusaSlicer(
         SliceSettingsType,
         SlicerResultType,
         PSModelInfomation,
+    ]
+    _ps_exporter: BaseProjectExporter[
+        SlicerSettingsType,
+        CommonModelValidator[PSModelInfomation, SlicerSettingsType],
     ]
 
     async def info(self, *files: Path) -> list[PSModelInfomation]:
@@ -80,6 +91,23 @@ class BasePrusaSlicer(
             The slicing result.
         """
         return await self._ps_slicer.slice(*files, settings=settings)
+
+    async def export_project(
+        self, *files: FilePath, output_file_path: Path
+    ) -> FilePath:
+        """
+        Export the given files to a 3MF project file.
+
+        Args:
+            *files: The model files to include in the 3MF export.
+            output_file_path: The path where the 3MF file will be saved.
+
+        Returns:
+            The path to the exported 3MF file.
+        """
+        return await self._ps_exporter.export(
+            *files, output_file_path=output_file_path
+        )
 
 
 class PrusaSlicer(
@@ -111,6 +139,12 @@ class PrusaSlicer(
             slicer_settings=self.slicer_settings,
             model_validator=self.__model_validator,
         )
+        self._ps_exporter = PSFDMProjectExporter(  # pyright: ignore[reportAttributeAccessIssue]
+            slicer_settings=self.slicer_settings
+        )
+
+
+PrusaSlicerFDM = PrusaSlicer  # Alias for clarity
 
 
 class PrusaSlicerSLA(
@@ -147,4 +181,7 @@ class PrusaSlicerSLA(
             slicer_settings=self.slicer_settings,
             model_validator=self.__model_validator,
             uvtools_settings=uvtools_settings,
+        )
+        self._ps_exporter = PSSLAProjectExporter(  # pyright: ignore[reportAttributeAccessIssue]
+            slicer_settings=self.slicer_settings
         )

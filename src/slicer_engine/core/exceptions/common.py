@@ -1,6 +1,6 @@
 from typing import Any, ClassVar
 
-__all__ = ["BaseSlicerError"]
+__all__ = ["BaseSlicerError", "Export3MFError"]
 
 
 class BaseSlicerError(Exception):
@@ -24,3 +24,7 @@ class BaseSlicerError(Exception):
 
     def __str__(self):
         return f"Exception from Slicer (status_code={self.status_code}) ({self.slicer_steps}) ({self.slicer_warnings}): {self.detail}"
+
+
+class Export3MFError(BaseSlicerError):
+    comment = "All objects are outside of the print volume."

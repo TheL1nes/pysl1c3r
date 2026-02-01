@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Literal
 
 from pydantic import DirectoryPath
@@ -38,7 +39,8 @@ class OtherOptions(BasePrusaSlicerOptions):
     opengl_version: str | None = None
 
     # --output ABCD
-    output: DirectoryPath | None = None
+    # The file where the output will be written (if not specified, it will be based on the input file).
+    output: Path | None = None
 
     # --single-instance
     single_instance: bool = False

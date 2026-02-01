@@ -24,7 +24,7 @@ from slicer_engine.utils import (
     monitor_process,
 )
 
-from ..model_validator import (
+from ..sla import (
     PSSLAModelValidator,
 )
 from .slicer_run_result import PSSLARunResult
