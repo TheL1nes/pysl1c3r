@@ -1,14 +1,14 @@
 import difflib
 from collections.abc import Iterable
 
-__all__ = ["found_the_base_match", "match_ratio"]
+__all__ = ["found_the_bast_match", "match_ratio"]
 
 
 def match_ratio(seq1: str, seq2: str) -> float:
     return difflib.SequenceMatcher(a=seq1, b=seq2).ratio()
 
 
-def found_the_base_match(
+def found_the_bast_match(
     s: str, list_of_strings: Iterable[str], *, min_ratio=0.80
 ) -> str | None:
     best_match = None
