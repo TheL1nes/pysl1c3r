@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 from slicer_engine.core import (
     ORCA_SLICER_SYSTEM_PATH,
@@ -14,12 +15,47 @@ from slicer_engine.utils import save_json_temporary
 __all__ = ["generate_orca_slicer_slice_files"]
 
 
+def _apply_process_overrides(
+    process_dict: dict[str, Any],
+    slicer_settings: BaseOrcaSlicerSettings,
+) -> dict[str, Any]:
+    """Apply process option overrides to the process configuration dict.
+
+    Args:
+        process_dict: The resolved process configuration from generate_inherits_system_file
+        slicer_settings: The slicer settings containing optional process_options
+
+    Returns:
+        Updated process dict with overrides applied
+    """
+    if (
+        slicer_settings.process_options is None
+        or not slicer_settings.process_options.has_overrides()
+    ):
+        return process_dict
+
+    # Merge overrides into process dict (overrides win)
+    result = process_dict.copy()
+    result.update(slicer_settings.process_options.to_dict())
+    return result
+
+
 @asynccontextmanager
 async def generate_orca_slicer_slice_files(
     slicer_settings: BaseOrcaSlicerSettings,
     *,
     base_path: Path = ORCA_SLICER_SYSTEM_PATH,
 ):
+    """Generate temporary JSON config files for OrcaSlicer CLI.
+
+    Args:
+        slicer_settings: The slicer settings containing profile/printer/process/filaments
+                         and optional process_options for parameter overrides
+        base_path: Base path to OrcaSlicer system files
+
+    Yields:
+        Tuple of (printer_json_path, process_json_path, *filament_json_paths)
+    """
     orca_slicer_system_files = get_orca_slicer_system_files()
     if (
         not slicer_settings.profile
@@ -29,39 +65,44 @@ async def generate_orca_slicer_slice_files(
     ):
         yield None, None, None, None
         return
+
+    # Generate printer config (no overrides)
+    printer_dict = generate_inherits_system_file(
+        Path(base_path, slicer_settings.profile.value),
+        orca_slicer_system_files[slicer_settings.profile].map_name_machine_path[
+            slicer_settings.printer
+        ],
+        orca_slicer_system_files[slicer_settings.profile].map_name_machine_path,
+    )
+
+    # Generate process config with optional overrides
+    process_dict = generate_inherits_system_file(
+        Path(base_path, slicer_settings.profile.value),
+        orca_slicer_system_files[slicer_settings.profile].map_name_process_path[
+            slicer_settings.process
+        ],
+        orca_slicer_system_files[slicer_settings.profile].map_name_process_path,
+    )
+    # Apply process option overrides if present
+    process_dict = _apply_process_overrides(process_dict, slicer_settings)
+
+    # Generate filament configs (no overrides)
+    filament_dicts = [
+        generate_inherits_system_file(
+            Path(base_path, slicer_settings.profile.value),
+            orca_slicer_system_files[
+                slicer_settings.profile
+            ].map_name_filament_path[x],
+            orca_slicer_system_files[
+                slicer_settings.profile
+            ].map_name_filament_path,
+        )
+        for x in slicer_settings.filaments
+    ]
+
     async with save_json_temporary(
-        generate_inherits_system_file(
-            Path(base_path, slicer_settings.profile.value),
-            orca_slicer_system_files[
-                slicer_settings.profile
-            ].map_name_machine_path[slicer_settings.printer],
-            orca_slicer_system_files[
-                slicer_settings.profile
-            ].map_name_machine_path,
-        ),
-        generate_inherits_system_file(
-            Path(base_path, slicer_settings.profile.value),
-            orca_slicer_system_files[
-                slicer_settings.profile
-            ].map_name_process_path[slicer_settings.process],
-            orca_slicer_system_files[
-                slicer_settings.profile
-            ].map_name_process_path,
-        ),
-        *(
-            generate_inherits_system_file(
-                Path(
-                    base_path,
-                    slicer_settings.profile.value,
-                ),
-                orca_slicer_system_files[
-                    slicer_settings.profile
-                ].map_name_filament_path[x],
-                orca_slicer_system_files[
-                    slicer_settings.profile
-                ].map_name_filament_path,
-            )
-            for x in slicer_settings.filaments
-        ),
+        printer_dict,
+        process_dict,
+        *filament_dicts,
     ) as files:
         yield files

@@ -3,7 +3,10 @@ from typing import Generic, TypeVar
 
 from pydantic import BaseModel, DirectoryPath, Field
 
-from slicer_engine.schemas.engines.orca_slicer.options import TransformOptions
+from slicer_engine.schemas.engines.orca_slicer.options import (
+    OrcaSlicerProcessOptions,
+    TransformOptions,
+)
 
 __all__ = ["BaseOrcaSlicerSettings"]
 
@@ -29,4 +32,9 @@ class BaseOrcaSlicerSettings(
 
     transform_options: TransformOptions = Field(
         default_factory=TransformOptions
+    )
+
+    process_options: OrcaSlicerProcessOptions | None = Field(
+        default=None,
+        description="Optional process parameter overrides",
     )
