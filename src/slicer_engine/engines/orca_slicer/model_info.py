@@ -19,7 +19,7 @@ from slicer_engine.schemas.engines.orca_slicer import (
     OtherOptions,
 )
 from slicer_engine.utils import (
-    found_the_base_match,
+    found_the_bast_match,
     generate_cli_args_for_slicer,
     run_exec,
 )
@@ -77,7 +77,7 @@ class OrcaSlicerModelInfo(
                     filename not in map_filename_to_path
                     and len(map_filename_to_path) > 1
                 ):
-                    found_filename = found_the_base_match(
+                    found_filename = found_the_bast_match(
                         filename, map_filename_to_path.keys()
                     )
                     if found_filename is None:
