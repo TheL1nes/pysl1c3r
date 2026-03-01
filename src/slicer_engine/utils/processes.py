@@ -32,7 +32,7 @@ async def run_exec(
     cwd: StrOrBytesPath | None = None,
 ):
     process = await asyncio.create_subprocess_exec(
-        path,
+        os.path.abspath(path),
         *args,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
@@ -52,7 +52,7 @@ async def monitor_process(
     cwd: StrOrBytesPath | None = None,
 ):
     process = await asyncio.create_subprocess_exec(
-        path,
+        os.path.abspath(path),
         *args,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
