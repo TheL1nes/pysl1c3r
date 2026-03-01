@@ -1,0 +1,183 @@
+"""Integration tests verifying that PrusaSlicer SLA produces valid output.
+
+PSSLASliceSettings only supports profile overrides (material/print/printer),
+so these tests focus on:
+- Correctness of the slicing result (material_milliliters > 0, print_time_hours > 0,
+  normal_layer_count > 0)
+- Differences between distinct models (STL_FILE_1 vs STL_FILE_3)
+- Parametrized checks that every model in the test set produces a valid result
+
+Each test actually invokes PrusaSlicer (requires AppImage + uvtools).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from tempfile import mkdtemp
+
+import pytest
+
+from slicer_engine.engines.prusa_slicer.sla import PSSLASlicer
+from slicer_engine.schemas.engines.prusa_slicer import PSSLASliceSettings
+from tests.test_data.raw_data import (
+    FDM_STLS_FILES_TO_SLICE,
+    STL_FILE_1,
+    STL_FILE_3,
+)
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def output_dir() -> Path:
+    """Each test gets a fresh temp directory for SL1 output."""
+    return Path(mkdtemp())
+
+
+def default_settings() -> PSSLASliceSettings:
+    return PSSLASliceSettings(output=output_dir())
+
+
+# ---------------------------------------------------------------------------
+# BASIC SLICING: STL_FILE_1
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_sla_slice_produces_positive_material_milliliters(
+    ps_sla_slicer: PSSLASlicer,
+) -> None:
+    """Basic SLA slicing must report a positive material volume."""
+    # given
+    settings = default_settings()
+
+    # when
+    result = await ps_sla_slicer.slice(STL_FILE_1, settings=settings)
+
+    # then
+    assert result.slice_settings.material_milliliters > 0
+
+
+@pytest.mark.asyncio
+async def test_sla_slice_produces_positive_print_time_hours(
+    ps_sla_slicer: PSSLASlicer,
+) -> None:
+    """Basic SLA slicing must report a positive print time."""
+    # given
+    settings = default_settings()
+
+    # when
+    result = await ps_sla_slicer.slice(STL_FILE_1, settings=settings)
+
+    # then
+    assert result.slice_settings.print_time_hours > 0
+
+
+@pytest.mark.asyncio
+async def test_sla_slice_produces_positive_layer_count(
+    ps_sla_slicer: PSSLASlicer,
+) -> None:
+    """Basic SLA slicing must produce at least one layer."""
+    # given
+    settings = default_settings()
+
+    # when
+    result = await ps_sla_slicer.slice(STL_FILE_1, settings=settings)
+
+    # then
+    assert result.slice_settings.normal_layer_count > 0
+
+
+# ---------------------------------------------------------------------------
+# MODEL DIFFERENCES: STL_FILE_1 vs STL_FILE_3
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_different_models_produce_different_material_usage(
+    ps_sla_slicer: PSSLASlicer,
+) -> None:
+    """Two distinct models must have different material consumption."""
+    # given
+    settings_1 = default_settings()
+    settings_3 = default_settings()
+
+    # when
+    result_1 = await ps_sla_slicer.slice(STL_FILE_1, settings=settings_1)
+    result_3 = await ps_sla_slicer.slice(STL_FILE_3, settings=settings_3)
+
+    # then
+    assert (
+        result_1.slice_settings.material_milliliters
+        != result_3.slice_settings.material_milliliters
+    ), (
+        f"STL_FILE_1: {result_1.slice_settings.material_milliliters:.3f} mL  "
+        f"STL_FILE_3: {result_3.slice_settings.material_milliliters:.3f} mL"
+    )
+
+
+@pytest.mark.asyncio
+async def test_different_models_produce_different_layer_counts(
+    ps_sla_slicer: PSSLASlicer,
+) -> None:
+    """Two distinct models must have different layer counts."""
+    # given
+    settings_1 = default_settings()
+    settings_3 = default_settings()
+
+    # when
+    result_1 = await ps_sla_slicer.slice(STL_FILE_1, settings=settings_1)
+    result_3 = await ps_sla_slicer.slice(STL_FILE_3, settings=settings_3)
+
+    # then
+    assert (
+        result_1.slice_settings.normal_layer_count
+        != result_3.slice_settings.normal_layer_count
+    ), (
+        f"STL_FILE_1: {result_1.slice_settings.normal_layer_count} layers  "
+        f"STL_FILE_3: {result_3.slice_settings.normal_layer_count} layers"
+    )
+
+
+# ---------------------------------------------------------------------------
+# PARAMETRIZED: every model in the test set
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stl_file", FDM_STLS_FILES_TO_SLICE)
+async def test_sla_slice_produces_positive_material_for_all_models(
+    stl_file: Path, ps_sla_slicer: PSSLASlicer
+) -> None:
+    """For every model, SLA slicing must report a positive material volume."""
+    # given
+    settings = default_settings()
+
+    # when
+    result = await ps_sla_slicer.slice(stl_file, settings=settings)
+
+    # then
+    assert result.slice_settings.material_milliliters > 0, (
+        f"{stl_file.name}: material_milliliters = "
+        f"{result.slice_settings.material_milliliters}"
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stl_file", FDM_STLS_FILES_TO_SLICE)
+async def test_sla_slice_produces_positive_layer_count_for_all_models(
+    stl_file: Path, ps_sla_slicer: PSSLASlicer
+) -> None:
+    """For every model, SLA slicing must produce at least one layer."""
+    # given
+    settings = default_settings()
+
+    # when
+    result = await ps_sla_slicer.slice(stl_file, settings=settings)
+
+    # then
+    assert result.slice_settings.normal_layer_count > 0, (
+        f"{stl_file.name}: normal_layer_count = "
+        f"{result.slice_settings.normal_layer_count}"
+    )
