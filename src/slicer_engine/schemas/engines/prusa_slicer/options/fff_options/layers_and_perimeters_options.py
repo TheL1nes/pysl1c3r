@@ -1,5 +1,7 @@
 from typing import Literal
 
+from pydantic import Field
+
 from slicer_engine.core import BasePrusaSlicerOptions
 
 __all__ = ["LayersAndPerimetersOptions"]
@@ -13,11 +15,17 @@ class LayersAndPerimetersOptions(BasePrusaSlicerOptions):
 
     # --bottom-solid-layers N
     # Number of solid layers to generate on bottom surfaces. (default: 3)
-    bottom_solid_layers: int | None = None
+    bottom_solid_layers: int | None = Field(
+        default=None,
+        ge=0,
+        description="Number of solid layers on bottom surfaces",
+    )
 
     # --bottom-solid-min-thickness N
     # Minimum thickness of bottom shell. Bottom solid layers may be increased if needed. (mm, default: 0)
-    bottom_solid_min_thickness: float | None = None
+    bottom_solid_min_thickness: float | None = Field(
+        default=None, ge=0, description="Minimum thickness of bottom shell (mm)"
+    )
 
     # --ensure-vertical-shell-thickness
     # Add solid infill near sloping surfaces to guarantee vertical shell thickness.
@@ -40,7 +48,9 @@ class LayersAndPerimetersOptions(BasePrusaSlicerOptions):
 
     # --first-layer-height N
     # Thicker first layer for low layer heights to improve adhesion. (mm, default: 0.35)
-    first_layer_height: float | None = None
+    first_layer_height: float | None = Field(
+        default=None, gt=0, description="First layer height (mm)"
+    )
 
     # --gap-fill-enabled
     # Enables filling of gaps between perimeters and inner-most perimeters & infill.
@@ -52,7 +62,9 @@ class LayersAndPerimetersOptions(BasePrusaSlicerOptions):
 
     # --layer-height N
     # Controls the height of layers. Thinner layers = better accuracy but longer print. (mm, default: 0.3)
-    layer_height: float | None = None
+    layer_height: float | None = Field(
+        default=None, gt=0, le=1.0, description="Layer height (mm)"
+    )
 
     # --only-one-perimeter-first-layer
     # Use only one perimeter on the first layer.
@@ -68,7 +80,9 @@ class LayersAndPerimetersOptions(BasePrusaSlicerOptions):
 
     # --perimeters N
     # Number of perimeters per layer. May increase automatically for sloping surfaces if Extra Perimeters enabled. (minimum, default: 3)
-    perimeters: int | None = None
+    perimeters: int | None = Field(
+        default=None, ge=1, description="Number of perimeters per layer"
+    )
 
     # --scarf-seam-entire-loop
     # Extend scarf around entire perimeter length.
@@ -118,8 +132,12 @@ class LayersAndPerimetersOptions(BasePrusaSlicerOptions):
 
     # --top-solid-layers N
     # Number of solid layers to generate on top surfaces. (default: 3)
-    top_solid_layers: int | None = None
+    top_solid_layers: int | None = Field(
+        default=None, ge=0, description="Number of solid layers on top surfaces"
+    )
 
     # --top-solid-min-thickness N
     # Minimum thickness of top shell. Top solid layers may increase if needed to prevent pillowing. (mm, default: 0)
-    top_solid_min_thickness: float | None = None
+    top_solid_min_thickness: float | None = Field(
+        default=None, ge=0, description="Minimum thickness of top shell (mm)"
+    )
