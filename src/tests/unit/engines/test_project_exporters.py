@@ -3,6 +3,11 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
+from slicer_engine.engines.orca_slicer.project_exporter import (
+    OrcaSlicerProjectExporter,
+)
+from slicer_engine.engines.prusa_slicer.fdm import PSFDMProjectExporter
+from slicer_engine.engines.prusa_slicer.sla import PSSLAProjectExporter
 from tests.test_data.raw_data import (
     FDM_STLS_FILES_TO_SLICE,
     STL_FILE_1,
@@ -29,8 +34,8 @@ class TestPSFDMProjectExporter:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("stl_file", SINGLE_FILE_TEST_CASES)
     async def test_export_single_file(
-        self, ps_fdm_project_exporter, stl_file: Path
-    ):
+        self, ps_fdm_project_exporter: PSFDMProjectExporter, stl_file: Path
+    ) -> None:
         # given
         with TemporaryDirectory() as tmp_dir:
             output_path = Path(tmp_dir) / "output.3mf"
@@ -48,8 +53,10 @@ class TestPSFDMProjectExporter:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("files", MULTI_FILE_TEST_CASES)
     async def test_export_multiple_files(
-        self, ps_fdm_project_exporter, files: list[Path]
-    ):
+        self,
+        ps_fdm_project_exporter: PSFDMProjectExporter,
+        files: list[Path],
+    ) -> None:
         # given
         with TemporaryDirectory() as tmp_dir:
             output_path = Path(tmp_dir) / "multi_output.3mf"
@@ -66,8 +73,8 @@ class TestPSFDMProjectExporter:
 
     @pytest.mark.asyncio
     async def test_export_raises_on_missing_output_dir(
-        self, ps_fdm_project_exporter
-    ):
+        self, ps_fdm_project_exporter: PSFDMProjectExporter
+    ) -> None:
         # given
         output_path = Path("/nonexistent/directory/output.3mf")
 
@@ -87,8 +94,10 @@ class TestPSFDMProjectExporter:
         ],
     )
     async def test_export_with_different_output_names(
-        self, ps_fdm_project_exporter, output_filename: str
-    ):
+        self,
+        ps_fdm_project_exporter: PSFDMProjectExporter,
+        output_filename: str,
+    ) -> None:
         # given
         with TemporaryDirectory() as tmp_dir:
             output_path = Path(tmp_dir) / output_filename
@@ -107,8 +116,8 @@ class TestPSSLAProjectExporter:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("stl_file", SINGLE_FILE_TEST_CASES)
     async def test_export_single_file(
-        self, ps_sla_project_exporter, stl_file: Path
-    ):
+        self, ps_sla_project_exporter: PSSLAProjectExporter, stl_file: Path
+    ) -> None:
         # given
         with TemporaryDirectory() as tmp_dir:
             output_path = Path(tmp_dir) / "output.3mf"
@@ -126,8 +135,10 @@ class TestPSSLAProjectExporter:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("files", MULTI_FILE_TEST_CASES)
     async def test_export_multiple_files(
-        self, ps_sla_project_exporter, files: list[Path]
-    ):
+        self,
+        ps_sla_project_exporter: PSSLAProjectExporter,
+        files: list[Path],
+    ) -> None:
         # given
         with TemporaryDirectory() as tmp_dir:
             output_path = Path(tmp_dir) / "multi_output.3mf"
@@ -144,8 +155,8 @@ class TestPSSLAProjectExporter:
 
     @pytest.mark.asyncio
     async def test_export_raises_on_missing_output_dir(
-        self, ps_sla_project_exporter
-    ):
+        self, ps_sla_project_exporter: PSSLAProjectExporter
+    ) -> None:
         # given
         output_path = Path("/nonexistent/directory/output.3mf")
 
@@ -160,8 +171,10 @@ class TestOrcaSlicerProjectExporter:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("stl_file", SINGLE_FILE_TEST_CASES)
     async def test_export_single_file(
-        self, orca_slicer_project_exporter, stl_file: Path
-    ):
+        self,
+        orca_slicer_project_exporter: OrcaSlicerProjectExporter,
+        stl_file: Path,
+    ) -> None:
         # given
         with TemporaryDirectory() as tmp_dir:
             output_path = Path(tmp_dir) / "output.3mf"
@@ -179,8 +192,10 @@ class TestOrcaSlicerProjectExporter:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("files", MULTI_FILE_TEST_CASES)
     async def test_export_multiple_files(
-        self, orca_slicer_project_exporter, files: list[Path]
-    ):
+        self,
+        orca_slicer_project_exporter: OrcaSlicerProjectExporter,
+        files: list[Path],
+    ) -> None:
         # given
         with TemporaryDirectory() as tmp_dir:
             output_path = Path(tmp_dir) / "multi_output.3mf"
@@ -197,8 +212,8 @@ class TestOrcaSlicerProjectExporter:
 
     @pytest.mark.asyncio
     async def test_export_raises_on_missing_output_dir(
-        self, orca_slicer_project_exporter
-    ):
+        self, orca_slicer_project_exporter: OrcaSlicerProjectExporter
+    ) -> None:
         # given
         output_path = Path("/nonexistent/directory/output.3mf")
 
@@ -218,8 +233,10 @@ class TestOrcaSlicerProjectExporter:
         ],
     )
     async def test_export_with_different_output_names(
-        self, orca_slicer_project_exporter, output_filename: str
-    ):
+        self,
+        orca_slicer_project_exporter: OrcaSlicerProjectExporter,
+        output_filename: str,
+    ) -> None:
         # given
         with TemporaryDirectory() as tmp_dir:
             output_path = Path(tmp_dir) / output_filename
