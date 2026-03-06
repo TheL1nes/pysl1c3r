@@ -129,7 +129,7 @@ class OrcaSlicerSlicer(
                 handle_finish_process=run_result._handle_finish,
                 cwd=cwd,
             )
-            for p in run_result.slicing_paths_result:
+            for p in run_result._slicing_paths_result:
                 toml_data = (
                     await get_orca_slicer_toml_slicer_infomation_from_gcode(p)
                 )
