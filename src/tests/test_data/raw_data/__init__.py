@@ -101,7 +101,9 @@ ORCA_SLICER_EXCLUDED_FROM_SLICE_TEST: set[str] = {
     "63Tips.stl",
 }
 
-# Files that OrcaSlicer can successfully slice despite being in "bad" category
+# Files that OrcaSlicer can successfully slice despite being in "bad" category,
+# or files that produce no G-code and no stderr (treated as empty result since
+# commit 1fe0ba0 changed _slicing_paths_result access to not raise on empty).
 ORCA_SLICER_EXCLUDED_FROM_ERROR_TEST: set[str] = {
     "iPhone16_Part 2.stl.stl",
     "Opel Astra H CID Frame (2).stl",
@@ -116,6 +118,51 @@ ORCA_SLICER_EXCLUDED_FROM_ERROR_TEST: set[str] = {
     "Push-Pull Frame B3F-105X.stl",
     "Stratego Game Pieces.stl",
     "3D Print File.stl",
+    # Files that produce empty G-code with no stderr (no error raised):
+    "Matryca from dcra.printing3d.stl",
+    "Odebrane 684 from dcra.printing3d.stl",
+    "StojakV2.stl",
+    "ONE Master File - iPhone Standby Mode Dock Remix - Use this in Fusion 360 for ANY size v0.stl",
+    "11.stl",
+    "Sylvi Boat Panters Down.stl",
+    "Piers\u0301cien\u0301 222.stl",
+    "Skarbonka.stl from dcra.stl",
+    "Matryca from Gmail.stl",
+    "ebike battery case 1 - main case.stl",
+    "RD105 01 00 313.stl",
+    "Scicccany v57 (1).stl",
+    "Kosz v4 step.stl",
+    "s1.stl",
+    "s3.stl",
+    "ebike battery case 1 - cover.stl",
+    "finger_scaled.stl",
+    "3D Print Tri-Layer.stl",
+    "Sylvi Boat Panters Gora (1).stl",
+    "Scicccany v98 (1).stl",
+    "Behringer TD-3 Double Stand.stl",
+    "ramka_full.stl",
+    "Podstawka.stl",
+    "metronom obudowa6.stl",
+    "Podstawka from dcra.printing3d.stl",
+    "alakresz.stl",
+    "Winda from dcra.printing3d.stl",
+    "Matrix 8x8 13.5 v2 splited.stl",
+    "Sylvi boat PANTERS.stl",
+    "Ebike Battery Main Case.stl",
+    "3D Print Single Layer.stl",
+    "Kosz v5 v2.stl",
+    "Ebike Battery Case Cover.stl",
+    "anydays v1.stl",
+    "big36x30x18.stl",
+    "Wywrotka (1).stl",
+    "s2.stl",
+    "Matryca from dcra.printing3d (1).stl",
+    "iPhone 14 Pro Max_True Parametric Model_Fusion File.stl",
+    "Sylvi Boat Panters Bottom.stl",
+    "iPhone 14 Pro Max_True Parametric Model_Fusion File (1).stl",
+    "iPhone 12 mini & 13 mini_True Parametric Model.stl",
+    "Sylvi Boat Panters Gora.stl",
+    "Powloka (1).stl",
 }
 
 

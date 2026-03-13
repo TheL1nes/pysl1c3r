@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any
 
 from slicer_engine.core import (
+    ORCA_SLICER_SAFE_PROCESS_DEFAULTS,
     ORCA_SLICER_SYSTEM_PATH,
     generate_inherits_system_file,
     get_orca_slicer_system_files,
@@ -63,7 +64,19 @@ async def generate_orca_slicer_slice_files(
         or not slicer_settings.process
         or not slicer_settings.filaments
     ):
-        yield None, None, None, None
+        # No full profile specified. If process_options have overrides, generate
+        # a minimal process JSON with safe defaults so that embedded STL settings
+        # (e.g. use_relative_e_distances=1) are overridden by our values.
+        if (
+            slicer_settings.process_options is not None
+            and slicer_settings.process_options.has_overrides()
+        ):
+            process_dict = {**ORCA_SLICER_SAFE_PROCESS_DEFAULTS}
+            process_dict.update(slicer_settings.process_options.to_dict())
+            async with save_json_temporary(process_dict) as (process_file,):
+                yield None, process_file, None, None
+        else:
+            yield None, None, None, None
         return
 
     # Generate printer config (no overrides)
