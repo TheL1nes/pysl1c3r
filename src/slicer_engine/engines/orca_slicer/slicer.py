@@ -90,9 +90,14 @@ class OrcaSlicerSlicer(
                                 if filament_files
                                 else None
                             ),
-                            load_settings=[printer_file, process_file]
-                            if printer_file and process_file
-                            else None,
+                            load_settings=(
+                                [
+                                    f
+                                    for f in [printer_file, process_file]
+                                    if f is not None
+                                ]
+                                or None
+                            ),
                         ),
                         *(
                             x
