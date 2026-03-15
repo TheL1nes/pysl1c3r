@@ -55,7 +55,7 @@ COPY --from=builder /app/.venv /app/.venv
 
 RUN uv sync --frozen
 COPY src/__init__.py /app/src/slicer_engine/__init__.py
-COPY src/tests/__init__.py src/tests/conftest.py /app/src/tests/
+COPY src/tests/__init__.py src/tests/conftest.py src/tests/helpers.py /app/src/tests/
 COPY src/tests/test_data /app/src/tests/test_data
 COPY src/tests/integration /app/src/tests/integration
 COPY src/tests/unit /app/src/tests/unit
