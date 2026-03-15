@@ -93,7 +93,7 @@ jobs:
                       echo "Brak zmian w .test_durations"
                   else
                       git commit -m "ci: sync missing test IDs in .test_durations"
-                      git push
+                      git push origin HEAD:${{ github.head_ref }}
                   fi
 
     run-tests:
