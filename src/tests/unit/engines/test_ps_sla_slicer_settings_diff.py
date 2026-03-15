@@ -16,9 +16,9 @@ from pathlib import Path
 
 import pytest
 
-from slicer_engine.core import BaseSlicerError
 from slicer_engine.engines.prusa_slicer.sla import PSSLASlicer
 from slicer_engine.schemas.engines.prusa_slicer import PSSLASliceSettings
+from tests.helpers import slice_or_skip
 from tests.test_data.raw_data import (
     FDM_STLS_FILES_TO_SLICE,
     STL_FILE_1,
@@ -156,10 +156,9 @@ async def test_sla_slice_produces_positive_material_for_all_models(
     settings = default_settings(tmp_path)
 
     # when
-    try:
-        result = await ps_sla_slicer.slice(stl_file, settings=settings)
-    except BaseSlicerError:
-        pytest.skip(f"{stl_file.name}: model does not fit in SLA print volume")
+    result = await slice_or_skip(
+        ps_sla_slicer, stl_file, settings=settings, label=stl_file.name
+    )
 
     # then
     assert result.slice_settings.material_milliliters > 0, (
@@ -178,10 +177,9 @@ async def test_sla_slice_produces_positive_layer_count_for_all_models(
     settings = default_settings(tmp_path)
 
     # when
-    try:
-        result = await ps_sla_slicer.slice(stl_file, settings=settings)
-    except BaseSlicerError:
-        pytest.skip(f"{stl_file.name}: model does not fit in SLA print volume")
+    result = await slice_or_skip(
+        ps_sla_slicer, stl_file, settings=settings, label=stl_file.name
+    )
 
     # then
     assert result.slice_settings.normal_layer_count > 0, (

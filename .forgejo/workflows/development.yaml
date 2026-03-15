@@ -103,7 +103,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                group: [1, 2, 3, 4, 5, 6]
+                group: [1, 2]
 
         steps:
             - name: Check out source
@@ -132,4 +132,4 @@ jobs:
                     --security-opt apparmor:unconfined \
                     --cap-add SYS_ADMIN \
                     run_tests \
-                    bash -c "uv run pytest --splits 6 --group ${{ matrix.group }} --durations-path .test_durations"
+                    bash -c "uv run pytest --splits 2 --group ${{ matrix.group }} --durations-path .test_durations"
