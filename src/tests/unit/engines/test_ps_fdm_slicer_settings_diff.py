@@ -10,7 +10,6 @@ measurable output metrics like filament usage.
 from __future__ import annotations
 
 from pathlib import Path
-from tempfile import mkdtemp
 
 import pytest
 
@@ -30,37 +29,40 @@ from tests.test_data.raw_data import FDM_STLS_FILES_TO_SLICE, STL_FILE_1
 # ---------------------------------------------------------------------------
 
 
-def output_dir() -> Path:
-    """Each test gets a fresh temp directory for G-code output."""
-    return Path(mkdtemp())
-
-
-def settings_with_support(enabled: bool) -> PSFDMSliceSettings:
+def settings_with_support(enabled: bool, output: Path) -> PSFDMSliceSettings:
+    output.mkdir(parents=True, exist_ok=True)
     return PSFDMSliceSettings(
-        output=output_dir(),
+        output=output,
         support_material=SupportMaterialOptions(support_material=enabled),
     )
 
 
-def settings_with_fill_density(density: float) -> PSFDMSliceSettings:
+def settings_with_fill_density(
+    density: float, output: Path
+) -> PSFDMSliceSettings:
+    output.mkdir(parents=True, exist_ok=True)
     return PSFDMSliceSettings(
-        output=output_dir(),
+        output=output,
         infill_options=InfillOptions(fill_density=density),
     )
 
 
-def settings_with_perimeters(count: int) -> PSFDMSliceSettings:
+def settings_with_perimeters(count: int, output: Path) -> PSFDMSliceSettings:
+    output.mkdir(parents=True, exist_ok=True)
     return PSFDMSliceSettings(
-        output=output_dir(),
+        output=output,
         layers_and_perimeters_options=LayersAndPerimetersOptions(
             perimeters=count
         ),
     )
 
 
-def settings_with_layer_height(height: float) -> PSFDMSliceSettings:
+def settings_with_layer_height(
+    height: float, output: Path
+) -> PSFDMSliceSettings:
+    output.mkdir(parents=True, exist_ok=True)
     return PSFDMSliceSettings(
-        output=output_dir(),
+        output=output,
         layers_and_perimeters_options=LayersAndPerimetersOptions(
             layer_height=height
         ),
@@ -75,10 +77,11 @@ def settings_with_layer_height(height: float) -> PSFDMSliceSettings:
 @pytest.mark.asyncio
 async def test_support_material_true_reflected_in_slice_settings(
     ps_fdm_slicer: PSFDMSlicer,
+    tmp_path: Path,
 ) -> None:
     """When support_material=True is passed, the G-code header must confirm it."""
     # given
-    settings = settings_with_support(True)
+    settings = settings_with_support(True, tmp_path)
 
     # when
     result = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings)
@@ -90,10 +93,11 @@ async def test_support_material_true_reflected_in_slice_settings(
 @pytest.mark.asyncio
 async def test_support_material_false_reflected_in_slice_settings(
     ps_fdm_slicer: PSFDMSlicer,
+    tmp_path: Path,
 ) -> None:
     """When support_material=False is passed, the G-code header must confirm it."""
     # given
-    settings = settings_with_support(False)
+    settings = settings_with_support(False, tmp_path)
 
     # when
     result = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings)
@@ -105,11 +109,12 @@ async def test_support_material_false_reflected_in_slice_settings(
 @pytest.mark.asyncio
 async def test_support_on_uses_more_filament_than_off(
     ps_fdm_slicer: PSFDMSlicer,
+    tmp_path: Path,
 ) -> None:
     """Enabling support material must increase filament consumption."""
     # given
-    settings_on = settings_with_support(True)
-    settings_off = settings_with_support(False)
+    settings_on = settings_with_support(True, tmp_path / "on")
+    settings_off = settings_with_support(False, tmp_path / "off")
 
     # when
     result_on = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings_on)
@@ -130,11 +135,12 @@ async def test_support_on_uses_more_filament_than_off(
 @pytest.mark.asyncio
 async def test_support_on_takes_longer_to_print_than_off(
     ps_fdm_slicer: PSFDMSlicer,
+    tmp_path: Path,
 ) -> None:
     """Enabling support material must increase estimated print time."""
     # given
-    settings_on = settings_with_support(True)
-    settings_off = settings_with_support(False)
+    settings_on = settings_with_support(True, tmp_path / "on")
+    settings_off = settings_with_support(False, tmp_path / "off")
 
     # when
     result_on = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings_on)
@@ -164,11 +170,11 @@ async def test_support_on_takes_longer_to_print_than_off(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stl_file", FDM_STLS_FILES_TO_SLICE)
 async def test_support_on_setting_reflected_for_all_models(
-    stl_file: Path, ps_fdm_slicer: PSFDMSlicer
+    stl_file: Path, ps_fdm_slicer: PSFDMSlicer, tmp_path: Path
 ) -> None:
     """For every model in the test set, support=True must be confirmed in G-code."""
     # given
-    settings = settings_with_support(True)
+    settings = settings_with_support(True, tmp_path)
 
     # when
     result = await ps_fdm_slicer.slice(stl_file, settings=settings)
@@ -180,11 +186,11 @@ async def test_support_on_setting_reflected_for_all_models(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stl_file", FDM_STLS_FILES_TO_SLICE)
 async def test_support_off_setting_reflected_for_all_models(
-    stl_file: Path, ps_fdm_slicer: PSFDMSlicer
+    stl_file: Path, ps_fdm_slicer: PSFDMSlicer, tmp_path: Path
 ) -> None:
     """For every model in the test set, support=False must be confirmed in G-code."""
     # given
-    settings = settings_with_support(False)
+    settings = settings_with_support(False, tmp_path)
 
     # when
     result = await ps_fdm_slicer.slice(stl_file, settings=settings)
@@ -201,12 +207,12 @@ async def test_support_off_setting_reflected_for_all_models(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stl_file", FDM_STLS_FILES_TO_SLICE)
 async def test_support_on_uses_more_filament_for_all_models(
-    stl_file: Path, ps_fdm_slicer: PSFDMSlicer
+    stl_file: Path, ps_fdm_slicer: PSFDMSlicer, tmp_path: Path
 ) -> None:
     """For every model, enabling support must increase filament usage."""
     # given
-    settings_on = settings_with_support(True)
-    settings_off = settings_with_support(False)
+    settings_on = settings_with_support(True, tmp_path / "on")
+    settings_off = settings_with_support(False, tmp_path / "off")
 
     # when
     result_on = await ps_fdm_slicer.slice(stl_file, settings=settings_on)
@@ -235,11 +241,11 @@ async def test_support_on_uses_more_filament_for_all_models(
     "density", [0.0, 10.0, 15.0, 20.0, 40.0, 60.0, 80.0, 100.0]
 )
 async def test_fill_density_reflected_in_slice_settings(
-    density: float, ps_fdm_slicer: PSFDMSlicer
+    density: float, ps_fdm_slicer: PSFDMSlicer, tmp_path: Path
 ) -> None:
     """Requested fill density must appear verbatim in the G-code header."""
     # given
-    settings = settings_with_fill_density(density)
+    settings = settings_with_fill_density(density, tmp_path)
 
     # when
     result = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings)
@@ -256,11 +262,12 @@ async def test_fill_density_reflected_in_slice_settings(
 @pytest.mark.asyncio
 async def test_higher_fill_density_uses_more_filament(
     ps_fdm_slicer: PSFDMSlicer,
+    tmp_path: Path,
 ) -> None:
     """40% infill must consume more filament than 15% infill."""
     # given
-    settings_low = settings_with_fill_density(15.0)
-    settings_high = settings_with_fill_density(40.0)
+    settings_low = settings_with_fill_density(15.0, tmp_path / "low")
+    settings_high = settings_with_fill_density(40.0, tmp_path / "high")
 
     # when
     low = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings_low)
@@ -275,11 +282,12 @@ async def test_higher_fill_density_uses_more_filament(
 @pytest.mark.asyncio
 async def test_hollow_vs_solid_infill_filament_difference(
     ps_fdm_slicer: PSFDMSlicer,
+    tmp_path: Path,
 ) -> None:
     """0% (hollow) must use less filament than 100% (solid)."""
     # given
-    settings_hollow = settings_with_fill_density(0.0)
-    settings_solid = settings_with_fill_density(100.0)
+    settings_hollow = settings_with_fill_density(0.0, tmp_path / "hollow")
+    settings_solid = settings_with_fill_density(100.0, tmp_path / "solid")
 
     # when
     hollow = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings_hollow)
@@ -292,11 +300,11 @@ async def test_hollow_vs_solid_infill_filament_difference(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stl_file", FDM_STLS_FILES_TO_SLICE)
 async def test_fill_density_reflected_for_all_models(
-    stl_file: Path, ps_fdm_slicer: PSFDMSlicer
+    stl_file: Path, ps_fdm_slicer: PSFDMSlicer, tmp_path: Path
 ) -> None:
     """For every model, fill_density=20% must be confirmed in G-code."""
     # given
-    settings = settings_with_fill_density(20.0)
+    settings = settings_with_fill_density(20.0, tmp_path)
 
     # when
     result = await ps_fdm_slicer.slice(stl_file, settings=settings)
@@ -313,11 +321,11 @@ async def test_fill_density_reflected_for_all_models(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("height", [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35])
 async def test_layer_height_reflected_in_slice_settings(
-    height: float, ps_fdm_slicer: PSFDMSlicer
+    height: float, ps_fdm_slicer: PSFDMSlicer, tmp_path: Path
 ) -> None:
     """Requested layer height must appear in the G-code header."""
     # given
-    settings = settings_with_layer_height(height)
+    settings = settings_with_layer_height(height, tmp_path)
 
     # when
     result = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings)
@@ -333,11 +341,12 @@ async def test_layer_height_reflected_in_slice_settings(
 @pytest.mark.asyncio
 async def test_finer_layer_height_takes_longer(
     ps_fdm_slicer: PSFDMSlicer,
+    tmp_path: Path,
 ) -> None:
     """0.1mm layers must produce more print time than 0.3mm layers."""
     # given
-    settings_fine = settings_with_layer_height(0.1)
-    settings_draft = settings_with_layer_height(0.3)
+    settings_fine = settings_with_layer_height(0.1, tmp_path / "fine")
+    settings_draft = settings_with_layer_height(0.3, tmp_path / "draft")
 
     # when
     fine = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings_fine)
@@ -356,11 +365,11 @@ async def test_finer_layer_height_takes_longer(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stl_file", FDM_STLS_FILES_TO_SLICE)
 async def test_layer_height_reflected_for_all_models(
-    stl_file: Path, ps_fdm_slicer: PSFDMSlicer
+    stl_file: Path, ps_fdm_slicer: PSFDMSlicer, tmp_path: Path
 ) -> None:
     """For every model, layer_height=0.2mm must be confirmed in G-code."""
     # given
-    settings = settings_with_layer_height(0.2)
+    settings = settings_with_layer_height(0.2, tmp_path)
 
     # when
     result = await ps_fdm_slicer.slice(stl_file, settings=settings)
@@ -372,12 +381,12 @@ async def test_layer_height_reflected_for_all_models(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stl_file", FDM_STLS_FILES_TO_SLICE)
 async def test_finer_layer_height_takes_longer_for_all_models(
-    stl_file: Path, ps_fdm_slicer: PSFDMSlicer
+    stl_file: Path, ps_fdm_slicer: PSFDMSlicer, tmp_path: Path
 ) -> None:
     """For every model, 0.1mm layers must produce more print time than 0.3mm layers."""
     # given
-    settings_fine = settings_with_layer_height(0.1)
-    settings_draft = settings_with_layer_height(0.3)
+    settings_fine = settings_with_layer_height(0.1, tmp_path / "fine")
+    settings_draft = settings_with_layer_height(0.3, tmp_path / "draft")
 
     # when
     fine = await ps_fdm_slicer.slice(stl_file, settings=settings_fine)
@@ -402,11 +411,11 @@ async def test_finer_layer_height_takes_longer_for_all_models(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("count", [1, 2, 3, 4, 5])
 async def test_perimeter_count_reflected_in_slice_settings(
-    count: int, ps_fdm_slicer: PSFDMSlicer
+    count: int, ps_fdm_slicer: PSFDMSlicer, tmp_path: Path
 ) -> None:
     """Requested perimeter count must appear in the G-code header."""
     # given
-    settings = settings_with_perimeters(count)
+    settings = settings_with_perimeters(count, tmp_path)
 
     # when
     result = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings)
@@ -420,11 +429,12 @@ async def test_perimeter_count_reflected_in_slice_settings(
 @pytest.mark.asyncio
 async def test_more_perimeters_use_more_filament(
     ps_fdm_slicer: PSFDMSlicer,
+    tmp_path: Path,
 ) -> None:
     """5 perimeters must consume more filament than 1 perimeter."""
     # given
-    settings_thin = settings_with_perimeters(1)
-    settings_thick = settings_with_perimeters(5)
+    settings_thin = settings_with_perimeters(1, tmp_path / "thin")
+    settings_thick = settings_with_perimeters(5, tmp_path / "thick")
 
     # when
     thin = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings_thin)
@@ -440,11 +450,11 @@ async def test_more_perimeters_use_more_filament(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stl_file", FDM_STLS_FILES_TO_SLICE)
 async def test_perimeters_reflected_for_all_models(
-    stl_file: Path, ps_fdm_slicer: PSFDMSlicer
+    stl_file: Path, ps_fdm_slicer: PSFDMSlicer, tmp_path: Path
 ) -> None:
     """For every model, perimeters=3 must be confirmed in G-code."""
     # given
-    settings = settings_with_perimeters(3)
+    settings = settings_with_perimeters(3, tmp_path)
 
     # when
     result = await ps_fdm_slicer.slice(stl_file, settings=settings)
@@ -456,12 +466,12 @@ async def test_perimeters_reflected_for_all_models(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stl_file", FDM_STLS_FILES_TO_SLICE)
 async def test_more_perimeters_use_more_filament_for_all_models(
-    stl_file: Path, ps_fdm_slicer: PSFDMSlicer
+    stl_file: Path, ps_fdm_slicer: PSFDMSlicer, tmp_path: Path
 ) -> None:
     """For every model, 5 perimeters must consume more filament than 1 perimeter."""
     # given
-    settings_thin = settings_with_perimeters(1)
-    settings_thick = settings_with_perimeters(5)
+    settings_thin = settings_with_perimeters(1, tmp_path / "thin")
+    settings_thick = settings_with_perimeters(5, tmp_path / "thick")
 
     # when
     thin = await ps_fdm_slicer.slice(stl_file, settings=settings_thin)

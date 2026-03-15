@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from datetime import timedelta
 from pathlib import Path
-from tempfile import mkdtemp
 
 import pytest
 
@@ -41,32 +40,36 @@ _SLICEABLE = [
 # ---------------------------------------------------------------------------
 
 
-def output_dir() -> Path:
-    """Each test gets a fresh temp directory for G-code output."""
-    return Path(mkdtemp())
-
-
-def settings_with_support(enabled: bool) -> OrcaSlicerBBLSliceSettings:
+def settings_with_support(
+    enabled: bool, output: Path
+) -> OrcaSlicerBBLSliceSettings:
+    output.mkdir(parents=True, exist_ok=True)
     return OrcaSlicerBBLSliceSettings(
-        outputdir=output_dir(),
+        outputdir=output,
         process_options=OrcaSlicerProcessOptions(
             support=SupportOptions(enable_support=enabled)
         ),
     )
 
 
-def settings_with_wall_loops(count: int) -> OrcaSlicerBBLSliceSettings:
+def settings_with_wall_loops(
+    count: int, output: Path
+) -> OrcaSlicerBBLSliceSettings:
+    output.mkdir(parents=True, exist_ok=True)
     return OrcaSlicerBBLSliceSettings(
-        outputdir=output_dir(),
+        outputdir=output,
         process_options=OrcaSlicerProcessOptions(
             layers_and_perimeters=LayersAndPerimetersOptions(wall_loops=count)
         ),
     )
 
 
-def settings_with_layer_height(height: float) -> OrcaSlicerBBLSliceSettings:
+def settings_with_layer_height(
+    height: float, output: Path
+) -> OrcaSlicerBBLSliceSettings:
+    output.mkdir(parents=True, exist_ok=True)
     return OrcaSlicerBBLSliceSettings(
-        outputdir=output_dir(),
+        outputdir=output,
         process_options=OrcaSlicerProcessOptions(
             layers_and_perimeters=LayersAndPerimetersOptions(
                 layer_height=height
@@ -75,10 +78,13 @@ def settings_with_layer_height(height: float) -> OrcaSlicerBBLSliceSettings:
     )
 
 
-def settings_with_infill_density(density: str) -> OrcaSlicerBBLSliceSettings:
+def settings_with_infill_density(
+    density: str, output: Path
+) -> OrcaSlicerBBLSliceSettings:
     """OrcaSlicer format: '15%' not 15.0"""
+    output.mkdir(parents=True, exist_ok=True)
     return OrcaSlicerBBLSliceSettings(
-        outputdir=output_dir(),
+        outputdir=output,
         process_options=OrcaSlicerProcessOptions(
             infill=InfillOptions(sparse_infill_density=density)
         ),
@@ -93,11 +99,12 @@ def settings_with_infill_density(density: str) -> OrcaSlicerBBLSliceSettings:
 @pytest.mark.asyncio
 async def test_support_on_uses_more_filament_than_off(
     orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
 ) -> None:
     """Support ON must consume more filament than support OFF."""
     # given
-    settings_on = settings_with_support(True)
-    settings_off = settings_with_support(False)
+    settings_on = settings_with_support(True, tmp_path / "on")
+    settings_off = settings_with_support(False, tmp_path / "off")
 
     # when
     try:
@@ -127,11 +134,12 @@ async def test_support_on_uses_more_filament_than_off(
 @pytest.mark.asyncio
 async def test_support_on_takes_longer_than_off(
     orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
 ) -> None:
     """Support ON must produce a longer estimated print time than support OFF."""
     # given
-    settings_on = settings_with_support(True)
-    settings_off = settings_with_support(False)
+    settings_on = settings_with_support(True, tmp_path / "on")
+    settings_off = settings_with_support(False, tmp_path / "off")
 
     # when
     try:
@@ -164,11 +172,12 @@ async def test_support_on_takes_longer_than_off(
 @pytest.mark.asyncio
 async def test_finer_layer_height_takes_longer(
     orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
 ) -> None:
     """0.1mm layers must produce more print time than 0.3mm layers."""
     # given
-    settings_fine = settings_with_layer_height(0.1)
-    settings_coarse = settings_with_layer_height(0.3)
+    settings_fine = settings_with_layer_height(0.1, tmp_path / "fine")
+    settings_coarse = settings_with_layer_height(0.3, tmp_path / "coarse")
 
     # when
     try:
@@ -198,11 +207,12 @@ async def test_finer_layer_height_takes_longer(
 @pytest.mark.asyncio
 async def test_more_wall_loops_use_more_filament(
     orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
 ) -> None:
     """5 wall loops must consume more filament than 1 wall loop."""
     # given
-    settings_thin = settings_with_wall_loops(1)
-    settings_thick = settings_with_wall_loops(5)
+    settings_thin = settings_with_wall_loops(1, tmp_path / "thin")
+    settings_thick = settings_with_wall_loops(5, tmp_path / "thick")
 
     # when
     try:
@@ -235,11 +245,12 @@ async def test_more_wall_loops_use_more_filament(
 @pytest.mark.asyncio
 async def test_higher_infill_density_uses_more_filament(
     orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
 ) -> None:
     """40% infill must consume more filament than 10% infill."""
     # given
-    settings_low = settings_with_infill_density("10%")
-    settings_high = settings_with_infill_density("40%")
+    settings_low = settings_with_infill_density("10%", tmp_path / "low")
+    settings_high = settings_with_infill_density("40%", tmp_path / "high")
 
     # when
     try:
@@ -270,11 +281,11 @@ async def test_higher_infill_density_uses_more_filament(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stl_file", _SLICEABLE)
 async def test_support_on_produces_positive_filament_for_all_models(
-    stl_file: Path, orca_slicer_slicer: OrcaSlicerSlicer
+    stl_file: Path, orca_slicer_slicer: OrcaSlicerSlicer, tmp_path: Path
 ) -> None:
     """For every model, support=True must produce > 0 cm³ filament."""
     # given
-    settings = settings_with_support(True)
+    settings = settings_with_support(True, tmp_path)
 
     # when
     try:
@@ -295,12 +306,12 @@ async def test_support_on_produces_positive_filament_for_all_models(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stl_file", _SLICEABLE)
 async def test_support_on_uses_more_filament_for_all_models(
-    stl_file: Path, orca_slicer_slicer: OrcaSlicerSlicer
+    stl_file: Path, orca_slicer_slicer: OrcaSlicerSlicer, tmp_path: Path
 ) -> None:
     """For every model, support ON must consume more filament than support OFF."""
     # given
-    settings_on = settings_with_support(True)
-    settings_off = settings_with_support(False)
+    settings_on = settings_with_support(True, tmp_path / "on")
+    settings_off = settings_with_support(False, tmp_path / "off")
 
     # when
     try:
@@ -331,12 +342,12 @@ async def test_support_on_uses_more_filament_for_all_models(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stl_file", _SLICEABLE)
 async def test_more_wall_loops_use_more_filament_for_all_models(
-    stl_file: Path, orca_slicer_slicer: OrcaSlicerSlicer
+    stl_file: Path, orca_slicer_slicer: OrcaSlicerSlicer, tmp_path: Path
 ) -> None:
     """For every model, 5 wall loops must consume more filament than 1."""
     # given
-    settings_thin = settings_with_wall_loops(1)
-    settings_thick = settings_with_wall_loops(5)
+    settings_thin = settings_with_wall_loops(1, tmp_path / "thin")
+    settings_thick = settings_with_wall_loops(5, tmp_path / "thick")
 
     # when
     try:
@@ -363,12 +374,12 @@ async def test_more_wall_loops_use_more_filament_for_all_models(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stl_file", _SLICEABLE)
 async def test_finer_layer_height_takes_longer_for_all_models(
-    stl_file: Path, orca_slicer_slicer: OrcaSlicerSlicer
+    stl_file: Path, orca_slicer_slicer: OrcaSlicerSlicer, tmp_path: Path
 ) -> None:
     """For every model, 0.1mm layers must produce more print time than 0.3mm."""
     # given
-    settings_fine = settings_with_layer_height(0.1)
-    settings_coarse = settings_with_layer_height(0.3)
+    settings_fine = settings_with_layer_height(0.1, tmp_path / "fine")
+    settings_coarse = settings_with_layer_height(0.3, tmp_path / "coarse")
 
     # when
     try:

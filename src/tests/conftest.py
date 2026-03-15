@@ -1,3 +1,7 @@
+from collections.abc import Generator
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 import pytest
 
 from slicer_engine.engines.orca_slicer.model_info import OrcaSlicerModelInfo
@@ -28,6 +32,12 @@ from slicer_engine.schemas.engines.prusa_slicer import (
     PSSlicerSettings,
 )
 from tests.test_data.raw_data import ORCA_SLICER_PATH, PRUSA_SLICER_PATH
+
+
+@pytest.fixture
+def tmp_path() -> Generator[Path, None, None]:
+    with TemporaryDirectory() as d:
+        yield Path(d)
 
 
 # Prusa Slicer Fixtures
