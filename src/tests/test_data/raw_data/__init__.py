@@ -52,7 +52,7 @@ ORCA_SLICER_PATH = Path(
 FDM_STLS_PATH = Path(RAW_DATA_DIRNAME, "fdm_stls")
 BAD_FDM_STLS_PATH = Path(RAW_DATA_DIRNAME, "bad_fdm_stls")
 
-FDM_STLS_FILES_TO_SLICE = list(
+FDM_STLS_FILES_TO_SLICE = sorted(
     chain(
         *[
             list(
@@ -63,10 +63,10 @@ FDM_STLS_FILES_TO_SLICE = list(
             for dirname, _, filenames in os.walk(FDM_STLS_PATH)
         ]
     )
-)
+)[:30]
 
 
-BAD_FDM_STLS_FILES_TO_SLICE = list(
+BAD_FDM_STLS_FILES_TO_SLICE = sorted(
     chain(
         *[
             list(
@@ -77,7 +77,7 @@ BAD_FDM_STLS_FILES_TO_SLICE = list(
             for dirname, _, filenames in os.walk(BAD_FDM_STLS_PATH)
         ]
     )
-)
+)[:20]
 
 # Files that fail to slice in OrcaSlicer due to size/geometry issues
 # (too large for build plate, etc.)

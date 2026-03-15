@@ -755,46 +755,66 @@ SPEED_SCENARIOS: list[CliScenario] = [
 ]
 
 # ---------------------------------------------------------------------------
-# ALL SCENARIOS COMBINED
-# ---------------------------------------------------------------------------
-
-ALL_SCENARIOS: list[CliScenario] = (
-    SUPPORT_SCENARIOS
-    + INFILL_SCENARIOS
-    + LAYERS_SCENARIOS
-    + EXTRUSION_WIDTH_SCENARIOS
-    + SPEED_SCENARIOS
-)
-
-
-# ---------------------------------------------------------------------------
-# PARAMETRIZED TEST
+# PARAMETRIZED TESTS  (one per scenario group, max 100 each)
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "scenario",
-    ALL_SCENARIOS,
-    ids=[s.id for s in ALL_SCENARIOS],
-)
-def test_cli_args_scenario(scenario: CliScenario) -> None:
-    """Verify CLI args match expected presence/absence for each scenario."""
+def _run_scenario(scenario: CliScenario) -> None:
     args = args_of(scenario.opts)
-
     for flag in scenario.present:
         assert flag in args, (
             f"[{scenario.id}] Expected {flag!r} in args.\nActual args: {args}"
         )
-
     for flag in scenario.absent:
         assert flag not in args, (
             f"[{scenario.id}] Expected {flag!r} to be absent.\nActual args: {args}"
         )
-
     for flag, value in scenario.sequential:
         assert sequential_pair(args, flag, value), (
             f"[{scenario.id}] Expected {flag!r} followed by {value!r}.\nActual args: {args}"
         )
+
+
+@pytest.mark.parametrize(
+    "scenario", SUPPORT_SCENARIOS, ids=[s.id for s in SUPPORT_SCENARIOS]
+)
+def test_cli_args_support(scenario: CliScenario) -> None:
+    """Verify CLI args for SupportMaterialOptions scenarios."""
+    _run_scenario(scenario)
+
+
+@pytest.mark.parametrize(
+    "scenario", INFILL_SCENARIOS, ids=[s.id for s in INFILL_SCENARIOS]
+)
+def test_cli_args_infill(scenario: CliScenario) -> None:
+    """Verify CLI args for InfillOptions scenarios."""
+    _run_scenario(scenario)
+
+
+@pytest.mark.parametrize(
+    "scenario", LAYERS_SCENARIOS, ids=[s.id for s in LAYERS_SCENARIOS]
+)
+def test_cli_args_layers(scenario: CliScenario) -> None:
+    """Verify CLI args for LayersAndPerimetersOptions scenarios."""
+    _run_scenario(scenario)
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    EXTRUSION_WIDTH_SCENARIOS,
+    ids=[s.id for s in EXTRUSION_WIDTH_SCENARIOS],
+)
+def test_cli_args_extrusion_width(scenario: CliScenario) -> None:
+    """Verify CLI args for ExtrusionWidthOptions scenarios."""
+    _run_scenario(scenario)
+
+
+@pytest.mark.parametrize(
+    "scenario", SPEED_SCENARIOS, ids=[s.id for s in SPEED_SCENARIOS]
+)
+def test_cli_args_speed(scenario: CliScenario) -> None:
+    """Verify CLI args for SpeedOptions scenarios."""
+    _run_scenario(scenario)
 
 
 # ---------------------------------------------------------------------------

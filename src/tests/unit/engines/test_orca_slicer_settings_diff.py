@@ -13,7 +13,6 @@ from pathlib import Path
 
 import pytest
 
-from slicer_engine.core import BaseSlicerError
 from slicer_engine.engines.orca_slicer.slicer import OrcaSlicerSlicer
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
 from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
@@ -22,6 +21,7 @@ from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
     OrcaSlicerProcessOptions,
     SupportOptions,
 )
+from tests.helpers import require, slice_or_skip
 from tests.test_data.raw_data import (
     FDM_STLS_FILES_TO_SLICE,
     ORCA_SLICER_EXCLUDED_FROM_SLICE_TEST,
@@ -107,27 +107,18 @@ async def test_support_on_uses_more_filament_than_off(
     settings_off = settings_with_support(False, tmp_path / "off")
 
     # when
-    try:
-        result_on = await orca_slicer_slicer.slice(
-            STL_FILE_1, settings=settings_on
-        )
-        result_off = await orca_slicer_slicer.slice(
-            STL_FILE_1, settings=settings_off
-        )
-    except BaseSlicerError:
-        pytest.skip("OrcaSlicer returned an error for this model")
+    result_on = await slice_or_skip(
+        orca_slicer_slicer, STL_FILE_1, settings=settings_on
+    )
+    result_off = await slice_or_skip(
+        orca_slicer_slicer, STL_FILE_1, settings=settings_off
+    )
 
     # then
-    if (
-        result_on.total_filament_used_cm3 is None
-        or result_off.total_filament_used_cm3 is None
-    ):
-        pytest.skip("OrcaSlicer returned no slicing result")
-    assert (
-        result_on.total_filament_used_cm3 > result_off.total_filament_used_cm3
-    ), (
-        f"support ON: {result_on.total_filament_used_cm3:.3f} cm³  "
-        f"support OFF: {result_off.total_filament_used_cm3:.3f} cm³"
+    on_cm3 = require(result_on.total_filament_used_cm3)
+    off_cm3 = require(result_off.total_filament_used_cm3)
+    assert on_cm3 > off_cm3, (
+        f"support ON: {on_cm3:.3f} cm³  support OFF: {off_cm3:.3f} cm³"
     )
 
 
@@ -142,26 +133,17 @@ async def test_support_on_takes_longer_than_off(
     settings_off = settings_with_support(False, tmp_path / "off")
 
     # when
-    try:
-        result_on = await orca_slicer_slicer.slice(
-            STL_FILE_1, settings=settings_on
-        )
-        result_off = await orca_slicer_slicer.slice(
-            STL_FILE_1, settings=settings_off
-        )
-    except BaseSlicerError:
-        pytest.skip("OrcaSlicer returned an error for this model")
+    result_on = await slice_or_skip(
+        orca_slicer_slicer, STL_FILE_1, settings=settings_on
+    )
+    result_off = await slice_or_skip(
+        orca_slicer_slicer, STL_FILE_1, settings=settings_off
+    )
 
     # then
-    if (
-        result_on.total_estimated_time is None
-        or result_off.total_estimated_time is None
-    ):
-        pytest.skip("OrcaSlicer returned no slicing result")
-    assert result_on.total_estimated_time > result_off.total_estimated_time, (
-        f"support ON: {result_on.total_estimated_time}  "
-        f"support OFF: {result_off.total_estimated_time}"
-    )
+    on_time = require(result_on.total_estimated_time)
+    off_time = require(result_off.total_estimated_time)
+    assert on_time > off_time, f"support ON: {on_time}  support OFF: {off_time}"
 
 
 # ---------------------------------------------------------------------------
@@ -180,23 +162,17 @@ async def test_finer_layer_height_takes_longer(
     settings_coarse = settings_with_layer_height(0.3, tmp_path / "coarse")
 
     # when
-    try:
-        fine = await orca_slicer_slicer.slice(
-            STL_FILE_1, settings=settings_fine
-        )
-        coarse = await orca_slicer_slicer.slice(
-            STL_FILE_1, settings=settings_coarse
-        )
-    except BaseSlicerError:
-        pytest.skip("OrcaSlicer returned an error for this model")
+    fine = await slice_or_skip(
+        orca_slicer_slicer, STL_FILE_1, settings=settings_fine
+    )
+    coarse = await slice_or_skip(
+        orca_slicer_slicer, STL_FILE_1, settings=settings_coarse
+    )
 
     # then
-    if fine.total_estimated_time is None or coarse.total_estimated_time is None:
-        pytest.skip("OrcaSlicer returned no slicing result")
-    assert fine.total_estimated_time > coarse.total_estimated_time, (
-        f"0.1mm: {fine.total_estimated_time}  "
-        f"0.3mm: {coarse.total_estimated_time}"
-    )
+    fine_time = require(fine.total_estimated_time)
+    coarse_time = require(coarse.total_estimated_time)
+    assert fine_time > coarse_time, f"0.1mm: {fine_time}  0.3mm: {coarse_time}"
 
 
 # ---------------------------------------------------------------------------
@@ -215,25 +191,18 @@ async def test_more_wall_loops_use_more_filament(
     settings_thick = settings_with_wall_loops(5, tmp_path / "thick")
 
     # when
-    try:
-        thin = await orca_slicer_slicer.slice(
-            STL_FILE_1, settings=settings_thin
-        )
-        thick = await orca_slicer_slicer.slice(
-            STL_FILE_1, settings=settings_thick
-        )
-    except BaseSlicerError:
-        pytest.skip("OrcaSlicer returned an error for this model")
+    thin = await slice_or_skip(
+        orca_slicer_slicer, STL_FILE_1, settings=settings_thin
+    )
+    thick = await slice_or_skip(
+        orca_slicer_slicer, STL_FILE_1, settings=settings_thick
+    )
 
     # then
-    if (
-        thin.total_filament_used_cm3 is None
-        or thick.total_filament_used_cm3 is None
-    ):
-        pytest.skip("OrcaSlicer returned no slicing result")
-    assert thick.total_filament_used_cm3 > thin.total_filament_used_cm3, (
-        f"1 wall: {thin.total_filament_used_cm3:.3f} cm³  "
-        f"5 walls: {thick.total_filament_used_cm3:.3f} cm³"
+    thin_cm3 = require(thin.total_filament_used_cm3)
+    thick_cm3 = require(thick.total_filament_used_cm3)
+    assert thick_cm3 > thin_cm3, (
+        f"1 wall: {thin_cm3:.3f} cm³  5 walls: {thick_cm3:.3f} cm³"
     )
 
 
@@ -253,23 +222,18 @@ async def test_higher_infill_density_uses_more_filament(
     settings_high = settings_with_infill_density("40%", tmp_path / "high")
 
     # when
-    try:
-        low = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings_low)
-        high = await orca_slicer_slicer.slice(
-            STL_FILE_1, settings=settings_high
-        )
-    except BaseSlicerError:
-        pytest.skip("OrcaSlicer returned an error for this model")
+    low = await slice_or_skip(
+        orca_slicer_slicer, STL_FILE_1, settings=settings_low
+    )
+    high = await slice_or_skip(
+        orca_slicer_slicer, STL_FILE_1, settings=settings_high
+    )
 
     # then
-    if (
-        low.total_filament_used_cm3 is None
-        or high.total_filament_used_cm3 is None
-    ):
-        pytest.skip("OrcaSlicer returned no slicing result")
-    assert high.total_filament_used_cm3 > low.total_filament_used_cm3, (
-        f"10%: {low.total_filament_used_cm3:.3f} cm³  "
-        f"40%: {high.total_filament_used_cm3:.3f} cm³"
+    low_cm3 = require(low.total_filament_used_cm3)
+    high_cm3 = require(high.total_filament_used_cm3)
+    assert high_cm3 > low_cm3, (
+        f"10%: {low_cm3:.3f} cm³  40%: {high_cm3:.3f} cm³"
     )
 
 
@@ -288,19 +252,15 @@ async def test_support_on_produces_positive_filament_for_all_models(
     settings = settings_with_support(True, tmp_path)
 
     # when
-    try:
-        result = await orca_slicer_slicer.slice(stl_file, settings=settings)
-    except BaseSlicerError:
-        pytest.skip(f"{stl_file.name}: OrcaSlicer returned an error")
+    result = await slice_or_skip(
+        orca_slicer_slicer, stl_file, settings=settings, label=stl_file.name
+    )
 
     # then
-    if (
-        result.total_filament_used_cm3 is None
-        or result.total_estimated_time is None
-    ):
-        pytest.skip(f"{stl_file.name}: OrcaSlicer returned no slicing result")
-    assert result.total_filament_used_cm3 > 0
-    assert result.total_estimated_time > timedelta(0)
+    cm3 = require(result.total_filament_used_cm3, label=stl_file.name)
+    time = require(result.total_estimated_time, label=stl_file.name)
+    assert cm3 > 0
+    assert time > timedelta(0)
 
 
 @pytest.mark.asyncio
@@ -314,28 +274,18 @@ async def test_support_on_uses_more_filament_for_all_models(
     settings_off = settings_with_support(False, tmp_path / "off")
 
     # when
-    try:
-        result_on = await orca_slicer_slicer.slice(
-            stl_file, settings=settings_on
-        )
-        result_off = await orca_slicer_slicer.slice(
-            stl_file, settings=settings_off
-        )
-    except BaseSlicerError:
-        pytest.skip(f"{stl_file.name}: OrcaSlicer returned an error")
+    result_on = await slice_or_skip(
+        orca_slicer_slicer, stl_file, settings=settings_on, label=stl_file.name
+    )
+    result_off = await slice_or_skip(
+        orca_slicer_slicer, stl_file, settings=settings_off, label=stl_file.name
+    )
 
     # then
-    if (
-        result_on.total_filament_used_cm3 is None
-        or result_off.total_filament_used_cm3 is None
-    ):
-        pytest.skip(f"{stl_file.name}: OrcaSlicer returned no slicing result")
-    assert (
-        result_on.total_filament_used_cm3 > result_off.total_filament_used_cm3
-    ), (
-        f"{stl_file.name}: "
-        f"support ON: {result_on.total_filament_used_cm3:.3f} cm³  "
-        f"support OFF: {result_off.total_filament_used_cm3:.3f} cm³"
+    on_cm3 = require(result_on.total_filament_used_cm3, label=stl_file.name)
+    off_cm3 = require(result_off.total_filament_used_cm3, label=stl_file.name)
+    assert on_cm3 > off_cm3, (
+        f"{stl_file.name}: support ON: {on_cm3:.3f} cm³  support OFF: {off_cm3:.3f} cm³"
     )
 
 
@@ -350,24 +300,24 @@ async def test_more_wall_loops_use_more_filament_for_all_models(
     settings_thick = settings_with_wall_loops(5, tmp_path / "thick")
 
     # when
-    try:
-        thin = await orca_slicer_slicer.slice(stl_file, settings=settings_thin)
-        thick = await orca_slicer_slicer.slice(
-            stl_file, settings=settings_thick
-        )
-    except BaseSlicerError:
-        pytest.skip(f"{stl_file.name}: OrcaSlicer returned an error")
+    thin = await slice_or_skip(
+        orca_slicer_slicer,
+        stl_file,
+        settings=settings_thin,
+        label=stl_file.name,
+    )
+    thick = await slice_or_skip(
+        orca_slicer_slicer,
+        stl_file,
+        settings=settings_thick,
+        label=stl_file.name,
+    )
 
     # then
-    if (
-        thin.total_filament_used_cm3 is None
-        or thick.total_filament_used_cm3 is None
-    ):
-        pytest.skip(f"{stl_file.name}: OrcaSlicer returned no slicing result")
-    assert thick.total_filament_used_cm3 > thin.total_filament_used_cm3, (
-        f"{stl_file.name}: "
-        f"1 wall: {thin.total_filament_used_cm3:.3f} cm³  "
-        f"5 walls: {thick.total_filament_used_cm3:.3f} cm³"
+    thin_cm3 = require(thin.total_filament_used_cm3, label=stl_file.name)
+    thick_cm3 = require(thick.total_filament_used_cm3, label=stl_file.name)
+    assert thick_cm3 > thin_cm3, (
+        f"{stl_file.name}: 1 wall: {thin_cm3:.3f} cm³  5 walls: {thick_cm3:.3f} cm³"
     )
 
 
@@ -382,19 +332,22 @@ async def test_finer_layer_height_takes_longer_for_all_models(
     settings_coarse = settings_with_layer_height(0.3, tmp_path / "coarse")
 
     # when
-    try:
-        fine = await orca_slicer_slicer.slice(stl_file, settings=settings_fine)
-        coarse = await orca_slicer_slicer.slice(
-            stl_file, settings=settings_coarse
-        )
-    except BaseSlicerError:
-        pytest.skip(f"{stl_file.name}: OrcaSlicer returned an error")
+    fine = await slice_or_skip(
+        orca_slicer_slicer,
+        stl_file,
+        settings=settings_fine,
+        label=stl_file.name,
+    )
+    coarse = await slice_or_skip(
+        orca_slicer_slicer,
+        stl_file,
+        settings=settings_coarse,
+        label=stl_file.name,
+    )
 
     # then
-    if fine.total_estimated_time is None or coarse.total_estimated_time is None:
-        pytest.skip(f"{stl_file.name}: OrcaSlicer returned no slicing result")
-    assert fine.total_estimated_time > coarse.total_estimated_time, (
-        f"{stl_file.name}: "
-        f"0.1mm: {fine.total_estimated_time}  "
-        f"0.3mm: {coarse.total_estimated_time}"
+    fine_time = require(fine.total_estimated_time, label=stl_file.name)
+    coarse_time = require(coarse.total_estimated_time, label=stl_file.name)
+    assert fine_time > coarse_time, (
+        f"{stl_file.name}: 0.1mm: {fine_time}  0.3mm: {coarse_time}"
     )
