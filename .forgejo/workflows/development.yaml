@@ -132,4 +132,4 @@ jobs:
                     --security-opt apparmor:unconfined \
                     --cap-add SYS_ADMIN \
                     run_tests \
-                    bash -c "uv run pytest --splits 2 --group ${{ matrix.group }} --durations-path .test_durations"
+                    bash -c "uv run pytest --splits 2 --group ${{ matrix.group }} --durations-path .test_durations -n auto --maxprocesses 6 --dist=worksteal --override-ini='addopts='"
