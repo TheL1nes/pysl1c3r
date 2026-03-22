@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field
 
@@ -8,6 +8,13 @@ __all__ = ["InfillOptions"]
 
 
 class InfillOptions(BasePrusaSlicerOptions):
+    def _convert_option_value_by_type(
+        self, field_name: str, value: Any
+    ) -> list[str]:
+        if field_name == "fill_density" and isinstance(value, int):
+            return [f"--{self._convert_field_name_to_cli(field_name)}={value}%"]
+        return super()._convert_option_value_by_type(field_name, value)
+
     # --automatic-infill-combination
     # Automatically combines infill of several layers to speed up print while preserving thin perimeters.
     automatic_infill_combination: bool = False
