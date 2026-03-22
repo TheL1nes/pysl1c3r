@@ -49,7 +49,7 @@ class InfillOptions(BasePrusaSlicerOptions):
 
     # --fill-density
     # Density of internal infill, 0% - 100%. (%, default: 20)
-    fill_density: float | None = Field(
+    fill_density: int | None = Field(
         default=None, ge=0, le=100, description="Infill density (%)"
     )
 

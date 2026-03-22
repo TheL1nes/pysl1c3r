@@ -38,7 +38,7 @@ def settings_with_support(enabled: bool, output: Path) -> PSFDMSliceSettings:
 
 
 def settings_with_fill_density(
-    density: float, output: Path
+    density: int, output: Path
 ) -> PSFDMSliceSettings:
     output.mkdir(parents=True, exist_ok=True)
     return PSFDMSliceSettings(
@@ -237,11 +237,9 @@ async def test_support_on_uses_more_filament_for_all_models(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "density", [0.0, 10.0, 15.0, 20.0, 40.0, 60.0, 80.0, 100.0]
-)
+@pytest.mark.parametrize("density", [0, 10, 15, 20, 40, 60, 80, 100])
 async def test_fill_density_reflected_in_slice_settings(
-    density: float, ps_fdm_slicer: PSFDMSlicer, tmp_path: Path
+    density: int, ps_fdm_slicer: PSFDMSlicer, tmp_path: Path
 ) -> None:
     """Requested fill density must appear verbatim in the G-code header."""
     # given
@@ -266,8 +264,8 @@ async def test_higher_fill_density_uses_more_filament(
 ) -> None:
     """40% infill must consume more filament than 15% infill."""
     # given
-    settings_low = settings_with_fill_density(15.0, tmp_path / "low")
-    settings_high = settings_with_fill_density(40.0, tmp_path / "high")
+    settings_low = settings_with_fill_density(15, tmp_path / "low")
+    settings_high = settings_with_fill_density(40, tmp_path / "high")
 
     # when
     low = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings_low)
@@ -286,8 +284,8 @@ async def test_hollow_vs_solid_infill_filament_difference(
 ) -> None:
     """0% (hollow) must use less filament than 100% (solid)."""
     # given
-    settings_hollow = settings_with_fill_density(0.0, tmp_path / "hollow")
-    settings_solid = settings_with_fill_density(100.0, tmp_path / "solid")
+    settings_hollow = settings_with_fill_density(0, tmp_path / "hollow")
+    settings_solid = settings_with_fill_density(100, tmp_path / "solid")
 
     # when
     hollow = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings_hollow)
@@ -304,13 +302,13 @@ async def test_fill_density_reflected_for_all_models(
 ) -> None:
     """For every model, fill_density=20% must be confirmed in G-code."""
     # given
-    settings = settings_with_fill_density(20.0, tmp_path)
+    settings = settings_with_fill_density(20, tmp_path)
 
     # when
     result = await ps_fdm_slicer.slice(stl_file, settings=settings)
 
     # then
-    assert result.slice_settings.fill_density == pytest.approx(20.0, abs=0.1)
+    assert result.slice_settings.fill_density == pytest.approx(20, abs=0.1)
 
 
 # ---------------------------------------------------------------------------
