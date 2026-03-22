@@ -98,12 +98,8 @@ jobs:
 
     run-tests:
         needs: [code-quality-check, sync-test-durations]
-        name: Run Tests (Group ${{ matrix.group }})
+        name: Run Tests
         runs-on: [ubuntu-latest, amd64]
-        strategy:
-            fail-fast: false
-            matrix:
-                group: [1, 2, 3, 4, 5]
 
         steps:
             - name: Check out source
@@ -126,10 +122,13 @@ jobs:
             - name: Run Tests
               run: |
                   export APPIMAGE_EXTRACT_AND_RUN=1
-                  docker run \
-                    --device /dev/fuse \
-                    --rm \
-                    --security-opt apparmor:unconfined \
-                    --cap-add SYS_ADMIN \
-                    run_tests \
-                    bash -c "uv run pytest --splits 5 --group ${{ matrix.group }} --durations-path .test_durations"
+                  for i in $(seq 1 5);
+                  do
+                      docker run \
+                          --device /dev/fuse \
+                          --rm \
+                          --security-opt apparmor:unconfined \
+                          --cap-add SYS_ADMIN \
+                          run_tests \
+                          bash -c "uv run pytest --splits 5 --group $i --durations-path .test_durations"
+                  done
