@@ -100,6 +100,10 @@ jobs:
         needs: [code-quality-check, sync-test-durations]
         name: Run Tests (Group ${{ matrix.group }})
         runs-on: [ubuntu-latest, amd64]
+        strategy:
+            fail-fast: false
+            matrix:
+                group: [1, 2, 3, 4, 5]
 
         steps:
             - name: Check out source
@@ -128,4 +132,4 @@ jobs:
                     --security-opt apparmor:unconfined \
                     --cap-add SYS_ADMIN \
                     run_tests \
-                    bash -c "uv run pytest --durations-path .test_durations -n auto --maxprocesses 6 --dist=worksteal --override-ini='addopts='"
+                    bash -c "uv run pytest --splits 5 --group ${{ matrix.group }} --durations-path .test_durations"
