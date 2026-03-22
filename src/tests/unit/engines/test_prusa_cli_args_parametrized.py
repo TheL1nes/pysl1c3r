@@ -300,28 +300,28 @@ INFILL_SCENARIOS: list[CliScenario] = [
     CliScenario(
         id="fill_density=0 (hollow)",
         opts=InfillOptions(fill_density=0),
-        present=["--fill-density=0"],
+        present=["--fill-density=0%"],
     ),
     CliScenario(
         id="fill_density=15",
         opts=InfillOptions(fill_density=15),
-        present=["--fill-density=15"],
+        present=["--fill-density=15%"],
     ),
     CliScenario(
         id="fill_density=20 (default)",
         opts=InfillOptions(fill_density=20),
-        present=["--fill-density=20"],
+        present=["--fill-density=20%"],
     ),
     CliScenario(
         id="fill_density=40",
         opts=InfillOptions(fill_density=40),
-        present=["--fill-density=40"],
-        absent=["--fill-density=20"],
+        present=["--fill-density=40%"],
+        absent=["--fill-density=20%"],
     ),
     CliScenario(
         id="fill_density=100 (solid)",
         opts=InfillOptions(fill_density=100),
-        present=["--fill-density=100"],
+        present=["--fill-density=100%"],
     ),
     CliScenario(
         id="fill_density unset → nothing",
@@ -435,7 +435,7 @@ INFILL_SCENARIOS: list[CliScenario] = [
             infill_every_layers=1,
         ),
         present=[
-            "--fill-density=20",
+            "--fill-density=20%",
             "--fill-angle=45.0",
             "--infill-every-layers=1",
         ],
@@ -886,8 +886,8 @@ class TestInfillDiff:
 
         # when / then
         assert low != high
-        assert "--fill-density=15" in low
-        assert "--fill-density=40" in high
+        assert "--fill-density=15%" in low
+        assert "--fill-density=40%" in high
 
     def test_hollow_vs_solid_differ(self) -> None:
         # given
