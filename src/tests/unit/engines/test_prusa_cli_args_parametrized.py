@@ -299,29 +299,29 @@ INFILL_SCENARIOS: list[CliScenario] = [
     # --- fill density ---
     CliScenario(
         id="fill_density=0 (hollow)",
-        opts=InfillOptions(fill_density=0.0),
-        present=["--fill-density=0.0"],
+        opts=InfillOptions(fill_density=0),
+        present=["--fill-density=0"],
     ),
     CliScenario(
         id="fill_density=15",
-        opts=InfillOptions(fill_density=15.0),
-        present=["--fill-density=15.0"],
+        opts=InfillOptions(fill_density=15),
+        present=["--fill-density=15"],
     ),
     CliScenario(
         id="fill_density=20 (default)",
-        opts=InfillOptions(fill_density=20.0),
-        present=["--fill-density=20.0"],
+        opts=InfillOptions(fill_density=20),
+        present=["--fill-density=20"],
     ),
     CliScenario(
         id="fill_density=40",
-        opts=InfillOptions(fill_density=40.0),
-        present=["--fill-density=40.0"],
-        absent=["--fill-density=20.0"],
+        opts=InfillOptions(fill_density=40),
+        present=["--fill-density=40"],
+        absent=["--fill-density=20"],
     ),
     CliScenario(
         id="fill_density=100 (solid)",
-        opts=InfillOptions(fill_density=100.0),
-        present=["--fill-density=100.0"],
+        opts=InfillOptions(fill_density=100),
+        present=["--fill-density=100"],
     ),
     CliScenario(
         id="fill_density unset → nothing",
@@ -429,13 +429,13 @@ INFILL_SCENARIOS: list[CliScenario] = [
     CliScenario(
         id="full infill config: gyroid 20% 45°",
         opts=InfillOptions(
-            fill_density=20.0,
+            fill_density=20,
             fill_angle=45.0,
             fill_pattern="gyroid",
             infill_every_layers=1,
         ),
         present=[
-            "--fill-density=20.0",
+            "--fill-density=20",
             "--fill-angle=45.0",
             "--infill-every-layers=1",
         ],
@@ -881,18 +881,18 @@ class TestInfillDiff:
 
     def test_density_values_differ(self) -> None:
         # given
-        low = InfillOptions(fill_density=15.0).convert_to_cli_args()
-        high = InfillOptions(fill_density=40.0).convert_to_cli_args()
+        low = InfillOptions(fill_density=15).convert_to_cli_args()
+        high = InfillOptions(fill_density=40).convert_to_cli_args()
 
         # when / then
         assert low != high
-        assert "--fill-density=15.0" in low
-        assert "--fill-density=40.0" in high
+        assert "--fill-density=15" in low
+        assert "--fill-density=40" in high
 
     def test_hollow_vs_solid_differ(self) -> None:
         # given
-        hollow = InfillOptions(fill_density=0.0).convert_to_cli_args()
-        solid = InfillOptions(fill_density=100.0).convert_to_cli_args()
+        hollow = InfillOptions(fill_density=0).convert_to_cli_args()
+        solid = InfillOptions(fill_density=100).convert_to_cli_args()
 
         # when / then
         assert hollow != solid
