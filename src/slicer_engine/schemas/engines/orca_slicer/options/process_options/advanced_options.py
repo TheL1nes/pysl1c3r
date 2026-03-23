@@ -7,6 +7,14 @@ from slicer_engine.core import BaseOrcaSlicerProcessOptions
 __all__ = ["AdvancedOptions"]
 
 PrintSequence = Literal["by layer", "by object"]
+DraftShield = Literal["disabled", "limited", "enabled"]
+WallInfillOrder = Literal[
+    "inner wall/outer wall/infill",
+    "outer wall/inner wall/infill",
+    "infill/inner wall/outer wall",
+    "infill/outer wall/inner wall",
+    "inner-outer-inner wall/infill",
+]
 
 
 class AdvancedOptions(BaseOrcaSlicerProcessOptions):
@@ -144,4 +152,75 @@ class AdvancedOptions(BaseOrcaSlicerProcessOptions):
     # Minimum speed during slowdown
     slow_down_min_speed: float | None = Field(
         default=None, ge=0, description="Minimum speed during slowdown in mm/s"
+    )
+
+    # draft_shield
+    # Enable draft shield around prints
+    draft_shield: DraftShield | None = Field(
+        default=None, description="Draft shield mode"
+    )
+
+    # enable_arc_fitting
+    # Enable arc fitting for G-code
+    enable_arc_fitting: bool | None = Field(
+        default=None, description="Enable arc fitting for G-code"
+    )
+
+    # interface_shells
+    # Force solid shells between adjacent materials/volumes
+    interface_shells: bool | None = Field(
+        default=None,
+        description="Force solid shells between adjacent materials",
+    )
+
+    # wipe_tower_no_sparse_layers
+    # Do not print sparse layers on wipe tower
+    wipe_tower_no_sparse_layers: bool | None = Field(
+        default=None, description="No sparse layers on wipe tower"
+    )
+
+    # reduce_infill_retraction
+    # Reduce retractions on infill moves
+    reduce_infill_retraction: bool | None = Field(
+        default=None, description="Reduce retractions on infill moves"
+    )
+
+    # standby_temperature_delta (degrees)
+    # Temperature delta for standby extruder
+    standby_temperature_delta: int | None = Field(
+        default=None, description="Temperature delta for standby extruder"
+    )
+
+    # scarf_angle_threshold (degrees)
+    # Angle threshold for scarf joint seam
+    scarf_angle_threshold: int | None = Field(
+        default=None, ge=0, description="Angle threshold for scarf joint seam"
+    )
+
+    # smooth_coefficient
+    # Smoothing coefficient for adaptive layer height
+    smooth_coefficient: float | None = Field(
+        default=None,
+        ge=0,
+        description="Smoothing coefficient for adaptive layer height",
+    )
+
+    # max_travel_detour_distance (mm)
+    # Maximum travel detour distance to avoid crossing walls
+    max_travel_detour_distance: float | None = Field(
+        default=None, ge=0, description="Maximum travel detour distance in mm"
+    )
+
+    # internal_bridge_support_thickness (mm)
+    # Thickness of internal bridge support
+    internal_bridge_support_thickness: float | None = Field(
+        default=None,
+        ge=0,
+        description="Internal bridge support thickness in mm",
+    )
+
+    # wall_infill_order
+    # Order of wall and infill printing
+    wall_infill_order: WallInfillOrder | None = Field(
+        default=None, description="Order of wall and infill printing"
     )
