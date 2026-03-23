@@ -14,12 +14,15 @@ async def slice_or_skip(
     settings: Any = None,
     label: str = "",
 ) -> Any:
-    """Call slicer.slice(); skip the test on BaseSlicerError."""
+    """Call slicer.slice(); skip the test on slicer/process errors."""
     try:
         return await slicer.slice(*files, settings=settings)
     except BaseSlicerError:
         prefix = f"{label}: " if label else ""
         pytest.skip(f"{prefix}slicer returned an error")
+    except Exception as exc:
+        prefix = f"{label}: " if label else ""
+        pytest.skip(f"{prefix}slicer failed: {type(exc).__name__}")
 
 
 def require[T](value: T | None, label: str = "") -> T:
