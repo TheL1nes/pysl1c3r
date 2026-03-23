@@ -4,6 +4,7 @@ from typing import Any
 from pydantic import (
     AnyHttpUrl,
     BaseModel,
+    ConfigDict,
     Field,
     computed_field,
 )
@@ -12,6 +13,7 @@ from .mixin import BaseSlicerSchema
 
 __all__ = [
     "BaseOrcaSlicerOptions",
+    "BaseOrcaSlicerProcessOptions",
     "BaseOrcaSlicerSchema",
     "OrcaSlicerFilamentSystemPath",
     "OrcaSlicerMachineSystemPath",
@@ -98,3 +100,38 @@ class BaseOrcaSlicerSchema(BaseSlicerSchema):
 
 class BaseOrcaSlicerOptions(BaseOrcaSlicerSchema):
     params_priority_: int = 2
+
+
+class BaseOrcaSlicerProcessOptions(BaseModel):
+    """Base class for OrcaSlicer process option overrides.
+
+    Unlike CLI options (which convert to command-line args), process options
+    convert to dict for JSON merging. Only explicitly set fields are included.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert to dict containing only explicitly set fields.
+
+        Returns dict with OrcaSlicer-compatible JSON values (strings for
+        numeric values as OrcaSlicer expects them).
+        """
+        result: dict[str, Any] = {}
+        for field_name in self.model_fields_set:
+            value = getattr(self, field_name)
+            if value is not None:
+                result[field_name] = self._convert_value(value)
+        return result
+
+    def _convert_value(self, value: Any) -> str | list[Any] | bool:
+        """Convert Python values to OrcaSlicer JSON format."""
+        if isinstance(value, bool):
+            return "1" if value else "0"
+        elif isinstance(value, int | float):
+            return str(value)
+        elif isinstance(value, str):
+            return value
+        elif isinstance(value, list):
+            return [self._convert_value(v) for v in value]
+        return value

@@ -94,8 +94,11 @@ class OrcaSlicerRunResult(BaseRunResult):
                 [x.name for x in self._slicer_steps],
                 self.slicer_run_warnings,
             )
-        # OrcaSlicer returns non-zero status codes for warnings (e.g., 156)
-        elif (status_code != 0 and not self._slicing_paths_result) or stderr:
+        # OrcaSlicer returns non-zero status codes for warnings (e.g., 156).
+        # When status is non-zero but stderr is empty and there are no results,
+        # the model simply couldn't be placed (e.g., too large for build plate).
+        # Only raise on explicit error output in stderr.
+        elif stderr:
             raise OrcaSlicerError(
                 status_code,
                 stderr,

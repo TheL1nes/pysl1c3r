@@ -62,67 +62,79 @@ class OrcaSlicerSlicer(
                 process_file,
                 *filament_files,
             ):
-                yield generate_cli_args_for_slicer(
-                    ActionsOptions(slice=0),
-                    *files,
-                    OtherOptions(
-                        datadir=Path(
-                            ORCA_SLICER_DATADIR_PATH,
-                        ),
-                        allow_newer_file=True,
-                        debug=3,
-                    ),
-                    InputOptions(
-                        outputdir=(
-                            (
-                                settings.outputdir
-                                if settings
-                                else self.slicer_settings.outputdir
-                            )
-                            or Path(tmpdir)
-                        ),
-                        load_filaments=(
-                            (
-                                [x for x in filament_files if x is not None]
-                                or None
-                            )
-                            if filament_files
-                            else None
-                        ),
-                        load_settings=[printer_file, process_file]
-                        if printer_file and process_file
-                        else None,
-                    ),
-                    *(
-                        x
-                        for x in (
-                            (
-                                (
-                                    settings.transform_options
-                                    if settings
-                                    else None
-                                )
-                                or self.slicer_settings.transform_options
+                yield (
+                    generate_cli_args_for_slicer(
+                        ActionsOptions(slice=0),
+                        *files,
+                        OtherOptions(
+                            datadir=Path(
+                                ORCA_SLICER_DATADIR_PATH,
                             ),
-                        )
-                        if x is not None
+                            allow_newer_file=True,
+                            debug=3,
+                        ),
+                        InputOptions(
+                            outputdir=(
+                                (
+                                    settings.outputdir
+                                    if settings
+                                    else self.slicer_settings.outputdir
+                                )
+                                or Path(tmpdir)
+                            ),
+                            load_filaments=(
+                                (
+                                    [x for x in filament_files if x is not None]
+                                    or None
+                                )
+                                if filament_files
+                                else None
+                            ),
+                            load_settings=(
+                                [
+                                    f
+                                    for f in [printer_file, process_file]
+                                    if f is not None
+                                ]
+                                or None
+                            ),
+                        ),
+                        *(
+                            x
+                            for x in (
+                                (
+                                    (
+                                        settings.transform_options
+                                        if settings
+                                        else None
+                                    )
+                                    or self.slicer_settings.transform_options
+                                ),
+                            )
+                            if x is not None
+                        ),
                     ),
+                    tmpdir,
                 )
 
     async def _slice(
         self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
     ) -> OrcaSlicerSlicerResult:
         plates: list[OrcaSlicerSlicePlateResult] = []
-        async with self._generate_cli_args(*files, settings=settings) as args:
+        async with self._generate_cli_args(*files, settings=settings) as (
+            cli_args,
+            cwd,
+        ):
             run_result = OrcaSlicerRunResult()
             await monitor_process(
                 self.slicer_settings.slicer_path,
-                *args,
+                *cli_args,
                 handle_init_process=run_result._handle_init,
                 handle_readline=run_result._handle_runtime,
                 handle_finish_process=run_result._handle_finish,
+                cwd=cwd,
             )
-            for p in run_result.slicing_paths_result:
+            for p in run_result._slicing_paths_result:
                 toml_data = (
                     await get_orca_slicer_toml_slicer_infomation_from_gcode(p)
                 )
