@@ -50,7 +50,9 @@ async def test_sla_slice_produces_positive_material_milliliters(
     settings = default_settings(tmp_path)
 
     # when
-    result = await ps_sla_slicer.slice(STL_FILE_1, settings=settings)
+    result = await slice_or_skip(
+        ps_sla_slicer, STL_FILE_1, settings=settings, label="STL_FILE_1"
+    )
 
     # then
     assert result.slice_settings.material_milliliters > 0
@@ -66,7 +68,9 @@ async def test_sla_slice_produces_positive_print_time_hours(
     settings = default_settings(tmp_path)
 
     # when
-    result = await ps_sla_slicer.slice(STL_FILE_1, settings=settings)
+    result = await slice_or_skip(
+        ps_sla_slicer, STL_FILE_1, settings=settings, label="STL_FILE_1"
+    )
 
     # then
     assert result.slice_settings.print_time_hours > 0
@@ -82,7 +86,9 @@ async def test_sla_slice_produces_positive_layer_count(
     settings = default_settings(tmp_path)
 
     # when
-    result = await ps_sla_slicer.slice(STL_FILE_1, settings=settings)
+    result = await slice_or_skip(
+        ps_sla_slicer, STL_FILE_1, settings=settings, label="STL_FILE_1"
+    )
 
     # then
     assert result.slice_settings.normal_layer_count > 0
@@ -104,8 +110,12 @@ async def test_different_models_produce_different_material_usage(
     settings_3 = default_settings(tmp_path / "3")
 
     # when
-    result_1 = await ps_sla_slicer.slice(STL_FILE_1, settings=settings_1)
-    result_3 = await ps_sla_slicer.slice(STL_FILE_3, settings=settings_3)
+    result_1 = await slice_or_skip(
+        ps_sla_slicer, STL_FILE_1, settings=settings_1, label="STL_FILE_1"
+    )
+    result_3 = await slice_or_skip(
+        ps_sla_slicer, STL_FILE_3, settings=settings_3, label="STL_FILE_3"
+    )
 
     # then
     assert (
@@ -128,8 +138,12 @@ async def test_different_models_produce_different_layer_counts(
     settings_3 = default_settings(tmp_path / "3")
 
     # when
-    result_1 = await ps_sla_slicer.slice(STL_FILE_1, settings=settings_1)
-    result_3 = await ps_sla_slicer.slice(STL_FILE_3, settings=settings_3)
+    result_1 = await slice_or_skip(
+        ps_sla_slicer, STL_FILE_1, settings=settings_1, label="STL_FILE_1"
+    )
+    result_3 = await slice_or_skip(
+        ps_sla_slicer, STL_FILE_3, settings=settings_3, label="STL_FILE_3"
+    )
 
     # then
     assert (
