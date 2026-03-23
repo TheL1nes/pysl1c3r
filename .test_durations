@@ -7109,5 +7109,12 @@
     "src/tests/unit/engines/test_prusa_cli_args_parametrized.py::test_cli_args_speed[enable_dynamic_overhang_speeds=True]": 1,
     "src/tests/unit/engines/test_prusa_cli_args_parametrized.py::test_cli_args_speed[enable_dynamic_overhang_speeds=False \\u2192 flag=0]": 1,
     "src/tests/unit/engines/test_prusa_cli_args_parametrized.py::test_cli_args_speed[speeds unset \\u2192 nothing]": 1,
-    "src/tests/unit/engines/test_prusa_cli_args_parametrized.py::test_cli_args_speed[combined: perimeter + infill + bridge speed]": 1
+    "src/tests/unit/engines/test_prusa_cli_args_parametrized.py::test_cli_args_speed[combined: perimeter + infill + bridge speed]": 1,
+    "src/tests/unit/engines/test_ps_fdm_slicer_settings_diff.py::test_fill_density_reflected_in_slice_settings[0]": 1,
+    "src/tests/unit/engines/test_ps_fdm_slicer_settings_diff.py::test_fill_density_reflected_in_slice_settings[10]": 1,
+    "src/tests/unit/engines/test_ps_fdm_slicer_settings_diff.py::test_fill_density_reflected_in_slice_settings[15]": 1,
+    "src/tests/unit/engines/test_ps_fdm_slicer_settings_diff.py::test_fill_density_reflected_in_slice_settings[20]": 1,
+    "src/tests/unit/engines/test_ps_fdm_slicer_settings_diff.py::test_fill_density_reflected_in_slice_settings[40]": 1,
+    "src/tests/unit/engines/test_ps_fdm_slicer_settings_diff.py::test_fill_density_reflected_in_slice_settings[60]": 1,
+    "src/tests/unit/engines/test_ps_fdm_slicer_settings_diff.py::test_fill_density_reflected_in_slice_settings[80]": 1
 }
