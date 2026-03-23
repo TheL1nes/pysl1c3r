@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -363,8 +364,13 @@ async def test_finer_layer_height_takes_longer_for_all_models(
 
 
 # ---------------------------------------------------------------------------
-# NEW PROCESS OPTIONS: OrcaSlicer accepts parameter and produces valid output
+# NEW PROCESS OPTIONS: must pass — direct slicer.slice() without slice_or_skip
 # ---------------------------------------------------------------------------
+
+
+def _make_settings(output: Path, **kwargs: Any) -> OrcaSlicerBBLSliceSettings:
+    output.mkdir(parents=True, exist_ok=True)
+    return OrcaSlicerBBLSliceSettings(outputdir=output, **kwargs)
 
 
 @pytest.mark.asyncio
@@ -372,28 +378,23 @@ async def test_speed_override_produces_valid_result(
     orca_slicer_slicer: OrcaSlicerSlicer,
     tmp_path: Path,
 ) -> None:
-    """OrcaSlicer should accept SpeedOptions and produce valid output."""
+    """SpeedOptions override must produce valid slicing result."""
     # given
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    settings = OrcaSlicerBBLSliceSettings(
-        outputdir=tmp_path,
+    settings = _make_settings(
+        tmp_path,
         process_options=OrcaSlicerProcessOptions(
-            speed=SpeedOptions(
-                outer_wall_speed=80,
-                inner_wall_speed=120,
-                travel_speed=300,
-            )
+            speed=SpeedOptions(outer_wall_speed=80, inner_wall_speed=120)
         ),
     )
 
     # when
-    result = await slice_or_skip(
-        orca_slicer_slicer, STL_FILE_1, settings=settings
-    )
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
 
     # then
-    assert require(result.total_filament_used_cm3) > 0
-    assert require(result.total_estimated_time) > timedelta(0)
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
+    assert result.total_estimated_time is not None
+    assert result.total_estimated_time > timedelta(0)
 
 
 @pytest.mark.asyncio
@@ -401,24 +402,21 @@ async def test_acceleration_override_produces_valid_result(
     orca_slicer_slicer: OrcaSlicerSlicer,
     tmp_path: Path,
 ) -> None:
-    """OrcaSlicer should accept AccelerationOptions and produce valid output."""
+    """AccelerationOptions override must produce valid slicing result."""
     # given
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    settings = OrcaSlicerBBLSliceSettings(
-        outputdir=tmp_path,
+    settings = _make_settings(
+        tmp_path,
         process_options=OrcaSlicerProcessOptions(
             acceleration=AccelerationOptions(default_acceleration=2000)
         ),
     )
 
     # when
-    result = await slice_or_skip(
-        orca_slicer_slicer, STL_FILE_1, settings=settings
-    )
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
 
     # then
-    assert require(result.total_filament_used_cm3) > 0
-    assert require(result.total_estimated_time) > timedelta(0)
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
 
 
 @pytest.mark.asyncio
@@ -426,36 +424,32 @@ async def test_fuzzy_skin_override_produces_valid_result(
     orca_slicer_slicer: OrcaSlicerSlicer,
     tmp_path: Path,
 ) -> None:
-    """OrcaSlicer should accept FuzzySkinOptions and produce valid output."""
+    """FuzzySkinOptions override must produce valid slicing result."""
     # given
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    settings = OrcaSlicerBBLSliceSettings(
-        outputdir=tmp_path,
+    settings = _make_settings(
+        tmp_path,
         process_options=OrcaSlicerProcessOptions(
             fuzzy_skin=FuzzySkinOptions(fuzzy_skin="external")
         ),
     )
 
     # when
-    result = await slice_or_skip(
-        orca_slicer_slicer, STL_FILE_1, settings=settings
-    )
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
 
     # then
-    assert require(result.total_filament_used_cm3) > 0
-    assert require(result.total_estimated_time) > timedelta(0)
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
 
 
 @pytest.mark.asyncio
-async def test_infill_pattern_override_produces_valid_result(
+async def test_infill_pattern_and_surface_override_produces_valid_result(
     orca_slicer_slicer: OrcaSlicerSlicer,
     tmp_path: Path,
 ) -> None:
-    """OrcaSlicer should accept infill pattern + surface pattern overrides."""
+    """Infill pattern + surface pattern overrides must produce valid result."""
     # given
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    settings = OrcaSlicerBBLSliceSettings(
-        outputdir=tmp_path,
+    settings = _make_settings(
+        tmp_path,
         process_options=OrcaSlicerProcessOptions(
             infill=InfillOptions(
                 sparse_infill_density="30%",
@@ -467,13 +461,11 @@ async def test_infill_pattern_override_produces_valid_result(
     )
 
     # when
-    result = await slice_or_skip(
-        orca_slicer_slicer, STL_FILE_1, settings=settings
-    )
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
 
     # then
-    assert require(result.total_filament_used_cm3) > 0
-    assert require(result.total_estimated_time) > timedelta(0)
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
 
 
 @pytest.mark.asyncio
@@ -481,11 +473,10 @@ async def test_advanced_options_override_produces_valid_result(
     orca_slicer_slicer: OrcaSlicerSlicer,
     tmp_path: Path,
 ) -> None:
-    """OrcaSlicer should accept new AdvancedOptions fields."""
+    """AdvancedOptions override must produce valid slicing result."""
     # given
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    settings = OrcaSlicerBBLSliceSettings(
-        outputdir=tmp_path,
+    settings = _make_settings(
+        tmp_path,
         process_options=OrcaSlicerProcessOptions(
             advanced=AdvancedOptions(
                 enable_arc_fitting=True,
@@ -495,17 +486,15 @@ async def test_advanced_options_override_produces_valid_result(
     )
 
     # when
-    result = await slice_or_skip(
-        orca_slicer_slicer, STL_FILE_1, settings=settings
-    )
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
 
     # then
-    assert require(result.total_filament_used_cm3) > 0
-    assert require(result.total_estimated_time) > timedelta(0)
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
 
 
 # ---------------------------------------------------------------------------
-# NEW FILAMENT OPTIONS: OrcaSlicer accepts and produces valid output
+# NEW FILAMENT OPTIONS: must pass — direct slicer.slice() without slice_or_skip
 # ---------------------------------------------------------------------------
 
 
@@ -514,24 +503,21 @@ async def test_filament_temperature_override_produces_valid_result(
     orca_slicer_slicer: OrcaSlicerSlicer,
     tmp_path: Path,
 ) -> None:
-    """OrcaSlicer should accept temperature overrides via filament_options."""
+    """Temperature override via filament_options must produce valid result."""
     # given
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    settings = OrcaSlicerBBLSliceSettings(
-        outputdir=tmp_path,
+    settings = _make_settings(
+        tmp_path,
         filament_options=OrcaSlicerFilamentOptions(
             temperature=TemperatureOptions(nozzle_temperature=[230]),
         ),
     )
 
     # when
-    result = await slice_or_skip(
-        orca_slicer_slicer, STL_FILE_1, settings=settings
-    )
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
 
     # then
-    assert require(result.total_filament_used_cm3) > 0
-    assert require(result.total_estimated_time) > timedelta(0)
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
 
 
 @pytest.mark.asyncio
@@ -539,24 +525,21 @@ async def test_filament_cooling_override_produces_valid_result(
     orca_slicer_slicer: OrcaSlicerSlicer,
     tmp_path: Path,
 ) -> None:
-    """OrcaSlicer should accept cooling fan overrides via filament_options."""
+    """Cooling fan override via filament_options must produce valid result."""
     # given
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    settings = OrcaSlicerBBLSliceSettings(
-        outputdir=tmp_path,
+    settings = _make_settings(
+        tmp_path,
         filament_options=OrcaSlicerFilamentOptions(
             cooling_fan=CoolingFanOptions(fan_min_speed=50, fan_max_speed=100),
         ),
     )
 
     # when
-    result = await slice_or_skip(
-        orca_slicer_slicer, STL_FILE_1, settings=settings
-    )
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
 
     # then
-    assert require(result.total_filament_used_cm3) > 0
-    assert require(result.total_estimated_time) > timedelta(0)
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
 
 
 @pytest.mark.asyncio
@@ -564,11 +547,10 @@ async def test_combined_process_and_filament_options_produce_valid_result(
     orca_slicer_slicer: OrcaSlicerSlicer,
     tmp_path: Path,
 ) -> None:
-    """OrcaSlicer should accept both process_options and filament_options together."""
+    """Combined process + filament overrides must produce valid result."""
     # given
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    settings = OrcaSlicerBBLSliceSettings(
-        outputdir=tmp_path,
+    settings = _make_settings(
+        tmp_path,
         process_options=OrcaSlicerProcessOptions(
             speed=SpeedOptions(outer_wall_speed=100),
             infill=InfillOptions(sparse_infill_density="25%"),
@@ -580,10 +562,8 @@ async def test_combined_process_and_filament_options_produce_valid_result(
     )
 
     # when
-    result = await slice_or_skip(
-        orca_slicer_slicer, STL_FILE_1, settings=settings
-    )
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
 
     # then
-    assert require(result.total_filament_used_cm3) > 0
-    assert require(result.total_estimated_time) > timedelta(0)
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0

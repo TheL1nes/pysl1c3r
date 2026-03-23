@@ -131,10 +131,10 @@ class TestCombinedFilamentOptions:
         assert (
             OrcaSlicerFilamentOptions(
                 cooling_fan=CoolingFanOptions(fan_max_speed=100)
-            ).has_overrides()
+            ).has_overrides
             is True
         )
-        assert OrcaSlicerFilamentOptions().has_overrides() is False
+        assert OrcaSlicerFilamentOptions().has_overrides is False
 
     def test_all_categories(self) -> None:
         """All 6 filament option categories should contribute to merged dict."""

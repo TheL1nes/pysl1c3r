@@ -64,6 +64,7 @@ class OrcaSlicerProcessOptions(BaseModel):
 
         return result
 
+    @property
     def has_overrides(self) -> bool:
         """Check if any options have been set."""
         return bool(self.to_dict())
