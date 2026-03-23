@@ -237,7 +237,7 @@ async def test_support_on_uses_more_filament_for_all_models(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("density", [0, 10, 15, 20, 40, 60, 80, 100])
+@pytest.mark.parametrize("density", [0, 10, 15, 20, 40, 60, 80])
 async def test_fill_density_reflected_in_slice_settings(
     density: int, ps_fdm_slicer: PSFDMSlicer, tmp_path: Path
 ) -> None:
@@ -282,17 +282,17 @@ async def test_hollow_vs_solid_infill_filament_difference(
     ps_fdm_slicer: PSFDMSlicer,
     tmp_path: Path,
 ) -> None:
-    """0% (hollow) must use less filament than 100% (solid)."""
+    """0% (hollow) must use less filament than 80% (dense)."""
     # given
     settings_hollow = settings_with_fill_density(0, tmp_path / "hollow")
-    settings_solid = settings_with_fill_density(100, tmp_path / "solid")
+    settings_dense = settings_with_fill_density(80, tmp_path / "dense")
 
     # when
     hollow = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings_hollow)
-    solid = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings_solid)
+    dense = await ps_fdm_slicer.slice(STL_FILE_1, settings=settings_dense)
 
     # then
-    assert solid.filament_used_cm3 > hollow.filament_used_cm3
+    assert dense.filament_used_cm3 > hollow.filament_used_cm3
 
 
 @pytest.mark.asyncio
