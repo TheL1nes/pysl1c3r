@@ -39,50 +39,28 @@ jobs:
                   uv run ruff check
 
     run-tests:
-        needs: [code-quality-check, sync-test-durations]
-        name: Run Tests
+        needs: [code-quality-check]
+        name: "Tests: ${{ matrix.module }}"
         runs-on: [ubuntu-latest, amd64]
+        strategy:
+            fail-fast: false
+            matrix:
+                module:
+                    - src/tests/unit/engines/test_base_slicer_schema_cli_args.py
+                    - src/tests/unit/engines/test_orca_slicer_model_info.py
+                    - src/tests/unit/engines/test_orca_slicer_process_options.py
+                    - src/tests/unit/engines/test_orca_slicer_settings_diff.py
+                    - src/tests/unit/engines/test_orca_slicer_slicer.py
+                    - src/tests/unit/engines/test_project_exporters.py
+                    - src/tests/unit/engines/test_prusa_cli_args_parametrized.py
+                    - src/tests/unit/engines/test_ps_fdm_slicer.py
+                    - src/tests/unit/engines/test_ps_fdm_slicer_settings_diff.py
+                    - src/tests/unit/engines/test_ps_model_info.py
+                    - src/tests/unit/engines/test_ps_sla_slicer_settings_diff.py
 
         steps:
             - name: Check out source
               uses: actions/checkout@v4
-              with:
-                  token: ${{ secrets.FORGEJO_BOT_TOKEN }}
-
-            - name: Install uv
-              uses: https://github.com/astral-sh/setup-uv@v5
-              with:
-                  enable-cache: true
-                  cache-dependency-glob: |
-                      **/requirements*.txt
-                      **/pyproject.toml
-                      **/uv.lock
-
-            - name: Fill missing test durations
-              run: |
-                  python3 - << 'EOF'
-                  import json, statistics, subprocess
-
-                  result = subprocess.run(
-                      ["uv", "run", "pytest", "--collect-only", "-q", "--no-header", "--override-ini=addopts="],
-                      capture_output=True, text=True,
-                  )
-                  all_tests = [l.strip() for l in result.stdout.splitlines() if "::" in l]
-
-                  with open(".test_durations") as f:
-                      durations = json.load(f)
-
-                  added = 0
-                  for test_id in all_tests:
-                      if test_id not in durations:
-                          durations[test_id] = 1
-                          added += 1
-
-                  print(f"Dodano {added} brakujących testów")
-                  if added > 0:
-                      with open(".test_durations", "w") as f:
-                          json.dump(durations, f, indent=4)
-                  EOF
 
             - name: Set up QEMU
               uses: docker/setup-qemu-action@v1
@@ -101,13 +79,10 @@ jobs:
             - name: Run Tests
               run: |
                   export APPIMAGE_EXTRACT_AND_RUN=1
-                  for i in $(seq 1 5);
-                  do
-                      docker run \
-                          --device /dev/fuse \
-                          --rm \
-                          --security-opt apparmor:unconfined \
-                          --cap-add SYS_ADMIN \
-                          run_tests \
-                          bash -c "uv run pytest --splits 5 --group $i --durations-path .test_durations"
-                  done
+                  docker run \
+                    --device /dev/fuse \
+                    --rm \
+                    --security-opt apparmor:unconfined \
+                    --cap-add SYS_ADMIN \
+                    run_tests \
+                    bash -c "uv run pytest ${{ matrix.module }} --override-ini='addopts=-ra'"

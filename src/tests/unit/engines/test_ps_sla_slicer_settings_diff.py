@@ -20,7 +20,10 @@ from tempfile import mkdtemp
 import pytest
 
 from slicer_engine.engines.prusa_slicer.sla import PSSLASlicer
-from slicer_engine.schemas.engines.prusa_slicer import PSSLASliceSettings
+from slicer_engine.schemas.engines.prusa_slicer import (
+    PSSLASlicerSettings,
+    PSSLASliceSettings,
+)
 from tests.helpers import slice_or_skip
 from tests.test_data.raw_data import (
     FDM_STLS_FILES_TO_SLICE,
@@ -34,16 +37,29 @@ from tests.test_data.raw_data import (
 
 
 @pytest.fixture(autouse=True, scope="module")
-async def _sla_smoke_check(
-    ps_sla_slicer: PSSLASlicer,
-) -> None:
+async def _sla_smoke_check() -> None:
     """Try a single SLA slice; skip the whole module on failure."""
+    from slicer_engine.engines.prusa_slicer.common import PSModelInfo
+    from slicer_engine.engines.prusa_slicer.sla import PSSLAModelValidator
+    from tests.test_data.raw_data import PRUSA_SLICER_PATH
+
     output = Path(mkdtemp())
-    settings = PSSLASliceSettings(output=output)
     try:
-        await ps_sla_slicer.slice(STL_FILE_1, settings=settings)
+        slicer_settings = PSSLASlicerSettings(slicer_path=PRUSA_SLICER_PATH)
+        model_info = PSModelInfo(slicer_settings=slicer_settings)
+        model_validator = PSSLAModelValidator(
+            slicer_settings=slicer_settings,
+            model_info=model_info,  # pyright: ignore[reportArgumentType]
+        )
+        slicer = PSSLASlicer(
+            slicer_settings=slicer_settings,
+            model_validator=model_validator,
+        )
+        await slicer.slice(
+            STL_FILE_1, settings=PSSLASliceSettings(output=output)
+        )
     except Exception as exc:
-        pytest.skip(f"SLA slicer not available: {type(exc).__name__}: {exc}")
+        pytest.skip(f"SLA slicer not available: {type(exc).__name__}")
 
 
 # ---------------------------------------------------------------------------
