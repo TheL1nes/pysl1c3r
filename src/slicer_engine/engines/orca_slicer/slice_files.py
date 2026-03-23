@@ -31,7 +31,7 @@ def _apply_filament_overrides(
     """
     if (
         slicer_settings.filament_options is None
-        or not slicer_settings.filament_options.has_overrides()
+        or not slicer_settings.filament_options.has_overrides
     ):
         return filament_dicts
 
@@ -54,7 +54,7 @@ def _apply_process_overrides(
     """
     if (
         slicer_settings.process_options is None
-        or not slicer_settings.process_options.has_overrides()
+        or not slicer_settings.process_options.has_overrides
     ):
         return process_dict
 
@@ -92,7 +92,7 @@ async def generate_orca_slicer_slice_files(
         # (e.g. use_relative_e_distances=1) are overridden by our values.
         if (
             slicer_settings.process_options is not None
-            and slicer_settings.process_options.has_overrides()
+            and slicer_settings.process_options.has_overrides
         ):
             process_dict = {**ORCA_SLICER_SAFE_PROCESS_DEFAULTS}
             process_dict.update(slicer_settings.process_options.to_dict())

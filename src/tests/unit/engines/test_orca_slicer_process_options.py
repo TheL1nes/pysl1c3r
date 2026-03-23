@@ -242,16 +242,16 @@ class TestCombinedProcessOptions:
         opts = OrcaSlicerProcessOptions(
             speed=SpeedOptions(outer_wall_speed=100)
         )
-        assert opts.has_overrides() is True
+        assert opts.has_overrides is True
 
     def test_has_overrides_false_when_empty(self) -> None:
         # given / when / then
-        assert OrcaSlicerProcessOptions().has_overrides() is False
+        assert OrcaSlicerProcessOptions().has_overrides is False
 
     def test_has_overrides_false_for_empty_category(self) -> None:
         # given / when / then
         assert (
-            OrcaSlicerProcessOptions(speed=SpeedOptions()).has_overrides()
+            OrcaSlicerProcessOptions(speed=SpeedOptions()).has_overrides
             is False
         )
 
@@ -276,6 +276,17 @@ class TestCombinedProcessOptions:
         result = opts.to_dict()
 
         # then
+        assert "outer_wall_speed" in result
+        assert "sparse_infill_density" in result
+        assert "wall_loops" in result
+        assert "enable_support" in result
+        assert "line_width" in result
+        assert "default_acceleration" in result
+        assert "retraction_length" in result
+        assert "brim_type" in result
+        assert "ironing_type" in result
+        assert "spiral_mode" in result
+        assert "fuzzy_skin" in result
         assert len(result) == 11
 
 
