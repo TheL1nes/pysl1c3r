@@ -4,6 +4,7 @@ from pathlib import Path
 import more_itertools
 import pytest
 
+from slicer_engine.engines.prusa_slicer.common import PSModelInfo
 from slicer_engine.schemas.engines.prusa_slicer import PSModelInfomation
 from tests.test_data.raw_data import (
     BAD_FDM_STLS_FILES_TO_SLICE,
@@ -39,8 +40,10 @@ from tests.test_data.raw_data import (
     ],
 )
 async def test_prusa_slicer_info(
-    file: Path, excepted_result: PSModelInfomation, ps_model_info
-):
+    file: Path,
+    excepted_result: PSModelInfomation,
+    ps_model_info: PSModelInfo,
+) -> None:
     # given
     # when
     result = await ps_model_info.info(file)
@@ -85,8 +88,8 @@ async def test_prusa_slicer_info(
     ],
 )
 async def test_prusa_slicer_just_work_many_files(
-    files: tuple[Path, ...], ps_model_info
-):
+    files: tuple[Path, ...], ps_model_info: PSModelInfo
+) -> None:
     # given
     # when
     result = await ps_model_info.info(*files)

@@ -3,6 +3,7 @@ import tomllib
 from pathlib import Path
 from uuid import uuid4
 
+import aiofiles
 from pydantic.types import FilePath
 from pydantic.validate_call_decorator import validate_call
 
@@ -19,7 +20,7 @@ from slicer_engine.schemas.engines.orca_slicer import (
     OtherOptions,
 )
 from slicer_engine.utils import (
-    found_the_base_match,
+    found_the_bast_match,
     generate_cli_args_for_slicer,
     run_exec,
 )
@@ -33,14 +34,18 @@ class OrcaSlicerModelInfo(
     @validate_call
     async def info(self, *files: FilePath) -> list[OrcaSlicerModelInfomation]:
         files = tuple(set(files))
-        status_code, stdout, stderr = await run_exec(
-            self.slicer_settings.slicer_path,
-            *generate_cli_args_for_slicer(
-                ActionsOptions(info=True),
-                OtherOptions(datadir=Path(ORCA_SLICER_DATADIR_PATH), debug=0),
-                *files,
-            ),
-        )
+        async with aiofiles.tempfile.TemporaryDirectory() as tmpdir:
+            status_code, stdout, stderr = await run_exec(
+                self.slicer_settings.slicer_path,
+                *generate_cli_args_for_slicer(
+                    ActionsOptions(info=True),
+                    OtherOptions(
+                        datadir=Path(ORCA_SLICER_DATADIR_PATH), debug=0
+                    ),
+                    *files,
+                ),
+                cwd=tmpdir,
+            )
         stdout = re.sub(
             REGEX_ORCA_SLICER_LOG_INFO, "", stdout, flags=re.MULTILINE
         )
@@ -77,7 +82,7 @@ class OrcaSlicerModelInfo(
                     filename not in map_filename_to_path
                     and len(map_filename_to_path) > 1
                 ):
-                    found_filename = found_the_base_match(
+                    found_filename = found_the_bast_match(
                         filename, map_filename_to_path.keys()
                     )
                     if found_filename is None:

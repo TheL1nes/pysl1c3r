@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from slicer_engine.core import BaseSlicerError
+from slicer_engine.engines.orca_slicer.slicer import OrcaSlicerSlicer
 from tests.test_data.raw_data import (
     BAD_FDM_STLS_FILES_TO_SLICE,
     FDM_STLS_FILES_TO_SLICE,
@@ -20,7 +21,9 @@ from tests.test_data.raw_data import (
         if f.name not in ORCA_SLICER_EXCLUDED_FROM_SLICE_TEST
     ],
 )
-async def test_orca_slicer_slice(file: Path, orca_slicer_slicer):
+async def test_orca_slicer_slice(
+    file: Path, orca_slicer_slicer: OrcaSlicerSlicer
+) -> None:
     # given
     # when
     result = await orca_slicer_slicer.slice(file)
@@ -37,7 +40,9 @@ async def test_orca_slicer_slice(file: Path, orca_slicer_slicer):
         if f.name not in ORCA_SLICER_EXCLUDED_FROM_ERROR_TEST
     ],
 )
-async def test_orca_slicer_slice_error(file: Path, orca_slicer_slicer):
+async def test_orca_slicer_slice_error(
+    file: Path, orca_slicer_slicer: OrcaSlicerSlicer
+) -> None:
     # given
     # when
     with pytest.raises(BaseSlicerError):

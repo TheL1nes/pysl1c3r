@@ -26,12 +26,17 @@ async def __after_finish_func(status_code: int, stderr: str | None = None):
     pass
 
 
-async def run_exec(path: StrOrBytesPath, *args: StrOrBytesPath):
+async def run_exec(
+    path: StrOrBytesPath,
+    *args: StrOrBytesPath,
+    cwd: StrOrBytesPath | None = None,
+):
     process = await asyncio.create_subprocess_exec(
-        path,
+        os.path.abspath(path),
         *args,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
+        cwd=cwd,
     )
 
     stdout, stderr = await process.communicate()
@@ -44,12 +49,14 @@ async def monitor_process(
     handle_init_process: AfterStartFuncType = __after_start_func,
     handle_finish_process: AfterFinishFuncType = __after_finish_func,
     handle_readline: AfterReadLineFuncType = __after_readline_func,
+    cwd: StrOrBytesPath | None = None,
 ):
     process = await asyncio.create_subprocess_exec(
-        path,
+        os.path.abspath(path),
         *args,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
+        cwd=cwd,
     )
 
     if process.stdout:

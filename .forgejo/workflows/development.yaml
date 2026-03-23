@@ -40,12 +40,23 @@ jobs:
 
     run-tests:
         needs: [code-quality-check]
-        name: Run Tests (Group ${{ matrix.group }})
+        name: "Tests: ${{ matrix.module }}"
         runs-on: [ubuntu-latest, amd64]
         strategy:
             fail-fast: false
             matrix:
-                group: [1, 2, 3, 4, 5, 6, 7, 8]
+                module:
+                    - src/tests/unit/engines/test_base_slicer_schema_cli_args.py
+                    - src/tests/unit/engines/test_orca_slicer_model_info.py
+                    - src/tests/unit/engines/test_orca_slicer_process_options.py
+                    - src/tests/unit/engines/test_orca_slicer_settings_diff.py
+                    - src/tests/unit/engines/test_orca_slicer_slicer.py
+                    - src/tests/unit/engines/test_project_exporters.py
+                    - src/tests/unit/engines/test_prusa_cli_args_parametrized.py
+                    - src/tests/unit/engines/test_ps_fdm_slicer.py
+                    - src/tests/unit/engines/test_ps_fdm_slicer_settings_diff.py
+                    - src/tests/unit/engines/test_ps_model_info.py
+                    - src/tests/unit/engines/test_ps_sla_slicer_settings_diff.py
 
         steps:
             - name: Check out source
@@ -74,4 +85,4 @@ jobs:
                     --security-opt apparmor:unconfined \
                     --cap-add SYS_ADMIN \
                     run_tests \
-                    bash -c "uv run pytest --splits 8 --group ${{ matrix.group }} --durations-path .test_durations"
+                    bash -c "uv run pytest ${{ matrix.module }} --override-ini='addopts=-ra'"

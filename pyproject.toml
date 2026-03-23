@@ -1,6 +1,6 @@
 [project]
 name = "slicer-engine"
-version = "0.3.0"
+version = "0.4.0dev1"
 description = "Slicer Engine Library"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -99,6 +99,6 @@ paths = [".env.example"]
 
 [tool.pytest.ini_options]
 minversion = "6.0"
-addopts = "-ra -vvv -n auto --maxprocesses 6 --cov=slicer_engine --dist=worksteal --durations-path=.test_durations"
+addopts = "-ra -vvv -n auto --cov=slicer_engine"
 testpaths = ["src/tests"]
 asyncio_mode = "auto"

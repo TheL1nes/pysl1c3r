@@ -49,6 +49,12 @@ class BaseSlicerSchema(BaseModel):
             list_of_args.append(
                 f"--{self._convert_field_name_to_cli(field_name)}"
             )
+        elif (
+            value is False
+        ):  # must be before isinstance(int|float) — bool is subclass of int
+            list_of_args.append(
+                f"--{self._convert_field_name_to_cli(field_name)}=0"
+            )
         elif isinstance(value, int | float):
             list_of_args.append(
                 f"--{self._convert_field_name_to_cli(field_name)}={value}"
