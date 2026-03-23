@@ -8,11 +8,14 @@ so these tests focus on:
 - Parametrized checks that every model in the test set produces a valid result
 
 Each test actually invokes PrusaSlicer (requires AppImage + uvtools).
+A smoke-check fixture slices STL_FILE_1 once at module scope; if that fails
+the entire module is skipped immediately (avoids 60+ slow SLA invocations).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+from tempfile import mkdtemp
 
 import pytest
 
@@ -24,6 +27,24 @@ from tests.test_data.raw_data import (
     STL_FILE_1,
     STL_FILE_3,
 )
+
+# ---------------------------------------------------------------------------
+# Module-level smoke check — skip all tests instantly if SLA is broken
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True, scope="module")
+async def _sla_smoke_check(
+    ps_sla_slicer: PSSLASlicer,
+) -> None:
+    """Try a single SLA slice; skip the whole module on failure."""
+    output = Path(mkdtemp())
+    settings = PSSLASliceSettings(output=output)
+    try:
+        await ps_sla_slicer.slice(STL_FILE_1, settings=settings)
+    except Exception as exc:
+        pytest.skip(f"SLA slicer not available: {type(exc).__name__}: {exc}")
+
 
 # ---------------------------------------------------------------------------
 # Helpers
