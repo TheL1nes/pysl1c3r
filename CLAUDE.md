@@ -27,7 +27,7 @@ docker run --device /dev/fuse --rm --security-opt apparmor:unconfined \
   --cap-add SYS_ADMIN run_tests bash -c "uv run pytest"
 ```
 
-CI runs 8 parallel test groups via `--splits 8 --group N --durations-path .test_durations`.
+CI runs each test module as a separate parallel job via matrix strategy (11 modules).
 
 ## Architecture
 
