@@ -10,15 +10,25 @@ from __future__ import annotations
 
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from slicer_engine.engines.orca_slicer.slicer import OrcaSlicerSlicer
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer.options.filament_options import (
+    CoolingFanOptions,
+    OrcaSlicerFilamentOptions,
+    TemperatureOptions,
+)
 from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+    AccelerationOptions,
+    AdvancedOptions,
+    FuzzySkinOptions,
     InfillOptions,
     LayersAndPerimetersOptions,
     OrcaSlicerProcessOptions,
+    SpeedOptions,
     SupportOptions,
 )
 from tests.helpers import require, slice_or_skip
@@ -350,4 +360,281 @@ async def test_finer_layer_height_takes_longer_for_all_models(
     coarse_time = require(coarse.total_estimated_time, label=stl_file.name)
     assert fine_time > coarse_time, (
         f"{stl_file.name}: 0.1mm: {fine_time}  0.3mm: {coarse_time}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# NEW PROCESS OPTIONS: must pass — direct slicer.slice() without slice_or_skip
+# ---------------------------------------------------------------------------
+
+
+def _make_settings(output: Path, **kwargs: Any) -> OrcaSlicerBBLSliceSettings:
+    output.mkdir(parents=True, exist_ok=True)
+    return OrcaSlicerBBLSliceSettings(
+        outputdir=output,
+        printer="Bambu Lab X1 Carbon 0.4 nozzle",
+        process="0.20mm Standard @BBL X1C",
+        filaments=["Bambu PLA Basic @BBL X1C"],
+        **kwargs,
+    )
+
+
+@pytest.mark.asyncio
+async def test_speed_override_produces_valid_result(
+    orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
+) -> None:
+    """SpeedOptions override must produce valid slicing result."""
+    # given
+    settings = _make_settings(
+        tmp_path,
+        process_options=OrcaSlicerProcessOptions(
+            speed=SpeedOptions(outer_wall_speed=80, inner_wall_speed=120)
+        ),
+    )
+
+    # when
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
+
+    # then
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
+    assert result.total_estimated_time is not None
+    assert result.total_estimated_time > timedelta(0)
+
+
+@pytest.mark.asyncio
+async def test_acceleration_override_produces_valid_result(
+    orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
+) -> None:
+    """AccelerationOptions override must produce valid slicing result."""
+    # given
+    settings = _make_settings(
+        tmp_path,
+        process_options=OrcaSlicerProcessOptions(
+            acceleration=AccelerationOptions(default_acceleration=2000)
+        ),
+    )
+
+    # when
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
+
+    # then
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
+
+
+@pytest.mark.asyncio
+async def test_fuzzy_skin_override_produces_valid_result(
+    orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
+) -> None:
+    """FuzzySkinOptions override must produce valid slicing result."""
+    # given
+    settings = _make_settings(
+        tmp_path,
+        process_options=OrcaSlicerProcessOptions(
+            fuzzy_skin=FuzzySkinOptions(fuzzy_skin="external")
+        ),
+    )
+
+    # when
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
+
+    # then
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
+
+
+@pytest.mark.asyncio
+async def test_infill_pattern_and_surface_override_produces_valid_result(
+    orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
+) -> None:
+    """Infill pattern + surface pattern overrides must produce valid result."""
+    # given
+    settings = _make_settings(
+        tmp_path,
+        process_options=OrcaSlicerProcessOptions(
+            infill=InfillOptions(
+                sparse_infill_density="30%",
+                sparse_infill_pattern="gyroid",
+                top_surface_pattern="monotonic",
+                bottom_surface_pattern="concentric",
+            )
+        ),
+    )
+
+    # when
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
+
+    # then
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
+
+
+@pytest.mark.asyncio
+async def test_advanced_options_override_produces_valid_result(
+    orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
+) -> None:
+    """AdvancedOptions override must produce valid slicing result."""
+    # given
+    settings = _make_settings(
+        tmp_path,
+        process_options=OrcaSlicerProcessOptions(
+            advanced=AdvancedOptions(
+                enable_arc_fitting=True,
+                reduce_infill_retraction=True,
+            )
+        ),
+    )
+
+    # when
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
+
+    # then
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
+
+
+# ---------------------------------------------------------------------------
+# NEW FILAMENT OPTIONS: must pass — direct slicer.slice() without slice_or_skip
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_filament_temperature_override_produces_valid_result(
+    orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
+) -> None:
+    """Temperature override via filament_options must produce valid result."""
+    # given
+    settings = _make_settings(
+        tmp_path,
+        filament_options=OrcaSlicerFilamentOptions(
+            temperature=TemperatureOptions(nozzle_temperature=[230]),
+        ),
+    )
+
+    # when
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
+
+    # then
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
+
+
+@pytest.mark.asyncio
+async def test_filament_cooling_override_produces_valid_result(
+    orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
+) -> None:
+    """Cooling fan override via filament_options must produce valid result."""
+    # given
+    settings = _make_settings(
+        tmp_path,
+        filament_options=OrcaSlicerFilamentOptions(
+            cooling_fan=CoolingFanOptions(fan_min_speed=50, fan_max_speed=100),
+        ),
+    )
+
+    # when
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
+
+    # then
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
+
+
+@pytest.mark.asyncio
+async def test_combined_process_and_filament_options_produce_valid_result(
+    orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
+) -> None:
+    """Combined process + filament overrides must produce valid result."""
+    # given
+    settings = _make_settings(
+        tmp_path,
+        process_options=OrcaSlicerProcessOptions(
+            speed=SpeedOptions(outer_wall_speed=100),
+            infill=InfillOptions(sparse_infill_density="25%"),
+        ),
+        filament_options=OrcaSlicerFilamentOptions(
+            temperature=TemperatureOptions(nozzle_temperature=[215]),
+            cooling_fan=CoolingFanOptions(fan_max_speed=80),
+        ),
+    )
+
+    # when
+    result = await orca_slicer_slicer.slice(STL_FILE_1, settings=settings)
+
+    # then
+    assert result.total_filament_used_cm3 is not None
+    assert result.total_filament_used_cm3 > 0
+
+
+# ---------------------------------------------------------------------------
+# COMPARISON: baseline vs combined overrides — must produce different results
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_combined_overrides_differ_from_baseline(
+    orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
+) -> None:
+    """Combined process + filament overrides must produce measurably different
+    filament usage and print time compared to baseline (no overrides)."""
+    # given — baseline (no overrides)
+    baseline_settings = _make_settings(tmp_path / "baseline")
+
+    # given — overridden (more infill, more walls, slower speed)
+    override_settings = _make_settings(
+        tmp_path / "override",
+        process_options=OrcaSlicerProcessOptions(
+            infill=InfillOptions(
+                sparse_infill_density="60%",
+                sparse_infill_pattern="gyroid",
+                top_surface_pattern="monotonic",
+            ),
+            layers_and_perimeters=LayersAndPerimetersOptions(
+                wall_loops=5,
+            ),
+            speed=SpeedOptions(outer_wall_speed=40),
+        ),
+        filament_options=OrcaSlicerFilamentOptions(
+            temperature=TemperatureOptions(nozzle_temperature=[220]),
+            cooling_fan=CoolingFanOptions(fan_max_speed=80),
+        ),
+    )
+
+    # when
+    baseline = await orca_slicer_slicer.slice(
+        STL_FILE_1, settings=baseline_settings
+    )
+    overridden = await orca_slicer_slicer.slice(
+        STL_FILE_1, settings=override_settings
+    )
+
+    # then — both produce valid results
+    assert baseline.total_filament_used_cm3 is not None
+    assert baseline.total_filament_used_g is not None
+    assert baseline.total_estimated_time is not None
+
+    assert overridden.total_filament_used_cm3 is not None
+    assert overridden.total_filament_used_g is not None
+    assert overridden.total_estimated_time is not None
+
+    # then — overridden uses more filament (60% infill + 5 walls vs defaults)
+    assert (
+        overridden.total_filament_used_cm3 > baseline.total_filament_used_cm3
+    ), (
+        f"baseline: {baseline.total_filament_used_cm3:.3f} cm3, "
+        f"overridden: {overridden.total_filament_used_cm3:.3f} cm3"
+    )
+    assert overridden.total_filament_used_g > baseline.total_filament_used_g, (
+        f"baseline: {baseline.total_filament_used_g:.2f} g, "
+        f"overridden: {overridden.total_filament_used_g:.2f} g"
     )

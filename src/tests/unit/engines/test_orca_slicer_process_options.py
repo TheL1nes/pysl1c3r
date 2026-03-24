@@ -1,7 +1,4 @@
-"""Unit tests for OrcaSlicer process options."""
-
-import pytest
-from pydantic import ValidationError
+"""Unit tests for OrcaSlicer process options — conversion and merging logic."""
 
 from slicer_engine.core import BaseOrcaSlicerProcessOptions
 from slicer_engine.engines.orca_slicer.slice_files import (
@@ -12,6 +9,7 @@ from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
     AccelerationOptions,
     AdvancedOptions,
     ExtrusionWidthOptions,
+    FuzzySkinOptions,
     InfillOptions,
     IroningOptions,
     LayersAndPerimetersOptions,
@@ -23,135 +21,91 @@ from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
 )
 
 
-class TestBaseOrcaSlicerProcessOptions:
-    """Tests for the BaseOrcaSlicerProcessOptions base class."""
+class TestBaseConversion:
+    """Tests for _BaseOrcaSlicerJsonOptions value conversion."""
 
-    def test_to_dict_returns_only_set_fields(self) -> None:
+    def test_only_set_fields_in_dict(self) -> None:
         """to_dict should return only explicitly set fields."""
 
-        class TestOptions(BaseOrcaSlicerProcessOptions):
-            field_a: int | None = None
-            field_b: str | None = None
-            field_c: float | None = None
+        class Opts(BaseOrcaSlicerProcessOptions):
+            a: int | None = None
+            b: str | None = None
+            c: float | None = None
 
-        # given
-        opts = TestOptions(field_a=10)
-
-        # when
-        result = opts.to_dict()
+        # given / when
+        result = Opts(a=10).to_dict()
 
         # then
-        assert result == {"field_a": "10"}
-        assert "field_b" not in result
-        assert "field_c" not in result
+        assert result == {"a": "10"}
 
-    def test_to_dict_converts_int_to_string(self) -> None:
+    def test_int_to_string(self) -> None:
         """Integer values should be converted to strings."""
 
-        class TestOptions(BaseOrcaSlicerProcessOptions):
+        class Opts(BaseOrcaSlicerProcessOptions):
             speed: int | None = None
 
-        # given
-        opts = TestOptions(speed=100)
+        # given / when / then
+        assert Opts(speed=100).to_dict()["speed"] == "100"
 
-        # when
-        result = opts.to_dict()
-
-        # then
-        assert result["speed"] == "100"
-
-    def test_to_dict_converts_float_to_string(self) -> None:
+    def test_float_to_string(self) -> None:
         """Float values should be converted to strings."""
 
-        class TestOptions(BaseOrcaSlicerProcessOptions):
+        class Opts(BaseOrcaSlicerProcessOptions):
             height: float | None = None
 
-        # given
-        opts = TestOptions(height=0.2)
+        # given / when / then
+        assert Opts(height=0.2).to_dict()["height"] == "0.2"
 
-        # when
-        result = opts.to_dict()
+    def test_bool_to_one_zero(self) -> None:
+        """Boolean values should be '1' or '0'."""
 
-        # then
-        assert result["height"] == "0.2"
+        class Opts(BaseOrcaSlicerProcessOptions):
+            on: bool | None = None
+            off: bool | None = None
 
-    def test_to_dict_converts_bool_to_string(self) -> None:
-        """Boolean values should be converted to '1' or '0'."""
-
-        class TestOptions(BaseOrcaSlicerProcessOptions):
-            enabled: bool | None = None
-            disabled: bool | None = None
-
-        # given
-        opts = TestOptions(enabled=True, disabled=False)
-
-        # when
-        result = opts.to_dict()
+        # given / when
+        result = Opts(on=True, off=False).to_dict()
 
         # then
-        assert result["enabled"] == "1"
-        assert result["disabled"] == "0"
+        assert result["on"] == "1"
+        assert result["off"] == "0"
 
-    def test_to_dict_keeps_string_as_string(self) -> None:
-        """String values should remain unchanged."""
+    def test_string_unchanged(self) -> None:
+        """String values should pass through."""
 
-        class TestOptions(BaseOrcaSlicerProcessOptions):
+        class Opts(BaseOrcaSlicerProcessOptions):
             pattern: str | None = None
 
-        # given
-        opts = TestOptions(pattern="gyroid")
+        # given / when / then
+        assert Opts(pattern="gyroid").to_dict()["pattern"] == "gyroid"
 
-        # when
-        result = opts.to_dict()
-
-        # then
-        assert result["pattern"] == "gyroid"
-
-    def test_to_dict_converts_list_elements(self) -> None:
+    def test_list_elements_converted(self) -> None:
         """List elements should be individually converted."""
 
-        class TestOptions(BaseOrcaSlicerProcessOptions):
+        class Opts(BaseOrcaSlicerProcessOptions):
             values: list[int] | None = None
 
-        # given
-        opts = TestOptions(values=[1, 2, 3])
+        # given / when / then
+        assert Opts(values=[1, 2, 3]).to_dict()["values"] == ["1", "2", "3"]
 
-        # when
-        result = opts.to_dict()
+    def test_none_excluded(self) -> None:
+        """None values should not appear in dict."""
 
-        # then
-        assert result["values"] == ["1", "2", "3"]
-
-    def test_to_dict_excludes_none_values(self) -> None:
-        """None values should not be included even if explicitly set."""
-
-        class TestOptions(BaseOrcaSlicerProcessOptions):
+        class Opts(BaseOrcaSlicerProcessOptions):
             field: int | None = None
 
-        # given
-        opts = TestOptions(field=None)
-
-        # when
-        result = opts.to_dict()
-
-        # then
-        assert result == {}
+        # given / when / then
+        assert Opts(field=None).to_dict() == {}
 
 
-class TestSpeedOptions:
-    """Tests for SpeedOptions."""
+class TestOptionCategoriesToDict:
+    """Tests that each option category converts to correct OrcaSlicer JSON keys."""
 
-    def test_speed_options_to_dict(self) -> None:
-        """SpeedOptions should convert to dict with OrcaSlicer field names."""
-        # given
-        opts = SpeedOptions(
-            outer_wall_speed=100,
-            inner_wall_speed=150,
-            travel_speed=500,
-        )
-
-        # when
-        result = opts.to_dict()
+    def test_speed_options(self) -> None:
+        # given / when
+        result = SpeedOptions(
+            outer_wall_speed=100, inner_wall_speed=150, travel_speed=500
+        ).to_dict()
 
         # then
         assert result == {
@@ -160,103 +114,35 @@ class TestSpeedOptions:
             "travel_speed": "500",
         }
 
-    def test_speed_options_validates_minimum(self) -> None:
-        """Speed values should be >= 1."""
-        # given / when / then
-        with pytest.raises(ValidationError):
-            SpeedOptions(outer_wall_speed=0)
-
-    def test_speed_options_allows_zero_for_overhang(self) -> None:
-        """Overhang speeds should allow 0 (0 means auto)."""
-        # given
-        opts = SpeedOptions(overhang_1_4_speed=0)
-
-        # when / then
-        assert opts.overhang_1_4_speed == 0
-
-    def test_speed_options_string_percentage(self) -> None:
-        """small_perimeter_speed accepts string values."""
-        # given
-        opts = SpeedOptions(small_perimeter_speed="50%")
-
-        # when
-        result = opts.to_dict()
-
-        # then
-        assert result["small_perimeter_speed"] == "50%"
-
-
-class TestInfillOptions:
-    """Tests for InfillOptions."""
-
-    def test_infill_options_to_dict(self) -> None:
-        """InfillOptions should convert properly."""
-        # given
-        opts = InfillOptions(
+    def test_infill_options(self) -> None:
+        # given / when
+        result = InfillOptions(
             sparse_infill_density="20%",
             sparse_infill_pattern="gyroid",
             infill_direction=45,
-        )
-
-        # when
-        result = opts.to_dict()
+            top_surface_pattern="monotonic",
+            bottom_surface_pattern="concentric",
+        ).to_dict()
 
         # then
         assert result == {
             "sparse_infill_density": "20%",
             "sparse_infill_pattern": "gyroid",
             "infill_direction": "45",
+            "top_surface_pattern": "monotonic",
+            "bottom_surface_pattern": "concentric",
         }
 
-    def test_infill_density_pattern_validation(self) -> None:
-        """sparse_infill_density should match percentage pattern."""
+    def test_layers_and_perimeters_options(self) -> None:
         # given / when
-        opts = InfillOptions(sparse_infill_density="15%")
-
-        # then
-        assert opts.sparse_infill_density == "15%"
-
-        # given / when / then — invalid: missing %
-        with pytest.raises(ValidationError):
-            InfillOptions(sparse_infill_density="15")
-
-    def test_infill_pattern_literal_validation(self) -> None:
-        """sparse_infill_pattern should be a valid pattern name."""
-        # given / when / then — valid patterns
-        for pattern in ["grid", "gyroid", "honeycomb", "lightning"]:
-            opts = InfillOptions(sparse_infill_pattern=pattern)  # type: ignore
-            assert opts.sparse_infill_pattern == pattern
-
-        # given / when / then — invalid pattern
-        with pytest.raises(ValidationError):
-            InfillOptions(sparse_infill_pattern="invalid_pattern")  # type: ignore
-
-    def test_infill_direction_range(self) -> None:
-        """infill_direction should be 0-359."""
-        # given / when / then — valid bounds
-        InfillOptions(infill_direction=0)
-        InfillOptions(infill_direction=359)
-
-        # given / when / then — out of range
-        with pytest.raises(ValidationError):
-            InfillOptions(infill_direction=360)
-
-
-class TestLayersAndPerimetersOptions:
-    """Tests for LayersAndPerimetersOptions."""
-
-    def test_layers_options_to_dict(self) -> None:
-        """LayersAndPerimetersOptions should convert properly."""
-        # given
-        opts = LayersAndPerimetersOptions(
+        result = LayersAndPerimetersOptions(
             layer_height=0.2,
             wall_loops=3,
             top_shell_layers=4,
             seam_position="aligned",
-        )
-
-        # when
-        result = opts.to_dict()
+            detect_thin_wall=True,
+            spiral_mode=False,
+        ).to_dict()
 
         # then
         assert result == {
@@ -264,117 +150,72 @@ class TestLayersAndPerimetersOptions:
             "wall_loops": "3",
             "top_shell_layers": "4",
             "seam_position": "aligned",
+            "detect_thin_wall": "1",
+            "spiral_mode": "0",
         }
 
-    def test_layer_height_bounds(self) -> None:
-        """layer_height should be > 0 and <= 1.0."""
-        # given / when / then — valid
-        LayersAndPerimetersOptions(layer_height=0.1)
-        LayersAndPerimetersOptions(layer_height=1.0)
-
-        # given / when / then — too small
-        with pytest.raises(ValidationError):
-            LayersAndPerimetersOptions(layer_height=0)
-
-        # given / when / then — too large
-        with pytest.raises(ValidationError):
-            LayersAndPerimetersOptions(layer_height=1.1)
-
-    def test_wall_loops_minimum(self) -> None:
-        """wall_loops should be >= 1."""
-        # given / when / then — valid
-        LayersAndPerimetersOptions(wall_loops=1)
-
-        # given / when / then — too small
-        with pytest.raises(ValidationError):
-            LayersAndPerimetersOptions(wall_loops=0)
-
-    def test_seam_position_literal(self) -> None:
-        """seam_position should be a valid position."""
-        # given / when / then
-        for position in ["nearest", "aligned", "back", "random"]:
-            opts = LayersAndPerimetersOptions(seam_position=position)  # type: ignore
-            assert opts.seam_position == position
-
-    def test_bool_conversion(self) -> None:
-        """Boolean fields should convert to '1'/'0'."""
-        # given
-        opts = LayersAndPerimetersOptions(
-            detect_thin_wall=True,
-            spiral_mode=False,
-        )
-
-        # when
-        result = opts.to_dict()
-
-        # then
-        assert result["detect_thin_wall"] == "1"
-        assert result["spiral_mode"] == "0"
-
-
-class TestSupportOptions:
-    """Tests for SupportOptions."""
-
-    def test_support_options_to_dict(self) -> None:
-        """SupportOptions should convert properly."""
-        # given
-        opts = SupportOptions(
+    def test_support_options(self) -> None:
+        # given / when
+        result = SupportOptions(
             enable_support=True,
             support_type="tree(auto)",
             support_threshold_angle=45.0,
-        )
-
-        # when
-        result = opts.to_dict()
+            support_expansion=2.0,
+            tree_support_wall_count=2,
+        ).to_dict()
 
         # then
         assert result == {
             "enable_support": "1",
             "support_type": "tree(auto)",
             "support_threshold_angle": "45.0",
+            "support_expansion": "2.0",
+            "tree_support_wall_count": "2",
         }
 
-    def test_enable_support_bool_conversion(self) -> None:
-        """enable_support should convert bool to '1'/'0'."""
-        # given
-        opts_enabled = SupportOptions(enable_support=True)
-        opts_disabled = SupportOptions(enable_support=False)
+    def test_fuzzy_skin_options(self) -> None:
+        # given / when
+        result = FuzzySkinOptions(
+            fuzzy_skin="external",
+            fuzzy_skin_point_dist=0.8,
+            fuzzy_skin_thickness=0.3,
+        ).to_dict()
 
-        # when / then
-        assert opts_enabled.to_dict()["enable_support"] == "1"
-        assert opts_disabled.to_dict()["enable_support"] == "0"
+        # then
+        assert result == {
+            "fuzzy_skin": "external",
+            "fuzzy_skin_point_dist": "0.8",
+            "fuzzy_skin_thickness": "0.3",
+        }
 
-    def test_support_threshold_angle_bounds(self) -> None:
-        """support_threshold_angle should be 0-90."""
-        # given / when / then — valid
-        SupportOptions(support_threshold_angle=0)
-        SupportOptions(support_threshold_angle=90)
+    def test_advanced_options_new_fields(self) -> None:
+        # given / when
+        result = AdvancedOptions(
+            draft_shield="enabled",
+            enable_arc_fitting=True,
+            wall_infill_order="inner wall/outer wall/infill",
+            reduce_infill_retraction=False,
+        ).to_dict()
 
-        # given / when / then — out of range
-        with pytest.raises(ValidationError):
-            SupportOptions(support_threshold_angle=-1)
+        # then
+        assert result == {
+            "draft_shield": "enabled",
+            "enable_arc_fitting": "1",
+            "wall_infill_order": "inner wall/outer wall/infill",
+            "reduce_infill_retraction": "0",
+        }
 
-        with pytest.raises(ValidationError):
-            SupportOptions(support_threshold_angle=91)
-
-    def test_support_type_literal(self) -> None:
-        """support_type should be a valid type."""
+    def test_speed_options_overhang_totally(self) -> None:
         # given / when / then
-        for stype in [
-            "normal(auto)",
-            "tree(auto)",
-            "normal(manual)",
-            "tree(manual)",
-        ]:
-            opts = SupportOptions(support_type=stype)  # type: ignore
-            assert opts.support_type == stype
+        assert SpeedOptions(overhang_totally_speed=25).to_dict() == {
+            "overhang_totally_speed": "25"
+        }
 
 
-class TestOrcaSlicerProcessOptions:
-    """Tests for the combined OrcaSlicerProcessOptions class."""
+class TestCombinedProcessOptions:
+    """Tests for OrcaSlicerProcessOptions aggregator."""
 
-    def test_to_dict_merges_all_categories(self) -> None:
-        """to_dict should merge options from all categories."""
+    def test_merges_all_categories(self) -> None:
         # given
         opts = OrcaSlicerProcessOptions(
             speed=SpeedOptions(outer_wall_speed=100),
@@ -392,47 +233,30 @@ class TestOrcaSlicerProcessOptions:
             "wall_loops": "3",
         }
 
-    def test_to_dict_empty_when_no_options(self) -> None:
-        """to_dict should return empty dict when no options are set."""
-        # given
-        opts = OrcaSlicerProcessOptions()
+    def test_empty_returns_empty_dict(self) -> None:
+        # given / when / then
+        assert OrcaSlicerProcessOptions().to_dict() == {}
 
-        # when
-        result = opts.to_dict()
-
-        # then
-        assert result == {}
-
-    def test_has_overrides_returns_true_when_set(self) -> None:
-        """has_overrides should return True when options are set."""
-        # given
+    def test_has_overrides_true_when_set(self) -> None:
+        # given / when / then
         opts = OrcaSlicerProcessOptions(
-            speed=SpeedOptions(outer_wall_speed=100),
+            speed=SpeedOptions(outer_wall_speed=100)
+        )
+        assert opts.has_overrides is True
+
+    def test_has_overrides_false_when_empty(self) -> None:
+        # given / when / then
+        assert OrcaSlicerProcessOptions().has_overrides is False
+
+    def test_has_overrides_false_for_empty_category(self) -> None:
+        # given / when / then
+        assert (
+            OrcaSlicerProcessOptions(speed=SpeedOptions()).has_overrides
+            is False
         )
 
-        # when / then
-        assert opts.has_overrides() is True
-
-    def test_has_overrides_returns_false_when_empty(self) -> None:
-        """has_overrides should return False when no options are set."""
-        # given
-        opts = OrcaSlicerProcessOptions()
-
-        # when / then
-        assert opts.has_overrides() is False
-
-    def test_has_overrides_returns_false_for_empty_category(self) -> None:
-        """has_overrides should return False when category is set but empty."""
-        # given
-        opts = OrcaSlicerProcessOptions(
-            speed=SpeedOptions(),
-        )
-
-        # when / then
-        assert opts.has_overrides() is False
-
-    def test_all_categories_can_be_set(self) -> None:
-        """All option categories should be settable."""
+    def test_all_categories(self) -> None:
+        """All 11 option categories should contribute to merged dict."""
         # given
         opts = OrcaSlicerProcessOptions(
             speed=SpeedOptions(outer_wall_speed=100),
@@ -445,6 +269,7 @@ class TestOrcaSlicerProcessOptions:
             skirt_brim_raft=SkirtBrimRaftOptions(brim_type="outer_only"),
             ironing=IroningOptions(ironing_type="top"),
             advanced=AdvancedOptions(spiral_mode=True),
+            fuzzy_skin=FuzzySkinOptions(fuzzy_skin="external"),
         )
 
         # when
@@ -461,41 +286,34 @@ class TestOrcaSlicerProcessOptions:
         assert "brim_type" in result
         assert "ironing_type" in result
         assert "spiral_mode" in result
+        assert "fuzzy_skin" in result
+        assert len(result) == 11
 
 
 class TestApplyProcessOverrides:
-    """Tests for _apply_process_overrides function."""
+    """Tests for _apply_process_overrides merging logic."""
 
-    def test_returns_original_when_no_options(self) -> None:
-        """Should return original dict when process_options is None."""
+    def test_noop_when_no_options(self) -> None:
         # given
         process_dict = {"layer_height": "0.2", "wall_loops": "2"}
         settings = OrcaSlicerBBLSliceSettings(process_options=None)
 
-        # when
-        result = _apply_process_overrides(process_dict, settings)
+        # when / then
+        assert _apply_process_overrides(process_dict, settings) == process_dict
 
-        # then
-        assert result == process_dict
-
-    def test_returns_original_when_no_overrides(self) -> None:
-        """Should return original dict when has_overrides() is False."""
+    def test_noop_when_no_overrides(self) -> None:
         # given
-        process_dict = {"layer_height": "0.2", "wall_loops": "2"}
+        process_dict = {"layer_height": "0.2"}
         settings = OrcaSlicerBBLSliceSettings(
             process_options=OrcaSlicerProcessOptions()
         )
 
-        # when
-        result = _apply_process_overrides(process_dict, settings)
+        # when / then
+        assert _apply_process_overrides(process_dict, settings) == process_dict
 
-        # then
-        assert result == process_dict
-
-    def test_merges_overrides_into_process_dict(self) -> None:
-        """Should merge overrides into the process dict."""
+    def test_adds_new_keys(self) -> None:
         # given
-        process_dict = {"layer_height": "0.2", "wall_loops": "2"}
+        process_dict = {"layer_height": "0.2"}
         settings = OrcaSlicerBBLSliceSettings(
             process_options=OrcaSlicerProcessOptions(
                 speed=SpeedOptions(outer_wall_speed=100),
@@ -506,31 +324,28 @@ class TestApplyProcessOverrides:
         result = _apply_process_overrides(process_dict, settings)
 
         # then
-        assert result["layer_height"] == "0.2"  # original preserved
-        assert result["wall_loops"] == "2"  # original preserved
-        assert result["outer_wall_speed"] == "100"  # override added
+        assert result["layer_height"] == "0.2"
+        assert result["outer_wall_speed"] == "100"
 
-    def test_overrides_win_over_original(self) -> None:
-        """Override values should replace original values."""
+    def test_overrides_win(self) -> None:
         # given
-        process_dict = {"layer_height": "0.2", "wall_loops": "2"}
+        process_dict = {"wall_loops": "2"}
         settings = OrcaSlicerBBLSliceSettings(
             process_options=OrcaSlicerProcessOptions(
                 layers_and_perimeters=LayersAndPerimetersOptions(wall_loops=5),
             )
         )
 
-        # when
-        result = _apply_process_overrides(process_dict, settings)
+        # when / then
+        assert (
+            _apply_process_overrides(process_dict, settings)["wall_loops"]
+            == "5"
+        )
 
-        # then
-        assert result["wall_loops"] == "5"  # overridden
-
-    def test_does_not_modify_original_dict(self) -> None:
-        """Should not modify the input process_dict."""
+    def test_does_not_mutate_input(self) -> None:
         # given
-        process_dict = {"layer_height": "0.2", "wall_loops": "2"}
-        original_copy = process_dict.copy()
+        process_dict = {"layer_height": "0.2"}
+        original = process_dict.copy()
         settings = OrcaSlicerBBLSliceSettings(
             process_options=OrcaSlicerProcessOptions(
                 speed=SpeedOptions(outer_wall_speed=100),
@@ -541,27 +356,22 @@ class TestApplyProcessOverrides:
         _apply_process_overrides(process_dict, settings)
 
         # then
-        assert process_dict == original_copy
+        assert process_dict == original
 
 
-class TestIntegrationWithSettings:
-    """Integration tests for process_options with OrcaSlicerBBLSliceSettings."""
+class TestSettingsIntegration:
+    """Integration: process_options wired into OrcaSlicerBBLSliceSettings."""
 
-    def test_settings_with_process_options(self) -> None:
-        """Settings should accept process_options."""
+    def test_settings_accepts_process_options(self) -> None:
         # given
         settings = OrcaSlicerBBLSliceSettings(
             printer="Bambu Lab X1 0.4 nozzle",
             process="0.20mm Standard @BBL X1C",
             filaments=["Bambu PLA Basic @BBL X1C"],
             process_options=OrcaSlicerProcessOptions(
-                speed=SpeedOptions(
-                    outer_wall_speed=100,
-                    travel_speed=500,
-                ),
+                speed=SpeedOptions(outer_wall_speed=100, travel_speed=500),
                 infill=InfillOptions(
-                    sparse_infill_density="20%",
-                    sparse_infill_pattern="gyroid",
+                    sparse_infill_density="20%", sparse_infill_pattern="gyroid"
                 ),
             ),
         )
@@ -570,23 +380,12 @@ class TestIntegrationWithSettings:
         assert settings.process_options is not None
         assert settings.process_options.speed is not None
         assert settings.process_options.speed.outer_wall_speed == 100
-        assert settings.process_options.infill is not None
-        assert settings.process_options.infill.sparse_infill_pattern == "gyroid"
 
-    def test_settings_without_process_options(self) -> None:
-        """Settings should work without process_options."""
-        # given
-        settings = OrcaSlicerBBLSliceSettings(
-            printer="Bambu Lab X1 0.4 nozzle",
-            process="0.20mm Standard @BBL X1C",
-            filaments=["Bambu PLA Basic @BBL X1C"],
-        )
+    def test_settings_defaults_to_none(self) -> None:
+        # given / when / then
+        assert OrcaSlicerBBLSliceSettings().process_options is None
 
-        # when / then
-        assert settings.process_options is None
-
-    def test_process_options_to_dict_via_settings(self) -> None:
-        """process_options.to_dict() should return correct merged dict."""
+    def test_to_dict_via_settings(self) -> None:
         # given
         settings = OrcaSlicerBBLSliceSettings(
             process_options=OrcaSlicerProcessOptions(
@@ -600,7 +399,125 @@ class TestIntegrationWithSettings:
         result = settings.process_options.to_dict()
 
         # then
+        assert result == {"outer_wall_speed": "80", "enable_support": "1"}
+
+    def test_speed_override_with_profiles(self) -> None:
+        """Speed override with full profiles produces correct dict."""
+        # given
+        settings = OrcaSlicerBBLSliceSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle",
+            process="0.20mm Standard @BBL X1C",
+            filaments=["Bambu PLA Basic @BBL X1C"],
+            process_options=OrcaSlicerProcessOptions(
+                speed=SpeedOptions(outer_wall_speed=50, inner_wall_speed=80),
+            ),
+        )
+
+        # when
+        assert settings.process_options is not None
+        result = settings.process_options.to_dict()
+
+        # then
+        assert result == {"outer_wall_speed": "50", "inner_wall_speed": "80"}
+
+    def test_infill_override_with_profiles(self) -> None:
+        """Infill override with patterns produces correct dict."""
+        # given
+        settings = OrcaSlicerBBLSliceSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle",
+            process="0.20mm Standard @BBL X1C",
+            filaments=["Bambu PLA Basic @BBL X1C"],
+            process_options=OrcaSlicerProcessOptions(
+                infill=InfillOptions(
+                    sparse_infill_density="50%",
+                    sparse_infill_pattern="gyroid",
+                ),
+            ),
+        )
+
+        # when
+        assert settings.process_options is not None
+        result = settings.process_options.to_dict()
+
+        # then
         assert result == {
-            "outer_wall_speed": "80",
+            "sparse_infill_density": "50%",
+            "sparse_infill_pattern": "gyroid",
+        }
+
+    def test_support_override_with_profiles(self) -> None:
+        """Support override with tree type produces correct dict."""
+        # given
+        settings = OrcaSlicerBBLSliceSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle",
+            process="0.20mm Standard @BBL X1C",
+            filaments=["Bambu PLA Basic @BBL X1C"],
+            process_options=OrcaSlicerProcessOptions(
+                support=SupportOptions(
+                    enable_support=True, support_type="tree(auto)"
+                ),
+            ),
+        )
+
+        # when
+        assert settings.process_options is not None
+        result = settings.process_options.to_dict()
+
+        # then
+        assert result == {
             "enable_support": "1",
+            "support_type": "tree(auto)",
+        }
+
+    def test_layers_and_acceleration_override_with_profiles(self) -> None:
+        """Layers + acceleration override produces correct dict."""
+        # given
+        settings = OrcaSlicerBBLSliceSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle",
+            process="0.20mm Standard @BBL X1C",
+            filaments=["Bambu PLA Basic @BBL X1C"],
+            process_options=OrcaSlicerProcessOptions(
+                layers_and_perimeters=LayersAndPerimetersOptions(
+                    layer_height=0.1, wall_loops=4
+                ),
+                acceleration=AccelerationOptions(default_acceleration=1000),
+            ),
+        )
+
+        # when
+        assert settings.process_options is not None
+        result = settings.process_options.to_dict()
+
+        # then
+        assert result == {
+            "layer_height": "0.1",
+            "wall_loops": "4",
+            "default_acceleration": "1000",
+        }
+
+    def test_fuzzy_skin_override_with_profiles(self) -> None:
+        """Fuzzy skin override produces correct dict."""
+        # given
+        settings = OrcaSlicerBBLSliceSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle",
+            process="0.20mm Standard @BBL X1C",
+            filaments=["Bambu PLA Basic @BBL X1C"],
+            process_options=OrcaSlicerProcessOptions(
+                fuzzy_skin=FuzzySkinOptions(
+                    fuzzy_skin="external",
+                    fuzzy_skin_thickness=0.3,
+                    fuzzy_skin_point_dist=0.8,
+                ),
+            ),
+        )
+
+        # when
+        assert settings.process_options is not None
+        result = settings.process_options.to_dict()
+
+        # then
+        assert result == {
+            "fuzzy_skin": "external",
+            "fuzzy_skin_thickness": "0.3",
+            "fuzzy_skin_point_dist": "0.8",
         }

@@ -172,3 +172,17 @@ class SupportOptions(BaseOrcaSlicerProcessOptions):
     tree_support_branch_distance: float | None = Field(
         default=None, gt=0, description="Branch distance for tree supports"
     )
+
+    # support_expansion (mm)
+    # Expansion of support areas
+    support_expansion: float | None = Field(
+        default=None, ge=0, description="Expansion of support areas in mm"
+    )
+
+    # tree_support_wall_count
+    # Number of walls for tree support branches
+    tree_support_wall_count: int | None = Field(
+        default=None,
+        ge=0,
+        description="Number of walls for tree support branches",
+    )

@@ -12,6 +12,7 @@ from pydantic import (
 from .mixin import BaseSlicerSchema
 
 __all__ = [
+    "BaseOrcaSlicerFilamentOptions",
     "BaseOrcaSlicerOptions",
     "BaseOrcaSlicerProcessOptions",
     "BaseOrcaSlicerSchema",
@@ -102,11 +103,11 @@ class BaseOrcaSlicerOptions(BaseOrcaSlicerSchema):
     params_priority_: int = 2
 
 
-class BaseOrcaSlicerProcessOptions(BaseModel):
-    """Base class for OrcaSlicer process option overrides.
+class _BaseOrcaSlicerJsonOptions(BaseModel):
+    """Shared base for OrcaSlicer JSON option overrides (process and filament).
 
-    Unlike CLI options (which convert to command-line args), process options
-    convert to dict for JSON merging. Only explicitly set fields are included.
+    Converts Pydantic fields to a flat dict for JSON config merging.
+    Only explicitly set fields are included.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -135,3 +136,17 @@ class BaseOrcaSlicerProcessOptions(BaseModel):
         elif isinstance(value, list):
             return [self._convert_value(v) for v in value]
         return value
+
+
+class BaseOrcaSlicerProcessOptions(_BaseOrcaSlicerJsonOptions):
+    """Base class for OrcaSlicer process option overrides.
+
+    Merges into the process JSON config file.
+    """
+
+
+class BaseOrcaSlicerFilamentOptions(_BaseOrcaSlicerJsonOptions):
+    """Base class for OrcaSlicer filament option overrides.
+
+    Merges into filament JSON config files.
+    """

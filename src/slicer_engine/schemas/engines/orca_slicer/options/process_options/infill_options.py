@@ -6,6 +6,18 @@ from slicer_engine.core import BaseOrcaSlicerProcessOptions
 
 __all__ = ["InfillOptions"]
 
+# OrcaSlicer surface patterns (top/bottom)
+OrcaSurfacePattern = Literal[
+    "rectilinear",
+    "monotonic",
+    "monotonic_line",
+    "aligned_rectilinear",
+    "concentric",
+    "hilbertcurve",
+    "archimedeanspiral",
+    "octagramspiral",
+]
+
 # OrcaSlicer infill patterns
 OrcaInfillPattern = Literal[
     "grid",
@@ -91,4 +103,16 @@ class InfillOptions(BaseOrcaSlicerProcessOptions):
     # Maximum length of infill anchor
     infill_anchor_max: int | None = Field(
         default=None, ge=0, description="Maximum length of infill anchor in mm"
+    )
+
+    # top_surface_pattern
+    # Pattern for top surface
+    top_surface_pattern: OrcaSurfacePattern | None = Field(
+        default=None, description="Pattern for top surface"
+    )
+
+    # bottom_surface_pattern
+    # Pattern for bottom surface
+    bottom_surface_pattern: OrcaSurfacePattern | None = Field(
+        default=None, description="Pattern for bottom surface"
     )

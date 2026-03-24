@@ -111,3 +111,9 @@ class SpeedOptions(BaseOrcaSlicerProcessOptions):
     small_perimeter_speed: str | None = Field(
         default=None, description="Speed for small perimeters (% or mm/s)"
     )
+
+    # overhang_totally_speed (mm/s)
+    # Speed for total overhang (fully unsupported)
+    overhang_totally_speed: int | None = Field(
+        default=None, ge=0, description="Speed for total overhang in mm/s"
+    )
