@@ -1,13 +1,13 @@
 # slicer-engine
 
-A Python library for programmatic control of 3D printing slicers. Provides a unified async API for slicing models, retrieving model information, and exporting projects.
+A Python library for programmatic async control of 3D printing slicers. Provides a unified async API for slicing models, retrieving model information, and exporting projects.
 
 ## Supported Slicers
 
 | Slicer | FDM | SLA | Version |
 |--------|-----|-----|---------|
-| PrusaSlicer | ✓ | ✓ | 2.9.4 |
-| OrcaSlicer | ✓ | - | 2.3.1 |
+| PrusaSlicer | + | + | 2.9.4 |
+| OrcaSlicer | + | - | 2.3.1 |
 
 ## Installation
 
@@ -51,7 +51,7 @@ async def main():
     info = await slicer.info(Path("model.stl"))
 
     print(f"Size: {info[0].size_x} x {info[0].size_y} x {info[0].size_z} mm")
-    print(f"Volume: {info[0].volume} mm³")
+    print(f"Volume: {info[0].volume} mm3")
     print(f"Manifold: {info[0].manifold}")
 ```
 
@@ -74,20 +74,15 @@ async def main():
 
 ## API Reference
 
-### PrusaSlicer (FDM)
+### PrusaSlicer / PrusaSlicerFDM
 
 ```python
-from slicer_engine import PrusaSlicer
+from slicer_engine import PrusaSlicer  # or PrusaSlicerFDM
 
 slicer = PrusaSlicer()
 
-# Get model info
 info = await slicer.info(*files)
-
-# Slice models
 result = await slicer.slice(*files, settings=None)
-
-# Export to 3MF
 path = await slicer.export_project(*files, output_file_path=path)
 ```
 
@@ -98,13 +93,8 @@ from slicer_engine import PrusaSlicerSLA
 
 slicer = PrusaSlicerSLA()
 
-# Get model info
 info = await slicer.info(*files)
-
-# Slice models
 result = await slicer.slice(*files, settings=None)
-
-# Export to 3MF
 path = await slicer.export_project(*files, output_file_path=path)
 ```
 
@@ -115,17 +105,14 @@ from slicer_engine import OrcaSlicer
 
 slicer = OrcaSlicer()
 
-# Get model info
 info = await slicer.info(*files)
-
-# Slice models
 result = await slicer.slice(*files, settings=None)
-
-# Export to 3MF
 path = await slicer.export_project(*files, output_file_path=path)
 ```
 
 ## Custom Slicer Settings
+
+### PrusaSlicer
 
 ```python
 from slicer_engine import PrusaSlicer
@@ -141,44 +128,149 @@ settings = PSFDMSlicerSettings(
 slicer = PrusaSlicer(slicer_settings=settings)
 ```
 
+### OrcaSlicer -- Process Options
+
+Override individual print parameters via `process_options`:
+
+```python
+from slicer_engine import OrcaSlicer
+from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+    OrcaSlicerProcessOptions,
+    SpeedOptions,
+    InfillOptions,
+    SupportOptions,
+    FuzzySkinOptions,
+)
+
+settings = OrcaSlicerBBLSliceSettings(
+    printer="Bambu Lab X1 0.4 nozzle",
+    process="0.20mm Standard @BBL X1C",
+    filaments=["Bambu PLA Basic @BBL X1C"],
+    process_options=OrcaSlicerProcessOptions(
+        speed=SpeedOptions(outer_wall_speed=100, travel_speed=500),
+        infill=InfillOptions(sparse_infill_density="20%", sparse_infill_pattern="gyroid"),
+        support=SupportOptions(enable_support=True, support_type="tree(auto)"),
+        fuzzy_skin=FuzzySkinOptions(fuzzy_skin="external", fuzzy_skin_thickness=0.3),
+    ),
+)
+
+slicer = OrcaSlicer()
+result = await slicer.slice(Path("model.stl"), settings=settings)
+```
+
+Available process option categories: `SpeedOptions`, `InfillOptions`, `LayersAndPerimetersOptions`, `SupportOptions`, `ExtrusionWidthOptions`, `AccelerationOptions`, `RetractionOptions`, `SkirtBrimRaftOptions`, `IroningOptions`, `AdvancedOptions`, `FuzzySkinOptions`.
+
+### OrcaSlicer -- Filament Options
+
+Override filament parameters (temperature, cooling, fan control):
+
+```python
+from slicer_engine.schemas.engines.orca_slicer.options.filament_options import (
+    OrcaSlicerFilamentOptions,
+    CoolingFanOptions,
+    TemperatureOptions,
+)
+
+settings = OrcaSlicerBBLSliceSettings(
+    printer="Bambu Lab X1 0.4 nozzle",
+    process="0.20mm Standard @BBL X1C",
+    filaments=["Bambu PLA Basic @BBL X1C"],
+    filament_options=OrcaSlicerFilamentOptions(
+        temperature=TemperatureOptions(nozzle_temperature=[215]),
+        cooling_fan=CoolingFanOptions(fan_min_speed=30, fan_max_speed=100),
+    ),
+)
+```
+
+Available filament option categories: `CoolingFanOptions`, `ExhaustFanOptions`, `TemperatureOptions`, `FilamentFlowOptions`, `FilamentRetractionOptions`, `FilamentPropertiesOptions`.
+
+## Architecture
+
+Strictly layered (enforced by `import-linter`):
+
+```
+engines -> schemas -> utils -> core
+```
+
+- `core/` -- Base Pydantic schemas, exceptions, types, constants
+- `schemas/` -- Concrete Pydantic settings/result models per slicer
+- `utils/` -- AppImage path discovery
+- `engines/` -- Slicer implementations (FDM and SLA variants)
+
 ## Project Structure
 
 ```
 slicer_engine/
-├── core/                    # Core utilities and schemas
-│   ├── exceptions/          # Error classes
-│   ├── schema/              # Base Pydantic models
-│   ├── types/               # Type definitions
-│   └── utils/               # Helper functions
-├── engines/
-│   ├── base/                # Abstract base classes
-│   ├── common/              # Shared engine components
-│   ├── orca_slicer/         # OrcaSlicer implementation
-│   └── prusa_slicer/        # PrusaSlicer implementation
-│       ├── common/          # Shared PS components
-│       ├── fdm/             # FDM-specific code
-│       └── sla/             # SLA-specific code
-├── schemas/                 # Pydantic schemas for settings/results
-└── utils/                   # Utility functions
+|-- core/                    # Core utilities and schemas
+|   |-- exceptions/          # Error classes
+|   |-- schema/              # Base Pydantic models
+|   |-- types/               # Type definitions
+|   +-- utils/               # Helper functions
+|-- engines/
+|   |-- base/                # Abstract base classes
+|   |-- common/              # Shared engine components
+|   |-- orca_slicer/         # OrcaSlicer implementation
+|   +-- prusa_slicer/        # PrusaSlicer implementation
+|       |-- common/          # Shared PS components
+|       |-- fdm/             # FDM-specific code
+|       +-- sla/             # SLA-specific code
+|-- schemas/                 # Pydantic schemas for settings/results
++-- utils/                   # Utility functions
 ```
 
 ## Development
 
 ```bash
-# Clone repository
-git clone https://forgejo.3dcra.eu/LayersFactory/slicer-engine.git
-cd slicer-engine
-
 # Install dependencies
 uv sync --all-groups
 
 # Run tests
-pytest
+uv run pytest
 
 # Run linting
-ruff check .
-ruff format .
+uv run ruff check .
+uv run ruff format .
+
+# Type checking
+uv run pyright
+
+# Validate layered architecture
+uv run lint-imports --verbose
 ```
+
+### Running Integration Tests
+
+Integration tests require Docker with FUSE device support (for AppImage extraction):
+
+```bash
+docker build . --file Dockerfile.test -t run_tests
+
+docker run \
+  --device /dev/fuse \
+  --rm \
+  --security-opt apparmor:unconfined \
+  --cap-add SYS_ADMIN \
+  run_tests \
+  bash -c "uv run pytest"
+```
+
+### CI Pipeline
+
+CI runs each test module as a separate parallel job using a matrix strategy:
+
+```yaml
+strategy:
+  fail-fast: false
+  matrix:
+    module:
+      - src/tests/unit/engines/test_base_slicer_schema_cli_args.py
+      - src/tests/unit/engines/test_orca_slicer_model_info.py
+      - src/tests/unit/engines/test_orca_slicer_process_options.py
+      - ...
+```
+
+Each module runs in an isolated Docker container with `--override-ini='addopts=-ra'` to disable local dev options (`-vvv`, `--cov`, `-n auto`).
 
 ## License
 

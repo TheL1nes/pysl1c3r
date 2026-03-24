@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from .acceleration_options import AccelerationOptions
 from .advanced_options import AdvancedOptions
 from .extrusion_width_options import ExtrusionWidthOptions
+from .fuzzy_skin_options import FuzzySkinOptions
 from .infill_options import InfillOptions
 from .ironing_options import IroningOptions
 from .layers_and_perimeters_options import LayersAndPerimetersOptions
@@ -33,6 +34,7 @@ class OrcaSlicerProcessOptions(BaseModel):
     skirt_brim_raft: SkirtBrimRaftOptions | None = None
     ironing: IroningOptions | None = None
     advanced: AdvancedOptions | None = None
+    fuzzy_skin: FuzzySkinOptions | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Merge all option categories into a single dict.
@@ -53,6 +55,7 @@ class OrcaSlicerProcessOptions(BaseModel):
             self.skirt_brim_raft,
             self.ironing,
             self.advanced,
+            self.fuzzy_skin,
         ]
 
         for options in option_fields:
@@ -61,6 +64,7 @@ class OrcaSlicerProcessOptions(BaseModel):
 
         return result
 
+    @property
     def has_overrides(self) -> bool:
         """Check if any options have been set."""
         return bool(self.to_dict())

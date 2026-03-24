@@ -2,6 +2,7 @@ from .acceleration_options import AccelerationOptions
 from .advanced_options import AdvancedOptions
 from .combined import OrcaSlicerProcessOptions
 from .extrusion_width_options import ExtrusionWidthOptions
+from .fuzzy_skin_options import FuzzySkinOptions
 from .infill_options import InfillOptions
 from .ironing_options import IroningOptions
 from .layers_and_perimeters_options import LayersAndPerimetersOptions
@@ -14,6 +15,7 @@ __all__ = [
     "AccelerationOptions",
     "AdvancedOptions",
     "ExtrusionWidthOptions",
+    "FuzzySkinOptions",
     "InfillOptions",
     "IroningOptions",
     "LayersAndPerimetersOptions",

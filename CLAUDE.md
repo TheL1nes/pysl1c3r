@@ -27,7 +27,7 @@ docker run --device /dev/fuse --rm --security-opt apparmor:unconfined \
   --cap-add SYS_ADMIN run_tests bash -c "uv run pytest"
 ```
 
-CI runs 8 parallel test groups via `--splits 8 --group N --durations-path .test_durations`.
+CI runs each test module as a separate parallel job via matrix strategy (12 modules).
 
 ## Architecture
 
@@ -68,11 +68,20 @@ Each engine is composed of four internal components:
 Field names use `_` → `-` conversion. OrcaSlicer overrides value serialization for multi-value
 fields (comma-separated ints, semicolon-separated paths).
 
-### OrcaSlicer ProcessOptions
+### OrcaSlicer ProcessOptions & FilamentOptions
 
-`BaseOrcaSlicerProcessOptions` (in `core/schema/orca_slicer.py`) converts runtime overrides to
-a dict for JSON merging. Only explicitly set fields are included. Values are converted:
-`bool → "1"/"0"`, `int/float → str`.
+`_BaseOrcaSlicerJsonOptions` (in `core/schema/orca_slicer.py`) is the shared base for both
+`BaseOrcaSlicerProcessOptions` and `BaseOrcaSlicerFilamentOptions`. Both convert runtime
+overrides to a dict for JSON merging. Only explicitly set fields are included. Values are
+converted: `bool → "1"/"0"`, `int/float → str`.
+
+**Process options** (11 categories) merge into the process JSON config via `_apply_process_overrides()`
+in `engines/orca_slicer/slice_files.py`. Categories: Speed, Infill, LayersAndPerimeters, Support,
+ExtrusionWidth, Acceleration, Retraction, SkirtBrimRaft, Ironing, Advanced, FuzzySkin.
+
+**Filament options** (6 categories) merge into filament JSON configs via `_apply_filament_overrides()`.
+Categories: CoolingFan, ExhaustFan, Temperature, FilamentFlow, FilamentRetraction, FilamentProperties.
+Overrides are applied to all filament configs (single set, not per-filament).
 
 ### Pydantic Quirks
 

@@ -57,6 +57,7 @@ jobs:
                     - src/tests/unit/engines/test_ps_fdm_slicer_settings_diff.py
                     - src/tests/unit/engines/test_ps_model_info.py
                     - src/tests/unit/engines/test_ps_sla_slicer_settings_diff.py
+                    - src/tests/unit/engines/test_orca_slicer_filament_options.py
 
         steps:
             - name: Check out source

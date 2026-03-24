@@ -1,6 +1,6 @@
 [project]
 name = "slicer-engine"
-version = "0.4.0dev1"
+version = "0.5.0"
 description = "Slicer Engine Library"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
