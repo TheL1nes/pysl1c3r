@@ -370,7 +370,13 @@ async def test_finer_layer_height_takes_longer_for_all_models(
 
 def _make_settings(output: Path, **kwargs: Any) -> OrcaSlicerBBLSliceSettings:
     output.mkdir(parents=True, exist_ok=True)
-    return OrcaSlicerBBLSliceSettings(outputdir=output, **kwargs)
+    return OrcaSlicerBBLSliceSettings(
+        outputdir=output,
+        printer="Bambu Lab X1 Carbon 0.4 nozzle",
+        process="0.20mm Standard @BBL X1C",
+        filaments=["Bambu PLA Basic @BBL X1C"],
+        **kwargs,
+    )
 
 
 @pytest.mark.asyncio
