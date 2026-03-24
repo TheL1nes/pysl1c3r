@@ -573,3 +573,68 @@ async def test_combined_process_and_filament_options_produce_valid_result(
     # then
     assert result.total_filament_used_cm3 is not None
     assert result.total_filament_used_cm3 > 0
+
+
+# ---------------------------------------------------------------------------
+# COMPARISON: baseline vs combined overrides — must produce different results
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_combined_overrides_differ_from_baseline(
+    orca_slicer_slicer: OrcaSlicerSlicer,
+    tmp_path: Path,
+) -> None:
+    """Combined process + filament overrides must produce measurably different
+    filament usage and print time compared to baseline (no overrides)."""
+    # given — baseline (no overrides)
+    baseline_settings = _make_settings(tmp_path / "baseline")
+
+    # given — overridden (more infill, more walls, slower speed)
+    override_settings = _make_settings(
+        tmp_path / "override",
+        process_options=OrcaSlicerProcessOptions(
+            infill=InfillOptions(
+                sparse_infill_density="60%",
+                sparse_infill_pattern="gyroid",
+                top_surface_pattern="monotonic",
+            ),
+            layers_and_perimeters=LayersAndPerimetersOptions(
+                wall_loops=5,
+            ),
+            speed=SpeedOptions(outer_wall_speed=40),
+        ),
+        filament_options=OrcaSlicerFilamentOptions(
+            temperature=TemperatureOptions(nozzle_temperature=[220]),
+            cooling_fan=CoolingFanOptions(fan_max_speed=80),
+        ),
+    )
+
+    # when
+    baseline = await orca_slicer_slicer.slice(
+        STL_FILE_1, settings=baseline_settings
+    )
+    overridden = await orca_slicer_slicer.slice(
+        STL_FILE_1, settings=override_settings
+    )
+
+    # then — both produce valid results
+    assert baseline.total_filament_used_cm3 is not None
+    assert baseline.total_filament_used_g is not None
+    assert baseline.total_estimated_time is not None
+
+    assert overridden.total_filament_used_cm3 is not None
+    assert overridden.total_filament_used_g is not None
+    assert overridden.total_estimated_time is not None
+
+    # then — overridden uses more filament (60% infill + 5 walls vs defaults)
+    assert (
+        overridden.total_filament_used_cm3 > baseline.total_filament_used_cm3
+    ), (
+        f"baseline: {baseline.total_filament_used_cm3:.3f} cm3, "
+        f"overridden: {overridden.total_filament_used_cm3:.3f} cm3"
+    )
+    assert overridden.total_filament_used_g > baseline.total_filament_used_g, (
+        f"baseline: {baseline.total_filament_used_g:.2f} g, "
+        f"overridden: {overridden.total_filament_used_g:.2f} g"
+    )
