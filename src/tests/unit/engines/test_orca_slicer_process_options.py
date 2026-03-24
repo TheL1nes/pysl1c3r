@@ -400,3 +400,124 @@ class TestSettingsIntegration:
 
         # then
         assert result == {"outer_wall_speed": "80", "enable_support": "1"}
+
+    def test_speed_override_with_profiles(self) -> None:
+        """Speed override with full profiles produces correct dict."""
+        # given
+        settings = OrcaSlicerBBLSliceSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle",
+            process="0.20mm Standard @BBL X1C",
+            filaments=["Bambu PLA Basic @BBL X1C"],
+            process_options=OrcaSlicerProcessOptions(
+                speed=SpeedOptions(outer_wall_speed=50, inner_wall_speed=80),
+            ),
+        )
+
+        # when
+        assert settings.process_options is not None
+        result = settings.process_options.to_dict()
+
+        # then
+        assert result == {"outer_wall_speed": "50", "inner_wall_speed": "80"}
+
+    def test_infill_override_with_profiles(self) -> None:
+        """Infill override with patterns produces correct dict."""
+        # given
+        settings = OrcaSlicerBBLSliceSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle",
+            process="0.20mm Standard @BBL X1C",
+            filaments=["Bambu PLA Basic @BBL X1C"],
+            process_options=OrcaSlicerProcessOptions(
+                infill=InfillOptions(
+                    sparse_infill_density="50%",
+                    sparse_infill_pattern="gyroid",
+                ),
+            ),
+        )
+
+        # when
+        assert settings.process_options is not None
+        result = settings.process_options.to_dict()
+
+        # then
+        assert result == {
+            "sparse_infill_density": "50%",
+            "sparse_infill_pattern": "gyroid",
+        }
+
+    def test_support_override_with_profiles(self) -> None:
+        """Support override with tree type produces correct dict."""
+        # given
+        settings = OrcaSlicerBBLSliceSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle",
+            process="0.20mm Standard @BBL X1C",
+            filaments=["Bambu PLA Basic @BBL X1C"],
+            process_options=OrcaSlicerProcessOptions(
+                support=SupportOptions(
+                    enable_support=True, support_type="tree(auto)"
+                ),
+            ),
+        )
+
+        # when
+        assert settings.process_options is not None
+        result = settings.process_options.to_dict()
+
+        # then
+        assert result == {
+            "enable_support": "1",
+            "support_type": "tree(auto)",
+        }
+
+    def test_layers_and_acceleration_override_with_profiles(self) -> None:
+        """Layers + acceleration override produces correct dict."""
+        # given
+        settings = OrcaSlicerBBLSliceSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle",
+            process="0.20mm Standard @BBL X1C",
+            filaments=["Bambu PLA Basic @BBL X1C"],
+            process_options=OrcaSlicerProcessOptions(
+                layers_and_perimeters=LayersAndPerimetersOptions(
+                    layer_height=0.1, wall_loops=4
+                ),
+                acceleration=AccelerationOptions(default_acceleration=1000),
+            ),
+        )
+
+        # when
+        assert settings.process_options is not None
+        result = settings.process_options.to_dict()
+
+        # then
+        assert result == {
+            "layer_height": "0.1",
+            "wall_loops": "4",
+            "default_acceleration": "1000",
+        }
+
+    def test_fuzzy_skin_override_with_profiles(self) -> None:
+        """Fuzzy skin override produces correct dict."""
+        # given
+        settings = OrcaSlicerBBLSliceSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle",
+            process="0.20mm Standard @BBL X1C",
+            filaments=["Bambu PLA Basic @BBL X1C"],
+            process_options=OrcaSlicerProcessOptions(
+                fuzzy_skin=FuzzySkinOptions(
+                    fuzzy_skin="external",
+                    fuzzy_skin_thickness=0.3,
+                    fuzzy_skin_point_dist=0.8,
+                ),
+            ),
+        )
+
+        # when
+        assert settings.process_options is not None
+        result = settings.process_options.to_dict()
+
+        # then
+        assert result == {
+            "fuzzy_skin": "external",
+            "fuzzy_skin_thickness": "0.3",
+            "fuzzy_skin_point_dist": "0.8",
+        }

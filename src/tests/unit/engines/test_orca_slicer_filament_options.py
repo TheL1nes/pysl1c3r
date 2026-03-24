@@ -272,3 +272,66 @@ class TestSettingsIntegration:
             "fan_max_speed": "100",
             "activate_air_filtration": "1",
         }
+
+    def test_temperature_override_with_profiles(self) -> None:
+        """Temperature override with full profiles produces correct dict."""
+        # given
+        settings = OrcaSlicerBBLSliceSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle",
+            process="0.20mm Standard @BBL X1C",
+            filaments=["Bambu PLA Basic @BBL X1C"],
+            filament_options=OrcaSlicerFilamentOptions(
+                temperature=TemperatureOptions(nozzle_temperature=[230]),
+            ),
+        )
+
+        # when
+        assert settings.filament_options is not None
+        result = settings.filament_options.to_dict()
+
+        # then
+        assert result == {"nozzle_temperature": ["230"]}
+
+    def test_cooling_override_with_profiles(self) -> None:
+        """Cooling fan override with full profiles produces correct dict."""
+        # given
+        settings = OrcaSlicerBBLSliceSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle",
+            process="0.20mm Standard @BBL X1C",
+            filaments=["Bambu PLA Basic @BBL X1C"],
+            filament_options=OrcaSlicerFilamentOptions(
+                cooling_fan=CoolingFanOptions(
+                    fan_min_speed=60, fan_max_speed=100
+                ),
+            ),
+        )
+
+        # when
+        assert settings.filament_options is not None
+        result = settings.filament_options.to_dict()
+
+        # then
+        assert result == {"fan_min_speed": "60", "fan_max_speed": "100"}
+
+    def test_combined_filament_override_with_profiles(self) -> None:
+        """Combined temperature + cooling override produces correct dict."""
+        # given
+        settings = OrcaSlicerBBLSliceSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle",
+            process="0.20mm Standard @BBL X1C",
+            filaments=["Bambu PLA Basic @BBL X1C"],
+            filament_options=OrcaSlicerFilamentOptions(
+                temperature=TemperatureOptions(nozzle_temperature=[220]),
+                cooling_fan=CoolingFanOptions(fan_max_speed=80),
+            ),
+        )
+
+        # when
+        assert settings.filament_options is not None
+        result = settings.filament_options.to_dict()
+
+        # then
+        assert result == {
+            "nozzle_temperature": ["220"],
+            "fan_max_speed": "80",
+        }
