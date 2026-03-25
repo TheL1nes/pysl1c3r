@@ -36,6 +36,18 @@ from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
 from .options import (
     TransformOptions,
 )
+from .options.sla_options import (
+    AdvancedOptions as SLAAdvancedOptions,
+)
+from .options.sla_options import (
+    HollowingOptions,
+    LayersPerimetersOptions,
+    PadOptions,
+    SupportsOptions,
+)
+from .options.sla_options import (
+    MiscOptions as SLAMiscOptions,
+)
 
 __all__ = ["PSFDMSliceSettings", "PSSLASliceSettings", "PSSliceSettings"]
 
@@ -80,3 +92,10 @@ class PSSLASliceSettings(PSSliceSettings):
     material_profile: str | PrusaSlicerSLAMaterialProfileType | None = None
     print_profile: str | PrusaSlicerSLAPrintProfileType | None = None
     printer_profile: str | PrusaSlicerSLAPrinterProfileType | None = None
+
+    advanced_options: SLAAdvancedOptions | None = None
+    hollowing_options: HollowingOptions | None = None
+    layers_perimeters_options: LayersPerimetersOptions | None = None
+    misc_options: SLAMiscOptions | None = None
+    pad_options: PadOptions | None = None
+    supports_options: SupportsOptions | None = None
