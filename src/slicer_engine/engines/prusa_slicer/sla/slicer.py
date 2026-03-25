@@ -88,6 +88,18 @@ class PSSLASlicer(
                     or self._slicer_settings.printer_profile
                 ),
             ),
+            *(
+                x
+                for x in (
+                    settings.advanced_options,
+                    settings.hollowing_options,
+                    settings.layers_perimeters_options,
+                    settings.misc_options,
+                    settings.pad_options,
+                    settings.supports_options,
+                )
+                if x is not None
+            ),
         )
 
     async def _slice(
