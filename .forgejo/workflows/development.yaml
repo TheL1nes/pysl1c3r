@@ -38,6 +38,9 @@ jobs:
               run: |
                   uv run ruff check
 
+            - name: Run pyscn Analysis
+              run: uv tool run pyscn@latest analyze .
+
     run-tests:
         needs: [code-quality-check]
         name: "Tests: ${{ matrix.module }}"

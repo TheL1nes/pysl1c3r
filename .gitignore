@@ -234,3 +234,6 @@ Icon
 Network Trash Folder
 Temporary Items
 .apdisk
+
+# pyscn reports
+.pyscn/

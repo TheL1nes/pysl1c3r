@@ -1,0 +1,88 @@
+# pyscn configuration — slicer-engine
+# LayersFactory: engines → schemas → utils → core
+
+[output]
+format = "text"
+show_details = false
+sort_by = "complexity"
+min_complexity = 5
+
+[complexity]
+enabled = true
+low_threshold = 9
+medium_threshold = 19
+max_complexity = 0
+
+[dead_code]
+enabled = true
+min_severity = "warning"
+detect_after_return = true
+detect_after_break = true
+detect_after_continue = true
+detect_after_raise = true
+detect_unreachable_branches = true
+ignore_patterns = []
+
+[clones]
+min_lines = 10
+min_nodes = 20
+similarity_threshold = 0.65
+cost_model_type = "python"
+enable_dfa = true
+lsh_enabled = "auto"
+timeout_seconds = 300
+
+[cbo]
+enabled = true
+low_threshold = 3
+medium_threshold = 7
+include_builtins = false
+include_imports = true
+
+[analysis]
+recursive = true
+follow_symlinks = false
+include_patterns = ["src/slicer_engine/**/*.py"]
+exclude_patterns = [
+    "src/tests/**",
+    "**/__pycache__/**",
+    "**/*.pyc",
+    ".venv/",
+]
+
+[architecture]
+enabled = true
+validate_layers = true
+strict_mode = true
+
+[[architecture.layers]]
+name = "engines"
+packages = ["engines"]
+
+[[architecture.layers]]
+name = "schemas"
+packages = ["schemas"]
+
+[[architecture.layers]]
+name = "utils"
+packages = ["utils"]
+
+[[architecture.layers]]
+name = "core"
+packages = ["core"]
+
+[[architecture.rules]]
+from = "engines"
+allow = ["engines", "schemas", "utils", "core"]
+
+[[architecture.rules]]
+from = "schemas"
+allow = ["schemas", "utils", "core"]
+
+[[architecture.rules]]
+from = "utils"
+allow = ["utils", "core"]
+
+[[architecture.rules]]
+from = "core"
+allow = ["core"]
