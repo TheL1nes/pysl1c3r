@@ -39,7 +39,7 @@ jobs:
                   uv run ruff check
 
             - name: Run pyscn Analysis
-              run: uv tool run pyscn@latest check .
+              run: uv run pyscn analyze .
 
     run-tests:
         needs: [code-quality-check]

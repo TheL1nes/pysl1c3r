@@ -38,6 +38,7 @@ dev = [
     "pytest-cov>=7.0.0",
     "pyright>=1.1.407",
     "pytest-split>=0.10.0",
+    "pyscn>=1.14.0",
 ]
 
 [tool.uv.sources]
