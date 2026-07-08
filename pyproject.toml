@@ -41,18 +41,16 @@ dev = [
 ]
 
 [tool.uv.sources]
-more-asyncio = { index = "CobraPack" }
 uvtools = { index = "layersfactory" }
 
 
-[[tool.uv.index]]
-name = "CobraPack"
-url = "https://forgejo.3dcra.eu/api/packages/CobraPack/pypi/simple/"
-explicit = true
-
+# uvtools is private -> Nexus pypi-group (proxy + private pypi-hosted) on the
+# internal .net host. Auth via UV_INDEX_LAYERSFACTORY_* (ci-pull) in CI; local
+# dev needs VPN + the same creds. Public deps resolve from the CI default index
+# (UV_INDEX_URL = pypi-group, set by the templates components).
 [[tool.uv.index]]
 name = "layersfactory"
-url = "https://forgejo.3dcra.eu/api/packages/LayersFactory/pypi/simple/"
+url = "https://nexus.3dcra.net/repository/pypi-group/simple/"
 authenticate = "always"
 explicit = true
 
