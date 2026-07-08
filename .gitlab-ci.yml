@@ -51,6 +51,14 @@ test:
     DOCKER_HOST: tcp://localhost:2375
     DOCKER_TLS_CERTDIR: ""
   script:
+    # Wait for dockerd to come up (service just started). If this loops out, the
+    # dind service has no privileged -> daemon can't start (runner infra issue).
+    - |
+      for i in $(seq 1 30); do
+        docker info >/dev/null 2>&1 && { echo "dockerd up"; break; }
+        echo "waiting for dockerd ($i/30)..."; sleep 2
+      done
+      docker info >/dev/null 2>&1 || { echo "dockerd never came up"; exit 1; }
     - docker build -f Dockerfile.test --target tests -t slicer_tests
         --secret id=UV_INDEX_LAYERSFACTORY_USERNAME,env=UV_INDEX_LAYERSFACTORY_USERNAME
         --secret id=UV_INDEX_LAYERSFACTORY_PASSWORD,env=UV_INDEX_LAYERSFACTORY_PASSWORD .
