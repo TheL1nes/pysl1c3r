@@ -3,11 +3,10 @@
 # components run on their DEFAULT internal path (internal_ca: true, ci-pull).
 #
 # Tests: OrcaSlicer 2.3.1 needs glibc 2.38 / libstdc++ 3.4.32, which the
-# templates' bookworm pytest image (glibc 2.36) can't provide. So — as in the
-# old Forgejo pipeline — build the ubuntu:24.04 Dockerfile.test image in the job
-# (dind) and run the tests inside it. Nothing is pushed; the image is rebuilt
-# fresh every job. --device /dev/fuse + SYS_ADMIN (from the privileged dind
-# daemon) let the AppImages run.
+# templates' bookworm pytest image (glibc 2.36) can't provide, and this runner
+# has no privileged/dind. So kaniko builds an ubuntu:24.04 image (glibc 2.39)
+# and runs the pytest split as the final build step (`--no-push`) — the tests
+# execute inside the build, nothing is pushed to a registry.
 stages: [static-analysis, test, release]
 
 variables:
@@ -31,40 +30,31 @@ include:
       job_name: release
       stage: release
 
-# Build Dockerfile.test (ubuntu 24.04 -> glibc 2.39) and run a duration-balanced
-# split inside it. parallel: 8 -> pytest-split reads the committed .test_durations
-# (-n0 keeps each shard serial). Each job builds its own image and container, so
-# the AppImage extract dir is never shared/raced across shards.
+# kaniko builds Dockerfile.ci (ubuntu 24.04 -> glibc 2.39) and its final
+# `RUN uv run pytest ... --group N` executes one shard as a build step. --no-push
+# -> nothing hits a registry; the image is thrown away. parallel: 8 -> each shard
+# is its own kaniko build passing its --group via build-arg (pytest-split reads
+# the committed .test_durations); -n0 keeps each shard serial (no xdist race).
 test:
   stage: test
-  image: harbor.3dcra.net/dockerhub-proxy/library/docker:27
-  services:
-    # alias `docker` so DOCKER_HOST=tcp://docker:2376 resolves to the dind daemon
-    # (the full harbor image name doesn't yield the `docker` hostname on its own).
-    - name: harbor.3dcra.net/dockerhub-proxy/library/docker:27-dind
-      alias: docker
+  image:
+    name: harbor.3dcra.net/gcr-proxy/kaniko-project/executor:v1.23.2-debug
+    entrypoint: [""]
   parallel: 8
-  variables:
-    DOCKER_BUILDKIT: "1"
-    # k8s executor shares one netns across job + services, so the dind daemon is
-    # on localhost (not the `docker` alias). No TLS: /certs isn't shared -> 2375.
-    DOCKER_HOST: tcp://localhost:2375
-    DOCKER_TLS_CERTDIR: ""
+  before_script:
+    - cp "$THREE_DCRA_CA" "$CI_PROJECT_DIR/3dcra-net-ca.crt"   # for apt-over-Nexus in the build
+    - mkdir -p /kaniko/.docker
+    - echo "$DOCKER_AUTH_CONFIG" > /kaniko/.docker/config.json  # pull base images from Harbor
   script:
-    # Wait for dockerd to come up (service just started). If this loops out, the
-    # dind service has no privileged -> daemon can't start (runner infra issue).
-    - |
-      for i in $(seq 1 30); do
-        docker info >/dev/null 2>&1 && { echo "dockerd up"; break; }
-        echo "waiting for dockerd ($i/30)..."; sleep 2
-      done
-      docker info >/dev/null 2>&1 || { echo "dockerd never came up"; exit 1; }
-    - docker build -f Dockerfile.test --target tests -t slicer_tests
-        --secret id=UV_INDEX_LAYERSFACTORY_USERNAME,env=UV_INDEX_LAYERSFACTORY_USERNAME
-        --secret id=UV_INDEX_LAYERSFACTORY_PASSWORD,env=UV_INDEX_LAYERSFACTORY_PASSWORD .
-    - docker run --rm --device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor:unconfined
-        -e APPIMAGE_EXTRACT_AND_RUN=1 slicer_tests
-        bash -c "uv run pytest -n0 --splits $CI_NODE_TOTAL --group $CI_NODE_INDEX"
+    - /kaniko/executor
+        --no-push
+        --context "$CI_PROJECT_DIR"
+        --dockerfile "$CI_PROJECT_DIR/Dockerfile.ci"
+        --target tests
+        --build-arg "UV_INDEX_LAYERSFACTORY_USERNAME=ci-pull"
+        --build-arg "UV_INDEX_LAYERSFACTORY_PASSWORD=$NEXUS_CI_PULL"
+        --build-arg "SPLIT_TOTAL=$CI_NODE_TOTAL"
+        --build-arg "SPLIT_INDEX=$CI_NODE_INDEX"
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
