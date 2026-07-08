@@ -18,16 +18,22 @@ RUN printf 'Types: deb\nURIs: https://nexus.3dcra.net/repository/apt-proxy-ubunt
        ca-certificates gcc python3.12 python3.12-dev python3.12-venv libc-dev git \
     && update-ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=harbor.3dcra.net/github-proxy/astral-sh/uv:latest /uv /uvx /bin/
-ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never UV_PYTHON=python3.12
+# UV_NATIVE_TLS: use the system trust store (has the 3dcra CA) — uv's bundled
+# certs don't trust Nexus. UV_INDEX_URL: resolve everything from Nexus pypi-group
+# (public + uvtools), NOT the stale forgejo URL in the committed lock.
+ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never UV_PYTHON=python3.12 \
+    UV_NATIVE_TLS=true
 WORKDIR /app
 COPY uv.lock pyproject.toml README.md /app
-# Nexus creds for the private `layersfactory` index (uvtools) via build-args.
-# Fine here: the image is never pushed (--no-push), so nothing leaks.
+ARG UV_INDEX_URL
 ARG UV_INDEX_LAYERSFACTORY_USERNAME
 ARG UV_INDEX_LAYERSFACTORY_PASSWORD
-ENV UV_INDEX_LAYERSFACTORY_USERNAME=$UV_INDEX_LAYERSFACTORY_USERNAME \
+ENV UV_INDEX_URL=$UV_INDEX_URL \
+    UV_INDEX_LAYERSFACTORY_USERNAME=$UV_INDEX_LAYERSFACTORY_USERNAME \
     UV_INDEX_LAYERSFACTORY_PASSWORD=$UV_INDEX_LAYERSFACTORY_PASSWORD
-RUN uv sync --frozen --no-cache
+# No --frozen: the committed lock still points uvtools at forgejo; re-resolve
+# from Nexus. (Follow-up: commit a Nexus-sourced lock, then restore --frozen.)
+RUN uv sync --no-cache
 
 FROM ${UBUNTU} AS tests
 COPY 3dcra-net-ca.crt /usr/local/share/ca-certificates/3dcra-net-ca.crt
@@ -39,11 +45,17 @@ RUN printf 'Types: deb\nURIs: https://nexus.3dcra.net/repository/apt-proxy-ubunt
     && update-ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=harbor.3dcra.net/github-proxy/astral-sh/uv:latest /uv /uvx /bin/
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never UV_PYTHON=python3.12 \
-    APPIMAGE_EXTRACT_AND_RUN=1
+    UV_NATIVE_TLS=true APPIMAGE_EXTRACT_AND_RUN=1
 WORKDIR /app
 COPY uv.lock pyproject.toml README.md /app
 COPY --from=builder /app/.venv /app/.venv
-RUN uv sync --frozen
+ARG UV_INDEX_URL
+ARG UV_INDEX_LAYERSFACTORY_USERNAME
+ARG UV_INDEX_LAYERSFACTORY_PASSWORD
+ENV UV_INDEX_URL=$UV_INDEX_URL \
+    UV_INDEX_LAYERSFACTORY_USERNAME=$UV_INDEX_LAYERSFACTORY_USERNAME \
+    UV_INDEX_LAYERSFACTORY_PASSWORD=$UV_INDEX_LAYERSFACTORY_PASSWORD
+RUN uv sync
 COPY src/__init__.py /app/src/slicer_engine/__init__.py
 COPY src/tests/__init__.py src/tests/conftest.py src/tests/helpers.py /app/src/tests/
 COPY src/tests/test_data /app/src/tests/test_data

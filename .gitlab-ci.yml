@@ -51,6 +51,7 @@ test:
         --context "$CI_PROJECT_DIR"
         --dockerfile "$CI_PROJECT_DIR/Dockerfile.ci"
         --target tests
+        --build-arg "UV_INDEX_URL=https://ci-pull:$NEXUS_CI_PULL@nexus.3dcra.net/repository/pypi-group/simple"
         --build-arg "UV_INDEX_LAYERSFACTORY_USERNAME=ci-pull"
         --build-arg "UV_INDEX_LAYERSFACTORY_PASSWORD=$NEXUS_CI_PULL"
         --build-arg "SPLIT_TOTAL=$CI_NODE_TOTAL"
