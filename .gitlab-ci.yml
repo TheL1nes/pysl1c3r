@@ -1,0 +1,46 @@
+# .gitlab-ci.yml — slicer-engine (wraps the PrusaSlicer / OrcaSlicer AppImages)
+# Private dep `uvtools` lives on Nexus pypi-group (internal .net), so the
+# components run on their DEFAULT internal path (internal_ca: true, ci-pull) —
+# no .eu/public overrides like UVTools needed. Tests exec the committed
+# AppImages via APPIMAGE_EXTRACT_AND_RUN; `-n0` per split kills the shared
+# extract-dir race, and GitLab `parallel:` fans out duration-balanced groups
+# (pytest-split reads the committed .test_durations).
+stages: [static-analysis, test, release]
+
+variables:
+  APPIMAGE_EXTRACT_AND_RUN: "1"   # run the AppImages without FUSE/dev/fuse
+  # Auth for the explicit `layersfactory` index (pypi-group) -> uvtools.
+  UV_INDEX_LAYERSFACTORY_USERNAME: ci-pull
+  UV_INDEX_LAYERSFACTORY_PASSWORD: $NEXUS_CI_PULL
+
+include:
+  # lint-imports + pyright + ruff (parity with the old Forgejo dev pipeline).
+  - component: $CI_SERVER_FQDN/opensource/templates/python-quality@0.1.11
+    inputs:
+      apt_packages: libatomic1   # pyright's bundled node needs libatomic.so.1
+      checks:
+        - uv run lint-imports --verbose
+        - uv run pyright
+        - uv run ruff check
+
+  # pytest — execs the OrcaSlicer/PrusaSlicer AppImages. OrcaSlicer is not a
+  # bare CLI: it needs gstreamer + webkit at runtime (see Dockerfile.test).
+  # NOTE: those names are the debian-bookworm equivalents of the ubuntu:24.04
+  # set the Dockerfile used — expect to tune this list against the first runs.
+  - component: $CI_SERVER_FQDN/opensource/templates/pytest@0.1.11
+    inputs:
+      apt_packages: fuse3 libfuse2 libgl1 libglib2.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good libwebkit2gtk-4.1-0
+      uv_args: "--all-extras --all-groups --all-packages"
+      pytest_args: "-n0 --splits $CI_NODE_TOTAL --group $CI_NODE_INDEX"
+
+  # publish on tag -> Nexus pypi-hosted (private; component default target).
+  - component: $CI_SERVER_FQDN/opensource/templates/pypi-publish@0.1.11
+    inputs:
+      job_name: release
+      stage: release
+
+# Fan pytest into 8 duration-balanced groups (pytest-split reads
+# .test_durations). `-n0` (in pytest_args) keeps each group serial so the
+# AppImage extract dir isn't raced by parallel xdist workers.
+pytest:
+  parallel: 8
