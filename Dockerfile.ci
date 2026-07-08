@@ -1,41 +1,16 @@
-# Kaniko-buildable variant of Dockerfile.test used by the CI `test` job.
+# Kaniko-buildable image used by the CI `test` job (nothing is pushed).
 #
-# The runner has no privileged/dind, and the templates' pytest image is bookworm
-# (glibc 2.36 — OrcaSlicer 2.3.1 needs 2.38). So CI builds THIS ubuntu:24.04
-# image (glibc 2.39) with kaniko and runs the pytest split as the final build
-# step; `kaniko --no-push` executes the tests without a registry.
+# The runner has no privileged/dind and the templates' pytest image is bookworm
+# (glibc 2.36 — OrcaSlicer 2.3.1 needs 2.38). So kaniko builds this ubuntu:24.04
+# image (glibc 2.39) and its final RUN executes one pytest shard; `--no-push`
+# runs the tests without a registry.
 #
-# Differences vs Dockerfile.test: Harbor-proxied FROM, Nexus apt (+ internal CA),
-# Nexus creds via build-args (kaniko can't do `--mount=type=secret`), and a final
-# RUN that executes the tests.
-ARG UBUNTU=harbor.3dcra.net/dockerhub-proxy/library/ubuntu:24.04
+# Secrets: Nexus creds come ONLY from a .netrc (materialized by CI from the
+# masked $NEXUS_CI_PULL, deleted in the same RUN layer) — never a build-arg, so
+# nothing leaks into the job log or image metadata. Kaniko can't do BuildKit
+# secret mounts, hence this pattern (same as eldo-api).
+FROM harbor.3dcra.net/dockerhub-proxy/library/ubuntu:24.04
 
-FROM ${UBUNTU} AS builder
-COPY 3dcra-net-ca.crt /usr/local/share/ca-certificates/3dcra-net-ca.crt
-RUN printf 'Types: deb\nURIs: https://nexus.3dcra.net/repository/apt-proxy-ubuntu-noble\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' > /etc/apt/sources.list.d/ubuntu.sources \
-    && apt-get -o Acquire::https::CaInfo=/usr/local/share/ca-certificates/3dcra-net-ca.crt update \
-    && apt-get -o Acquire::https::CaInfo=/usr/local/share/ca-certificates/3dcra-net-ca.crt install -y --no-install-recommends \
-       ca-certificates gcc python3.12 python3.12-dev python3.12-venv libc-dev git \
-    && update-ca-certificates && rm -rf /var/lib/apt/lists/*
-COPY --from=harbor.3dcra.net/github-proxy/astral-sh/uv:latest /uv /uvx /bin/
-# UV_NATIVE_TLS: use the system trust store (has the 3dcra CA) — uv's bundled
-# certs don't trust Nexus. UV_INDEX_URL: resolve everything from Nexus pypi-group
-# (public + uvtools), NOT the stale forgejo URL in the committed lock.
-ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never UV_PYTHON=python3.12 \
-    UV_NATIVE_TLS=true
-WORKDIR /app
-COPY uv.lock pyproject.toml README.md /app
-ARG UV_INDEX_URL
-ARG UV_INDEX_LAYERSFACTORY_USERNAME
-ARG UV_INDEX_LAYERSFACTORY_PASSWORD
-ENV UV_INDEX_URL=$UV_INDEX_URL \
-    UV_INDEX_LAYERSFACTORY_USERNAME=$UV_INDEX_LAYERSFACTORY_USERNAME \
-    UV_INDEX_LAYERSFACTORY_PASSWORD=$UV_INDEX_LAYERSFACTORY_PASSWORD
-# No --frozen: the committed lock still points uvtools at forgejo; re-resolve
-# from Nexus. (Follow-up: commit a Nexus-sourced lock, then restore --frozen.)
-RUN uv sync --no-cache
-
-FROM ${UBUNTU} AS tests
 COPY 3dcra-net-ca.crt /usr/local/share/ca-certificates/3dcra-net-ca.crt
 RUN printf 'Types: deb\nURIs: https://nexus.3dcra.net/repository/apt-proxy-ubuntu-noble\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' > /etc/apt/sources.list.d/ubuntu.sources \
     && apt-get -o Acquire::https::CaInfo=/usr/local/share/ca-certificates/3dcra-net-ca.crt update \
@@ -43,29 +18,27 @@ RUN printf 'Types: deb\nURIs: https://nexus.3dcra.net/repository/apt-proxy-ubunt
        ca-certificates python3.12 python3.12-venv fuse3 \
        gstreamer1.0-plugins-base gstreamer1.0-plugins-good libwebkit2gtk-4.1-0 \
     && update-ca-certificates && rm -rf /var/lib/apt/lists/*
+
 COPY --from=harbor.3dcra.net/github-proxy/astral-sh/uv:latest /uv /uvx /bin/
-ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never UV_PYTHON=python3.12 \
-    UV_NATIVE_TLS=true APPIMAGE_EXTRACT_AND_RUN=1
+# UV_NATIVE_TLS -> use the OS trust store (has the 3dcra CA installed above).
+ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never \
+    UV_PYTHON=python3.12 UV_NATIVE_TLS=true APPIMAGE_EXTRACT_AND_RUN=1
+
 WORKDIR /app
-COPY uv.lock pyproject.toml README.md /app
-COPY --from=builder /app/.venv /app/.venv
-ARG UV_INDEX_URL
-ARG UV_INDEX_LAYERSFACTORY_USERNAME
-ARG UV_INDEX_LAYERSFACTORY_PASSWORD
-ENV UV_INDEX_URL=$UV_INDEX_URL \
-    UV_INDEX_LAYERSFACTORY_USERNAME=$UV_INDEX_LAYERSFACTORY_USERNAME \
-    UV_INDEX_LAYERSFACTORY_PASSWORD=$UV_INDEX_LAYERSFACTORY_PASSWORD
-RUN uv sync
-COPY src/__init__.py /app/src/slicer_engine/__init__.py
-COPY src/tests/__init__.py src/tests/conftest.py src/tests/helpers.py /app/src/tests/
-COPY src/tests/test_data /app/src/tests/test_data
-COPY src/tests/integration /app/src/tests/integration
-COPY src/tests/unit /app/src/tests/unit
-COPY src/tests/fixtures /app/src/tests/fixtures
-COPY src/slicer_engine /app/src/slicer_engine
-COPY .test_durations /app/.test_durations
-# Run one duration-balanced shard as a build step. kaniko --no-push executes it;
-# a test failure fails the build -> the job goes red. -n0 = serial (no xdist race).
+COPY uv.lock pyproject.toml README.md ./
+COPY src ./src
+COPY .test_durations ./
+
+# Plain index URL (no creds) as a build-arg; auth is via the netrc only. No
+# --frozen: the committed lock still points uvtools at forgejo, so re-resolve
+# from Nexus. (Follow-up: commit a Nexus-sourced lock, then restore --frozen.)
+ARG UV_INDEX_URL=""
+COPY .netrc /root/.netrc
+RUN UV_INDEX_URL="${UV_INDEX_URL}" NETRC=/root/.netrc uv sync --no-cache \
+    && rm -f /root/.netrc
+
+# Run one duration-balanced shard as a build step. --no-sync: the venv is ready,
+# so no network/creds here. A test failure fails the build -> the job goes red.
 ARG SPLIT_TOTAL=1
 ARG SPLIT_INDEX=1
-RUN uv run pytest -n0 --splits ${SPLIT_TOTAL} --group ${SPLIT_INDEX}
+RUN uv run --no-sync pytest -n0 --splits ${SPLIT_TOTAL} --group ${SPLIT_INDEX}
