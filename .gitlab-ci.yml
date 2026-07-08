@@ -46,9 +46,9 @@ test:
   parallel: 8
   variables:
     DOCKER_BUILDKIT: "1"
-    # No TLS: the k8s executor doesn't share /certs between svc + build, so the
-    # client can't find the daemon certs. Plaintext on 2375 (pod-internal net).
-    DOCKER_HOST: tcp://docker:2375
+    # k8s executor shares one netns across job + services, so the dind daemon is
+    # on localhost (not the `docker` alias). No TLS: /certs isn't shared -> 2375.
+    DOCKER_HOST: tcp://localhost:2375
     DOCKER_TLS_CERTDIR: ""
   script:
     - docker build -f Dockerfile.test --target tests -t slicer_tests
