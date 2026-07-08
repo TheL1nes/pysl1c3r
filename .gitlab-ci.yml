@@ -39,11 +39,17 @@ test:
   stage: test
   image: harbor.3dcra.net/dockerhub-proxy/library/docker:27
   services:
-    - harbor.3dcra.net/dockerhub-proxy/library/docker:27-dind
+    # alias `docker` so DOCKER_HOST=tcp://docker:2376 resolves to the dind daemon
+    # (the full harbor image name doesn't yield the `docker` hostname on its own).
+    - name: harbor.3dcra.net/dockerhub-proxy/library/docker:27-dind
+      alias: docker
   parallel: 8
   variables:
     DOCKER_BUILDKIT: "1"
+    DOCKER_HOST: tcp://docker:2376
     DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: "/certs/client"
   script:
     - docker build -f Dockerfile.test --target tests -t slicer_tests
         --secret id=UV_INDEX_LAYERSFACTORY_USERNAME,env=UV_INDEX_LAYERSFACTORY_USERNAME
