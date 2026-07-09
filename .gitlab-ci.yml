@@ -1,0 +1,69 @@
+# .gitlab-ci.yml — slicer-engine (wraps the PrusaSlicer / OrcaSlicer AppImages)
+# Private dep `uvtools` lives on Nexus pypi-group (internal .net), so the
+# components run on their DEFAULT internal path (internal_ca: true, ci-pull).
+#
+# Tests: OrcaSlicer 2.3.1 needs glibc 2.38 / libstdc++ 3.4.32, which the
+# templates' bookworm pytest image (glibc 2.36) can't provide, and this runner
+# has no privileged/dind. So kaniko builds an ubuntu:24.04 image (glibc 2.39)
+# and runs the pytest split as the final build step (`--no-push`) — the tests
+# execute inside the build, nothing is pushed to a registry.
+stages: [static-analysis, test, release]
+
+variables:
+  # Auth for the explicit `layersfactory` index (pypi-group) -> uvtools.
+  UV_INDEX_LAYERSFACTORY_USERNAME: ci-pull
+  UV_INDEX_LAYERSFACTORY_PASSWORD: $NEXUS_CI_PULL
+
+include:
+  # lint-imports + pyright + ruff (parity with the old Forgejo dev pipeline).
+  - component: $CI_SERVER_FQDN/opensource/templates/python-quality@0.1.11
+    inputs:
+      apt_packages: libatomic1   # pyright's bundled node needs libatomic.so.1
+      checks:
+        - uv run lint-imports --verbose
+        - uv run pyright
+        - uv run ruff check
+
+  # publish on tag -> Nexus pypi-hosted (private; component default target).
+  - component: $CI_SERVER_FQDN/opensource/templates/pypi-publish@0.1.11
+    inputs:
+      job_name: release
+      stage: release
+
+# kaniko builds Dockerfile.ci (ubuntu 24.04 -> glibc 2.39) and its final
+# `RUN uv run pytest ... --group N` executes one shard as a build step. --no-push
+# -> nothing hits a registry; the image is thrown away. parallel: 8 -> each shard
+# is its own kaniko build passing its --group via build-arg (pytest-split reads
+# the committed .test_durations); -n0 keeps each shard serial (no xdist race).
+test:
+  stage: test
+  image:
+    name: harbor.3dcra.net/gcr-proxy/kaniko-project/executor:v1.23.2-debug
+    entrypoint: [""]
+  parallel: 8
+  variables:
+    # kaniko snapshots the fs in memory; the AppImage-heavy context OOM'd the
+    # pod. Ask for more RAM (capped by the runner if lower).
+    KUBERNETES_MEMORY_REQUEST: "8Gi"
+    KUBERNETES_MEMORY_LIMIT: "8Gi"
+  before_script:
+    - cp "$THREE_DCRA_CA" "$CI_PROJECT_DIR/3dcra-net-ca.crt"   # for apt-over-Nexus in the build
+    # Nexus creds as a SECRET: netrc from the masked $NEXUS_CI_PULL (not a
+    # build-arg -> never in the job log or image metadata). Deleted in-layer.
+    - printf 'machine nexus.3dcra.net login ci-pull password %s\n' "$NEXUS_CI_PULL" > "$CI_PROJECT_DIR/.netrc"
+    - mkdir -p /kaniko/.docker
+    - echo "$DOCKER_AUTH_CONFIG" > /kaniko/.docker/config.json  # pull base images from Harbor
+  script:
+    - /kaniko/executor
+        --no-push
+        --compressed-caching=false
+        --single-snapshot
+        --use-new-run
+        --context "$CI_PROJECT_DIR"
+        --dockerfile "$CI_PROJECT_DIR/Dockerfile.ci"
+        --build-arg "UV_INDEX_URL=https://nexus.3dcra.net/repository/pypi-group/simple"
+        --build-arg "SPLIT_TOTAL=$CI_NODE_TOTAL"
+        --build-arg "SPLIT_INDEX=$CI_NODE_INDEX"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
