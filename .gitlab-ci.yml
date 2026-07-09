@@ -41,6 +41,11 @@ test:
     name: harbor.3dcra.net/gcr-proxy/kaniko-project/executor:v1.23.2-debug
     entrypoint: [""]
   parallel: 8
+  variables:
+    # kaniko snapshots the fs in memory; the AppImage-heavy context OOM'd the
+    # pod. Ask for more RAM (capped by the runner if lower).
+    KUBERNETES_MEMORY_REQUEST: "8Gi"
+    KUBERNETES_MEMORY_LIMIT: "8Gi"
   before_script:
     - cp "$THREE_DCRA_CA" "$CI_PROJECT_DIR/3dcra-net-ca.crt"   # for apt-over-Nexus in the build
     # Nexus creds as a SECRET: netrc from the masked $NEXUS_CI_PULL (not a
@@ -51,6 +56,9 @@ test:
   script:
     - /kaniko/executor
         --no-push
+        --compressed-caching=false
+        --single-snapshot
+        --use-new-run
         --context "$CI_PROJECT_DIR"
         --dockerfile "$CI_PROJECT_DIR/Dockerfile.ci"
         --build-arg "UV_INDEX_URL=https://nexus.3dcra.net/repository/pypi-group/simple"
