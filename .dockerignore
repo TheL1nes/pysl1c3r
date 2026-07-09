@@ -1,0 +1,12 @@
+# Shrink the kaniko build context (kaniko holds the fs in memory -> OOM).
+# The committed AppImages under src/ are needed and intentionally NOT ignored.
+.git
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.mypy_cache
+*.pyc
+.coverage
+coverage.xml
+.DS_Store
