@@ -1,3 +1,5 @@
+import pickle
+
 import pytest
 
 from slicer_engine.core import (
@@ -13,7 +15,9 @@ from slicer_engine.core import (
     UnsupportedPlatformError,
 )
 from slicer_engine.core.consts import orca_slicer_repo, prusa_slicer_repo
+from slicer_engine.core.schema.github import GithubReleaseInfo
 from slicer_engine.utils import find_slicer_binary
+from slicer_engine.utils.slicer_download import _select_release
 
 WINDOWS_ENV = {"ProgramFiles": r"C:\Program Files", "USERPROFILE": r"C:\U"}
 MACOS_ENV = {"HOME": "/Users/dev"}
@@ -141,3 +145,51 @@ def test_versions_have_one_source(kind, legacy_version, legacy_template):
     assert legacy_template == (
         SLICER_SPECS[(kind, OSFamilyEnum.LINUX)].download_asset_template
     )
+
+
+def test_env_var_pointing_at_an_app_bundle_is_resolved(tmp_path):
+    kind = SlicerKindEnum.ORCA_SLICER
+    bundle = tmp_path / "OrcaSlicer.app" / "Contents" / "MacOS"
+    bundle.mkdir(parents=True)
+    exe = bundle / "OrcaSlicer"
+    exe.write_text("")
+    exe.chmod(0o755)
+    found, _ = find_slicer_binary(
+        kind,
+        version="v2.3.1",
+        env={SLICER_ENV_VARS[kind][0]: str(tmp_path / "OrcaSlicer.app")},
+    )
+    assert found == exe
+
+
+def test_latest_skips_prereleases():
+    """OrcaSlicer's newest release is a rolling nightly prerelease."""
+    releases = [
+        GithubReleaseInfo(
+            tag_name="nightly-builds",
+            name="nightly",
+            draft=False,
+            prerelease=True,
+            assets=[],
+        ),
+        GithubReleaseInfo(
+            tag_name="v2.3.1",
+            name="2.3.1",
+            draft=False,
+            prerelease=False,
+            assets=[],
+        ),
+    ]
+    assert _select_release(releases, "latest").tag_name == "v2.3.1"
+
+
+def test_discovery_errors_survive_a_process_boundary():
+    error = SlicerNotFoundError(
+        kind=SlicerKindEnum.ORCA_SLICER,
+        os_family=OSFamilyEnum.MACOS,
+        arch=ArchEnum.ARM64,
+        checked=["/nowhere"],
+    )
+    restored = pickle.loads(pickle.dumps(error))
+    assert str(restored) == str(error)
+    assert restored.status_code == 404

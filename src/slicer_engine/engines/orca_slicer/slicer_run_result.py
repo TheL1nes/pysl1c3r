@@ -7,6 +7,7 @@ from slicer_engine.core import (
     NotExportedResultError,
     OrcaSlicerError,
     OrcaSlicerFDMRunStatusEnum,
+    strip_non_fatal_stderr,
 )
 from slicer_engine.core.consts import (
     MAP_ORCA_SLICER_COMMENT_TO_STATUS,
@@ -98,7 +99,7 @@ class OrcaSlicerRunResult(BaseRunResult):
         # When status is non-zero but stderr is empty and there are no results,
         # the model simply couldn't be placed (e.g., too large for build plate).
         # Only raise on explicit error output in stderr.
-        elif stderr:
+        elif strip_non_fatal_stderr(stderr or ""):
             raise OrcaSlicerError(
                 status_code,
                 stderr,

@@ -70,13 +70,15 @@ def slicer_bin_cache_dir(
         return Path(override) / "bin"
 
     os_family = current_os() if os_family is None else os_family
+    home_key = "USERPROFILE" if os_family is OSFamilyEnum.WINDOWS else "HOME"
+    home = Path(env[home_key]) if env.get(home_key) else Path.home()
     match os_family:
         case OSFamilyEnum.WINDOWS:
             local_app_data = env.get("LOCALAPPDATA")
             root = (
                 Path(local_app_data)
                 if local_app_data
-                else Path.home() / "AppData" / "Local"
+                else home / "AppData" / "Local"
             )
             return root / SLICER_ENGINE_CACHE_DIRNAME / "Cache" / "bin"
         case OSFamilyEnum.MACOS:
@@ -89,9 +91,5 @@ def slicer_bin_cache_dir(
             )
         case _:
             xdg_cache_home = env.get("XDG_CACHE_HOME")
-            root = (
-                Path(xdg_cache_home)
-                if xdg_cache_home
-                else Path.home() / ".cache"
-            )
+            root = Path(xdg_cache_home) if xdg_cache_home else home / ".cache"
             return root / SLICER_ENGINE_CACHE_DIRNAME / "bin"

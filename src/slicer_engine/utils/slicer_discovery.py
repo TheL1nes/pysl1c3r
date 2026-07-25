@@ -67,6 +67,17 @@ def _executables_under(
             yield _join(directory, bundle, *subdir, name, os_family=os_family)
 
 
+def _executables_for_override(
+    base: Path, spec: SlicerPlatformSpec, os_family: OSFamilyEnum
+) -> Iterator[Path]:
+    yield base
+    if spec.bundle_exec_subdir:
+        subdir = spec.bundle_exec_subdir.split("/")
+        for name in spec.executable_names:
+            yield _join(base, *subdir, name, os_family=os_family)
+    yield from _executables_under(base, spec, os_family)
+
+
 def _iter_candidates(
     kind: SlicerKindEnum,
     *,
@@ -84,8 +95,7 @@ def _iter_candidates(
 
     for var in SLICER_ENV_VARS.get(kind, ()):
         if raw := env.get(var):
-            yield Path(raw)
-            yield from _executables_under(Path(raw), spec, os_family)
+            yield from _executables_for_override(Path(raw), spec, os_family)
 
     if spec.download_asset_template:
         asset = spec.download_asset_template.format(version=version)

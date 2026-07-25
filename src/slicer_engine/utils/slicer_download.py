@@ -35,7 +35,12 @@ def _select_release(
     if not releases:
         raise FileNotFoundError("No releases published for this slicer.")
     if version in (_LATEST, ""):
-        return releases[0]
+        # OrcaSlicer's newest release is the rolling "nightly-builds"
+        # prerelease, which carries no pinned checksum.
+        stable = [r for r in releases if not r.draft and not r.prerelease]
+        if not stable:
+            raise FileNotFoundError("No stable release published.")
+        return stable[0]
     for release in releases:
         if version in (release.tag_name, release.name):
             return release

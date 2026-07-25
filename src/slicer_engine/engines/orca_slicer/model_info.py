@@ -8,9 +8,9 @@ from pydantic.validate_call_decorator import validate_call
 
 from slicer_engine.core import (
     ORCA_SLICER_DATADIR_PATH,
-    ORCA_SLICER_NON_FATAL_STDERR_PATTERNS,
     REGEX_ORCA_SLICER_LOG_INFO,
     REGEX_TOML_LABEL_KEY,
+    strip_non_fatal_stderr,
 )
 from slicer_engine.engines.base import BaseModelInfo
 from slicer_engine.schemas.engines.orca_slicer import (
@@ -27,18 +27,6 @@ from slicer_engine.utils import (
 )
 
 __all__ = ["OrcaSlicerModelInfo"]
-
-
-def _strip_non_fatal_stderr(stderr: str) -> str:
-    remaining = [
-        line
-        for line in stderr.splitlines()
-        if line.strip()
-        and not any(
-            pattern in line for pattern in ORCA_SLICER_NON_FATAL_STDERR_PATTERNS
-        )
-    ]
-    return "\n".join(remaining).strip()
 
 
 class OrcaSlicerModelInfo(
@@ -63,7 +51,7 @@ class OrcaSlicerModelInfo(
             REGEX_ORCA_SLICER_LOG_INFO, "", stdout, flags=re.MULTILINE
         )
 
-        fatal_stderr = _strip_non_fatal_stderr(stderr)
+        fatal_stderr = strip_non_fatal_stderr(stderr)
         if status_code != 0 or fatal_stderr:
             raise Exception(
                 f"Error in getting information about files {files}: {stderr}"

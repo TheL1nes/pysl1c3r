@@ -4,12 +4,29 @@ from pathlib import Path
 from typing import Any
 
 from slicer_engine.core.consts import (
+    ORCA_SLICER_NON_FATAL_STDERR_PATTERNS,
     ORCA_SLICER_SYSTEM_PATH,
     OrcaSlicerProfileEnum,
 )
 from slicer_engine.core.schema import OrcaSlicerSystemFileData
 
-__all__ = ["generate_inherits_system_file", "get_orca_slicer_system_files"]
+__all__ = [
+    "generate_inherits_system_file",
+    "get_orca_slicer_system_files",
+    "strip_non_fatal_stderr",
+]
+
+
+def strip_non_fatal_stderr(stderr: str) -> str:
+    remaining = [
+        line
+        for line in stderr.splitlines()
+        if line.strip()
+        and not any(
+            pattern in line for pattern in ORCA_SLICER_NON_FATAL_STDERR_PATTERNS
+        )
+    ]
+    return "\n".join(remaining).strip()
 
 
 @cache

@@ -49,16 +49,16 @@ engines → schemas → utils → core
 
 Binaries are **not** shipped in the wheel. `utils/slicer_resolver.resolve_slicer()`
 walks: explicit `slicer_path=` → env var (`SLICER_ENGINE_*_SLICER_PATH`, then the
-legacy bare name) → bundled `resources/bin` → user cache → `PATH` → per-OS install
-locations → (Linux x86_64 only) download to the cache → `SlicerNotFoundError` with
-a full search trace.
+legacy bare name) → bundled `resources/bin` → user cache → per-OS install
+locations → (Linux x86_64 only) download to the cache → `SlicerNotFoundError`
+listing everything it checked. There is no `PATH` lookup.
 
 The per-OS data lives in one table, `SLICER_SPECS` in `core/consts/slicers.py`,
 keyed by `(SlicerKindEnum, OSFamilyEnum)`. `UNSUPPORTED_SLICER_PLATFORMS` holds
 combinations that are known-broken rather than merely absent (OrcaSlicer on
 Windows). Adding or correcting an install location is a one-line change there.
 
-`utils/slicer_discovery.py` takes `os_family`, `arch` and `env` as parameters
+`utils/slicer_discovery.py` takes `os_family` and `env` as parameters
 defaulting to the running system — that is what lets the Windows and macOS search
 orders be unit-tested on Linux CI without `sys.platform` monkeypatching or skip
 markers. Keep it that way when extending it.

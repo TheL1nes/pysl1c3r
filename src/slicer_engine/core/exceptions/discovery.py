@@ -8,6 +8,19 @@ from .common import BaseSlicerError
 __all__ = ["SlicerNotFoundError", "UnsupportedPlatformError"]
 
 
+def _rebuild_discovery_error(cls, state):
+    error = cls.__new__(cls)
+    error.__dict__.update(state)
+    BaseSlicerError.__init__(
+        error,
+        state.get("status_code"),
+        state.get("detail"),
+        state.get("slicer_steps"),
+        state.get("slicer_warnings"),
+    )
+    return error
+
+
 class _DiscoveryError(BaseSlicerError):
     """Failures that happen before any slicer process starts.
 
@@ -18,6 +31,12 @@ class _DiscoveryError(BaseSlicerError):
 
     def __str__(self) -> str:
         return self.detail or self.__class__.__name__
+
+    def __reduce__(self):
+        # BaseSlicerError puts four positional args on self.args, but these
+        # subclasses are keyword-only, so the default unpickling path raises
+        # TypeError and hides the real error at a process boundary.
+        return (_rebuild_discovery_error, (type(self), self.__dict__))
 
 
 class UnsupportedPlatformError(_DiscoveryError):
