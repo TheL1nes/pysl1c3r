@@ -166,7 +166,6 @@ class TestRegistryMatchesTheBundledBinary:
     ) -> None:
         # then
         assert len(config_def.options) > 700
-        assert len(config_def.enums) > 40
         assert config_def.exit_codes["CLI_SLICING_ERROR"] == -100
 
     @pytest.mark.parametrize(

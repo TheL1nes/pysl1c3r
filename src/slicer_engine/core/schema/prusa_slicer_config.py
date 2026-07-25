@@ -255,8 +255,6 @@ class PrusaSlicerConfigDefinition(BaseModel):
     tag: str
     commit: str
     options: dict[str, PrusaSlicerOption]
-    enums: dict[str, dict[str, int]] = Field(default_factory=dict)
-    scopes: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     legacy: PrusaSlicerLegacyRules = Field(
         default_factory=PrusaSlicerLegacyRules
     )

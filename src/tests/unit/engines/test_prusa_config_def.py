@@ -123,7 +123,6 @@ class TestRegistryMatchesTheBundledBinary:
     ) -> None:
         # then
         assert len(config.options) > 600
-        assert len(config.enums) >= 30
 
     def test_every_enum_option_resolved_its_values(
         self, config: PrusaSlicerConfigDefinition

@@ -1,6 +1,5 @@
 """Schema of the emitted configuration registry."""
 
-import dataclasses
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -129,12 +128,41 @@ class ConfigOption:
     source_line: int | None = None
 
     def to_json(self) -> dict[str, Any]:
-        return dataclasses.asdict(self)
+        """Only what the shipped library reads back.
+
+        The presentation and provenance fields -- label, tooltip, category,
+        mode, source line and friends -- are consumed while generating the
+        models, where they end up in each field's ``description``. Serialising
+        them again would triple the committed file for data nothing loads.
+        """
+        return {
+            field_name: getattr(self, field_name)
+            for field_name in _RUNTIME_FIELDS
+        }
+
+
+#: Option attributes the runtime actually consumes.
+_RUNTIME_FIELDS = (
+    "key",
+    "type",
+    "value_kind",
+    "is_vector",
+    "nullable",
+    "scopes",
+    "min",
+    "max",
+    "ratio_over",
+    "cli",
+    "enum_values",
+    "enum_keys",
+    "open_ended_values",
+    "default",
+)
 
 
 @dataclass
 class Registry:
-    """Everything extracted from one OrcaSlicer revision."""
+    """Everything extracted from one slicer revision."""
 
     version: str
     tag: str
@@ -156,21 +184,25 @@ class Registry:
     warnings: list[str] = field(default_factory=list)
 
     def to_json(self) -> dict[str, Any]:
+        """The committed artifact: what the library loads, and nothing else.
+
+        ``enums`` and ``constants`` are dropped -- each option already carries
+        its own accepted values, and the constants only existed to resolve
+        ``min``/``max`` while parsing. ``warnings`` are a report about this run,
+        not data.
+        """
         return {
             "version": self.version,
             "tag": self.tag,
             "commit": self.commit,
-            "enums": self.enums,
-            "scopes": self.scopes,
-            "constants": self.constants,
             "exit_codes": self.exit_codes,
             "exit_code_messages": {
-                str(k): v for k, v in self.exit_code_messages.items()
+                str(status): message
+                for status, message in self.exit_code_messages.items()
             },
             "legacy": self.legacy,
             "options": {
                 key: option.to_json()
                 for key, option in sorted(self.options.items())
             },
-            "warnings": self.warnings,
         }

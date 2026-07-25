@@ -84,6 +84,14 @@ uv run python -m tools.slicer_config_def --slicer orca  --check   # CI gate
 generator formats its output with the repo's own `ruff` settings, so `--check`
 compares like with like.
 
+The committed registry carries only what the library loads back — types, bounds,
+enum values, scopes, defaults, legacy renames, exit codes. Labels, tooltips,
+categories, modes and source lines are consumed while generating the models,
+where they end up in each field's `description`, so serialising them again would
+be 55k lines of data nothing reads. It is written as one compact line for the
+same reason: it is a build artifact, not something to review by eye — read it
+through `get_orca_slicer_config()` / `get_prusa_slicer_config()`.
+
 Where the two slicers differ, and why the dialect exists:
 
 | | OrcaSlicer 2.3.1 | PrusaSlicer 2.9.4 |

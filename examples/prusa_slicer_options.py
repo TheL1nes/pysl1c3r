@@ -1,6 +1,6 @@
 """Overriding PrusaSlicer options. Needs no slicer binary.
 
-    uv run python examples/prusa_slicer_options.py
+uv run python examples/prusa_slicer_options.py
 """
 
 import asyncio

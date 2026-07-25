@@ -260,8 +260,6 @@ class OrcaSlicerConfigDefinition(BaseModel):
     tag: str
     commit: str
     options: dict[str, OrcaSlicerOption]
-    enums: dict[str, dict[str, int]] = Field(default_factory=dict)
-    scopes: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     exit_codes: dict[str, int] = Field(default_factory=dict)
     exit_code_messages: dict[int, str] = Field(default_factory=dict)
     legacy: OrcaSlicerLegacyRules = Field(default_factory=OrcaSlicerLegacyRules)

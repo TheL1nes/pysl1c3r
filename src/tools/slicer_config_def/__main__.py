@@ -113,7 +113,7 @@ def render_all(dialect: Dialect, registry: Registry) -> dict[Path, str]:
     """Every file this dialect generates, as ``{path: contents}``."""
     rendered = {
         dialect.registry_dir / f"{registry.version}.json": json.dumps(
-            registry.to_json(), indent=2
+            registry.to_json(), separators=(",", ":")
         )
         + "\n",
         dialect.types_file: render_enum_types(registry, dialect),
