@@ -17,10 +17,8 @@ from slicer_engine.engines.prusa_slicer.fdm import PSFDMSlicer
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSliceSettings,
 )
-from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
-    InfillOptions,
-    LayersAndPerimetersOptions,
-    SupportMaterialOptions,
+from slicer_engine.schemas.engines.prusa_slicer.options import (
+    PrusaSlicerFFFOptions,
 )
 from tests.test_data.raw_data import FDM_STLS_FILES_TO_SLICE, STL_FILE_1
 
@@ -33,7 +31,7 @@ def settings_with_support(enabled: bool, output: Path) -> PSFDMSliceSettings:
     output.mkdir(parents=True, exist_ok=True)
     return PSFDMSliceSettings(
         output=output,
-        support_material=SupportMaterialOptions(support_material=enabled),
+        fff_options=PrusaSlicerFFFOptions(support_material=enabled),
     )
 
 
@@ -43,7 +41,7 @@ def settings_with_fill_density(
     output.mkdir(parents=True, exist_ok=True)
     return PSFDMSliceSettings(
         output=output,
-        infill_options=InfillOptions(fill_density=density),
+        fff_options=PrusaSlicerFFFOptions(fill_density=density),
     )
 
 
@@ -51,9 +49,7 @@ def settings_with_perimeters(count: int, output: Path) -> PSFDMSliceSettings:
     output.mkdir(parents=True, exist_ok=True)
     return PSFDMSliceSettings(
         output=output,
-        layers_and_perimeters_options=LayersAndPerimetersOptions(
-            perimeters=count
-        ),
+        fff_options=PrusaSlicerFFFOptions(perimeters=count),
     )
 
 
@@ -63,9 +59,7 @@ def settings_with_layer_height(
     output.mkdir(parents=True, exist_ok=True)
     return PSFDMSliceSettings(
         output=output,
-        layers_and_perimeters_options=LayersAndPerimetersOptions(
-            layer_height=height
-        ),
+        fff_options=PrusaSlicerFFFOptions(layer_height=height),
     )
 
 

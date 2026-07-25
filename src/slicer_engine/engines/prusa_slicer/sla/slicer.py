@@ -89,16 +89,13 @@ class PSSLASlicer(
                 ),
             ),
             *(
-                x
-                for x in (
-                    settings.advanced_options,
-                    settings.hollowing_options,
-                    settings.layers_perimeters_options,
-                    settings.misc_options,
-                    settings.pad_options,
-                    settings.supports_options,
+                options
+                for options in (
+                    settings.transform_options
+                    or self.slicer_settings.transform_options,
+                    settings.sla_options or self.slicer_settings.sla_options,
                 )
-                if x is not None
+                if options is not None
             ),
         )
 

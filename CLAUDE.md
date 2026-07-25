@@ -69,7 +69,37 @@ Each engine is composed of four internal components:
 Field names use `_` → `-` conversion. OrcaSlicer overrides value serialization for multi-value
 fields (comma-separated ints, semicolon-separated paths).
 
-### OrcaSlicer configuration definition (source of truth)
+### Configuration definitions (source of truth)
+
+Both slicers' option names, types, ranges, enum values and defaults are
+**generated from their C++ sources** by one tool with a dialect per slicer:
+
+```bash
+uv run python -m tools.slicer_config_def --slicer orca  --src ../OrcaSlicer
+uv run python -m tools.slicer_config_def --slicer prusa --src ../PrusaSlicer
+uv run python -m tools.slicer_config_def --slicer orca  --check   # CI gate
+```
+
+`--check` regenerates in memory and reports staleness without writing. The
+generator formats its output with the repo's own `ruff` settings, so `--check`
+compares like with like.
+
+Where the two slicers differ, and why the dialect exists:
+
+| | OrcaSlicer 2.3.1 | PrusaSlicer 2.9.4 |
+|---|---|---|
+| Enum declaration | `enum_values.push_back` | `set_enum<T>(...)`, five shapes |
+| Config transport | JSON presets via `--load-settings` | `--option value` on argv |
+| Model split | preset file (process/filament/machine) | printer technology (FFF/SLA) |
+| Exit codes | negative `CLI_*`, observed as `256 + code` | plain 0/1, and `Print::validate` failures **exit 0** |
+| Bound checking | inclusive with 1e-4 tolerance | strict; no `is_value_valid` |
+
+A scalar boolean must be passed to PrusaSlicer as `--flag=0`, never `--flag 0`:
+`CLI/Setup.cpp` only consumes a following token for non-boolean options, so the
+separated form sets the flag *true* and leaves the value to be read as an input
+file.
+
+### OrcaSlicer configuration definition
 
 OrcaSlicer option names, types, ranges, enum values and defaults are **generated from the
 OrcaSlicer C++ sources**, not hand-written. This exists because OrcaSlicer reports none of
@@ -78,7 +108,7 @@ these mistakes at runtime: `PrintConfigDef::handle_legacy` ends with
 dropped silently and the slice succeeds with default values.
 
 ```bash
-uv run python -m tools.orca_config_def --orca-src ../OrcaSlicer --tag v2.3.1
+uv run python -m tools.slicer_config_def --slicer orca --src ../OrcaSlicer
 ```
 
 The tag **must** match the bundled AppImage (`resources/bin/OrcaSlicer-v2.3.1-x86_64.AppImage`);
@@ -92,7 +122,7 @@ build or checkout mutation is needed. The generator writes three artifacts:
 | Override models | `schemas/engines/orca_slicer/options/{process,filament,machine}_options.py` |
 | Slice-result settings (561 options) | `schemas/engines/orca_slicer/options/slice_result_settings.py` |
 
-The generator lives in `src/tools/orca_config_def/` — inside the source tree so
+The generator lives in `src/tools/slicer_config_def/` — inside the source tree so
 `Dockerfile.ci`'s `COPY src` picks it up, but outside the wheel
 (`packages = ["src/slicer_engine"]`).
 

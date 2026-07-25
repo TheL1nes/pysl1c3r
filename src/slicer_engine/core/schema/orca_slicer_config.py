@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from slicer_engine.core.consts.orca_slicer import (
     ORCA_CONFIG_DEF_PATH,
-    ORCE_SLICER_STRUCTURAL_KEYS,
+    ORCA_SLICER_STRUCTURAL_KEYS,
 )
 from slicer_engine.core.consts.orca_slicer_repo import (
     LATEST_TESTED_ORCA_SLICER_VERSION_FOR_LINUX,
@@ -292,7 +292,7 @@ class OrcaSlicerConfigDefinition(BaseModel):
         self, preset_type: OrcaSlicerPresetType
     ) -> frozenset[str]:
         """:meth:`keys_of` without the structural preset keys."""
-        return self.keys_of(preset_type) - ORCE_SLICER_STRUCTURAL_KEYS
+        return self.keys_of(preset_type) - ORCA_SLICER_STRUCTURAL_KEYS
 
     def exit_status(self, status: int) -> OrcaSlicerExitStatus:
         code = status - 256 if status > 127 else status

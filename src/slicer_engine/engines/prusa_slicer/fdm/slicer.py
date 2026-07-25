@@ -70,98 +70,13 @@ class PSFDMSlicer(
                 ),
             ),
             *(
-                x
-                for x in (
-                    (
-                        settings.transform_options
-                        or self.slicer_settings.transform_options
-                    ),
-                    (
-                        settings.advanced_options
-                        or self.slicer_settings.advanced_options
-                    ),
-                    (
-                        settings.bed_misc_options
-                        or self.slicer_settings.bed_misc_options
-                    ),
-                    (
-                        settings.cooling_misc_options
-                        or self.slicer_settings.cooling_misc_options
-                    ),
-                    (
-                        settings.extruders_options
-                        or self.slicer_settings.extruders_options
-                    ),
-                    (
-                        settings.extrusion_width_options
-                        or self.slicer_settings.extrusion_width_options
-                    ),
-                    (
-                        settings.filament_misc_options
-                        or self.slicer_settings.filament_misc_options
-                    ),
-                    (
-                        settings.first_layer_misc_options
-                        or self.slicer_settings.first_layer_misc_options
-                    ),
-                    (
-                        settings.fuzzy_skin_options
-                        or self.slicer_settings.fuzzy_skin_options
-                    ),
-                    (
-                        settings.gcode_misc_options
-                        or self.slicer_settings.gcode_misc_options
-                    ),
-                    (
-                        settings.infill_options
-                        or self.slicer_settings.infill_options
-                    ),
-                    (
-                        settings.ironing_options
-                        or self.slicer_settings.ironing_options
-                    ),
-                    (
-                        settings.layers_and_perimeters_options
-                        or self.slicer_settings.layers_and_perimeters_options
-                    ),
-                    (
-                        settings.machine_limits_options
-                        or self.slicer_settings.machine_limits_options
-                    ),
-                    (
-                        settings.misc_options
-                        or self.slicer_settings.misc_options
-                    ),
-                    (
-                        settings.retract_misc_options
-                        or self.slicer_settings.retract_misc_options
-                    ),
-                    (
-                        settings.skirt_and_brim_options
-                        or self.slicer_settings.skirt_and_brim_options
-                    ),
-                    (
-                        settings.speed_options
-                        or self.slicer_settings.speed_options
-                    ),
-                    (
-                        settings.support_material
-                        or self.slicer_settings.support_material
-                    ),
-                    (
-                        settings.travel_misc_options
-                        or self.slicer_settings.travel_misc_options
-                    ),
-                    (
-                        settings.wipe_options
-                        or self.slicer_settings.wipe_options
-                    ),
-                    (
-                        settings.wipe_tower_misc_options
-                        or self.slicer_settings.wipe_tower_misc_options
-                    ),
+                options
+                for options in (
+                    settings.transform_options
+                    or self.slicer_settings.transform_options,
+                    settings.fff_options or self.slicer_settings.fff_options,
                 )
-                if x is not None
+                if options is not None
             ),
         )
 

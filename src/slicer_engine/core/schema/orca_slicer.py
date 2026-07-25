@@ -10,7 +10,7 @@ from pydantic import (
     model_validator,
 )
 
-from slicer_engine.core.consts import ORCE_SLICER_STRUCTURAL_KEYS
+from slicer_engine.core.consts import ORCA_SLICER_STRUCTURAL_KEYS
 from slicer_engine.core.exceptions import (
     InvalidOrcaOptionValueError,
     OrcaSlicerOptionScopeError,
@@ -152,7 +152,7 @@ class BaseOrcaSlicerPresetOptions(BaseModel):
 
     def _resolve(self, key: str, value: Any) -> tuple[str, str | list[str]]:
         option = get_orca_slicer_config().get(key)
-        if option is None or key in ORCE_SLICER_STRUCTURAL_KEYS:
+        if option is None or key in ORCA_SLICER_STRUCTURAL_KEYS:
             raise UnknownOrcaOptionError(
                 "is not an option OrcaSlicer would read; it would be "
                 "silently ignored",

@@ -12,8 +12,8 @@ __all__ = [
     "ORCA_SLICER_LINES_TO_SKIP",
     "ORCA_SLICER_NON_FATAL_STDERR_PATTERNS",
     "ORCA_SLICER_SAFE_PROCESS_DEFAULTS",
+    "ORCA_SLICER_STRUCTURAL_KEYS",
     "ORCA_SLICER_SYSTEM_PATH",
-    "ORCE_SLICER_STRUCTURAL_KEYS",
     "REGEX_ORCA_SLICER_EXPORTED_GCODE",
     "REGEX_ORCA_SLICER_LOG_INFO",
     "REGEX_ORCA_SLICER_MODEL_PRINTING_TIME",
@@ -38,7 +38,7 @@ ORCA_CONFIG_DEF_PATH: ConstType[Path] = Path(
     "orca_config_def",
 )
 
-ORCE_SLICER_STRUCTURAL_KEYS: ConstType[frozenset[str]] = frozenset(
+ORCA_SLICER_STRUCTURAL_KEYS: ConstType[frozenset[str]] = frozenset(
     {
         "inherits",
         "inherits_group",

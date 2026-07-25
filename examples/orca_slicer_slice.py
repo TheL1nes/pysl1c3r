@@ -1,6 +1,6 @@
 """Slicing a model with OrcaSlicer. Needs the x86_64 AppImage (linux/amd64).
 
-    uv run python examples/orca_slicer_slice.py model.stl
+uv run python examples/orca_slicer_slice.py model.stl
 """
 
 import asyncio

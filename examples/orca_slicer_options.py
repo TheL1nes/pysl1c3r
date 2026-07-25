@@ -1,6 +1,6 @@
 """Overriding OrcaSlicer options. Needs no slicer binary.
 
-    uv run python examples/orca_slicer_options.py
+uv run python examples/orca_slicer_options.py
 """
 
 import asyncio

@@ -128,6 +128,58 @@ settings = PSFDMSlicerSettings(
 slicer = PrusaSlicer(slicer_settings=settings)
 ```
 
+### PrusaSlicer -- Option Overrides
+
+PrusaSlicer builds either a `FullPrintConfig` or an `SLAFullPrintConfig` and
+silently drops every option outside the one it built, so there is one generated
+model per printer technology:
+
+| Model | Options | Passed as |
+|---|---|---|
+| `PrusaSlicerFFFOptions` | 340 | `--option value` |
+| `PrusaSlicerSLAOptions` | 129 | `--option value` |
+
+```python
+from pathlib import Path
+
+from slicer_engine.schemas.engines.prusa_slicer import PSFDMSliceSettings
+from slicer_engine.schemas.engines.prusa_slicer.options import (
+    PrusaSlicerFFFOptions,
+)
+
+settings = PSFDMSliceSettings(
+    output=Path("out"),
+    printer_profile="Bambu Lab P1P",
+    print_profile="P1P Standard - 0.20mm",
+    material_profile="Bambu PLA",
+    fff_options=PrusaSlicerFFFOptions(
+        layer_height=0.15,
+        fill_density=25,
+        fill_pattern="gyroid",
+        support_material=True,
+        bed_shape=[(0, 0), (250, 0), (250, 210), (0, 210)],
+        first_layer_temperature=[215, 210],
+    ),
+)
+```
+
+**Breaking change.** The 27 hand-grouped option classes are gone. The
+keys are unchanged, so migration is mechanical -- drop the group, keep the
+option:
+
+| Before | After |
+|---|---|
+| `InfillOptions(fill_density=20)` | `PrusaSlicerFFFOptions(fill_density=20)` |
+| `SupportMaterialOptions(support_material=True)` | `PrusaSlicerFFFOptions(support_material=True)` |
+| `SpeedOptions(...)`, `LayersAndPerimetersOptions(...)`, … | same, all flat on `PrusaSlicerFFFOptions` |
+| `sla_options.MiscOptions(...)` and friends | `PrusaSlicerSLAOptions(...)` |
+
+Four of the old classes (`TravelMiscOptions`, `SkirtAndBrimOptions`,
+`RetractMiscOptions`, `WipeTowerMiscTowerOptions`) could not be constructed at
+all, and five more raised `ValueError` when building the command line for their
+natural value types, so there is no shim: a shim would have to preserve those
+bugs.
+
 ### OrcaSlicer -- Option Overrides
 
 OrcaSlicer reads each option from exactly one of its three preset files, and
@@ -313,7 +365,7 @@ Option names, types, ranges, enum values and defaults are generated from the
 OrcaSlicer C++ sources at the tag matching the bundled AppImage:
 
 ```bash
-uv run python -m tools.orca_config_def --orca-src ../OrcaSlicer --tag v2.3.1
+uv run python -m tools.slicer_config_def --slicer orca --src ../OrcaSlicer
 ```
 
 Sources are read with `git show`, so the checkout is neither built nor mutated.
