@@ -23,8 +23,27 @@ dependencies = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+# The slicer binaries are NOT shipped. They are ~414 MB of already-compressed
+# squashfs (recompressing gains ~1%), and they land in site-packages, which may
+# be read-only. `slicer_engine.utils.resolve_slicer()` finds a locally installed
+# slicer or, on Linux x86_64, downloads one into the user cache dir instead.
+# NOTE: these globs are relative to the PROJECT ROOT, not to `packages`.
 [tool.hatch.build.targets.wheel]
 packages = ["src/slicer_engine"]
+exclude = [
+    "src/slicer_engine/resources/bin/**",
+    "**/.DS_Store",
+]
+
+# src/tests is ~525 MB of STL fixtures — useful in the repo, pointless in a
+# published sdist. Run the suite from a git checkout, not from the sdist.
+[tool.hatch.build.targets.sdist]
+exclude = [
+    "src/slicer_engine/resources/bin/**",
+    "src/tests/**",
+    ".test_durations",
+    "**/.DS_Store",
+]
 
 [dependency-groups]
 dev = [
