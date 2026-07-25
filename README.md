@@ -22,29 +22,15 @@ pip install slicer-engine
 
 ## Platform Support
 
-The slicer binaries are **not** shipped in the package. On Linux x86_64 the
-library downloads the tested build on first use and caches it; everywhere else
-it locates an existing installation.
+The slicer binaries are not shipped in the package. On Linux x86_64 the library
+downloads the tested build on first use and caches it; elsewhere it locates an
+existing installation and raises `SlicerNotFoundError` listing what it checked.
 
-| Platform | PrusaSlicer (FDM + SLA) | OrcaSlicer (FDM) | How the binary is obtained |
-|---|---|---|---|
-| Linux x86_64 | supported | supported | downloaded automatically, checksum-pinned, cached |
-| Linux aarch64 | not available | not available | upstream publishes x86_64 AppImages only |
-| macOS (Intel + Apple Silicon) | supported | supported | you install it; `.app` bundles are found automatically |
-| Windows | supported | **not yet** | you install it |
-
-**Windows + PrusaSlicer** must run `prusa-slicer-console.exe`. The plain
-`prusa-slicer.exe` is a GUI-subsystem binary that detaches from the console and
-writes nothing to a pipe, so no output can be parsed. The library prefers the
-`-console` variant automatically.
-
-**Windows + OrcaSlicer** raises `UnsupportedPlatformError`. OrcaSlicer ships only
-a GUI executable that calls `AttachConsole(ATTACH_PARENT_PROCESS)` and reopens
-`CONOUT$` at startup ([PR #9450](https://github.com/OrcaSlicer/OrcaSlicer/pull/9450)),
-replacing the inherited pipe — a dedicated console build was declined upstream
-([PR #9232](https://github.com/OrcaSlicer/OrcaSlicer/pull/9232)). Support is
-planned once OrcaSlicer >= 2.4.0 can be required there and its `--logfile` flag
-used instead.
+| Platform | PrusaSlicer | OrcaSlicer |
+|---|---|---|
+| Linux x86_64 | auto-downloaded | auto-downloaded |
+| macOS | you install it (`.app` found automatically) | you install it |
+| Windows | you install it — uses `prusa-slicer-console.exe`, since the plain exe is a GUI binary that writes nothing to a pipe | not yet: it reopens `CONOUT$` over the inherited pipe ([PR #9450](https://github.com/OrcaSlicer/OrcaSlicer/pull/9450)) |
 
 ### Pointing at a specific installation
 
@@ -62,10 +48,6 @@ Or pass it explicitly, which bypasses discovery entirely:
 PrusaSlicerFDM(slicer_settings=PSFDMSlicerSettings(slicer_path=Path(...)))
 ```
 
-When no slicer can be found, `SlicerNotFoundError` lists every location that was
-checked and how to fix it. Results are parsed from the gcode of the versions in
-the table above; a different installed version emits different config keys, so
-the library warns (`SlicerVersionMismatchWarning`) when it finds one.
 
 ## Quick Start
 

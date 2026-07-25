@@ -8,7 +8,6 @@ from slicer_engine.core import (
     LATEST_TESTED_PRUSA_SLICER_VERSION_FOR_LINUX,
     LATEST_TESTED_SLICER_VERSIONS,
     SLICER_ENV_VARS,
-    SLICER_SETTINGS_HINTS,
     SLICER_SPECS,
     UNSUPPORTED_SLICER_PLATFORMS,
     ArchEnum,
@@ -23,7 +22,6 @@ from slicer_engine.core import (
 
 from .slicer_discovery import find_slicer_binary
 from .slicer_download import download_slicer
-from .slicer_version import warn_on_version_mismatch
 
 __all__ = ["get_orca_slicer", "get_prusa_slicer", "resolve_slicer"]
 
@@ -40,7 +38,6 @@ def resolve_slicer(
     version: str | None = None,
     allow_download: bool = True,
     cache_dir: Path | None = None,
-    verify_version: bool = True,
 ) -> Path:
     os_family = current_os()
     arch = current_arch()
@@ -68,7 +65,7 @@ def resolve_slicer(
         if cache_dir is None
         else Path(cache_dir)
     )
-    path, trace = find_slicer_binary(
+    path, checked = find_slicer_binary(
         kind,
         version=version,
         os_family=os_family,
@@ -77,10 +74,6 @@ def resolve_slicer(
     )
     env_vars = SLICER_ENV_VARS.get(kind, ())
     if path is not None:
-        if verify_version:
-            warn_on_version_mismatch(
-                path, kind, version, env_vars[0] if env_vars else ""
-            )
         return path
 
     can_download = (
@@ -91,25 +84,14 @@ def resolve_slicer(
     if can_download and allow_download:
         return download_slicer(kind, version=version, dest=cache_dir)
 
-    trace = [*trace, ("auto-download", _download_skip_reason(os_family, arch))]
     raise SlicerNotFoundError(
         kind=kind,
         os_family=os_family,
         arch=arch,
-        spec=spec,
-        trace=trace,
+        checked=checked,
         env_var=env_vars[0] if env_vars else "",
-        settings_hint=SLICER_SETTINGS_HINTS.get(kind, ""),
-        version=version,
+        install_hint=spec.install_hint,
     )
-
-
-def _download_skip_reason(os_family: OSFamilyEnum, arch: ArchEnum) -> str:
-    if os_family is not OSFamilyEnum.LINUX:
-        return f"not attempted, {os_family.value} is not auto-downloadable"
-    if arch is not ArchEnum.X86_64:
-        return f"not attempted, no {arch.value} build is published"
-    return "disabled"
 
 
 def get_prusa_slicer(

@@ -1,38 +1,21 @@
 from collections.abc import Sequence
 
 from slicer_engine.core.types.platform_info import ArchEnum, OSFamilyEnum
-from slicer_engine.core.types.slicers import SlicerKindEnum, SlicerPlatformSpec
+from slicer_engine.core.types.slicers import SlicerKindEnum
 
 from .common import BaseSlicerError
 
 __all__ = ["SlicerNotFoundError", "UnsupportedPlatformError"]
 
-type SearchTrace = Sequence[tuple[str, str]]
-
-_OS_DISPLAY_NAMES: dict[OSFamilyEnum, str] = {
-    OSFamilyEnum.LINUX: "Linux",
-    OSFamilyEnum.MACOS: "macOS",
-    OSFamilyEnum.WINDOWS: "Windows",
-}
-
-
-def _os_display(os_family: OSFamilyEnum | None) -> str:
-    if os_family is None:
-        return "this system"
-    return _OS_DISPLAY_NAMES.get(os_family, os_family.value)
-
-
-def _render_trace(trace: SearchTrace) -> str:
-    if not trace:
-        return ""
-    width = max(len(location) for location, _ in trace)
-    lines = "\n".join(
-        f"  - {location.ljust(width)}  ({status})" for location, status in trace
-    )
-    return f"\nSearched:\n{lines}"
-
 
 class _DiscoveryError(BaseSlicerError):
+    """Failures that happen before any slicer process starts.
+
+    BaseSlicerError.__str__ renders the slicer's exit code and parsed
+    steps/warnings, none of which exist here — hence the HTTP-ish status codes
+    (mapped straight onto responses downstream) and the custom __str__.
+    """
+
     def __str__(self) -> str:
         return self.detail or self.__class__.__name__
 
@@ -46,16 +29,12 @@ class UnsupportedPlatformError(_DiscoveryError):
         arch: ArchEnum | None = None,
         kind: SlicerKindEnum | None = None,
     ) -> None:
-        self.os_family = os_family
-        self.arch = arch
-        self.kind = kind
-        subject = f"{kind.value} " if kind is not None else ""
-        platform_desc = _os_display(os_family)
-        if arch is not None:
-            platform_desc = f"{platform_desc} / {arch.value}"
+        self.os_family, self.arch, self.kind = os_family, arch, kind
+        subject = f"{kind.value} " if kind else ""
+        where = os_family.value if os_family else "this system"
         super().__init__(
             501,
-            f"{subject}is not supported on {platform_desc}.\n\n{reason}",
+            f"{subject}is not supported on {where}.\n\n{reason}",
             None,
             None,
         )
@@ -68,62 +47,23 @@ class SlicerNotFoundError(_DiscoveryError):
         kind: SlicerKindEnum,
         os_family: OSFamilyEnum,
         arch: ArchEnum,
-        spec: SlicerPlatformSpec | None = None,
-        trace: SearchTrace = (),
+        checked: Sequence[str] = (),
         env_var: str = "",
-        settings_hint: str = "",
-        version: str = "",
+        install_hint: str = "",
     ) -> None:
-        self.kind = kind
-        self.os_family = os_family
-        self.arch = arch
-        self.spec = spec
-        self.trace = tuple(trace)
-        self.env_var = env_var
-        self.settings_hint = settings_hint
-        self.version = version
-        super().__init__(404, self._render(), None, None)
-
-    def _headline(self) -> list[str]:
-        return [
-            f"{self.kind.value} was not found on this system "
-            f"({_os_display(self.os_family)} / {self.arch.value}).",
-            "",
-            "slicer-engine only downloads a slicer automatically on "
-            "Linux x86_64.",
+        self.kind, self.os_family, self.arch = kind, os_family, arch
+        self.checked = tuple(checked)
+        lines = [
+            f"{kind.value} was not found ({os_family.value}/{arch.value}). "
+            "slicer-engine only downloads a slicer on Linux x86_64."
         ]
-
-    def _install_step(self) -> list[str]:
-        if self.spec is None or not self.spec.install_hint:
-            return []
-        hint = self.spec.install_hint
-        if self.version:
-            hint = hint.replace("<version>", self.version)
-        return [
-            "",
-            f"  1. Install it — {self.spec.install_help_url}",
-            f"     {hint}",
-        ]
-
-    def _override_step(self) -> list[str]:
-        if not self.env_var:
-            return []
-        return [
-            "  2. Or point slicer-engine at an existing install "
-            "(a file, a directory, or a macOS .app bundle):",
-            f'       export {self.env_var}="/path/to/{self.kind.value}"',
-        ]
-
-    def _explicit_step(self) -> list[str]:
-        if not self.settings_hint:
-            return []
-        return ["  3. Or pass it explicitly:", f"       {self.settings_hint}"]
-
-    def _render(self) -> str:
-        parts = [
-            *self._headline(),
-            *self._install_step(),
-            *self._override_step(),
-            *self._explicit_step(),
-        ]
-        return "\n".join(parts) + _render_trace(self.trace)
+        if install_hint:
+            lines.append(install_hint)
+        if env_var:
+            lines.append(
+                f"Set {env_var} to the executable, its directory, "
+                "or a .app bundle."
+            )
+        if checked:
+            lines.append("Checked:\n" + "\n".join(f"  {c}" for c in checked))
+        super().__init__(404, "\n".join(lines), None, None)

@@ -17,22 +17,9 @@ __all__ = [
     "PRUSA_SLICER_ASSET_TEMPLATE",
     "PRUSA_SLICER_RELEASES_URL",
     "SLICER_ENV_VARS",
-    "SLICER_SETTINGS_HINTS",
     "SLICER_SPECS",
-    "SLICER_VERSION_PATTERNS",
-    "SLICER_VERSION_PROBE_ARGS",
     "UNSUPPORTED_SLICER_PLATFORMS",
 ]
-
-# Used to check that a slicer we merely *found* (rather than downloaded at a
-# pinned version) is the one this library parses output for. Both slicers print
-# "<Name>-<version>" on the first line of --help.
-SLICER_VERSION_PROBE_ARGS: ConstType[tuple[str, ...]] = ("--help",)
-
-SLICER_VERSION_PATTERNS: ConstType[dict[SlicerKindEnum, str]] = {
-    SlicerKindEnum.PRUSA_SLICER: r"PrusaSlicer-(\d+\.\d+\.\d+(?:[\w.-]*)?)",
-    SlicerKindEnum.ORCA_SLICER: r"OrcaSlicer-(\d+\.\d+\.\d+(?:[\w.-]*)?)",
-}
 
 # Preferred name first, legacy fallback second.
 SLICER_ENV_VARS: ConstType[dict[SlicerKindEnum, tuple[str, ...]]] = {
@@ -43,17 +30,6 @@ SLICER_ENV_VARS: ConstType[dict[SlicerKindEnum, tuple[str, ...]]] = {
     SlicerKindEnum.ORCA_SLICER: (
         ENV_ORCA_SLICER_PATH,
         ENV_ORCA_SLICER_PATH_LEGACY,
-    ),
-}
-
-SLICER_SETTINGS_HINTS: ConstType[dict[SlicerKindEnum, str]] = {
-    SlicerKindEnum.PRUSA_SLICER: (
-        "PrusaSlicerFDM(slicer_settings="
-        "PSFDMSlicerSettings(slicer_path=Path(...)))"
-    ),
-    SlicerKindEnum.ORCA_SLICER: (
-        "OrcaSlicer(slicer_settings="
-        "OrcaSlicerBBLSlicerSettings(slicer_path=Path(...)))"
     ),
 }
 
@@ -114,37 +90,22 @@ UNSUPPORTED_SLICER_PLATFORMS: ConstType[
 }
 
 
-_PRUSA_HELP_URL = "https://github.com/prusa3d/PrusaSlicer/releases"
-_ORCA_HELP_URL = "https://github.com/OrcaSlicer/OrcaSlicer/releases"
-
 SLICER_SPECS: ConstType[
     dict[tuple[SlicerKindEnum, OSFamilyEnum], SlicerPlatformSpec]
 ] = {
     (SlicerKindEnum.PRUSA_SLICER, OSFamilyEnum.LINUX): SlicerPlatformSpec(
         executable_names=("prusa-slicer", "PrusaSlicer"),
-        path_lookup_names=("prusa-slicer", "PrusaSlicer"),
         install_dir_templates=(
             "/usr/bin",
             "/usr/local/bin",
             "/opt/PrusaSlicer",
             "~/.local/bin",
         ),
-        sandboxed_dir_templates=(
-            "/var/lib/flatpak/exports/bin",
-            "~/.local/share/flatpak/exports/bin",
-            "/snap/bin",
-        ),
         download_asset_template=PRUSA_SLICER_ASSET_TEMPLATE,
         releases_api_url=PRUSA_SLICER_RELEASES_URL,
-        install_help_url=_PRUSA_HELP_URL,
-        install_hint=(
-            "On Linux x86_64 slicer-engine downloads PrusaSlicer for you; if "
-            "you are seeing this, the download was disabled or failed."
-        ),
     ),
     (SlicerKindEnum.PRUSA_SLICER, OSFamilyEnum.MACOS): SlicerPlatformSpec(
         executable_names=("PrusaSlicer",),
-        path_lookup_names=("prusa-slicer", "PrusaSlicer"),
         install_dir_templates=(
             "/Applications",
             "~/Applications",
@@ -152,63 +113,34 @@ SLICER_SPECS: ConstType[
         ),
         app_bundle_names=("PrusaSlicer.app",),
         bundle_exec_subdir="Contents/MacOS",
-        install_help_url=_PRUSA_HELP_URL,
-        install_hint=(
-            "Download PrusaSlicer-<version>.dmg and drag PrusaSlicer.app into "
-            "/Applications."
-        ),
     ),
     (SlicerKindEnum.PRUSA_SLICER, OSFamilyEnum.WINDOWS): SlicerPlatformSpec(
         # prusa-slicer-console.exe MUST come first: prusa-slicer.exe is a
         # GUI-subsystem binary that detaches from the console and writes no
         # stdout/stderr, so slicing against it silently yields no output.
         executable_names=("prusa-slicer-console.exe", "prusa-slicer.exe"),
-        path_lookup_names=("prusa-slicer-console", "prusa-slicer"),
         install_dir_templates=(
             r"%ProgramFiles%\Prusa3D\PrusaSlicer",
             r"%ProgramW6432%\Prusa3D\PrusaSlicer",
             r"%ProgramFiles(x86)%\Prusa3D\PrusaSlicer",
             r"%LOCALAPPDATA%\Programs\Prusa3D\PrusaSlicer",
         ),
-        install_help_url=_PRUSA_HELP_URL,
-        install_hint=(
-            "Install PrusaSlicer-<version>-setup.exe, then make sure "
-            "slicer-engine uses prusa-slicer-console.exe — the plain "
-            "prusa-slicer.exe is a GUI binary that produces no output."
-        ),
     ),
     (SlicerKindEnum.ORCA_SLICER, OSFamilyEnum.LINUX): SlicerPlatformSpec(
         executable_names=("orca-slicer", "OrcaSlicer"),
-        path_lookup_names=("orca-slicer", "OrcaSlicer"),
         install_dir_templates=(
             "/usr/bin",
             "/usr/local/bin",
             "/opt/OrcaSlicer",
             "~/.local/bin",
         ),
-        sandboxed_dir_templates=(
-            "/var/lib/flatpak/exports/bin",
-            "~/.local/share/flatpak/exports/bin",
-            "/snap/bin",
-        ),
         download_asset_template=ORCA_SLICER_ASSET_TEMPLATE,
         releases_api_url=ORCA_SLICER_RELEASES_URL,
-        install_help_url=_ORCA_HELP_URL,
-        install_hint=(
-            "On Linux x86_64 slicer-engine downloads OrcaSlicer for you; if "
-            "you are seeing this, the download was disabled or failed."
-        ),
     ),
     (SlicerKindEnum.ORCA_SLICER, OSFamilyEnum.MACOS): SlicerPlatformSpec(
         executable_names=("OrcaSlicer",),
-        path_lookup_names=("orca-slicer", "OrcaSlicer"),
         install_dir_templates=("/Applications", "~/Applications"),
         app_bundle_names=("OrcaSlicer.app",),
         bundle_exec_subdir="Contents/MacOS",
-        install_help_url=_ORCA_HELP_URL,
-        install_hint=(
-            "Download OrcaSlicer_Mac_universal_V<version>.dmg and drag "
-            "OrcaSlicer.app into /Applications."
-        ),
     ),
 }

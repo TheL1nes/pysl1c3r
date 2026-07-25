@@ -13,13 +13,12 @@ class SlicerKindEnum(str, Enum):
 # core package, so core.consts (which builds the spec table) must not reach into
 # core.schema.
 class SlicerPlatformSpec(NamedTuple):
+    # CLI-capable variant first: on Windows prusa-slicer.exe is a GUI binary
+    # that writes nothing to a pipe.
     executable_names: tuple[str, ...]
-    path_lookup_names: tuple[str, ...]
     install_dir_templates: tuple[str, ...] = ()
     bundle_exec_subdir: str = ""
     app_bundle_names: tuple[str, ...] = ()
-    sandboxed_dir_templates: tuple[str, ...] = ()
     download_asset_template: str | None = None
     releases_api_url: str | None = None
-    install_help_url: str = ""
     install_hint: str = ""
