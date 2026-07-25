@@ -16,7 +16,6 @@ __all__ = [
     "current_arch",
     "current_os",
     "slicer_bin_cache_dir",
-    "user_cache_dir",
 ]
 
 _ARCH_ALIASES: dict[str, ArchEnum] = {
@@ -61,14 +60,14 @@ def current_arch() -> ArchEnum:
     return _normalise_machine(platform.machine())
 
 
-def user_cache_dir(
+def slicer_bin_cache_dir(
     *,
     os_family: OSFamilyEnum | None = None,
     env: Mapping[str, str] | None = None,
 ) -> Path:
     env = os.environ if env is None else env
     if override := env.get(ENV_SLICER_ENGINE_CACHE_DIR):
-        return Path(override)
+        return Path(override) / "bin"
 
     os_family = current_os() if os_family is None else os_family
     match os_family:
@@ -79,10 +78,14 @@ def user_cache_dir(
                 if local_app_data
                 else Path.home() / "AppData" / "Local"
             )
-            return root / SLICER_ENGINE_CACHE_DIRNAME / "Cache"
+            return root / SLICER_ENGINE_CACHE_DIRNAME / "Cache" / "bin"
         case OSFamilyEnum.MACOS:
             return (
-                Path.home() / "Library" / "Caches" / SLICER_ENGINE_CACHE_DIRNAME
+                Path.home()
+                / "Library"
+                / "Caches"
+                / SLICER_ENGINE_CACHE_DIRNAME
+                / "bin"
             )
         case _:
             xdg_cache_home = env.get("XDG_CACHE_HOME")
@@ -91,12 +94,4 @@ def user_cache_dir(
                 if xdg_cache_home
                 else Path.home() / ".cache"
             )
-            return root / SLICER_ENGINE_CACHE_DIRNAME
-
-
-def slicer_bin_cache_dir(
-    *,
-    os_family: OSFamilyEnum | None = None,
-    env: Mapping[str, str] | None = None,
-) -> Path:
-    return user_cache_dir(os_family=os_family, env=env) / "bin"
+            return root / SLICER_ENGINE_CACHE_DIRNAME / "bin"

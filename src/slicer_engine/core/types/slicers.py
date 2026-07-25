@@ -9,12 +9,7 @@ class SlicerKindEnum(str, Enum):
     ORCA_SLICER = "OrcaSlicer"
 
 
-# NamedTuple, not pydantic: core.schema.mixin imports the partially-initialised
-# core package, so core.consts (which builds the spec table) must not reach into
-# core.schema.
 class SlicerPlatformSpec(NamedTuple):
-    # CLI-capable variant first: on Windows prusa-slicer.exe is a GUI binary
-    # that writes nothing to a pipe.
     executable_names: tuple[str, ...]
     install_dir_templates: tuple[str, ...] = ()
     bundle_exec_subdir: str = ""

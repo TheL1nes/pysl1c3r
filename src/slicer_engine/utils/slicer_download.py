@@ -19,16 +19,12 @@ from slicer_engine.core import (
 
 from .wget import download_url
 
-__all__ = [
-    "download_slicer",
-    "file_sha256",
-    "get_slicer_release_asset",
-]
+__all__ = ["download_slicer"]
 
 _LATEST = "latest"
 
 
-def file_sha256(path: Path | str) -> str:
+def _file_sha256(path: Path | str) -> str:
     with open(path, "rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
@@ -50,7 +46,7 @@ def _select_release(
 
 
 @cache_func
-def get_slicer_release_asset(
+def _get_slicer_release_asset(
     kind: SlicerKindEnum, *, version: str
 ) -> tuple[GithubReleaseInfo, GithubReleaseAsset]:
     spec = SLICER_SPECS.get((kind, OSFamilyEnum.LINUX))
@@ -92,7 +88,7 @@ def download_slicer(
             f"No download source is configured for {kind.value}."
         )
 
-    release, asset = get_slicer_release_asset(kind, version=version)
+    release, asset = _get_slicer_release_asset(kind, version=version)
     resolved_version = version if version != _LATEST else release.tag_name
     filename = spec.download_asset_template.format(version=resolved_version)
 
@@ -104,7 +100,7 @@ def download_slicer(
     if (
         final_path.is_file()
         and expected
-        and file_sha256(final_path) == expected
+        and _file_sha256(final_path) == expected
     ):
         return final_path
 
@@ -112,7 +108,7 @@ def download_slicer(
     try:
         download_url(str(asset.browser_download_url), str(tmp_path))
         if expected:
-            actual = file_sha256(tmp_path)
+            actual = _file_sha256(tmp_path)
             if actual != expected:
                 raise OSError(
                     f"Checksum mismatch for {filename}: expected {expected} "

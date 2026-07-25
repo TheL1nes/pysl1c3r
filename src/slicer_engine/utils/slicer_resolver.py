@@ -36,7 +36,6 @@ def resolve_slicer(
     kind: SlicerKindEnum,
     *,
     version: str | None = None,
-    allow_download: bool = True,
     cache_dir: Path | None = None,
 ) -> Path:
     os_family = current_os()
@@ -81,7 +80,7 @@ def resolve_slicer(
         and arch is ArchEnum.X86_64
         and spec.releases_api_url is not None
     )
-    if can_download and allow_download:
+    if can_download:
         return download_slicer(kind, version=version, dest=cache_dir)
 
     raise SlicerNotFoundError(

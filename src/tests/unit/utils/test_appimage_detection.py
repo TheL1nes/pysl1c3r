@@ -15,7 +15,6 @@ def test_detected_by_suffix_without_reading_the_file(tmp_path: Path):
 
 
 def test_detected_by_magic_when_renamed(tmp_path: Path):
-    """A renamed AppImage still needs the no-FUSE fallback."""
     assert is_appimage(write(tmp_path / "orca", ELF_HEADER + b"AI\x02"))
 
 

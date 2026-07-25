@@ -21,7 +21,6 @@ __all__ = [
     "UNSUPPORTED_SLICER_PLATFORMS",
 ]
 
-# Preferred name first, legacy fallback second.
 SLICER_ENV_VARS: ConstType[dict[SlicerKindEnum, tuple[str, ...]]] = {
     SlicerKindEnum.PRUSA_SLICER: (
         ENV_PRUSA_SLICER_PATH,
@@ -33,10 +32,6 @@ SLICER_ENV_VARS: ConstType[dict[SlicerKindEnum, tuple[str, ...]]] = {
     ),
 }
 
-# Single source of truth for every slicer version, asset name and release feed.
-# core/consts/{prusa,orca}_slicer_repo.py re-export these under their legacy
-# names, and the test fixtures derive their filenames from them, so a version
-# bump is one edit here.
 LATEST_TESTED_SLICER_VERSIONS: ConstType[dict[SlicerKindEnum, str]] = {
     SlicerKindEnum.PRUSA_SLICER: "2.9.4",
     SlicerKindEnum.ORCA_SLICER: "v2.3.1",
@@ -56,11 +51,6 @@ ORCA_SLICER_ASSET_TEMPLATE: ConstType[str] = (
     "OrcaSlicer-{version}-x86_64.AppImage"
 )
 
-# Pinned digests of the exact binaries this library is tested against, verified
-# against the upstream release assets. The `digest` field returned by the GitHub
-# API travels in the same response as `browser_download_url`, so on its own it
-# only proves transport integrity. Pinning here means a swapped upstream asset
-# is caught, and it lets a cached binary be verified with no network at all.
 KNOWN_SLICER_SHA256: ConstType[dict[tuple[SlicerKindEnum, str], str]] = {
     (
         SlicerKindEnum.PRUSA_SLICER,
@@ -72,8 +62,6 @@ KNOWN_SLICER_SHA256: ConstType[dict[tuple[SlicerKindEnum, str], str]] = {
     ): ("f199e5408914efdbbbfa4fd6752cd6ad4727209b488bc47bff9a0da5f053a701"),
 }
 
-# (kind, os) combinations that are known-broken rather than merely undiscovered.
-# The value is the reason, surfaced verbatim by UnsupportedPlatformError.
 UNSUPPORTED_SLICER_PLATFORMS: ConstType[
     dict[tuple[SlicerKindEnum, OSFamilyEnum], str]
 ] = {
@@ -115,9 +103,6 @@ SLICER_SPECS: ConstType[
         bundle_exec_subdir="Contents/MacOS",
     ),
     (SlicerKindEnum.PRUSA_SLICER, OSFamilyEnum.WINDOWS): SlicerPlatformSpec(
-        # prusa-slicer-console.exe MUST come first: prusa-slicer.exe is a
-        # GUI-subsystem binary that detaches from the console and writes no
-        # stdout/stderr, so slicing against it silently yields no output.
         executable_names=("prusa-slicer-console.exe", "prusa-slicer.exe"),
         install_dir_templates=(
             r"%ProgramFiles%\Prusa3D\PrusaSlicer",

@@ -1,9 +1,3 @@
-"""Resolution order and the not-found diagnostic, asserted for every OS.
-
-iter_slicer_candidates takes the target OS and env as arguments, so the Windows
-and macOS orders are covered wherever CI happens to run.
-"""
-
 import pytest
 
 from slicer_engine.core import (
@@ -19,23 +13,20 @@ from slicer_engine.core import (
     UnsupportedPlatformError,
 )
 from slicer_engine.core.consts import orca_slicer_repo, prusa_slicer_repo
-from slicer_engine.utils import iter_slicer_candidates
+from slicer_engine.utils import find_slicer_binary
 
 WINDOWS_ENV = {"ProgramFiles": r"C:\Program Files", "USERPROFILE": r"C:\U"}
 MACOS_ENV = {"HOME": "/Users/dev"}
 
 
 def paths(kind, os_family, env, **kw):
-    return [
-        str(p)
-        for p in iter_slicer_candidates(
-            kind, version="2.9.4", os_family=os_family, env=env, **kw
-        )
-    ]
+    _, checked = find_slicer_binary(
+        kind, version="2.9.4", os_family=os_family, env=env, **kw
+    )
+    return list(checked)
 
 
 def test_windows_prefers_the_console_executable():
-    """prusa-slicer.exe is a GUI binary that writes nothing to a pipe."""
     found = paths(
         SlicerKindEnum.PRUSA_SLICER, OSFamilyEnum.WINDOWS, WINDOWS_ENV
     )
@@ -144,7 +135,6 @@ def test_orca_on_windows_explains_itself():
     ],
 )
 def test_versions_have_one_source(kind, legacy_version, legacy_template):
-    """The legacy constants must track the table, not restate it."""
     version = LATEST_TESTED_SLICER_VERSIONS[kind]
     assert legacy_version == version
     assert (kind, version) in KNOWN_SLICER_SHA256

@@ -13,7 +13,7 @@ from slicer_engine.core import (
     slicer_bin_cache_dir,
 )
 
-__all__ = ["find_slicer_binary", "iter_slicer_candidates"]
+__all__ = ["find_slicer_binary"]
 
 _WINDOWS_VAR_RE = re.compile(r"%([^%]+)%")
 
@@ -41,8 +41,6 @@ def _expand_dir(
             return value
 
         template = _WINDOWS_VAR_RE.sub(_substitute, template)
-        # An unset variable means the location does not exist here, e.g.
-        # %ProgramFiles(x86)% on ARM Windows.
         if missing:
             return None
 
@@ -69,7 +67,7 @@ def _executables_under(
             yield _join(directory, bundle, *subdir, name, os_family=os_family)
 
 
-def iter_slicer_candidates(
+def _iter_candidates(
     kind: SlicerKindEnum,
     *,
     version: str,
@@ -78,11 +76,6 @@ def iter_slicer_candidates(
     cache_dir: Path | None = None,
     bundled_dir: Path | None = None,
 ) -> Iterator[Path]:
-    """Every place this slicer might live, in priority order.
-
-    ``os_family`` and ``env`` are parameters, not lookups, so the Windows and
-    macOS orders can be tested on Linux CI.
-    """
     os_family = current_os() if os_family is None else os_family
     env = os.environ if env is None else env
     spec = SLICER_SPECS.get((kind, os_family))
@@ -91,8 +84,6 @@ def iter_slicer_candidates(
 
     for var in SLICER_ENV_VARS.get(kind, ()):
         if raw := env.get(var):
-            # The override may name the executable itself, a directory, or a
-            # macOS .app bundle.
             yield Path(raw)
             yield from _executables_under(Path(raw), spec, os_family)
 
@@ -123,10 +114,9 @@ def find_slicer_binary(
     cache_dir: Path | None = None,
     bundled_dir: Path | None = None,
 ) -> tuple[Path | None, Sequence[str]]:
-    """Return the first usable binary plus everywhere that was checked."""
     os_family = current_os() if os_family is None else os_family
     checked: list[str] = []
-    for path in iter_slicer_candidates(
+    for path in _iter_candidates(
         kind,
         version=version,
         os_family=os_family,
