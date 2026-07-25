@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
+from slicer_engine.core import SlicerKindEnum
 from slicer_engine.engines.orca_slicer.model_info import OrcaSlicerModelInfo
 from slicer_engine.engines.orca_slicer.model_validator import (
     OrcaSlicerModelValidator,
@@ -31,7 +32,26 @@ from slicer_engine.schemas.engines.prusa_slicer import (
     PSSLASlicerSettings,
     PSSlicerSettings,
 )
+from slicer_engine.utils import resolve_slicer
 from tests.test_data.raw_data import ORCA_SLICER_PATH, PRUSA_SLICER_PATH
+
+
+def _slicer_path(bundled: Path, kind: SlicerKindEnum) -> Path:
+    """Prefer the pinned binary in-tree, else whatever this machine has.
+
+    CI runs against the exact bundled AppImage — deterministic and offline. A
+    developer on macOS or Windows has no AppImage, so fall back to the normal
+    resolution chain rather than failing collection outright.
+    """
+    if bundled.is_file():
+        return bundled
+    return resolve_slicer(kind)
+
+
+PRUSA_SLICER_BINARY = _slicer_path(
+    PRUSA_SLICER_PATH, SlicerKindEnum.PRUSA_SLICER
+)
+ORCA_SLICER_BINARY = _slicer_path(ORCA_SLICER_PATH, SlicerKindEnum.ORCA_SLICER)
 
 
 @pytest.fixture
@@ -43,17 +63,17 @@ def tmp_path() -> Generator[Path, None, None]:
 # Prusa Slicer Fixtures
 @pytest.fixture
 def ps_slicer_settings() -> PSSlicerSettings:
-    return PSSlicerSettings(slicer_path=PRUSA_SLICER_PATH)
+    return PSSlicerSettings(slicer_path=PRUSA_SLICER_BINARY)
 
 
 @pytest.fixture
 def ps_fdm_slicer_settings() -> PSFDMSlicerSettings:
-    return PSFDMSlicerSettings(slicer_path=PRUSA_SLICER_PATH)
+    return PSFDMSlicerSettings(slicer_path=PRUSA_SLICER_BINARY)
 
 
 @pytest.fixture
 def ps_sla_slicer_settings() -> PSSLASlicerSettings:
-    return PSSLASlicerSettings(slicer_path=PRUSA_SLICER_PATH)
+    return PSSLASlicerSettings(slicer_path=PRUSA_SLICER_BINARY)
 
 
 @pytest.fixture
@@ -158,7 +178,7 @@ def orca_slicer_model_info(
 
 @pytest.fixture
 def orca_slicer_settings() -> OrcaSlicerBBLSlicerSettings:
-    return OrcaSlicerBBLSlicerSettings(slicer_path=ORCA_SLICER_PATH)
+    return OrcaSlicerBBLSlicerSettings(slicer_path=ORCA_SLICER_BINARY)
 
 
 @pytest.fixture

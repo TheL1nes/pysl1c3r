@@ -18,7 +18,7 @@ __all__ = ["PSModelInfo"]
 class PSModelInfo(BaseModelInfo[PSSlicerSettings, PSModelInfomation]):
     async def info(self, *files: Path) -> list[PSModelInfomation]:
         info_status_code, info_stdout, info_stderr = await run_exec(
-            self.slicer_settings.slicer_path.as_posix(),
+            self.slicer_settings.slicer_path,
             *generate_cli_args_for_slicer(
                 ActionsOptions(info=True),
                 OtherOptions(

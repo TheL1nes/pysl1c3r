@@ -5,7 +5,11 @@ from typing import Any
 
 import pytest
 
-from slicer_engine.core import BaseSlicerError
+from slicer_engine.core import (
+    BaseSlicerError,
+    SlicerNotFoundError,
+    UnsupportedPlatformError,
+)
 
 
 async def slice_or_skip(
@@ -17,6 +21,11 @@ async def slice_or_skip(
     """Call slicer.slice(); skip the test on slicer/process errors."""
     try:
         return await slicer.slice(*files, settings=settings)
+    except (SlicerNotFoundError, UnsupportedPlatformError):
+        # Never swallow these. They mean the slicer could not be located at
+        # all, which is an environment or regression failure for the whole
+        # suite — turning it into a skip would paint thousands of tests green.
+        raise
     except BaseSlicerError:
         prefix = f"{label}: " if label else ""
         pytest.skip(f"{prefix}slicer returned an error")

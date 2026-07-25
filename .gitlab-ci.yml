@@ -7,7 +7,7 @@
 # has no privileged/dind. So kaniko builds an ubuntu:24.04 image (glibc 2.39)
 # and runs the pytest split as the final build step (`--no-push`) — the tests
 # execute inside the build, nothing is pushed to a registry.
-stages: [static-analysis, test, release]
+stages: [static-analysis, ci-base, test, release]
 
 variables:
   # Auth for the explicit `layersfactory` index (pypi-group) -> uvtools.
@@ -35,6 +35,32 @@ include:
 # -> nothing hits a registry; the image is thrown away. parallel: 8 -> each shard
 # is its own kaniko build passing its --group via build-arg (pytest-split reads
 # the committed .test_durations); -n0 keeps each shard serial (no xdist race).
+# Builds the image holding the OS deps + both slicer AppImages, and pushes it to
+# Harbor. Manual: it only needs rebuilding when a slicer version changes (bump
+# LATEST_TESTED_SLICER_VERSIONS, KNOWN_SLICER_SHA256, the ARGs in
+# Dockerfile.ci-base and the CI_BASE_IMAGE tag in Dockerfile.ci together).
+build-ci-base:
+  stage: ci-base
+  image:
+    name: harbor.3dcra.net/gcr-proxy/kaniko-project/executor:v1.23.2-debug
+    entrypoint: [""]
+  variables:
+    SLICER_TAG: ps2.9.4-orcav2.3.1
+  before_script:
+    - cp "$THREE_DCRA_CA" "$CI_PROJECT_DIR/3dcra-net-ca.crt"
+    - mkdir -p /kaniko/.docker
+    - echo "$DOCKER_AUTH_CONFIG" > /kaniko/.docker/config.json
+  script:
+    - /kaniko/executor
+        --compressed-caching=false
+        --single-snapshot
+        --context "$CI_PROJECT_DIR"
+        --dockerfile "$CI_PROJECT_DIR/Dockerfile.ci-base"
+        --destination "harbor.3dcra.net/layersfactory/slicer-engine-ci-base:$SLICER_TAG"
+  rules:
+    - when: manual
+      allow_failure: true
+
 test:
   stage: test
   image:
@@ -42,10 +68,10 @@ test:
     entrypoint: [""]
   parallel: 8
   variables:
-    # kaniko snapshots the fs in memory; the AppImage-heavy context OOM'd the
-    # pod. Ask for more RAM (capped by the runner if lower).
-    KUBERNETES_MEMORY_REQUEST: "8Gi"
-    KUBERNETES_MEMORY_LIMIT: "8Gi"
+    # The AppImages moved out of the repo and into the ci-base image, so the
+    # kaniko context lost ~414 MB and no longer OOMs at the old 8Gi request.
+    KUBERNETES_MEMORY_REQUEST: "4Gi"
+    KUBERNETES_MEMORY_LIMIT: "4Gi"
   before_script:
     - cp "$THREE_DCRA_CA" "$CI_PROJECT_DIR/3dcra-net-ca.crt"   # for apt-over-Nexus in the build
     # Nexus creds as a SECRET: netrc from the masked $NEXUS_CI_PULL (not a

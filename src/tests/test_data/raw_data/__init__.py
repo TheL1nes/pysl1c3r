@@ -41,13 +41,15 @@ __all__ = [
 
 RAW_DATA_DIRNAME = os.path.dirname(__file__)
 
-PRUSA_SLICER_PATH = Path(
-    "./src/slicer_engine/resources/bin", "PrusaSlicer-2.9.4-x86_64.AppImage"
-)
+# Absolute, derived from this module: these used to be relative paths, so the
+# whole suite only worked when pytest happened to be run from the repo root.
+# src/tests/test_data/raw_data -> src/
+_SRC_DIR = Path(RAW_DATA_DIRNAME).parents[2]
+_BUNDLED_BIN_DIR = _SRC_DIR / "slicer_engine" / "resources" / "bin"
 
-ORCA_SLICER_PATH = Path(
-    "./src/slicer_engine/resources/bin", "OrcaSlicer-v2.3.1-x86_64.AppImage"
-)
+PRUSA_SLICER_PATH = _BUNDLED_BIN_DIR / "PrusaSlicer-2.9.4-x86_64.AppImage"
+
+ORCA_SLICER_PATH = _BUNDLED_BIN_DIR / "OrcaSlicer-v2.3.1-x86_64.AppImage"
 
 FDM_STLS_PATH = Path(RAW_DATA_DIRNAME, "fdm_stls")
 BAD_FDM_STLS_PATH = Path(RAW_DATA_DIRNAME, "bad_fdm_stls")

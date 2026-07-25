@@ -5,4 +5,8 @@ from .orca_slicer_repo import *
 from .processes import *
 from .prusa_slicer import *
 from .prusa_slicer_repo import *
+from .slicer_discovery import *
+from .slicer_download import *
+from .slicer_resolver import *
+from .slicer_version import *
 from .wget import *

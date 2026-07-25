@@ -18,7 +18,54 @@ pip install slicer-engine
 ## Requirements
 
 - Python 3.12+
-- PrusaSlicer and/or OrcaSlicer AppImage (Linux)
+- A PrusaSlicer and/or OrcaSlicer installation — see below
+
+## Platform Support
+
+The slicer binaries are **not** shipped in the package. On Linux x86_64 the
+library downloads the tested build on first use and caches it; everywhere else
+it locates an existing installation.
+
+| Platform | PrusaSlicer (FDM + SLA) | OrcaSlicer (FDM) | How the binary is obtained |
+|---|---|---|---|
+| Linux x86_64 | supported | supported | downloaded automatically, checksum-pinned, cached |
+| Linux aarch64 | not available | not available | upstream publishes x86_64 AppImages only |
+| macOS (Intel + Apple Silicon) | supported | supported | you install it; `.app` bundles are found automatically |
+| Windows | supported | **not yet** | you install it |
+
+**Windows + PrusaSlicer** must run `prusa-slicer-console.exe`. The plain
+`prusa-slicer.exe` is a GUI-subsystem binary that detaches from the console and
+writes nothing to a pipe, so no output can be parsed. The library prefers the
+`-console` variant automatically.
+
+**Windows + OrcaSlicer** raises `UnsupportedPlatformError`. OrcaSlicer ships only
+a GUI executable that calls `AttachConsole(ATTACH_PARENT_PROCESS)` and reopens
+`CONOUT$` at startup ([PR #9450](https://github.com/OrcaSlicer/OrcaSlicer/pull/9450)),
+replacing the inherited pipe — a dedicated console build was declined upstream
+([PR #9232](https://github.com/OrcaSlicer/OrcaSlicer/pull/9232)). Support is
+planned once OrcaSlicer >= 2.4.0 can be required there and its `--logfile` flag
+used instead.
+
+### Pointing at a specific installation
+
+Set an environment variable to a binary, a directory, or a macOS `.app` bundle:
+
+```bash
+export SLICER_ENGINE_PRUSA_SLICER_PATH="/Applications/PrusaSlicer.app"
+export SLICER_ENGINE_ORCA_SLICER_PATH="C:\Program Files\OrcaSlicer"
+export SLICER_ENGINE_CACHE_DIR="/var/cache/slicer-engine"   # download location
+```
+
+Or pass it explicitly, which bypasses discovery entirely:
+
+```python
+PrusaSlicerFDM(slicer_settings=PSFDMSlicerSettings(slicer_path=Path(...)))
+```
+
+When no slicer can be found, `SlicerNotFoundError` lists every location that was
+checked and how to fix it. Results are parsed from the gcode of the versions in
+the table above; a different installed version emits different config keys, so
+the library warns (`SlicerVersionMismatchWarning`) when it finds one.
 
 ## Quick Start
 
@@ -257,20 +304,16 @@ docker run \
 
 ### CI Pipeline
 
-CI runs each test module as a separate parallel job using a matrix strategy:
+GitLab CI (`.gitlab-ci.yml`) splits the suite into 8 duration-balanced shards
+with `pytest-split`, driven by the committed `.test_durations`. Each shard is a
+separate kaniko build of `Dockerfile.ci` whose final `RUN` executes that shard —
+`--no-push`, so the tests run inside the build and nothing reaches a registry.
+`-n0` keeps each shard serial (xdist is on by default via `addopts`).
 
-```yaml
-strategy:
-  fail-fast: false
-  matrix:
-    module:
-      - src/tests/unit/engines/test_base_slicer_schema_cli_args.py
-      - src/tests/unit/engines/test_orca_slicer_model_info.py
-      - src/tests/unit/engines/test_orca_slicer_process_options.py
-      - ...
-```
-
-Each module runs in an isolated Docker container with `--override-ini='addopts=-ra'` to disable local dev options (`-vvv`, `--cov`, `-n auto`).
+`Dockerfile.ci` builds on `slicer-engine-ci-base`, which carries the OS
+dependencies and both slicer AppImages and sets `SLICER_ENGINE_*_SLICER_PATH`.
+Rebuild it with the manual `build-ci-base` job whenever a slicer version
+changes. Tests and CI are Linux-only by design.
 
 ## License
 

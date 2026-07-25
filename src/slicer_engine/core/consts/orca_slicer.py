@@ -107,5 +107,21 @@ ORCA_SLICER_NON_FATAL_STDERR_PATTERNS: frozenset[str] = frozenset(
         # relative extruder addressing (use_relative_e_distances=1) but the
         # active process profile does not have "G92 E0" in layer_gcode.
         "Relative extruder addressing requires resetting the extruder position",
+        # GUI-toolkit chatter from a desktop build driven headlessly. OrcaSlicer
+        # ships only a GUI binary, so on macOS and Windows these appear on
+        # stderr for a perfectly successful run; treating any stderr as fatal
+        # made info() unusable on both.
+        "Gtk-WARNING",
+        "Gtk-CRITICAL",
+        "GLib-GObject",
+        "libpng warning",
+        "Fontconfig warning",
+        "objc[",
+        "MESA:",
+        "libGL error",
+        "Metal API Validation",
+        "CoreText note",
+        "DXGI WARNING",
+        "D3D11 WARNING",
     }
 )

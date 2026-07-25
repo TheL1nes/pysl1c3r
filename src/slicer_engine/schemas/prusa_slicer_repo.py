@@ -1,28 +1,14 @@
-from typing import Annotated
+"""Re-export shim.
 
-from pydantic import BaseModel, BeforeValidator
+The GitHub release models moved down to ``core.schema.github`` so that
+``utils`` (where the slicer resolver lives) can use them without importing
+upward into ``schemas``. Imports from here keep working.
+"""
+
+from slicer_engine.core.schema.github import (
+    GithubReleaseAsset,
+    GithubReleaseInfo,
+    GithubReleases,
+)
 
 __all__ = ["GithubReleaseAsset", "GithubReleaseInfo", "GithubReleases"]
-
-
-class GithubReleaseAsset(BaseModel):
-    name: str
-    browser_download_url: str
-    digest: Annotated[
-        str | None,
-        BeforeValidator(
-            lambda x: x.split(":")[-1] if isinstance(x, str) else None
-        ),
-    ]
-
-
-class GithubReleaseInfo(BaseModel):
-    tag_name: str
-    name: str
-    draft: bool
-    prerelease: bool
-    assets: list[GithubReleaseAsset]
-
-
-class GithubReleases(BaseModel):
-    releases: list[GithubReleaseInfo]

@@ -1,5 +1,7 @@
+import asyncio
 import json
 import re
+import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -16,12 +18,24 @@ __all__ = [
     "change_slicer_line_to_toml",
     "reverse_readline",
     "save_json_temporary",
+    "temporary_directory",
 ]
 
 
 @asynccontextmanager
+async def temporary_directory():
+    context = await asyncio.to_thread(
+        tempfile.TemporaryDirectory, ignore_cleanup_errors=True
+    )
+    try:
+        yield context.name
+    finally:
+        await asyncio.to_thread(context.cleanup)
+
+
+@asynccontextmanager
 async def save_json_temporary(*dicts: dict[str, Any]):
-    async with aiofiles.tempfile.TemporaryDirectory() as tmpdir:
+    async with temporary_directory() as tmpdir:
         json_files: list[Path] = []
         for d in dicts:
             file_path = Path(tmpdir, uuid4().hex + ".json")
@@ -107,10 +121,9 @@ async def reverse_readline(filename: Path | str, chunk_size=4096):
             parts[-1] += buffer
             buffer = parts[0]
 
-            # Emit lines from the end (reverse order)
             for line in reversed(parts[1:]):
-                yield line.decode("utf-8")
+                yield line.decode("utf-8", errors="replace").rstrip("\r")
 
         # Emit the last line
         if buffer:
-            yield buffer.decode("utf-8")
+            yield buffer.decode("utf-8", errors="replace").rstrip("\r")

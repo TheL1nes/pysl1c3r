@@ -1,6 +1,5 @@
 from pathlib import Path
 
-import aiofiles
 from pydantic import FilePath, validate_call
 
 from slicer_engine.core import Export3MFError
@@ -13,6 +12,7 @@ from slicer_engine.schemas.engines.orca_slicer import (
 from slicer_engine.utils import (
     generate_cli_args_for_slicer,
     run_exec,
+    temporary_directory,
 )
 
 from .model_validator import (
@@ -38,7 +38,7 @@ class OrcaSlicerProjectExporter(
             process_file,
             *filament_files,
         ):
-            async with aiofiles.tempfile.TemporaryDirectory() as tmpdir:
+            async with temporary_directory() as tmpdir:
                 status_code, stdout, stderr = await run_exec(
                     self.slicer_settings.slicer_path,
                     *generate_cli_args_for_slicer(

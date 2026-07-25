@@ -2,8 +2,6 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 from pathlib import Path
 
-import aiofiles
-
 from slicer_engine.core.consts.orca_slicer import ORCA_SLICER_DATADIR_PATH
 from slicer_engine.engines.base import BaseSlicer
 from slicer_engine.engines.orca_slicer.slice_files import (
@@ -24,6 +22,7 @@ from slicer_engine.schemas.engines.orca_slicer import (
 )
 from slicer_engine.utils import (
     generate_cli_args_for_slicer,
+    temporary_directory,
 )
 from slicer_engine.utils.orca_slicer import (
     get_orca_slicer_toml_slicer_infomation_from_gcode,
@@ -50,7 +49,7 @@ class OrcaSlicerSlicer(
         self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
     ):
         _settings = settings or self.slicer_settings
-        async with aiofiles.tempfile.TemporaryDirectory() as tmpdir:
+        async with temporary_directory() as tmpdir:
             if settings:
                 settings.outputdir = (
                     settings.outputdir

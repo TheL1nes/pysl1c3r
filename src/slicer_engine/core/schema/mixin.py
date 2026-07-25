@@ -42,7 +42,9 @@ class BaseSlicerSchema(BaseModel):
             list_of_args.extend(
                 [
                     f"--{self._convert_field_name_to_cli(field_name)}",
-                    os.path.abspath(value.as_posix()),
+                    # os.fspath, not as_posix: as_posix turns a UNC path
+                    # (\\server\share) into //server/share.
+                    os.path.abspath(os.fspath(value)),
                 ]
             )
         elif value is True:

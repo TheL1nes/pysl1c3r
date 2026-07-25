@@ -1,0 +1,42 @@
+# Base image for the CI `test` job: OS deps + the slicer binaries baked in.
+#
+# Why this exists: the AppImages used to be committed under src/ and copied into
+# the kaniko build context on every job. 414 MB of context is what OOM'd the
+# pod (see dee00c4) and forced KUBERNETES_MEMORY_*: 8Gi. They are no longer in
+# the repo, so CI gets them from here — pulled once as an image layer instead of
+# re-downloaded by each of the 8 parallel shards.
+#
+# Rebuild only when a slicer version changes (the `build-ci-base` job is manual).
+# Tag scheme: ps<prusa>-orca<orca>, matching LATEST_TESTED_SLICER_VERSIONS in
+# src/slicer_engine/core/consts/slicers.py.
+FROM harbor.3dcra.net/dockerhub-proxy/library/ubuntu:24.04
+
+# ubuntu:24.04 -> glibc 2.39. OrcaSlicer 2.3.1 needs glibc 2.38 / libstdc++
+# 3.4.32, which the templates' bookworm image (2.36) cannot provide.
+COPY 3dcra-net-ca.crt /usr/local/share/ca-certificates/3dcra-net-ca.crt
+RUN printf 'Types: deb\nURIs: https://nexus.3dcra.net/repository/apt-proxy-ubuntu-noble\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' > /etc/apt/sources.list.d/ubuntu.sources \
+    && apt-get -o Acquire::https::CaInfo=/usr/local/share/ca-certificates/3dcra-net-ca.crt update \
+    && apt-get -o Acquire::https::CaInfo=/usr/local/share/ca-certificates/3dcra-net-ca.crt install -y --no-install-recommends \
+       ca-certificates curl python3.12 python3.12-venv fuse3 \
+       gstreamer1.0-plugins-base gstreamer1.0-plugins-good libwebkit2gtk-4.1-0 \
+    && update-ca-certificates && rm -rf /var/lib/apt/lists/*
+
+ARG PRUSA_SLICER_VERSION=2.9.4
+ARG ORCA_SLICER_VERSION=v2.3.1
+# Checksums are pinned in KNOWN_SLICER_SHA256; keep the two in sync.
+ARG PRUSA_SLICER_SHA256=0641e1489eddba9a01b445c931f26cf06d68b589148c1a950e8c3ca561b92567
+ARG ORCA_SLICER_SHA256=f199e5408914efdbbbfa4fd6752cd6ad4727209b488bc47bff9a0da5f053a701
+
+ENV SLICER_BIN_DIR=/opt/slicers
+RUN mkdir -p "${SLICER_BIN_DIR}" \
+    && curl -fsSL -o "${SLICER_BIN_DIR}/PrusaSlicer-${PRUSA_SLICER_VERSION}-x86_64.AppImage" \
+       "https://github.com/gneiss15/PrusaSlicer.AppImage/releases/download/${PRUSA_SLICER_VERSION}/PrusaSlicer-${PRUSA_SLICER_VERSION}-x86_64_GN.AppImage" \
+    && curl -fsSL -o "${SLICER_BIN_DIR}/OrcaSlicer-${ORCA_SLICER_VERSION}-x86_64.AppImage" \
+       "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/${ORCA_SLICER_VERSION}/OrcaSlicer_Linux_AppImage_Ubuntu2404_V${ORCA_SLICER_VERSION#v}.AppImage" \
+    && echo "${PRUSA_SLICER_SHA256}  ${SLICER_BIN_DIR}/PrusaSlicer-${PRUSA_SLICER_VERSION}-x86_64.AppImage" | sha256sum -c - \
+    && echo "${ORCA_SLICER_SHA256}  ${SLICER_BIN_DIR}/OrcaSlicer-${ORCA_SLICER_VERSION}-x86_64.AppImage" | sha256sum -c - \
+    && chmod +x "${SLICER_BIN_DIR}"/*.AppImage
+
+# Point the resolver straight at them: no discovery, no download, no network.
+ENV SLICER_ENGINE_PRUSA_SLICER_PATH=/opt/slicers/PrusaSlicer-2.9.4-x86_64.AppImage \
+    SLICER_ENGINE_ORCA_SLICER_PATH=/opt/slicers/OrcaSlicer-v2.3.1-x86_64.AppImage

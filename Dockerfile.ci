@@ -1,23 +1,21 @@
 # Kaniko-buildable image used by the CI `test` job (nothing is pushed).
 #
 # The runner has no privileged/dind and the templates' pytest image is bookworm
-# (glibc 2.36 — OrcaSlicer 2.3.1 needs 2.38). So kaniko builds this ubuntu:24.04
-# image (glibc 2.39) and its final RUN executes one pytest shard; `--no-push`
-# runs the tests without a registry.
+# (glibc 2.36 — OrcaSlicer 2.3.1 needs 2.38). So kaniko builds on top of our
+# ci-base (ubuntu:24.04, glibc 2.39) and its final RUN executes one pytest
+# shard; `--no-push` runs the tests without a registry.
+#
+# The OS deps and both slicer AppImages live in ci-base (built by the manual
+# `build-ci-base` job from Dockerfile.ci-base), which also exports
+# SLICER_ENGINE_*_SLICER_PATH. That keeps 414 MB of binaries out of the kaniko
+# context — the thing that OOM'd the pod back when they were committed to git.
 #
 # Secrets: Nexus creds come ONLY from a .netrc (materialized by CI from the
 # masked $NEXUS_CI_PULL, deleted in the same RUN layer) — never a build-arg, so
 # nothing leaks into the job log or image metadata. Kaniko can't do BuildKit
 # secret mounts, hence this pattern (same as eldo-api).
-FROM harbor.3dcra.net/dockerhub-proxy/library/ubuntu:24.04
-
-COPY 3dcra-net-ca.crt /usr/local/share/ca-certificates/3dcra-net-ca.crt
-RUN printf 'Types: deb\nURIs: https://nexus.3dcra.net/repository/apt-proxy-ubuntu-noble\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' > /etc/apt/sources.list.d/ubuntu.sources \
-    && apt-get -o Acquire::https::CaInfo=/usr/local/share/ca-certificates/3dcra-net-ca.crt update \
-    && apt-get -o Acquire::https::CaInfo=/usr/local/share/ca-certificates/3dcra-net-ca.crt install -y --no-install-recommends \
-       ca-certificates python3.12 python3.12-venv fuse3 \
-       gstreamer1.0-plugins-base gstreamer1.0-plugins-good libwebkit2gtk-4.1-0 \
-    && update-ca-certificates && rm -rf /var/lib/apt/lists/*
+ARG CI_BASE_IMAGE=harbor.3dcra.net/layersfactory/slicer-engine-ci-base:ps2.9.4-orcav2.3.1
+FROM ${CI_BASE_IMAGE}
 
 COPY --from=harbor.3dcra.net/github-proxy/astral-sh/uv:latest /uv /uvx /bin/
 # UV_NATIVE_TLS -> use the OS trust store (has the 3dcra CA installed above).
