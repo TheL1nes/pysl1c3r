@@ -310,10 +310,9 @@ separate kaniko build of `Dockerfile.ci` whose final `RUN` executes that shard �
 `--no-push`, so the tests run inside the build and nothing reaches a registry.
 `-n0` keeps each shard serial (xdist is on by default via `addopts`).
 
-`Dockerfile.ci` builds on `slicer-engine-ci-base`, which carries the OS
-dependencies and both slicer AppImages and sets `SLICER_ENGINE_*_SLICER_PATH`.
-Rebuild it with the manual `build-ci-base` job whenever a slicer version
-changes. Tests and CI are Linux-only by design.
+`Dockerfile.ci` copies `src/` — including the committed AppImages — into the
+build context, so the tests run against the exact pinned binaries with no
+network access. Tests and CI are Linux-only by design.
 
 ## License
 

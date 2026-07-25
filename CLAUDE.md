@@ -28,10 +28,8 @@ docker run --device /dev/fuse --rm --security-opt apparmor:unconfined \
 ```
 
 CI runs 8 duration-balanced `pytest-split` shards (see `.test_durations`), each as
-its own kaniko build of `Dockerfile.ci`. That image builds on `slicer-engine-ci-base`
-(`Dockerfile.ci-base`), which carries the slicer AppImages and sets
-`SLICER_ENGINE_*_SLICER_PATH`; rebuild it via the manual `build-ci-base` job when a
-slicer version changes. Tests and CI are Linux-only by design.
+its own kaniko build of `Dockerfile.ci`, which copies `src/` (including the
+committed AppImages) into the build context. Tests and CI are Linux-only by design.
 
 ## Architecture
 
