@@ -12,6 +12,10 @@ from .platform_info import (
 __all__ = [
     "KNOWN_SLICER_SHA256",
     "LATEST_TESTED_SLICER_VERSIONS",
+    "ORCA_SLICER_ASSET_TEMPLATE",
+    "ORCA_SLICER_RELEASES_URL",
+    "PRUSA_SLICER_ASSET_TEMPLATE",
+    "PRUSA_SLICER_RELEASES_URL",
     "SLICER_ENV_VARS",
     "SLICER_SETTINGS_HINTS",
     "SLICER_SPECS",
@@ -53,10 +57,28 @@ SLICER_SETTINGS_HINTS: ConstType[dict[SlicerKindEnum, str]] = {
     ),
 }
 
+# Single source of truth for every slicer version, asset name and release feed.
+# core/consts/{prusa,orca}_slicer_repo.py re-export these under their legacy
+# names, and the test fixtures derive their filenames from them, so a version
+# bump is one edit here.
 LATEST_TESTED_SLICER_VERSIONS: ConstType[dict[SlicerKindEnum, str]] = {
     SlicerKindEnum.PRUSA_SLICER: "2.9.4",
     SlicerKindEnum.ORCA_SLICER: "v2.3.1",
 }
+
+PRUSA_SLICER_RELEASES_URL: ConstType[str] = (
+    "https://api.github.com/repos/gneiss15/PrusaSlicer.AppImage/releases"
+)
+ORCA_SLICER_RELEASES_URL: ConstType[str] = (
+    "https://api.github.com/repos/OrcaSlicer/OrcaSlicer/releases"
+)
+
+PRUSA_SLICER_ASSET_TEMPLATE: ConstType[str] = (
+    "PrusaSlicer-{version}-x86_64.AppImage"
+)
+ORCA_SLICER_ASSET_TEMPLATE: ConstType[str] = (
+    "OrcaSlicer-{version}-x86_64.AppImage"
+)
 
 # Pinned digests of the exact binaries this library is tested against, verified
 # against the upstream release assets. The `digest` field returned by the GitHub
@@ -64,12 +86,14 @@ LATEST_TESTED_SLICER_VERSIONS: ConstType[dict[SlicerKindEnum, str]] = {
 # only proves transport integrity. Pinning here means a swapped upstream asset
 # is caught, and it lets a cached binary be verified with no network at all.
 KNOWN_SLICER_SHA256: ConstType[dict[tuple[SlicerKindEnum, str], str]] = {
-    (SlicerKindEnum.PRUSA_SLICER, "2.9.4"): (
-        "0641e1489eddba9a01b445c931f26cf06d68b589148c1a950e8c3ca561b92567"
-    ),
-    (SlicerKindEnum.ORCA_SLICER, "v2.3.1"): (
-        "f199e5408914efdbbbfa4fd6752cd6ad4727209b488bc47bff9a0da5f053a701"
-    ),
+    (
+        SlicerKindEnum.PRUSA_SLICER,
+        LATEST_TESTED_SLICER_VERSIONS[SlicerKindEnum.PRUSA_SLICER],
+    ): ("0641e1489eddba9a01b445c931f26cf06d68b589148c1a950e8c3ca561b92567"),
+    (
+        SlicerKindEnum.ORCA_SLICER,
+        LATEST_TESTED_SLICER_VERSIONS[SlicerKindEnum.ORCA_SLICER],
+    ): ("f199e5408914efdbbbfa4fd6752cd6ad4727209b488bc47bff9a0da5f053a701"),
 }
 
 # (kind, os) combinations that are known-broken rather than merely undiscovered.
@@ -89,12 +113,6 @@ UNSUPPORTED_SLICER_PLATFORMS: ConstType[
     ),
 }
 
-_PRUSA_RELEASES_URL = (
-    "https://api.github.com/repos/gneiss15/PrusaSlicer.AppImage/releases"
-)
-_ORCA_RELEASES_URL = (
-    "https://api.github.com/repos/OrcaSlicer/OrcaSlicer/releases"
-)
 
 _PRUSA_HELP_URL = "https://github.com/prusa3d/PrusaSlicer/releases"
 _ORCA_HELP_URL = "https://github.com/OrcaSlicer/OrcaSlicer/releases"
@@ -116,8 +134,8 @@ SLICER_SPECS: ConstType[
             "~/.local/share/flatpak/exports/bin",
             "/snap/bin",
         ),
-        download_asset_template="PrusaSlicer-{version}-x86_64.AppImage",
-        releases_api_url=_PRUSA_RELEASES_URL,
+        download_asset_template=PRUSA_SLICER_ASSET_TEMPLATE,
+        releases_api_url=PRUSA_SLICER_RELEASES_URL,
         install_help_url=_PRUSA_HELP_URL,
         install_hint=(
             "On Linux x86_64 slicer-engine downloads PrusaSlicer for you; if "
@@ -173,8 +191,8 @@ SLICER_SPECS: ConstType[
             "~/.local/share/flatpak/exports/bin",
             "/snap/bin",
         ),
-        download_asset_template="OrcaSlicer-{version}-x86_64.AppImage",
-        releases_api_url=_ORCA_RELEASES_URL,
+        download_asset_template=ORCA_SLICER_ASSET_TEMPLATE,
+        releases_api_url=ORCA_SLICER_RELEASES_URL,
         install_help_url=_ORCA_HELP_URL,
         install_hint=(
             "On Linux x86_64 slicer-engine downloads OrcaSlicer for you; if "

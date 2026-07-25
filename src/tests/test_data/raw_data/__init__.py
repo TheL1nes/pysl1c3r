@@ -2,6 +2,12 @@ import os
 from itertools import chain
 from pathlib import Path
 
+from slicer_engine.core import (
+    EXECUTABLE_ORCA_SLICER_FILE_NAME,
+    EXECUTABLE_PRUSA_SLICER_FILE_NAME,
+    LATEST_TESTED_ORCA_SLICER_VERSION_FOR_LINUX,
+    LATEST_TESTED_PRUSA_SLICER_VERSION_FOR_LINUX,
+)
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerModelInfomation,
 )
@@ -47,9 +53,13 @@ RAW_DATA_DIRNAME = os.path.dirname(__file__)
 _SRC_DIR = Path(RAW_DATA_DIRNAME).parents[2]
 _BUNDLED_BIN_DIR = _SRC_DIR / "slicer_engine" / "resources" / "bin"
 
-PRUSA_SLICER_PATH = _BUNDLED_BIN_DIR / "PrusaSlicer-2.9.4-x86_64.AppImage"
+PRUSA_SLICER_PATH = _BUNDLED_BIN_DIR / EXECUTABLE_PRUSA_SLICER_FILE_NAME.format(
+    version=LATEST_TESTED_PRUSA_SLICER_VERSION_FOR_LINUX
+)
 
-ORCA_SLICER_PATH = _BUNDLED_BIN_DIR / "OrcaSlicer-v2.3.1-x86_64.AppImage"
+ORCA_SLICER_PATH = _BUNDLED_BIN_DIR / EXECUTABLE_ORCA_SLICER_FILE_NAME.format(
+    version=LATEST_TESTED_ORCA_SLICER_VERSION_FOR_LINUX
+)
 
 FDM_STLS_PATH = Path(RAW_DATA_DIRNAME, "fdm_stls")
 BAD_FDM_STLS_PATH = Path(RAW_DATA_DIRNAME, "bad_fdm_stls")
