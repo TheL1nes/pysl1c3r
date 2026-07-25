@@ -128,19 +128,28 @@ settings = PSFDMSlicerSettings(
 slicer = PrusaSlicer(slicer_settings=settings)
 ```
 
-### OrcaSlicer -- Process Options
+### OrcaSlicer -- Option Overrides
 
-Override individual print parameters via `process_options`:
+OrcaSlicer reads each option from exactly one of its three preset files, and
+silently ignores an option written into the wrong one. There is one model per
+preset type, generated from the OrcaSlicer sources, so the option a name refers
+to and the values it accepts are the slicer's own:
+
+| Model | Written into | Covers |
+|---|---|---|
+| `OrcaSlicerProcessOptions` | process preset | 310 print options |
+| `OrcaSlicerFilamentOptions` | every filament preset | 99 per-filament options |
+| `OrcaSlicerMachineOptions` | machine preset | 127 printer options, incl. retraction and Z-hop |
 
 ```python
+from pathlib import Path
+
 from slicer_engine import OrcaSlicer
-from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
-from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+from slicer_engine.schemas.engines.orca_slicer import (
+    OrcaSlicerBBLSliceSettings,
+    OrcaSlicerFilamentOptions,
+    OrcaSlicerMachineOptions,
     OrcaSlicerProcessOptions,
-    SpeedOptions,
-    InfillOptions,
-    SupportOptions,
-    FuzzySkinOptions,
 )
 
 settings = OrcaSlicerBBLSliceSettings(
@@ -148,10 +157,23 @@ settings = OrcaSlicerBBLSliceSettings(
     process="0.20mm Standard @BBL X1C",
     filaments=["Bambu PLA Basic @BBL X1C"],
     process_options=OrcaSlicerProcessOptions(
-        speed=SpeedOptions(outer_wall_speed=100, travel_speed=500),
-        infill=InfillOptions(sparse_infill_density="20%", sparse_infill_pattern="gyroid"),
-        support=SupportOptions(enable_support=True, support_type="tree(auto)"),
-        fuzzy_skin=FuzzySkinOptions(fuzzy_skin="external", fuzzy_skin_thickness=0.3),
+        outer_wall_speed=100,
+        travel_speed=500,
+        sparse_infill_density=20,
+        sparse_infill_pattern="gyroid",
+        enable_support=True,
+        support_type="tree(auto)",
+        fuzzy_skin="external",
+        fuzzy_skin_thickness=0.3,
+    ),
+    filament_options=OrcaSlicerFilamentOptions(
+        nozzle_temperature=[215],
+        fan_min_speed=[30],
+        fan_max_speed=[100],
+    ),
+    machine_options=OrcaSlicerMachineOptions(
+        retraction_length=[0.5],
+        z_hop=[0.3],
     ),
 )
 
@@ -159,31 +181,61 @@ slicer = OrcaSlicer()
 result = await slicer.slice(Path("model.stl"), settings=settings)
 ```
 
-Available process option categories: `SpeedOptions`, `InfillOptions`, `LayersAndPerimetersOptions`, `SupportOptions`, `ExtrusionWidthOptions`, `AccelerationOptions`, `RetractionOptions`, `SkirtBrimRaftOptions`, `IroningOptions`, `AdvancedOptions`, `FuzzySkinOptions`.
-
-### OrcaSlicer -- Filament Options
-
-Override filament parameters (temperature, cooling, fan control):
+Anything OrcaSlicer would drop is rejected when the model is built, rather than
+producing a slice that quietly used the default:
 
 ```python
-from slicer_engine.schemas.engines.orca_slicer.options.filament_options import (
-    OrcaSlicerFilamentOptions,
-    CoolingFanOptions,
-    TemperatureOptions,
-)
+from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerProcessOptions
 
-settings = OrcaSlicerBBLSliceSettings(
-    printer="Bambu Lab X1 0.4 nozzle",
-    process="0.20mm Standard @BBL X1C",
-    filaments=["Bambu PLA Basic @BBL X1C"],
-    filament_options=OrcaSlicerFilamentOptions(
-        temperature=TemperatureOptions(nozzle_temperature=[215]),
-        cooling_fan=CoolingFanOptions(fan_min_speed=30, fan_max_speed=100),
-    ),
-)
+OrcaSlicerProcessOptions(fuzzy_skin_point_dist=0.3)   # no such option; it is fuzzy_skin_point_distance
+OrcaSlicerProcessOptions(sparse_infill_density=120)   # above the maximum of 100
+OrcaSlicerProcessOptions(skirt_type="draft_shield")   # not one of combined, perobject
+OrcaSlicerProcessOptions(retraction_length=[0.5])     # a machine option; use machine_options
 ```
 
-Available filament option categories: `CoolingFanOptions`, `ExhaustFanOptions`, `TemperatureOptions`, `FilamentFlowOptions`, `FilamentRetractionOptions`, `FilamentPropertiesOptions`.
+To look an option up rather than guess it:
+
+```python
+from slicer_engine.core.schema.orca_slicer_config import get_orca_slicer_config
+
+option = get_orca_slicer_config().options["sparse_infill_density"]
+
+print(option.type)             # coPercent
+print(option.min, option.max)  # 0.0 100.0
+print(option.default)          # 20
+print(option.scopes)           # ('print',)
+```
+
+### OrcaSlicer -- Slice Results
+
+`result.plates[i].slice_settings` is the effective configuration OrcaSlicer
+reported back in the G-code, i.e. the same option set read the other way round:
+
+```python
+plate = result.plates[0]
+
+print(plate.filament_used_cm3, plate.estimated_time)
+print(plate.slice_settings.layer_height)         # what was actually used
+print(plate.slice_settings.nozzle_temperature)   # [215.0]
+```
+
+## Examples
+
+Runnable scripts in [`examples/`](examples), each exposing an async function and a
+`_sync` wrapper for callers without an event loop:
+
+| Example | Needs a slicer binary |
+|---|---|
+| [`orca_slicer_options.py`](examples/orca_slicer_options.py) -- overriding and inspecting options | no |
+| [`orca_slicer_slice.py`](examples/orca_slicer_slice.py) -- slicing and reading the result back | yes (linux/amd64) |
+
+```bash
+uv run python examples/orca_slicer_options.py
+uv run python examples/orca_slicer_slice.py model.stl
+```
+
+`src/tests/unit/test_documentation.py` executes them, and the snippets above, so
+neither can drift from the API.
 
 ## Architecture
 
@@ -255,22 +307,24 @@ docker run \
   bash -c "uv run pytest"
 ```
 
-### CI Pipeline
+### Regenerating the OrcaSlicer option definition
 
-CI runs each test module as a separate parallel job using a matrix strategy:
+Option names, types, ranges, enum values and defaults are generated from the
+OrcaSlicer C++ sources at the tag matching the bundled AppImage:
 
-```yaml
-strategy:
-  fail-fast: false
-  matrix:
-    module:
-      - src/tests/unit/engines/test_base_slicer_schema_cli_args.py
-      - src/tests/unit/engines/test_orca_slicer_model_info.py
-      - src/tests/unit/engines/test_orca_slicer_process_options.py
-      - ...
+```bash
+uv run python -m tools.orca_config_def --orca-src ../OrcaSlicer --tag v2.3.1
 ```
 
-Each module runs in an isolated Docker container with `--override-ini='addopts=-ra'` to disable local dev options (`-vvv`, `--cov`, `-n auto`).
+Sources are read with `git show`, so the checkout is neither built nor mutated.
+
+### CI Pipeline
+
+`.gitlab-ci.yml` runs lint-imports, pyright and ruff via the shared
+`python-quality` component, then shards the test suite with `pytest-split` across
+8 parallel kaniko builds of `Dockerfile.ci` (ubuntu 24.04, for the glibc the
+OrcaSlicer AppImage needs). Each shard's `--group N` runs as the final build step
+with `--no-push`, so a failing test fails the build.
 
 ## License
 

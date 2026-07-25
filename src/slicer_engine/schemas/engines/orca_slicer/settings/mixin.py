@@ -5,6 +5,7 @@ from pydantic import BaseModel, DirectoryPath, Field
 
 from slicer_engine.schemas.engines.orca_slicer.options import (
     OrcaSlicerFilamentOptions,
+    OrcaSlicerMachineOptions,
     OrcaSlicerProcessOptions,
     TransformOptions,
 )
@@ -43,4 +44,12 @@ class BaseOrcaSlicerSettings(
     filament_options: OrcaSlicerFilamentOptions | None = Field(
         default=None,
         description="Optional filament parameter overrides",
+    )
+
+    machine_options: OrcaSlicerMachineOptions | None = Field(
+        default=None,
+        description=(
+            "Optional machine (printer) parameter overrides, including the "
+            "retraction and Z-hop family"
+        ),
     )

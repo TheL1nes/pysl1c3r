@@ -76,7 +76,7 @@ def download_orca_slicer_for_linux(
 ) -> str:
     if platform != "linux" and platform != "linux2":
         raise Exception(
-            f"The Prusa Slicer library does not support this system: {platform}"
+            f"OrcaSlicer is only distributed for Linux, not {platform}"
         )
     _, release_asset_information = get_release_information_for_linux(
         version=version

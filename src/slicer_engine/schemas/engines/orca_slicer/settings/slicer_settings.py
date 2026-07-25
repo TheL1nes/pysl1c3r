@@ -7,7 +7,7 @@ from slicer_engine.core import (
     OrcaSlicerProfileEnum,
 )
 from slicer_engine.core.types import (
-    OrcaSlcierBBLFilamentProfileType,
+    OrcaSlicerBBLFilamentProfileType,
     OrcaSlicerBBLPrinterProfileType,
     OrcaSlicerBBLProcessProfileType,
     OrcaSlicerElegooFilamentProfileType,
@@ -33,13 +33,13 @@ class OrcaSlicerBBLSlicerSettings(
     BaseOrcaSlicerSettings[
         OrcaSlicerProfileEnum,
         OrcaSlicerBBLPrinterProfileType,
-        OrcaSlcierBBLFilamentProfileType,
+        OrcaSlicerBBLFilamentProfileType,
         OrcaSlicerBBLProcessProfileType,
     ],
 ):
     profile: Literal[OrcaSlicerProfileEnum.BBL] = OrcaSlicerProfileEnum.BBL  # pyright: ignore[reportIncompatibleVariableOverride]
     printer: OrcaSlicerBBLPrinterProfileType = "Bambu Lab X1 0.4 nozzle"  # pyright: ignore[reportIncompatibleVariableOverride]
-    filaments: list[OrcaSlcierBBLFilamentProfileType] = Field(  # pyright: ignore[reportIncompatibleVariableOverride]
+    filaments: list[OrcaSlicerBBLFilamentProfileType] = Field(  # pyright: ignore[reportIncompatibleVariableOverride]
         default_factory=lambda: ["Bambu PLA Basic @BBL X1C"], min_length=1
     )
     process: OrcaSlicerBBLProcessProfileType = "0.20mm Standard @BBL X1C"  # pyright: ignore[reportIncompatibleVariableOverride]

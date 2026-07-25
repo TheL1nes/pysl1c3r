@@ -61,6 +61,7 @@ COPY src/tests/integration /app/src/tests/integration
 COPY src/tests/unit /app/src/tests/unit
 COPY src/tests/fixtures /app/src/tests/fixtures
 COPY src/slicer_engine /app/src/slicer_engine
+COPY examples /app/examples
 COPY .test_durations /app/.test_durations
 
 FROM runtime AS tests

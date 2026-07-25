@@ -3,9 +3,11 @@ import time
 from pathlib import Path
 
 from slicer_engine.core import (
-    MAP_PRUSA_SLICER_ERROR,
+    MAP_ORCA_SLICER_ERROR,
+    BaseSlicerError,
     NotExportedResultError,
     OrcaSlicerError,
+    OrcaSlicerExitStatus,
     OrcaSlicerFDMRunStatusEnum,
 )
 from slicer_engine.core.consts import (
@@ -13,6 +15,7 @@ from slicer_engine.core.consts import (
     REGEX_ORCA_SLICER_EXPORTED_GCODE,
     REGEX_ORCA_SLICER_LOG_INFO,
 )
+from slicer_engine.core.schema.orca_slicer_config import get_orca_slicer_config
 from slicer_engine.engines.base import BaseRunResult
 
 __all__ = ["OrcaSlicerRunResult"]
@@ -44,6 +47,10 @@ class OrcaSlicerRunResult(BaseRunResult):
             )
         return self._slicing_paths_result
 
+    @property
+    def exported_gcode_paths(self) -> list[Path]:
+        return list(self._slicing_paths_result)
+
     async def _handle_init(self):
         self._start_time = time.perf_counter()
         self._slicer_steps.append(OrcaSlicerFDMRunStatusEnum.PROCESS_STARTED)
@@ -57,51 +64,54 @@ class OrcaSlicerRunResult(BaseRunResult):
         for comment, status in MAP_ORCA_SLICER_COMMENT_TO_STATUS.items():
             if msg.startswith(comment):
                 self._slicer_steps.append(status)
-                break
+                return
+        if exported_gcode := re.findall(REGEX_ORCA_SLICER_EXPORTED_GCODE, msg):
+            self._slicing_paths_result.append(Path(exported_gcode[0][-1]))
         else:
-            if exported_gcode := re.findall(
-                REGEX_ORCA_SLICER_EXPORTED_GCODE, msg
-            ):
-                self._slicing_paths_result.append(Path(exported_gcode[0][-1]))
-            else:
-                latest_status = self._slicer_steps[-1]
-                if self._slicer_run_warnings.get(latest_status) is None:
-                    self._slicer_run_warnings[latest_status] = ""
-                self._slicer_run_warnings[latest_status] += f"\n{line}"
-                self._slicer_run_warnings[latest_status] = (
-                    self._slicer_run_warnings[latest_status].strip()
-                )
+            self._record_warning(line)
 
     async def _handle_finish(self, status_code: int, stderr: str | None = None):
         self._finish_time = time.perf_counter()
-        if stderr and (error := MAP_PRUSA_SLICER_ERROR.get(stderr or "")):
-            raise error(
+        exit_status = get_orca_slicer_config().exit_status(status_code)
+
+        if stderr:
+            raise self._error_for(stderr)(
                 status_code,
-                stderr or "",
+                self._failure_detail(exit_status, stderr),
                 [x.name for x in self._slicer_steps],
                 self.slicer_run_warnings,
             )
-        elif stderr and (
-            errors := [
-                v
-                for k, v in MAP_PRUSA_SLICER_ERROR.items()
-                if stderr.startswith(k)
-            ]
-        ):
-            raise errors[0](
-                status_code,
-                stderr or "",
-                [x.name for x in self._slicer_steps],
-                self.slicer_run_warnings,
-            )
-        # OrcaSlicer returns non-zero status codes for warnings (e.g., 156).
-        # When status is non-zero but stderr is empty and there are no results,
-        # the model simply couldn't be placed (e.g., too large for build plate).
-        # Only raise on explicit error output in stderr.
-        elif stderr:
+        if exit_status.is_success:
+            return
+        if not self._slicing_paths_result:
             raise OrcaSlicerError(
                 status_code,
-                stderr,
+                self._failure_detail(exit_status, None),
                 [x.name for x in self._slicer_steps],
                 self.slicer_run_warnings,
             )
+        self._record_warning(str(exit_status))
+
+    @staticmethod
+    def _error_for(stderr: str) -> type[BaseSlicerError]:
+        """Upstream prints validation messages raw, so match on their prefix."""
+        return next(
+            (
+                error
+                for message, error in MAP_ORCA_SLICER_ERROR.items()
+                if stderr.startswith(message)
+            ),
+            OrcaSlicerError,
+        )
+
+    @staticmethod
+    def _failure_detail(
+        exit_status: OrcaSlicerExitStatus, stderr: str | None
+    ) -> str:
+        reported = [stderr.strip()] if stderr and stderr.strip() else []
+        return " | ".join([*reported, str(exit_status)])
+
+    def _record_warning(self, message: str) -> None:
+        step = self._slicer_steps[-1]
+        previous = self._slicer_run_warnings.get(step, "")
+        self._slicer_run_warnings[step] = f"{previous}\n{message}".strip()

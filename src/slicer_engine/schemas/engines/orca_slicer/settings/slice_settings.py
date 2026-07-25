@@ -7,7 +7,7 @@ from slicer_engine.core import (
     OrcaSlicerProfileEnum,
 )
 from slicer_engine.core.types import (
-    OrcaSlcierBBLFilamentProfileType,
+    OrcaSlicerBBLFilamentProfileType,
     OrcaSlicerBBLPrinterProfileType,
     OrcaSlicerBBLProcessProfileType,
     OrcaSlicerElegooFilamentProfileType,
@@ -32,14 +32,14 @@ class OrcaSlicerBBLSliceSettings(
     BaseOrcaSlicerSettings[
         OrcaSlicerProfileEnum,
         OrcaSlicerBBLPrinterProfileType,
-        OrcaSlcierBBLFilamentProfileType,
+        OrcaSlicerBBLFilamentProfileType,
         OrcaSlicerBBLProcessProfileType,
     ],
     BaseSliceSettings,
 ):
     profile: Literal[OrcaSlicerProfileEnum.BBL] = OrcaSlicerProfileEnum.BBL  # pyright: ignore[reportIncompatibleVariableOverride]
     printer: OrcaSlicerBBLPrinterProfileType | None = None
-    filaments: list[OrcaSlcierBBLFilamentProfileType] | None = Field(
+    filaments: list[OrcaSlicerBBLFilamentProfileType] | None = Field(
         default=None, min_length=1
     )
     process: OrcaSlicerBBLProcessProfileType | None = None

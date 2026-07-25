@@ -16,10 +16,10 @@ from slicer_engine.schemas.engines.orca_slicer import (
     ActionsOptions,
     InputOptions,
     OrcaSlicerSlicePlateResult,
+    OrcaSlicerSliceResultSettings,
     OrcaSlicerSlicerResult,
     OrcaSlicerSlicerSettingsType,
     OrcaSlicerSliceSettingsType,
-    OrcaSliceSliceResultSettings,
     OtherOptions,
 )
 from slicer_engine.utils import (
@@ -134,7 +134,7 @@ class OrcaSlicerSlicer(
                 handle_finish_process=run_result._handle_finish,
                 cwd=cwd,
             )
-            for p in run_result._slicing_paths_result:
+            for p in run_result.exported_gcode_paths:
                 toml_data = (
                     await get_orca_slicer_toml_slicer_infomation_from_gcode(p)
                 )
@@ -150,7 +150,7 @@ class OrcaSlicerSlicer(
                         filament_used_mm=toml_data["filament_used_mm"],
                         filament_used_g=toml_data["filament_used_g"],
                         filament_cost_value=toml_data["filament_cost_value"],
-                        slice_settings=OrcaSliceSliceResultSettings.model_validate(
+                        slice_settings=OrcaSlicerSliceResultSettings.model_validate(
                             toml_data
                         ),
                     )

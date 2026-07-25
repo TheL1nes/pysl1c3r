@@ -8,60 +8,35 @@ from slicer_engine.core import (
     generate_inherits_system_file,
     get_orca_slicer_system_files,
 )
+from slicer_engine.core.schema.orca_slicer import BaseOrcaSlicerPresetOptions
 from slicer_engine.schemas.engines.orca_slicer.settings.mixin import (
     BaseOrcaSlicerSettings,
 )
 from slicer_engine.utils import save_json_temporary
 
-__all__ = ["generate_orca_slicer_slice_files"]
+__all__ = ["generate_orca_slicer_slice_files", "override_preset"]
 
 
-def _apply_filament_overrides(
-    filament_dicts: list[dict[str, Any]],
-    slicer_settings: BaseOrcaSlicerSettings,
-) -> list[dict[str, Any]]:
-    """Apply filament option overrides to all filament configuration dicts.
-
-    Args:
-        filament_dicts: The resolved filament configurations
-        slicer_settings: The slicer settings containing optional filament_options
-
-    Returns:
-        Updated filament dicts with overrides applied to each one
-    """
-    if (
-        slicer_settings.filament_options is None
-        or not slicer_settings.filament_options.has_overrides
-    ):
-        return filament_dicts
-
-    overrides = slicer_settings.filament_options.to_dict()
-    return [{**fd, **overrides} for fd in filament_dicts]
-
-
-def _apply_process_overrides(
-    process_dict: dict[str, Any],
-    slicer_settings: BaseOrcaSlicerSettings,
+def override_preset(
+    preset: dict[str, Any],
+    options: BaseOrcaSlicerPresetOptions | None,
 ) -> dict[str, Any]:
-    """Apply process option overrides to the process configuration dict.
+    """Return ``preset`` with ``options`` merged in; overrides win."""
+    if options is None or not options.has_overrides:
+        return preset
+    return {**preset, **options.to_preset_overrides()}
 
-    Args:
-        process_dict: The resolved process configuration from generate_inherits_system_file
-        slicer_settings: The slicer settings containing optional process_options
 
-    Returns:
-        Updated process dict with overrides applied
+def _standalone_process_preset(
+    options: BaseOrcaSlicerPresetOptions,
+) -> dict[str, Any]:
+    """A process preset for a slice with no printer profile selected.
+
+    Without one, the settings embedded in the model file (notably
+    ``use_relative_e_distances``) are what OrcaSlicer would otherwise use, so
+    the overrides are layered onto the safe defaults instead.
     """
-    if (
-        slicer_settings.process_options is None
-        or not slicer_settings.process_options.has_overrides
-    ):
-        return process_dict
-
-    # Merge overrides into process dict (overrides win)
-    result = process_dict.copy()
-    result.update(slicer_settings.process_options.to_dict())
-    return result
+    return override_preset(dict(ORCA_SLICER_SAFE_PROCESS_DEFAULTS), options)
 
 
 @asynccontextmanager
@@ -87,56 +62,46 @@ async def generate_orca_slicer_slice_files(
         or not slicer_settings.process
         or not slicer_settings.filaments
     ):
-        # No full profile specified. If process_options have overrides, generate
-        # a minimal process JSON with safe defaults so that embedded STL settings
-        # (e.g. use_relative_e_distances=1) are overridden by our values.
-        if (
-            slicer_settings.process_options is not None
-            and slicer_settings.process_options.has_overrides
-        ):
-            process_dict = {**ORCA_SLICER_SAFE_PROCESS_DEFAULTS}
-            process_dict.update(slicer_settings.process_options.to_dict())
-            async with save_json_temporary(process_dict) as (process_file,):
-                yield None, process_file, None, None
-        else:
+        options = slicer_settings.process_options
+        if options is None or not options.has_overrides:
             yield None, None, None, None
+            return
+        async with save_json_temporary(_standalone_process_preset(options)) as (
+            process_file,
+        ):
+            yield None, process_file, None, None
         return
 
-    # Generate printer config (no overrides)
-    printer_dict = generate_inherits_system_file(
-        Path(base_path, slicer_settings.profile.value),
-        orca_slicer_system_files[slicer_settings.profile].map_name_machine_path[
-            slicer_settings.printer
-        ],
-        orca_slicer_system_files[slicer_settings.profile].map_name_machine_path,
-    )
+    system_files = orca_slicer_system_files[slicer_settings.profile]
+    profile_path = Path(base_path, slicer_settings.profile.value)
 
-    # Generate process config with optional overrides
-    process_dict = generate_inherits_system_file(
-        Path(base_path, slicer_settings.profile.value),
-        orca_slicer_system_files[slicer_settings.profile].map_name_process_path[
-            slicer_settings.process
-        ],
-        orca_slicer_system_files[slicer_settings.profile].map_name_process_path,
-    )
-    # Apply process option overrides if present
-    process_dict = _apply_process_overrides(process_dict, slicer_settings)
-
-    # Generate filament configs with optional overrides
-    filament_dicts = [
+    printer_dict = override_preset(
         generate_inherits_system_file(
-            Path(base_path, slicer_settings.profile.value),
-            orca_slicer_system_files[
-                slicer_settings.profile
-            ].map_name_filament_path[x],
-            orca_slicer_system_files[
-                slicer_settings.profile
-            ].map_name_filament_path,
+            profile_path,
+            system_files.map_name_machine_path[slicer_settings.printer],
+            system_files.map_name_machine_path,
+        ),
+        slicer_settings.machine_options,
+    )
+    process_dict = override_preset(
+        generate_inherits_system_file(
+            profile_path,
+            system_files.map_name_process_path[slicer_settings.process],
+            system_files.map_name_process_path,
+        ),
+        slicer_settings.process_options,
+    )
+    filament_dicts = [
+        override_preset(
+            generate_inherits_system_file(
+                profile_path,
+                system_files.map_name_filament_path[filament],
+                system_files.map_name_filament_path,
+            ),
+            slicer_settings.filament_options,
         )
-        for x in slicer_settings.filaments
+        for filament in slicer_settings.filaments
     ]
-    # Apply filament option overrides if present
-    filament_dicts = _apply_filament_overrides(filament_dicts, slicer_settings)
 
     async with save_json_temporary(
         printer_dict,

@@ -16,20 +16,9 @@ import pytest
 
 from slicer_engine.engines.orca_slicer.slicer import OrcaSlicerSlicer
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
-from slicer_engine.schemas.engines.orca_slicer.options.filament_options import (
-    CoolingFanOptions,
+from slicer_engine.schemas.engines.orca_slicer.options import (
     OrcaSlicerFilamentOptions,
-    TemperatureOptions,
-)
-from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
-    AccelerationOptions,
-    AdvancedOptions,
-    FuzzySkinOptions,
-    InfillOptions,
-    LayersAndPerimetersOptions,
     OrcaSlicerProcessOptions,
-    SpeedOptions,
-    SupportOptions,
 )
 from tests.helpers import require, slice_or_skip
 from tests.test_data.raw_data import (
@@ -56,9 +45,7 @@ def settings_with_support(
     output.mkdir(parents=True, exist_ok=True)
     return OrcaSlicerBBLSliceSettings(
         outputdir=output,
-        process_options=OrcaSlicerProcessOptions(
-            support=SupportOptions(enable_support=enabled)
-        ),
+        process_options=OrcaSlicerProcessOptions(enable_support=enabled),
     )
 
 
@@ -68,9 +55,7 @@ def settings_with_wall_loops(
     output.mkdir(parents=True, exist_ok=True)
     return OrcaSlicerBBLSliceSettings(
         outputdir=output,
-        process_options=OrcaSlicerProcessOptions(
-            layers_and_perimeters=LayersAndPerimetersOptions(wall_loops=count)
-        ),
+        process_options=OrcaSlicerProcessOptions(wall_loops=count),
     )
 
 
@@ -80,11 +65,7 @@ def settings_with_layer_height(
     output.mkdir(parents=True, exist_ok=True)
     return OrcaSlicerBBLSliceSettings(
         outputdir=output,
-        process_options=OrcaSlicerProcessOptions(
-            layers_and_perimeters=LayersAndPerimetersOptions(
-                layer_height=height
-            )
-        ),
+        process_options=OrcaSlicerProcessOptions(layer_height=height),
     )
 
 
@@ -95,9 +76,7 @@ def settings_with_infill_density(
     output.mkdir(parents=True, exist_ok=True)
     return OrcaSlicerBBLSliceSettings(
         outputdir=output,
-        process_options=OrcaSlicerProcessOptions(
-            infill=InfillOptions(sparse_infill_density=density)
-        ),
+        process_options=OrcaSlicerProcessOptions(sparse_infill_density=density),
     )
 
 
@@ -389,7 +368,7 @@ async def test_speed_override_produces_valid_result(
     settings = _make_settings(
         tmp_path,
         process_options=OrcaSlicerProcessOptions(
-            speed=SpeedOptions(outer_wall_speed=80, inner_wall_speed=120)
+            outer_wall_speed=80, inner_wall_speed=120
         ),
     )
 
@@ -412,9 +391,7 @@ async def test_acceleration_override_produces_valid_result(
     # given
     settings = _make_settings(
         tmp_path,
-        process_options=OrcaSlicerProcessOptions(
-            acceleration=AccelerationOptions(default_acceleration=2000)
-        ),
+        process_options=OrcaSlicerProcessOptions(default_acceleration=2000),
     )
 
     # when
@@ -434,9 +411,7 @@ async def test_fuzzy_skin_override_produces_valid_result(
     # given
     settings = _make_settings(
         tmp_path,
-        process_options=OrcaSlicerProcessOptions(
-            fuzzy_skin=FuzzySkinOptions(fuzzy_skin="external")
-        ),
+        process_options=OrcaSlicerProcessOptions(fuzzy_skin="external"),
     )
 
     # when
@@ -457,12 +432,10 @@ async def test_infill_pattern_and_surface_override_produces_valid_result(
     settings = _make_settings(
         tmp_path,
         process_options=OrcaSlicerProcessOptions(
-            infill=InfillOptions(
-                sparse_infill_density="30%",
-                sparse_infill_pattern="gyroid",
-                top_surface_pattern="monotonic",
-                bottom_surface_pattern="concentric",
-            )
+            sparse_infill_density="30%",
+            sparse_infill_pattern="gyroid",
+            top_surface_pattern="monotonic",
+            bottom_surface_pattern="concentric",
         ),
     )
 
@@ -484,10 +457,7 @@ async def test_advanced_options_override_produces_valid_result(
     settings = _make_settings(
         tmp_path,
         process_options=OrcaSlicerProcessOptions(
-            advanced=AdvancedOptions(
-                enable_arc_fitting=True,
-                reduce_infill_retraction=True,
-            )
+            enable_arc_fitting=True, reduce_infill_retraction=True
         ),
     )
 
@@ -514,7 +484,7 @@ async def test_filament_temperature_override_produces_valid_result(
     settings = _make_settings(
         tmp_path,
         filament_options=OrcaSlicerFilamentOptions(
-            temperature=TemperatureOptions(nozzle_temperature=[230]),
+            nozzle_temperature=[230],
         ),
     )
 
@@ -536,7 +506,8 @@ async def test_filament_cooling_override_produces_valid_result(
     settings = _make_settings(
         tmp_path,
         filament_options=OrcaSlicerFilamentOptions(
-            cooling_fan=CoolingFanOptions(fan_min_speed=50, fan_max_speed=100),
+            fan_min_speed=[50],
+            fan_max_speed=[100],
         ),
     )
 
@@ -558,12 +529,12 @@ async def test_combined_process_and_filament_options_produce_valid_result(
     settings = _make_settings(
         tmp_path,
         process_options=OrcaSlicerProcessOptions(
-            speed=SpeedOptions(outer_wall_speed=100),
-            infill=InfillOptions(sparse_infill_density="25%"),
+            outer_wall_speed=100,
+            sparse_infill_density="25%",
         ),
         filament_options=OrcaSlicerFilamentOptions(
-            temperature=TemperatureOptions(nozzle_temperature=[215]),
-            cooling_fan=CoolingFanOptions(fan_max_speed=80),
+            nozzle_temperature=[215],
+            fan_max_speed=[80],
         ),
     )
 
@@ -594,19 +565,15 @@ async def test_combined_overrides_differ_from_baseline(
     override_settings = _make_settings(
         tmp_path / "override",
         process_options=OrcaSlicerProcessOptions(
-            infill=InfillOptions(
-                sparse_infill_density="60%",
-                sparse_infill_pattern="gyroid",
-                top_surface_pattern="monotonic",
-            ),
-            layers_and_perimeters=LayersAndPerimetersOptions(
-                wall_loops=5,
-            ),
-            speed=SpeedOptions(outer_wall_speed=40),
+            sparse_infill_density="60%",
+            sparse_infill_pattern="gyroid",
+            top_surface_pattern="monotonic",
+            wall_loops=5,
+            outer_wall_speed=40,
         ),
         filament_options=OrcaSlicerFilamentOptions(
-            temperature=TemperatureOptions(nozzle_temperature=[220]),
-            cooling_fan=CoolingFanOptions(fan_max_speed=80),
+            nozzle_temperature=[220],
+            fan_max_speed=[80],
         ),
     )
 

@@ -7,11 +7,13 @@ from .core import PATH_TO_RESOURCES
 
 __all__ = [
     "MAP_ORCA_SLICER_COMMENT_TO_STATUS",
+    "ORCA_CONFIG_DEF_PATH",
     "ORCA_SLICER_DATADIR_PATH",
     "ORCA_SLICER_LINES_TO_SKIP",
     "ORCA_SLICER_NON_FATAL_STDERR_PATTERNS",
     "ORCA_SLICER_SAFE_PROCESS_DEFAULTS",
     "ORCA_SLICER_SYSTEM_PATH",
+    "ORCE_SLICER_STRUCTURAL_KEYS",
     "REGEX_ORCA_SLICER_EXPORTED_GCODE",
     "REGEX_ORCA_SLICER_LOG_INFO",
     "REGEX_ORCA_SLICER_MODEL_PRINTING_TIME",
@@ -29,6 +31,22 @@ ORCA_SLICER_DATADIR_PATH: ConstType[Path] = Path(
 ORCA_SLICER_SYSTEM_PATH: ConstType[Path] = Path(
     ORCA_SLICER_DATADIR_PATH,
     "system",
+)
+
+ORCA_CONFIG_DEF_PATH: ConstType[Path] = Path(
+    PATH_TO_RESOURCES,
+    "orca_config_def",
+)
+
+ORCE_SLICER_STRUCTURAL_KEYS: ConstType[frozenset[str]] = frozenset(
+    {
+        "inherits",
+        "inherits_group",
+        "compatible_printers",
+        "compatible_printers_condition",
+        "compatible_prints",
+        "compatible_prints_condition",
+    }
 )
 
 

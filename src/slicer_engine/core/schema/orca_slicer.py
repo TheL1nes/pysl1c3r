@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from pydantic import (
     AnyHttpUrl,
@@ -7,15 +7,29 @@ from pydantic import (
     ConfigDict,
     Field,
     computed_field,
+    model_validator,
 )
 
+from slicer_engine.core.consts import ORCE_SLICER_STRUCTURAL_KEYS
+from slicer_engine.core.exceptions import (
+    InvalidOrcaOptionValueError,
+    OrcaSlicerOptionScopeError,
+    UnknownOrcaOptionError,
+)
+from slicer_engine.core.types.orca_slicer.presets import OrcaSlicerPresetType
+
+from .engines import BaseSlicerResult
 from .mixin import BaseSlicerSchema
+from .orca_slicer_config import get_orca_slicer_config
 
 __all__ = [
     "BaseOrcaSlicerFilamentOptions",
+    "BaseOrcaSlicerMachineOptions",
     "BaseOrcaSlicerOptions",
+    "BaseOrcaSlicerPresetOptions",
     "BaseOrcaSlicerProcessOptions",
     "BaseOrcaSlicerSchema",
+    "BaseOrcaSlicerSliceResultSettings",
     "OrcaSlicerFilamentSystemPath",
     "OrcaSlicerMachineSystemPath",
     "OrcaSlicerProcessSystemPath",
@@ -103,50 +117,101 @@ class BaseOrcaSlicerOptions(BaseOrcaSlicerSchema):
     params_priority_: int = 2
 
 
-class _BaseOrcaSlicerJsonOptions(BaseModel):
-    """Shared base for OrcaSlicer JSON option overrides (process and filament).
+class BaseOrcaSlicerPresetOptions(BaseModel):
+    """Overrides for exactly one OrcaSlicer preset type.
 
-    Converts Pydantic fields to a flat dict for JSON config merging.
-    Only explicitly set fields are included.
+    Every set field is checked against the generated configuration definition,
+    because OrcaSlicer checks none of it: an unknown key is dropped silently
+    and an out-of-scope key is simply never read, so both produce a successful
+    slice with the default value instead of an error.
     """
 
     model_config = ConfigDict(extra="forbid")
 
+    preset_type: ClassVar[OrcaSlicerPresetType]
+
+    @model_validator(mode="after")
+    def _reject_options_orca_would_ignore(self):
+        for key, value in self.to_dict().items():
+            self._resolve(key, value)
+        return self
+
     def to_dict(self) -> dict[str, Any]:
-        """Convert to dict containing only explicitly set fields.
+        """Explicitly set options, as the Python values that were given."""
+        return {
+            field_name: getattr(self, field_name)
+            for field_name in self.model_fields_set
+            if getattr(self, field_name) is not None
+        }
 
-        Returns dict with OrcaSlicer-compatible JSON values (strings for
-        numeric values as OrcaSlicer expects them).
-        """
-        result: dict[str, Any] = {}
-        for field_name in self.model_fields_set:
-            value = getattr(self, field_name)
-            if value is not None:
-                result[field_name] = self._convert_value(value)
-        return result
+    def to_preset_overrides(self) -> dict[str, str | list[str]]:
+        """Explicitly set options, as a preset JSON stores them."""
+        return dict(
+            self._resolve(key, value) for key, value in self.to_dict().items()
+        )
 
-    def _convert_value(self, value: Any) -> str | list[Any] | bool:
-        """Convert Python values to OrcaSlicer JSON format."""
-        if isinstance(value, bool):
-            return "1" if value else "0"
-        elif isinstance(value, int | float):
-            return str(value)
-        elif isinstance(value, str):
-            return value
-        elif isinstance(value, list):
-            return [self._convert_value(v) for v in value]
-        return value
+    def _resolve(self, key: str, value: Any) -> tuple[str, str | list[str]]:
+        option = get_orca_slicer_config().get(key)
+        if option is None or key in ORCE_SLICER_STRUCTURAL_KEYS:
+            raise UnknownOrcaOptionError(
+                "is not an option OrcaSlicer would read; it would be "
+                "silently ignored",
+                option=key,
+            )
+        if not option.in_scope(self.preset_type.scopes):
+            raise OrcaSlicerOptionScopeError(
+                f"belongs to the {', '.join(option.scopes)} scope, so it is "
+                f"read from a different preset than {self.preset_type}",
+                option=key,
+            )
+        problems = option.problems_with(value)
+        if problems:
+            raise InvalidOrcaOptionValueError("; ".join(problems), option=key)
+        return option.key, option.serialize(value)
+
+    @property
+    def has_overrides(self) -> bool:
+        return bool(self.model_fields_set)
 
 
-class BaseOrcaSlicerProcessOptions(_BaseOrcaSlicerJsonOptions):
-    """Base class for OrcaSlicer process option overrides.
+class BaseOrcaSlicerProcessOptions(BaseOrcaSlicerPresetOptions):
+    """Options stored in the process JSON."""
 
-    Merges into the process JSON config file.
+    preset_type: ClassVar[OrcaSlicerPresetType] = OrcaSlicerPresetType.PROCESS
+
+
+class BaseOrcaSlicerFilamentOptions(BaseOrcaSlicerPresetOptions):
+    """Options stored in a filament JSON."""
+
+    preset_type: ClassVar[OrcaSlicerPresetType] = OrcaSlicerPresetType.FILAMENT
+
+
+class BaseOrcaSlicerSliceResultSettings(BaseSlicerResult):
+    """The effective settings a finished slice reports back.
+
+    The same option set as the override models, read the other way round: out
+    of the G-code config block rather than into a preset. Unknown keys are kept
+    out of the model but not rejected, since a newer OrcaSlicer emitting an
+    extra comment is not a reason to fail a slice that already succeeded.
     """
 
+    model_config = ConfigDict(extra="ignore")
 
-class BaseOrcaSlicerFilamentOptions(_BaseOrcaSlicerJsonOptions):
-    """Base class for OrcaSlicer filament option overrides.
+    def to_dict(self) -> dict[str, Any]:
+        """The options this slice actually reported, without the unset ones."""
+        return {
+            field_name: value
+            for field_name in self.model_fields_set
+            if (value := getattr(self, field_name)) is not None
+        }
 
-    Merges into filament JSON config files.
+
+class BaseOrcaSlicerMachineOptions(BaseOrcaSlicerPresetOptions):
+    """Options stored in the machine (printer) JSON.
+
+    Upstream keeps retraction and Z-hop in
+    ``PrintConfigDef::extruder_option_keys``, so they are per-extruder vectors
+    on the printer preset, not process settings.
     """
+
+    preset_type: ClassVar[OrcaSlicerPresetType] = OrcaSlicerPresetType.MACHINE

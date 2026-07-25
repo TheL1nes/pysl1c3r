@@ -1,7 +1,7 @@
 from typing import Literal
 
 __all__ = [
-    "OrcaSlcierBBLFilamentProfileType",
+    "OrcaSlicerBBLFilamentProfileType",
     "OrcaSlicerBBLPrinterProfileType",
     "OrcaSlicerBBLProcessProfileType",
     "OrcaSlicerBBLProcessProfileType",
@@ -39,7 +39,7 @@ type OrcaSlicerBBLPrinterProfileType = Literal[
 ]
 
 
-type OrcaSlcierBBLFilamentProfileType = Literal[
+type OrcaSlicerBBLFilamentProfileType = Literal[
     "Generic TPU",
     "Generic TPU @BBL P1P",
     "Bambu ABS @BBL A1",

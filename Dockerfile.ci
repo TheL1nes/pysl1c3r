@@ -27,6 +27,7 @@ ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never \
 WORKDIR /app
 COPY uv.lock pyproject.toml README.md ./
 COPY src ./src
+COPY examples ./examples
 COPY .test_durations ./
 
 # Plain index URL (no creds) as a build-arg; auth is via the netrc only. No

@@ -4,7 +4,7 @@ version = "0.6.0"
 description = "Slicer Engine Library"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-authors = [{ name = "Illia Bahlai", email = "layersfactory@3dcra.eu" }]
+authors = [{ name = "Illia Bahlai", email = "i.bahlai@layersfactory.com" }]
 
 
 dependencies = [
@@ -65,12 +65,19 @@ line-length = 80
 max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
+# Runnable documentation: printing is the point.
+"examples/*.py" = ["T201"]
 "./*/__init__.py" = [
     "F401", # module imported but unused
     "F403", # 'from module import *' used; unable to detect undefined names
 ]
 "./tests/*.py" = [
     "T201", # test function name does not start with 'test_'
+]
+# Generated from the OrcaSlicer sources: names and help text are upstream's.
+"src/slicer_engine/schemas/engines/orca_slicer/options/*.py" = [
+    "N815",   # mixedCase option names (e.g. required_nozzle_HRC)
+    "RUF001", # ambiguous unicode in upstream tooltips
 ]
 
 [tool.ruff.lint.flake8-annotations]

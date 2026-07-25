@@ -8,8 +8,9 @@ type = layers
 containers =
     src
 layers =
-    slicer_engine
+    tools
     tests
+    slicer_engine
 
 
 [importlinter:contract:application-layers-architecture]
@@ -29,6 +30,9 @@ type = layers
 containers =
     src.slicer_engine.core
 layers =
+    utils
+    schema
+    exceptions
     consts
     types
 

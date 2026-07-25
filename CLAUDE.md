@@ -27,7 +27,8 @@ docker run --device /dev/fuse --rm --security-opt apparmor:unconfined \
   --cap-add SYS_ADMIN run_tests bash -c "uv run pytest"
 ```
 
-CI runs each test module as a separate parallel job via matrix strategy (12 modules).
+CI shards the suite with pytest-split (8 parallel kaniko builds) using the committed
+`.test_durations`; each shard runs inside the `Dockerfile.ci` build.
 
 ## Architecture
 
@@ -68,20 +69,65 @@ Each engine is composed of four internal components:
 Field names use `_` → `-` conversion. OrcaSlicer overrides value serialization for multi-value
 fields (comma-separated ints, semicolon-separated paths).
 
-### OrcaSlicer ProcessOptions & FilamentOptions
+### OrcaSlicer configuration definition (source of truth)
 
-`_BaseOrcaSlicerJsonOptions` (in `core/schema/orca_slicer.py`) is the shared base for both
-`BaseOrcaSlicerProcessOptions` and `BaseOrcaSlicerFilamentOptions`. Both convert runtime
-overrides to a dict for JSON merging. Only explicitly set fields are included. Values are
-converted: `bool → "1"/"0"`, `int/float → str`.
+OrcaSlicer option names, types, ranges, enum values and defaults are **generated from the
+OrcaSlicer C++ sources**, not hand-written. This exists because OrcaSlicer reports none of
+these mistakes at runtime: `PrintConfigDef::handle_legacy` ends with
+`if (! print_config_def.has(opt_key)) opt_key = "";`, so an unknown or misspelled key is
+dropped silently and the slice succeeds with default values.
 
-**Process options** (11 categories) merge into the process JSON config via `_apply_process_overrides()`
-in `engines/orca_slicer/slice_files.py`. Categories: Speed, Infill, LayersAndPerimeters, Support,
-ExtrusionWidth, Acceleration, Retraction, SkirtBrimRaft, Ironing, Advanced, FuzzySkin.
+```bash
+uv run python -m tools.orca_config_def --orca-src ../OrcaSlicer --tag v2.3.1
+```
 
-**Filament options** (6 categories) merge into filament JSON configs via `_apply_filament_overrides()`.
-Categories: CoolingFan, ExhaustFan, Temperature, FilamentFlow, FilamentRetraction, FilamentProperties.
-Overrides are applied to all filament configs (single set, not per-filament).
+The tag **must** match the bundled AppImage (`resources/bin/OrcaSlicer-v2.3.1-x86_64.AppImage`);
+upstream `main` is a different, incompatible version. Sources are read via `git show`, so no
+build or checkout mutation is needed. The generator writes three artifacts:
+
+| Artifact | Path |
+|---|---|
+| Registry (732 options, 44 enums, exit codes, legacy rules) | `resources/orca_config_def/<version>.json` |
+| Shared option value types (45) | `core/types/orca_slicer/config_options.py` |
+| Override models | `schemas/engines/orca_slicer/options/{process,filament,machine}_options.py` |
+| Slice-result settings (561 options) | `schemas/engines/orca_slicer/options/slice_result_settings.py` |
+
+The generator lives in `src/tools/orca_config_def/` — inside the source tree so
+`Dockerfile.ci`'s `COPY src` picks it up, but outside the wheel
+(`packages = ["src/slicer_engine"]`).
+
+`core/schema/orca_slicer_config.py` is the runtime view: `get_orca_slicer_config()` returns an
+`OrcaSlicerConfigDefinition`, whose `OrcaSlicerOption`s carry `problems_with(value)` /
+`serialize(value)`, and whose `exit_status(status)` decodes a process exit status.
+
+### OrcaSlicer option overrides
+
+One flat model per preset type, since a preset JSON is a flat key space and upstream's
+`category` metadata is absent for a third of the options:
+
+| Model | Options | Merged into | By |
+|---|---|---|---|
+| `OrcaSlicerProcessOptions` | 310 | process JSON | `override_preset()` |
+| `OrcaSlicerFilamentOptions` | 99 | every filament JSON | `override_preset()` |
+| `OrcaSlicerMachineOptions` | 127 | machine JSON | `override_preset()` |
+
+Scope matters: retraction and Z-hop belong to `PrintConfigDef::extruder_option_keys`, i.e. the
+**machine** preset. Writing them into the process JSON has no effect, so each model only
+declares the keys of its own scope (verified by a test against `overridable_keys_of`).
+
+`BaseOrcaSlicerPresetOptions` (in `core/schema/orca_slicer.py`) validates every set field
+against the registry on construction, and `to_preset_overrides()` serialises the way a preset
+JSON stores values: `bool → "1"/"0"`, percentages keep their `%`, per-extruder options become
+lists of strings, points become `"XxY"`. `to_dict()` returns the raw Python values.
+
+### Slice results
+
+`OrcaSlicerSliceResultSettings` is the same option set read the other way round — out of the
+G-code `CONFIG_BLOCK` — so it is generated from the same registry. Values arrive as
+C++-serialised strings, which is what the `BeforeValidator` types in `core/utils/strings.py`
+are for: `StringNoneType` (`"nil"` → `None`), `FloatListType` (comma-joined per-extruder
+values), `ProcentType` (strips `%`), `FloatTupleType` (`"XxY"`), `ColorType`. Every field is
+optional, so one renamed comment cannot fail a slice that already produced G-code.
 
 ### Pydantic Quirks
 
@@ -94,7 +140,17 @@ All errors inherit from `BaseSlicerError` in `core/exceptions/common.py`, carryi
 `status_code`, `detail`, `slicer_steps`, `slicer_warnings`.
 
 PrusaSlicer maps error comment strings to specific exception types via
-`MAP_PRUSA_SLICER_ERROR` dict in `core/exceptions/prusa_slicer.py`.
+`MAP_PRUSA_SLICER_ERROR` dict in `core/exceptions/prusa_slicer.py`. OrcaSlicer has its own
+`MAP_ORCA_SLICER_ERROR`, whose `comment` strings are copied verbatim from `Print::validate`
+at the pinned tag.
+
+Config problems detected *before* the binary runs raise `OrcaSlicerConfigError` subclasses:
+`UnknownOrcaOptionError`, `OrcaSlicerOptionScopeError`, `InvalidOrcaOptionValueError`.
+
+**Exit codes:** OrcaSlicer's `main()` returns the negative `CLI_*` constants from
+`libslic3r/Utils.hpp`, but a process status only carries its low byte, so callers observe
+`256 + code` — 156 is `CLI_SLICING_ERROR` (-100), not a warning. Use
+`get_orca_slicer_config().exit_status(status)` rather than comparing raw statuses.
 
 ## Test Patterns
 
