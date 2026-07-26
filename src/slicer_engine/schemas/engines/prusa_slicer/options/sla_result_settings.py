@@ -107,7 +107,7 @@ class PrusaSlicerSLAResultSettings(BasePrusaSlicerResultSettings):
 
     branchingsupport_max_bridges_on_pillar: int | None = Field(
         default=None,
-        description="Max bridges on a pillar - Maximum number of bridges that can be placed on a pillar. Bridges hold support point pinheads and connect to pillars as small branches. (PrusaSlicer default: 'branching')",
+        description="Max bridges on a pillar - Maximum number of bridges that can be placed on a pillar. Bridges hold support point pinheads and connect to pillars as small branches. (PrusaSlicer default: 2)",
     )
 
     branchingsupport_max_pillar_link_distance: float | None = Field(
@@ -544,7 +544,7 @@ class PrusaSlicerSLAResultSettings(BasePrusaSlicerResultSettings):
 
     support_max_bridges_on_pillar: int | None = Field(
         default=None,
-        description="Max bridges on a pillar - Maximum number of bridges that can be placed on a pillar. Bridges hold support point pinheads and connect to pillars as small branches. (PrusaSlicer default: 'branching')",
+        description="Max bridges on a pillar - Maximum number of bridges that can be placed on a pillar. Bridges hold support point pinheads and connect to pillars as small branches. (PrusaSlicer default: 3)",
     )
 
     support_max_pillar_link_distance: float | None = Field(

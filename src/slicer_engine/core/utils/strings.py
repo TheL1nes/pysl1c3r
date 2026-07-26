@@ -13,10 +13,12 @@ __all__ = [
     "FloatListType",
     "FloatTupleType",
     "IntegerNoneType",
+    "ProcentListType",
     "ProcentType",
     "StringNoneType",
     "TimeDeltaType",
     "convert_empty_string_to_none",
+    "convert_list_of_procents_to_list_of_float",
     "convert_list_of_values_to_list_of_float",
     "convert_procents_to_float",
     "convert_string_time_to_timedelta",
@@ -40,6 +42,22 @@ def convert_list_of_values_to_list_of_float(value: str) -> list[float]:
     with contextlib.suppress(TypeError, ValueError):
         return [float(value)]
     raise ValueError(f'Not found "," in value: {value}')
+
+
+def convert_list_of_procents_to_list_of_float(
+    value: str | list[str | float],
+) -> list[float]:
+    """A per-extruder percentage list, as a slicer writes it back.
+
+    ``ConfigOptionPercents`` serialises each element with its sign, so a single
+    filament gives ``"100%"`` and two give ``"50%,100%"`` -- neither of which
+    :func:`convert_list_of_values_to_list_of_float` can read.
+    """
+    if isinstance(value, list):
+        return [convert_procents_to_float(item) for item in value]
+    if not value or value in STR_NONE_VALUES:
+        return []
+    return [convert_procents_to_float(part) for part in value.split(",")]
 
 
 def convert_string_to_float_tuple(
@@ -121,3 +139,6 @@ type FloatTupleType = Annotated[
     tuple[float, float], BeforeValidator(convert_string_to_float_tuple)
 ]
 type ProcentType = Annotated[float, BeforeValidator(convert_procents_to_float)]
+type ProcentListType = Annotated[
+    list[float], BeforeValidator(convert_list_of_procents_to_list_of_float)
+]

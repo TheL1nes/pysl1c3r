@@ -54,6 +54,7 @@ from slicer_engine.core import (
     OrcaSlicerWallDirectionType,
     OrcaSlicerWallSequenceType,
     OrcaSlicerWipeTowerWallType,
+    ProcentListType,
     ProcentType,
     StringNoneType,
 )
@@ -722,7 +723,7 @@ class OrcaSlicerSliceResultSettings(BaseOrcaSlicerSliceResultSettings):
         description="Ramming parameters - This string is edited by RammingDialog and contains ramming specific parameters. (OrcaSlicer default: ['120 100 6.6 6.8 7.2 7.6 7.9 8.2 8.7 9.4 9.9 10.0| 0.05 ...)",
     )
 
-    filament_retract_before_wipe: FloatListType | None = Field(
+    filament_retract_before_wipe: ProcentListType | None = Field(
         default=None,
         description="Retract amount before wipe [%] - The length of fast retraction before wipe, relative to retraction length. (OrcaSlicer default: [100])",
     )
@@ -777,12 +778,12 @@ class OrcaSlicerSliceResultSettings(BaseOrcaSlicerSliceResultSettings):
         description="filament_settings_id (OrcaSlicer default: [''])",
     )
 
-    filament_shrink: FloatListType | None = Field(
+    filament_shrink: ProcentListType | None = Field(
         default=None,
         description='Shrinkage (XY) [%] - Enter the shrinkage percentage that the filament will get after cooling (94% if you measure 94mm instead of 100mm). The part will be scaled in xy to compensate. Only the filament used for the perimeter is taken into account. Be sure to allow enough space between objects, as this compensation is done after the checks. (OrcaSlicer default: [100], % of "", range [10.0, None])',
     )
 
-    filament_shrinkage_compensation_z: FloatListType | None = Field(
+    filament_shrinkage_compensation_z: ProcentListType | None = Field(
         default=None,
         description='Shrinkage (Z) [%] - Enter the shrinkage percentage that the filament will get after cooling (94% if you measure 94mm instead of 100mm). The part will be scaled in Z to compensate. (OrcaSlicer default: [100], % of "", range [10.0, None])',
     )
@@ -1934,7 +1935,7 @@ class OrcaSlicerSliceResultSettings(BaseOrcaSlicerSliceResultSettings):
         description="Resonance avoidance - By reducing the speed of the outer wall to avoid the resonance zone of the printer, ringing on the surface of the model are avoided. Please turn this option off when testing ringing. (OrcaSlicer default: False)",
     )
 
-    retract_before_wipe: FloatListType | None = Field(
+    retract_before_wipe: ProcentListType | None = Field(
         default=None,
         description="Retract amount before wipe [%] - The length of fast retraction before wipe, relative to retraction length. (OrcaSlicer default: [100])",
     )

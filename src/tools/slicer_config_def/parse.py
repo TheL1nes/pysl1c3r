@@ -133,6 +133,11 @@ _PREFIXED_INIT = re.compile(
 _PREFIXED_CALL = re.compile(
     r'(?<![\w:])(?P<name>\w+)\s*\(\s*"(?P<prefix>[^"]*)"\s*\)\s*;'
 )
+#: ``prefix == "branching" ? 2 : 3`` -- a default that depends on which call
+#: site is being expanded, so it has to be resolved per prefix.
+_PREFIX_TERNARY = re.compile(
+    r'prefix\s*==\s*"(?P<literal>[^"]*)"\s*\?\s*(?P<then>[^:]+?)\s*:\s*(?P<otherwise>[^)]+)'
+)
 _PREFIXED_ADD = re.compile(
     r"\bdef\s*=\s*this->add(?P<nullable>_nullable)?\s*\(\s*prefix\s*\+\s*"
     r'"(?P<key>[^"]+)"\s*,\s*(?P<type>co[A-Za-z0-9]+)\s*\)\s*;'
@@ -636,11 +641,12 @@ def _apply_prefixed_inits(
             )
             block = body[add.end() : stop]
             for prefix in prefixes[name]:
+                resolved = _resolve_prefix_ternaries(block, prefix)
                 option, _ = _parse_block(
                     key=f"{prefix}{add.group('key')}",
                     config_type=add.group("type"),
                     nullable=bool(add.group("nullable")),
-                    block=block,
+                    block=resolved,
                     enums=enums,
                     constants=constants,
                     line=text.count("\n", 0, body_start + add.start()) + 1,
@@ -649,6 +655,16 @@ def _apply_prefixed_inits(
                 )
                 option.owner = owner
                 options[option.key] = option
+
+
+def _resolve_prefix_ternaries(block: str, prefix: str) -> str:
+    """Pick the branch a given prefix takes, so the default is a value."""
+
+    def chosen(match: re.Match[str]) -> str:
+        taken = prefix == match.group("literal")
+        return match.group("then" if taken else "otherwise")
+
+    return _PREFIX_TERNARY.sub(chosen, block)
 
 
 def _owner_index(text: str) -> list[tuple[int, str]]:

@@ -14,6 +14,7 @@ from pydantic import Field
 from slicer_engine.core import (
     BasePrusaSlicerResultSettings,
     FloatListType,
+    ProcentListType,
     ProcentType,
     PrusaSlicerArcFittingType,
     PrusaSlicerBottomFillPatternType,
@@ -471,7 +472,7 @@ class PrusaSlicerFFFResultSettings(BasePrusaSlicerResultSettings):
         description="Filament notes - You can put your notes regarding the filament here. (PrusaSlicer default: [''])",
     )
 
-    filament_purge_multiplier: FloatListType | None = Field(
+    filament_purge_multiplier: ProcentListType | None = Field(
         default=None,
         description="Purge volume multiplier [%] - Purging volume on the wipe tower is determined by 'multimaterial_purging' in Printer Settings. This option allows to modify the volume on filament level. Note that the project can override this by setting project-specific values. (PrusaSlicer default: [100], range [0.0, None])",
     )
@@ -486,12 +487,12 @@ class PrusaSlicerFFFResultSettings(BasePrusaSlicerResultSettings):
         description="Seam gap distance [mm or %] - The distance between the endpoints of a closed loop perimeter. Positive values will shorten and interrupt the loop slightly to reduce the seam. Negative values will extend the loop, causing the endpoints to overlap slightly. When percents are used, the distance is derived from the nozzle diameter. Set to zero to disable this feature. (PrusaSlicer default: None)",
     )
 
-    filament_shrinkage_compensation_xy: FloatListType | None = Field(
+    filament_shrinkage_compensation_xy: ProcentListType | None = Field(
         default=None,
         description="Shrinkage compensation XY [%] - Enter your filament shrinkage percentages for the X and Y axes here to apply scaling of the object to compensate for shrinkage in the X and Y axes. For example, if you measured 99mm instead of 100mm, enter 1%. (PrusaSlicer default: [0], range [-10.0, 10.0])",
     )
 
-    filament_shrinkage_compensation_z: FloatListType | None = Field(
+    filament_shrinkage_compensation_z: ProcentListType | None = Field(
         default=None,
         description="Shrinkage compensation Z [%] - Enter your filament shrinkage percentages for the Z axis here to apply scaling of the object to compensate for shrinkage in the Z axis. For example, if you measured 99mm instead of 100mm, enter 1%. (PrusaSlicer default: [0], range [-10.0, 10.0])",
     )
@@ -1141,7 +1142,7 @@ class PrusaSlicerFFFResultSettings(BasePrusaSlicerResultSettings):
         description="Minimum travel after retraction [mm] - Retraction is not triggered when travel moves are shorter than this length. (PrusaSlicer default: [2])",
     )
 
-    retract_before_wipe: FloatListType | None = Field(
+    retract_before_wipe: ProcentListType | None = Field(
         default=None,
         description="Retract amount before wipe [%] - With bowden extruders, it may be wise to do some amount of quick retract before doing the wipe movement. (PrusaSlicer default: [0])",
     )

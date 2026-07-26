@@ -42,6 +42,7 @@ CUSTOM_TYPES = frozenset(
         "ColorType",
         "FloatListType",
         "FloatTupleType",
+        "ProcentListType",
         "ProcentType",
         "StringNoneType",
     }

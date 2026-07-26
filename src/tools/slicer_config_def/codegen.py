@@ -103,7 +103,10 @@ def _reported_vector(option: ConfigOption) -> str:
     cleanly with ``FloatListType``; anything else may itself contain a comma
     and is kept as written rather than corrupted by splitting.
     """
-    if option.value_kind in {"float", "int", "percent", "float_or_percent"}:
+    if option.value_kind in {"percent", "float_or_percent"}:
+        # Each element keeps its `%`, which the plain float list cannot read.
+        return "ProcentListType"
+    if option.value_kind in {"float", "int"}:
         return "FloatListType"
     return "StringNoneType"
 
