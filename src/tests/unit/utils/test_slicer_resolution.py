@@ -157,6 +157,7 @@ def test_env_var_pointing_at_an_app_bundle_is_resolved(tmp_path):
     found, _ = find_slicer_binary(
         kind,
         version="v2.3.1",
+        os_family=OSFamilyEnum.MACOS,
         env={SLICER_ENV_VARS[kind][0]: str(tmp_path / "OrcaSlicer.app")},
     )
     assert found == exe
