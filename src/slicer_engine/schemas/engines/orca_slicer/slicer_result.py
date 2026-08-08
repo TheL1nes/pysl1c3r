@@ -138,7 +138,11 @@ class OrcaSliceSliceResultSettings(BaseModel):
     filament_is_support: bool
     filament_loading_speed: int
     filament_loading_speed_start: int
-    filament_long_retractions_when_cut: bool
+    # Optional, like its twin `filament_retraction_distances_when_cut` below:
+    # OrcaSlicer only emits the per-filament long-retraction pair when the
+    # filament profile defines it. Generic PLA on a BBL X1C does not, so a
+    # required field here rejected an otherwise complete slice result.
+    filament_long_retractions_when_cut: bool | None = None
     filament_max_volumetric_speed: float
     filament_minimal_purge_on_wipe_tower: int
     filament_multitool_ramming: bool
