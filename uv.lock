@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 2
 requires-python = "==3.12.*"
 
 [[package]]
@@ -582,7 +582,7 @@ wheels = [
 
 [[package]]
 name = "slicer-engine"
-version = "0.5.1"
+version = "0.5.2"
 source = { editable = "." }
 dependencies = [
     { name = "aiofiles" },
@@ -620,7 +620,7 @@ requires-dist = [
     { name = "semver", specifier = ">=3.0.4" },
     { name = "tempcache", specifier = ">=0.0.13" },
     { name = "tqdm", specifier = ">=4.67.1" },
-    { name = "uvtools", specifier = ">=0.2.0", index = "https://forgejo.3dcra.eu/api/packages/LayersFactory/pypi/simple/" },
+    { name = "uvtools", specifier = ">=0.2.0", index = "https://nexus.3dcra.net/repository/pypi-group/simple/" },
 ]
 
 [package.metadata.requires-dev]
@@ -704,15 +704,16 @@ wheels = [
 [[package]]
 name = "uvtools"
 version = "0.2.0"
-source = { registry = "https://forgejo.3dcra.eu/api/packages/LayersFactory/pypi/simple/" }
+source = { registry = "https://nexus.3dcra.net/repository/pypi-group/simple/" }
 dependencies = [
     { name = "aiofiles" },
     { name = "pydantic" },
     { name = "tempcache" },
     { name = "tqdm" },
 ]
+sdist = { url = "https://nexus.3dcra.net/repository/pypi-group/packages/uvtools/0.2.0/uvtools-0.2.0.tar.gz", hash = "sha256:bcf85b7321831715de8dacf0123d10711cfc75fb0e68182bac04a468dc30b214" }
 wheels = [
-    { url = "https://forgejo.3dcra.eu/api/packages/LayersFactory/pypi/files/uvtools/0.2.0/uvtools-0.2.0-py3-none-any.whl", hash = "sha256:5c13dd2f582be7c7a64ce7848844e8b9625325406f830d4a5e9ee3c815deafdc" },
+    { url = "https://nexus.3dcra.net/repository/pypi-group/packages/uvtools/0.2.0/uvtools-0.2.0-py3-none-any.whl", hash = "sha256:1fc50d7aad342a3de4423399157c9c4754a058e1c230185a6acfbd5e5dfe28b7" },
 ]
 
 [[package]]
