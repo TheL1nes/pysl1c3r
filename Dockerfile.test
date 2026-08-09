@@ -12,9 +12,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Install uv
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+# The private `uvtools` index sits behind the internal 3dcra CA, so make it
+# system-trusted and point uv at the OS trust store (UV_NATIVE_TLS) — otherwise
+# the download fails with "invalid peer certificate: UnknownIssuer".
+COPY 3dcra-net-ca.crt /usr/local/share/ca-certificates/3dcra-net-ca.crt
+RUN update-ca-certificates
+
 ENV UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
+    UV_NATIVE_TLS=true \
     UV_PYTHON=python3.12
 
 WORKDIR /app
@@ -42,10 +50,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Copy uv from builder (instead of re-installing)
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+COPY 3dcra-net-ca.crt /usr/local/share/ca-certificates/3dcra-net-ca.crt
+RUN update-ca-certificates
+
 ENV UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
+    UV_NATIVE_TLS=true \
     UV_PYTHON=python3.12
+
+# The slicers ship as AppImages, which self-mount through FUSE. There is no
+# /dev/fuse in the container, so the AppImage aborts with "fuse: device not
+# found" before its payload runs. This makes the AppImage runtime unpack into
+# $TMPDIR and exec from there instead.
+ENV APPIMAGE_EXTRACT_AND_RUN=1
 
 WORKDIR /app
 COPY uv.lock pyproject.toml README.md /app

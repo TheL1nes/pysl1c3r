@@ -49,7 +49,17 @@ class OrcaSlicerSlicer(
     async def _generate_cli_args(
         self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
     ):
-        _settings = settings or self.slicer_settings
+        _settings = (
+            settings.model_copy(
+                update={
+                    name: getattr(self.slicer_settings, name)
+                    for name in ("printer", "process", "filaments")
+                    if getattr(settings, name) is None
+                }
+            )
+            if settings is not None
+            else self.slicer_settings
+        )
         async with aiofiles.tempfile.TemporaryDirectory() as tmpdir:
             if settings:
                 settings.outputdir = (
