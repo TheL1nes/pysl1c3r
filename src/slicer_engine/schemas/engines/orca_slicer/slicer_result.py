@@ -47,7 +47,7 @@ class OrcaSliceSliceResultSettings(BaseModel):
     before_layer_change_gcode: StringNoneType = None
     best_object_pos: FloatTupleType
     bottom_shell_layers: int
-    bottom_shell_thickness: int
+    bottom_shell_thickness: float
     bottom_solid_infill_flow_ratio: float
     bottom_surface_density: ProcentType
     bottom_surface_pattern: str
@@ -491,7 +491,7 @@ class OrcaSliceSliceResultSettings(BaseModel):
     timelapse_type: int
     top_bottom_infill_wall_overlap: ProcentType
     top_shell_layers: int
-    top_shell_thickness: int
+    top_shell_thickness: float
     top_solid_infill_flow_ratio: float
     top_surface_acceleration: int
     top_surface_density: ProcentType

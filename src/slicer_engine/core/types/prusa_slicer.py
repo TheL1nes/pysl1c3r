@@ -12,7 +12,7 @@ __all__ = [
 
 type PrusaSlicerFDMPrinterProfileType = Literal[
     "Bambu Lab P1P",
-    "Bambu Lab P1P w Bed Levelling",
+    "Bambu Lab P1P w Bed Leveling",
 ]
 
 type PrusaSlicerFDMPrintProfileType = Literal[
