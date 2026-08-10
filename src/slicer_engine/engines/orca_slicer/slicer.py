@@ -61,12 +61,11 @@ class OrcaSlicerSlicer(
             else self.slicer_settings
         )
         async with aiofiles.tempfile.TemporaryDirectory() as tmpdir:
-            if settings:
-                settings.outputdir = (
-                    settings.outputdir
-                    if settings and settings.outputdir
-                    else Path(tmpdir)
-                )
+            outputdir = (
+                (settings.outputdir if settings else None)
+                or self.slicer_settings.outputdir
+                or Path(tmpdir)
+            )
             async with generate_orca_slicer_slice_files(_settings) as (
                 printer_file,
                 process_file,
@@ -84,14 +83,7 @@ class OrcaSlicerSlicer(
                             debug=3,
                         ),
                         InputOptions(
-                            outputdir=(
-                                (
-                                    settings.outputdir
-                                    if settings
-                                    else self.slicer_settings.outputdir
-                                )
-                                or Path(tmpdir)
-                            ),
+                            outputdir=outputdir,
                             load_filaments=(
                                 (
                                     [x for x in filament_files if x is not None]
