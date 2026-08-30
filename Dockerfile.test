@@ -12,19 +12,27 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Install uv
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+# The private `uvtools` index sits behind the internal 3dcra CA, so make it
+# system-trusted and point uv at the OS trust store (UV_SYSTEM_CERTS) — otherwise
+# the download fails with "invalid peer certificate: UnknownIssuer".
+COPY 3dcra-net-ca.crt /usr/local/share/ca-certificates/3dcra-net-ca.crt
+RUN update-ca-certificates
+
 ENV UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
+    UV_SYSTEM_CERTS=true \
     UV_PYTHON=python3.12
 
 WORKDIR /app
 COPY uv.lock pyproject.toml README.md /app
 
 # Build dependencies into `.venv`
-RUN --mount=type=secret,id=UV_INDEX_LAYERSFACTORY_USERNAME \
-    --mount=type=secret,id=UV_INDEX_LAYERSFACTORY_PASSWORD \
-    UV_INDEX_LAYERSFACTORY_USERNAME=$(cat /run/secrets/UV_INDEX_LAYERSFACTORY_USERNAME) \
-    UV_INDEX_LAYERSFACTORY_PASSWORD=$(cat /run/secrets/UV_INDEX_LAYERSFACTORY_PASSWORD) \
+RUN --mount=type=secret,id=UV_INDEX_INTERNAL_PYPI_USERNAME \
+    --mount=type=secret,id=UV_INDEX_INTERNAL_PYPI_PASSWORD \
+    UV_INDEX_INTERNAL_PYPI_USERNAME=$(cat /run/secrets/UV_INDEX_INTERNAL_PYPI_USERNAME) \
+    UV_INDEX_INTERNAL_PYPI_PASSWORD=$(cat /run/secrets/UV_INDEX_INTERNAL_PYPI_PASSWORD) \
     uv sync --frozen --no-cache
 
 
@@ -45,6 +53,7 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 ENV UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
+    UV_SYSTEM_CERTS=true \
     UV_PYTHON=python3.12
 
 WORKDIR /app
