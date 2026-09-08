@@ -10,9 +10,29 @@ from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSliceSliceResultSettings,
 )
 from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+    FuzzySkinOptions,
     OrcaSlicerProcessOptions,
     SupportOptions,
 )
+
+
+@pytest.mark.parametrize("by_alias", [False, True])
+def test_fuzzy_distance_overrides_native_key_after_job_roundtrip(
+    by_alias: bool,
+) -> None:
+    options = OrcaSlicerProcessOptions(
+        fuzzy_skin=FuzzySkinOptions(fuzzy_skin_point_dist=0.4)
+    )
+    restored = OrcaSlicerProcessOptions.model_validate_json(
+        options.model_dump_json(by_alias=by_alias)
+    )
+    assert restored.fuzzy_skin is not None
+    assert restored.fuzzy_skin.fuzzy_skin_point_dist == 0.4
+    profile = {"fuzzy_skin_point_distance": "0.8", "other": "unchanged"}
+    assert _apply_process_overrides(
+        profile, OrcaSlicerBBLSliceSettings(process_options=restored)
+    ) == {"fuzzy_skin_point_distance": "0.4", "other": "unchanged"}
+    assert FuzzySkinOptions().to_dict() == {}
 
 
 @pytest.mark.parametrize(

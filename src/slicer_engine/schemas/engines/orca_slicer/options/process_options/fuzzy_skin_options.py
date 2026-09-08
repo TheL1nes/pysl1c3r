@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 
 from slicer_engine.core import BaseOrcaSlicerProcessOptions
 
@@ -18,11 +18,15 @@ class FuzzySkinOptions(BaseOrcaSlicerProcessOptions):
         default=None, description="Fuzzy skin type"
     )
 
-    # fuzzy_skin_point_dist (mm)
+    # Orca uses fuzzy_skin_point_distance; keep the existing Python field name.
     # Distance between fuzzy skin points
     fuzzy_skin_point_dist: float | None = Field(
         default=None,
         gt=0,
+        validation_alias=AliasChoices(
+            "fuzzy_skin_point_dist", "fuzzy_skin_point_distance"
+        ),
+        serialization_alias="fuzzy_skin_point_distance",
         description="Distance between fuzzy skin points in mm",
     )
 

@@ -184,7 +184,7 @@ class TestOptionCategoriesToDict:
         # then
         assert result == {
             "fuzzy_skin": "external",
-            "fuzzy_skin_point_dist": "0.8",
+            "fuzzy_skin_point_distance": "0.8",
             "fuzzy_skin_thickness": "0.3",
         }
 
@@ -519,5 +519,5 @@ class TestSettingsIntegration:
         assert result == {
             "fuzzy_skin": "external",
             "fuzzy_skin_thickness": "0.3",
-            "fuzzy_skin_point_dist": "0.8",
+            "fuzzy_skin_point_distance": "0.8",
         }

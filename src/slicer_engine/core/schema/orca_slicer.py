@@ -122,7 +122,11 @@ class _BaseOrcaSlicerJsonOptions(BaseModel):
         for field_name in self.model_fields_set:
             value = getattr(self, field_name)
             if value is not None:
-                result[field_name] = self._convert_value(value)
+                output_name = (
+                    type(self).model_fields[field_name].serialization_alias
+                    or field_name
+                )
+                result[output_name] = self._convert_value(value)
         return result
 
     def _convert_value(self, value: Any) -> str | list[Any] | bool:
