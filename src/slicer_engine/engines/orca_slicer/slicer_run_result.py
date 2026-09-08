@@ -24,6 +24,44 @@ class OrcaSlicerRunResult(BaseRunResult):
         self._slicer_steps: list[OrcaSlicerFDMRunStatusEnum] = []
         self._slicer_run_warnings: dict[OrcaSlicerFDMRunStatusEnum, str] = {}
         self._slicing_paths_result: list[Path] = []
+        self._output_snapshot: dict[Path, tuple[int, int, int, int]] = {}
+
+    @staticmethod
+    def _snapshot_outputs(
+        output_dir: Path,
+    ) -> dict[Path, tuple[int, int, int, int]]:
+        return {
+            path.resolve(): (
+                stat.st_ino,
+                stat.st_size,
+                stat.st_mtime_ns,
+                stat.st_ctime_ns,
+            )
+            for path in output_dir.rglob("*.gcode")
+            if path.is_file() and not path.is_symlink()
+            for stat in (path.stat(),)
+        }
+
+    def snapshot_outputs(self, output_dir: Path) -> None:
+        """Keep unrelated/previous outputs without accepting them as this run."""
+        self._output_snapshot = self._snapshot_outputs(output_dir)
+
+    def collect_outputs(self, output_dir: Path) -> None:
+        # Orca versions differ in export log wording. Inspect only files written
+        # during this invocation, rather than deleting the caller's directory.
+        current = self._snapshot_outputs(output_dir)
+        self._slicing_paths_result = sorted(
+            path
+            for path, signature in current.items()
+            if self._output_snapshot.get(path) != signature
+        )
+        if self._slicing_paths_result and (
+            OrcaSlicerFDMRunStatusEnum.SLICING_RESULT_EXPORTED
+            not in self._slicer_steps
+        ):
+            self._slicer_steps.append(
+                OrcaSlicerFDMRunStatusEnum.SLICING_RESULT_EXPORTED
+            )
 
     @property
     def slicer_run_steps(self):

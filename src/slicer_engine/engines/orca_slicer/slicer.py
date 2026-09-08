@@ -126,6 +126,14 @@ class OrcaSlicerSlicer(
             cwd,
         ):
             run_result = OrcaSlicerRunResult()
+            output_dir = (
+                settings.outputdir
+                if settings
+                else self.slicer_settings.outputdir
+            ) or Path(cwd)
+            if not output_dir.is_absolute():
+                output_dir = Path(cwd) / output_dir
+            run_result.snapshot_outputs(output_dir)
             await monitor_process(
                 self.slicer_settings.slicer_path,
                 *cli_args,
@@ -134,6 +142,7 @@ class OrcaSlicerSlicer(
                 handle_finish_process=run_result._handle_finish,
                 cwd=cwd,
             )
+            run_result.collect_outputs(output_dir)
             for p in run_result._slicing_paths_result:
                 toml_data = (
                     await get_orca_slicer_toml_slicer_infomation_from_gcode(p)
