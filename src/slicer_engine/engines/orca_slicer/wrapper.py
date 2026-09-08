@@ -10,7 +10,7 @@ from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerSlicerSettingsType,
     OrcaSlicerSliceSettingsType,
 )
-from slicer_engine.utils import get_orca_slicer
+from slicer_engine.utils import resolve_orca_slicer_path
 
 from .model_info import OrcaSlicerModelInfo
 from .model_validator import OrcaSlicerModelValidator
@@ -34,7 +34,9 @@ class OrcaSlicer(
         super().__init__(
             slicer_settings=(
                 slicer_settings
-                or OrcaSlicerBBLSlicerSettings(slicer_path=get_orca_slicer())
+                or OrcaSlicerBBLSlicerSettings(
+                    slicer_path=resolve_orca_slicer_path()
+                )
             )
         )
         self._model_info = OrcaSlicerModelInfo(

@@ -22,6 +22,7 @@ from slicer_engine.schemas.engines.prusa_slicer import (
 from slicer_engine.utils import (
     generate_cli_args_for_slicer,
     monitor_process,
+    resolve_uv_tools_path,
 )
 
 from ..sla import (
@@ -50,7 +51,10 @@ class PSSLASlicer(
         super().__init__(
             slicer_settings=slicer_settings, model_validator=model_validator
         )
-        self._uvtools = UVTools(uvtools_settings=uvtools_settings)
+        self._uvtools = UVTools(
+            uvtools_settings=uvtools_settings
+            or UVToolsSettings(uvtools_path=resolve_uv_tools_path())
+        )
 
     @property
     def uvtools(self):

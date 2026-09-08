@@ -1,4 +1,5 @@
 from .difflib import *
+from .executables import *
 from .files import *
 from .orca_slicer import *
 from .orca_slicer_repo import *

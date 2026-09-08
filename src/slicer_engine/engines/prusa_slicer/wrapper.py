@@ -23,7 +23,7 @@ from slicer_engine.schemas.engines.prusa_slicer import (
     PSSLASlicerSettings,
     PSSLASliceSettings,
 )
-from slicer_engine.utils import get_prusa_slicer
+from slicer_engine.utils import resolve_prusa_slicer_path
 
 from .common import PSModelInfo
 from .fdm import (
@@ -127,7 +127,7 @@ class PrusaSlicer(
         super().__init__(
             slicer_settings=(
                 slicer_settings
-                or PSFDMSlicerSettings(slicer_path=get_prusa_slicer())
+                or PSFDMSlicerSettings(slicer_path=resolve_prusa_slicer_path())
             )
         )
         self._model_info = PSModelInfo(slicer_settings=self.slicer_settings)
@@ -169,7 +169,7 @@ class PrusaSlicerSLA(
         super().__init__(
             slicer_settings=(
                 slicer_settings
-                or PSSLASlicerSettings(slicer_path=get_prusa_slicer())
+                or PSSLASlicerSettings(slicer_path=resolve_prusa_slicer_path())
             )
         )
         self._model_info = PSModelInfo(slicer_settings=self.slicer_settings)
