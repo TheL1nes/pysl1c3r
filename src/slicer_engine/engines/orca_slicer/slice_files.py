@@ -94,7 +94,9 @@ async def generate_orca_slicer_slice_files(
             slicer_settings.process_options is not None
             and slicer_settings.process_options.has_overrides
         ):
-            process_dict = {**ORCA_SLICER_SAFE_PROCESS_DEFAULTS}
+            process_dict: dict[str, object] = {
+                **ORCA_SLICER_SAFE_PROCESS_DEFAULTS
+            }
             process_dict.update(slicer_settings.process_options.to_dict())
             async with save_json_temporary(process_dict) as (process_file,):
                 yield None, process_file, None, None

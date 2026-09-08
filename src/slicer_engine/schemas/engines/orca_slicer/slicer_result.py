@@ -1,7 +1,7 @@
 from datetime import timedelta
 from typing import Literal
 
-from pydantic import BaseModel, Field, FilePath, computed_field
+from pydantic import BaseModel, Field, FilePath, computed_field, field_validator
 
 from slicer_engine.core import (
     BaseSlicerResult,
@@ -417,11 +417,11 @@ class OrcaSliceSliceResultSettings(BaseModel):
     small_perimeter_speed: ProcentType
     small_perimeter_threshold: int
     solid_infill_direction: int
-    solid_infill_filament: bool
+    solid_infill_filament: bool = True
     solid_infill_rotate_template: FloatListType
     sparse_infill_acceleration: ProcentType
     sparse_infill_density: ProcentType
-    sparse_infill_filament: bool
+    sparse_infill_filament: bool = True
     sparse_infill_line_width: float
     sparse_infill_pattern: str
     sparse_infill_rotate_template: StringNoneType = None
@@ -500,7 +500,7 @@ class OrcaSliceSliceResultSettings(BaseModel):
     travel_slope: int
     travel_speed: int
     travel_speed_z: int
-    tree_support_adaptive_layer_height: bool
+    tree_support_adaptive_layer_height: bool = False
     tree_support_angle_slow: int
     tree_support_auto_brim: bool
     tree_support_branch_angle: float
@@ -519,7 +519,7 @@ class OrcaSliceSliceResultSettings(BaseModel):
     use_relative_e_distances: bool
     wall_direction: str
     wall_distribution_count: int
-    wall_filament: int
+    wall_filament: int = 1
     wall_generator: Literal["arachne", "classic"] | str
     wall_loops: int
     wall_sequence: str
@@ -559,6 +559,14 @@ class OrcaSliceSliceResultSettings(BaseModel):
     solid_infill_extrusion_width: str
     top_infill_extrusion_width: str
     first_layer_extrusion_width: str
+
+    @field_validator("machine_max_junction_deviation", mode="before")
+    @classmethod
+    def normalize_junction_deviation(cls, value: object) -> object:
+        # Orca 2.4 emits one limit; earlier versions emit the two-axis pair.
+        if isinstance(value, str) and "," not in value and "x" not in value:
+            return f"{value},{value}"
+        return value
 
 
 class OrcaSlicerSlicePlateResult(BaseModel):

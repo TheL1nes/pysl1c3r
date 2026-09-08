@@ -1,5 +1,3 @@
-from typing import Any
-
 from pydantic import BaseModel
 
 from .acceleration_options import AccelerationOptions
@@ -35,14 +33,17 @@ class OrcaSlicerProcessOptions(BaseModel):
     ironing: IroningOptions | None = None
     advanced: AdvancedOptions | None = None
     fuzzy_skin: FuzzySkinOptions | None = None
+    bed_type: str | None = None
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> dict[str, object]:
         """Merge all option categories into a single dict.
 
         Later categories override earlier ones if there are conflicts.
         Only fields that were explicitly set are included.
         """
-        result: dict[str, Any] = {}
+        result: dict[str, object] = {}
+        if self.bed_type is not None:
+            result["curr_bed_type"] = self.bed_type
 
         option_fields = [
             self.speed,

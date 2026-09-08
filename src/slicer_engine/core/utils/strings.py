@@ -32,7 +32,9 @@ def convert_procents_to_float(value: str | float) -> float:
     return value
 
 
-def convert_list_of_values_to_list_of_float(value: str) -> list[float]:
+def convert_list_of_values_to_list_of_float(value: object) -> object:
+    if not isinstance(value, str):
+        return value
     if "," in value:
         return [float(x) for x in value.split(",")]
     elif not value or value == "0" or value in STR_NONE_VALUES:
