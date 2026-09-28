@@ -1,4 +1,4 @@
-from pydantic import DirectoryPath
+from pydantic import DirectoryPath, Field
 
 from slicer_engine.core import (
     BaseSliceSettings,
@@ -89,6 +89,7 @@ class PSFDMSliceSettings(PSSliceSettings):
 
 
 class PSSLASliceSettings(PSSliceSettings):
+    threads: int | None = Field(default=None, ge=1)
     material_profile: str | PrusaSlicerSLAMaterialProfileType | None = None
     print_profile: str | PrusaSlicerSLAPrintProfileType | None = None
     printer_profile: str | PrusaSlicerSLAPrinterProfileType | None = None

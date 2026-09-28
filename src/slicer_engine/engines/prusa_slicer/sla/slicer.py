@@ -69,6 +69,7 @@ class PSSLASlicer(
             *files,
             OtherOptions(
                 output=settings.output,
+                threads=settings.threads,
                 datadir=Path(
                     PATH_TO_PRUSA_SLICER_SLA_DATADIR,
                 ),
