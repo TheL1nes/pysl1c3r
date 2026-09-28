@@ -1,5 +1,6 @@
 import asyncio
 import os
+import signal
 from collections.abc import Awaitable, Callable
 from os import PathLike
 from pathlib import Path
@@ -57,25 +58,46 @@ async def monitor_process(
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         cwd=cwd,
+        start_new_session=True,
     )
 
-    if process.stdout:
-        # Read output line-by-line asynchronously
+    # The slicer can write more than a pipe's capacity to stderr while it is
+    # still running. Drain it alongside stdout so neither pipe blocks it.
+    stderr_read = (
+        asyncio.create_task(process.stderr.read()) if process.stderr else None
+    )
+    try:
         await handle_init_process()
-        async for line_bytes in process.stdout.__aiter__():
-            line = (line_bytes).decode().strip()
-            await handle_readline(line)
+        if process.stdout:
+            async for line_bytes in process.stdout:
+                await handle_readline(line_bytes.decode().strip())
 
         process_status = await process.wait()
-
+        stderr = (await stderr_read).decode().strip() if stderr_read else None
         await handle_finish_process(
             process_status,
-            (await process.stderr.read()).decode().strip()
-            if process.stderr
-            else None,
+            stderr,
         )
-
         return process_status
+    except BaseException:
+        # A timed-out calculation must not leave the native slicer running and
+        # consuming the worker's CPU/RAM after its temporary files are removed.
+        if process.returncode is None:
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                await asyncio.wait_for(process.wait(), timeout=5)
+            except TimeoutError:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                await process.wait()
+        if stderr_read:
+            await asyncio.gather(stderr_read, return_exceptions=True)
+        raise
 
 
 def generate_cli_args_for_slicer(*args: BaseSlicerSchema | Path):
