@@ -97,6 +97,7 @@ addopts = "-ra -q --cov=slicer_engine"
 testpaths = ["src/tests"]
 asyncio_mode = "auto"
 markers = [
+    "dragonfruit: integration tests that run the native DragonFruit CLI",
     "native_slicer: integration tests that run PrusaSlicer, OrcaSlicer or UVTools",
 ]
 

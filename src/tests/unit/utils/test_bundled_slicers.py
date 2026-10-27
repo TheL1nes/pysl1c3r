@@ -109,3 +109,16 @@ def test_release_download_cache_and_errors(module, name, tmp_path, monkeypatch):
     )
     with pytest.raises(FileNotFoundError, match="Not found"):
         get(version="nonexistent", dest=str(tmp_path / "missing"))
+
+
+def test_dragonfruit_path_discovery_and_missing_binary(tmp_path, monkeypatch):
+    from slicer_engine.utils import dragonfruit
+
+    monkeypatch.setattr(dragonfruit, "PATH_TO_RESOURCES", tmp_path)
+    executable = tmp_path / "dragonfruit-cli"
+    executable.touch(mode=0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert dragonfruit.get_dragonfruit_slicer() == executable
+    executable.unlink()
+    with pytest.raises(FileNotFoundError, match="slicer_path"):
+        dragonfruit.get_dragonfruit_slicer()
