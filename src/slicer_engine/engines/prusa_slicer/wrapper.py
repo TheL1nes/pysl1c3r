@@ -14,6 +14,7 @@ from slicer_engine.engines.base import (
     ISlicerEngine,
 )
 from slicer_engine.engines.common import CommonModelValidator
+from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSliceResult,
     PSFDMSlicerSettings,
@@ -50,6 +51,7 @@ class BasePrusaSlicer(
         SliceSettingsType,
         SlicerResultType,
         PSModelInfomation,
+        SliceSettingsType,
     ],
     ABC,
 ):
@@ -59,6 +61,7 @@ class BasePrusaSlicer(
         SliceSettingsType,
         SlicerResultType,
         PSModelInfomation,
+        SliceSettingsType,
     ]
     _ps_exporter: BaseProjectExporter[
         SlicerSettingsType,
@@ -92,6 +95,11 @@ class BasePrusaSlicer(
         """
         return await self._ps_slicer.slice(*files, settings=settings)
 
+    async def estimate(
+        self, *files: FilePath, settings: SliceSettingsType | None = None
+    ) -> PrintEstimate:
+        return await self._ps_slicer.estimate(*files, settings=settings)
+
     async def export_project(
         self, *files: FilePath, output_file_path: Path
     ) -> FilePath:
@@ -121,6 +129,7 @@ class PrusaSlicer(
         PSFDMSliceSettings,
         PSFDMSliceResult,
         PSModelInfomation,
+        PSFDMSliceSettings,
     ],
 ):
     def __init__(self, *, slicer_settings: PSFDMSlicerSettings | None = None):
@@ -158,6 +167,7 @@ class PrusaSlicerSLA(
         PSSLASliceSettings,
         PSSLASliceResult,
         PSModelInfomation,
+        PSSLASliceSettings,
     ],
 ):
     def __init__(

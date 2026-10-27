@@ -120,6 +120,11 @@ def get_prusa_slicer(
     version: str = LATEST_TESTED_PRUSA_SLICER_VERSION_FOR_LINUX,
     dest: str = DEFAULT_PRUSA_SLICER_PATH,
 ):
+    bundled = Path(
+        dest, EXECUTABLE_PRUSA_SLICER_FILE_NAME.format(version=version)
+    )
+    if dest == DEFAULT_PRUSA_SLICER_PATH and bundled.is_file():
+        return bundled
     path_to_ps = Path(
         download_prusa_slicer_for_linux(version=version, dest=dest)
     )

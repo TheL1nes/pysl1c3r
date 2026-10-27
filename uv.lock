@@ -581,6 +581,7 @@ dependencies = [
     { name = "semver" },
     { name = "tempcache" },
     { name = "tqdm" },
+    { name = "typing-extensions" },
     { name = "uvtools" },
 ]
 
@@ -607,6 +608,7 @@ requires-dist = [
     { name = "semver", specifier = ">=3.0.4" },
     { name = "tempcache", specifier = ">=0.0.13" },
     { name = "tqdm", specifier = ">=4.67.1" },
+    { name = "typing-extensions", specifier = ">=4.14.1" },
     { name = "uvtools", specifier = ">=0.2.0", index = "https://nexus.3dcra.net/repository/pypi-group/simple/" },
 ]
 

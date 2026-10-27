@@ -1,0 +1,251 @@
+diff --git a/src/OrcaSlicer.cpp b/src/OrcaSlicer.cpp
+index 7a23d08..6a832c5 100644
+--- a/src/OrcaSlicer.cpp
++++ b/src/OrcaSlicer.cpp
+@@ -49,6 +49,7 @@ using namespace nlohmann;
+ #include "libslic3r/Config.hpp"
+ #include "libslic3r/Geometry.hpp"
+ #include "libslic3r/GCode/PostProcessor.hpp"
++#include "libslic3r/GCode.hpp"
+ #include "libslic3r/Model.hpp"
+ #include "libslic3r/ModelArrange.hpp"
+ #include "libslic3r/Platform.hpp"
+@@ -4614,6 +4615,18 @@ int CLI::run(int argc, char **argv)
+     }
+ 
+     // loop through action options
++    const bool estimate_only = m_config.has("estimate") && m_config.opt_bool("estimate");
++    json estimate = {
++        {"material_g", 0.0}, {"material_ml", 0.0}, {"estimated_print_time", 0.0},
++        {"model_material_g", 0.0}, {"model_material_ml", 0.0},
++        {"support_material_g", 0.0}, {"support_material_ml", 0.0}
++    };
++    if (estimate_only && std::any_of(m_actions.begin(), m_actions.end(), [](const std::string& action) {
++            return action == "export_3mf" || action == "export_slicedata";
++        })) {
++        boost::nowide::cerr << "Estimate cannot be combined with an export action" << std::endl;
++        return CLI_INVALID_PARAMS;
++    }
+     bool export_to_3mf = false, load_slicedata = false, export_slicedata = false, export_slicedata_error = false;
+     bool no_check = false;
+     std::string export_3mf_file, load_slice_data_dir, export_slice_data_dir, export_stls_dir;
+@@ -4718,9 +4731,11 @@ int CLI::run(int argc, char **argv)
+                 record_exit_reson(outfile_dir, CLI_INVALID_PARAMS, 0, cli_errors[CLI_INVALID_PARAMS], sliced_info);
+                 flush_and_exit(CLI_INVALID_PARAMS);
+             }
+-        } else if (opt_key == "slice") {
++        } else if (opt_key == "slice" || opt_key == "estimate") {
++            if (estimate_only && opt_key == "slice")
++                continue;
+             //BBS: slice 0 means all plates, i means plate i;
+-            plate_to_slice = m_config.option<ConfigOptionInt>("slice")->value;
++            plate_to_slice = m_config.has("slice") ? m_config.option<ConfigOptionInt>("slice")->value : 0;
+             sliced_plate = plate_to_slice;
+             bool pre_check = (plate_to_slice == 0)?true:false;
+             bool finished = false;
+@@ -5056,19 +5071,40 @@ int CLI::run(int argc, char **argv)
+                                     sliced_plate_info.triangle_count = plate_triangle_counts[index];
+ 
+                                     // The outfile is processed by a PlaceholderParser.
+-                                    //outfile = part_plate->get_tmp_gcode_path();
+-                                    if (outfile_dir.empty()) {
+-                                        outfile = part_plate->get_tmp_gcode_path();
+-                                    }
+-                                    else {
+-                                        outfile = outfile_dir + "/plate_" + std::to_string(index + 1) + ".gcode";
+-                                        part_plate->set_tmp_gcode_path(outfile);
++                                    if (estimate_only) {
++                                        GCode generator;
++                                        const Vec3d origin = print_fff->get_plate_origin();
++                                        generator.set_gcode_offset(origin(0), origin(1));
++                                        generator.estimate(print_fff, *gcode_result);
++                                        auto add = [&estimate](const char* key, double value) {
++                                            estimate[key] = estimate[key].get<double>() + value;
++                                        };
++                                        auto material = [&](const auto& volumes, const char* ml_key, const char* grams_key) {
++                                            for (const auto& [extruder, volume] : volumes) {
++                                                add(ml_key, volume / 1000.);
++                                                add(grams_key, volume * gcode_result->filament_densities.at(extruder) / 1000.);
++                                            }
++                                        };
++                                        const auto& stats = gcode_result->print_statistics;
++                                        material(stats.total_volumes_per_extruder, "material_ml", "material_g");
++                                        material(stats.model_volumes_per_extruder, "model_material_ml", "model_material_g");
++                                        material(stats.support_volumes_per_extruder, "support_material_ml", "support_material_g");
++                                        add("estimated_print_time", stats.modes[static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Normal)].time);
++                                    } else {
++                                        //outfile = part_plate->get_tmp_gcode_path();
++                                        if (outfile_dir.empty()) {
++                                            outfile = part_plate->get_tmp_gcode_path();
++                                        }
++                                        else {
++                                            outfile = outfile_dir + "/plate_" + std::to_string(index + 1) + ".gcode";
++                                            part_plate->set_tmp_gcode_path(outfile);
++                                        }
++                                        BOOST_LOG_TRIVIAL(info) << "process finished, will export gcode temporily to " << outfile << std::endl;
++                                        temp_time = (long long)Slic3r::Utils::get_current_time_utc();
++                                        outfile = print_fff->export_gcode(outfile, gcode_result, nullptr);
++                                        time_using_cache = time_using_cache + ((long long)Slic3r::Utils::get_current_time_utc() - temp_time);
++                                        BOOST_LOG_TRIVIAL(info) << "export_gcode finished: time_using_cache update to " << time_using_cache << " secs.";
+                                     }
+-                                    BOOST_LOG_TRIVIAL(info) << "process finished, will export gcode temporily to " << outfile << std::endl;
+-                                    temp_time = (long long)Slic3r::Utils::get_current_time_utc();
+-                                    outfile = print_fff->export_gcode(outfile, gcode_result, nullptr);
+-                                    time_using_cache = time_using_cache + ((long long)Slic3r::Utils::get_current_time_utc() - temp_time);
+-                                    BOOST_LOG_TRIVIAL(info) << "export_gcode finished: time_using_cache update to " << time_using_cache << " secs.";
+ 
+                                     //outfile_final = (dynamic_cast<Print*>(print))->print_statistics().finalize_output_path(outfile);
+                                     //m_fff_print->export_gcode(m_temp_output_path, m_gcode_result, [this](const ThumbnailsParams& params) { return this->render_thumbnails(params); });
+@@ -5088,7 +5124,8 @@ int CLI::run(int argc, char **argv)
+                                 }*/
+                                 // Run the post-processing scripts if defined.
+                                 //run_post_process_scripts(outfile, print->full_print_config());
+-                                BOOST_LOG_TRIVIAL(info) << "Slicing result exported to " << outfile << std::endl;
++                                if (!estimate_only)
++                                    BOOST_LOG_TRIVIAL(info) << "Slicing result exported to " << outfile << std::endl;
+                                 part_plate->update_slice_result_valid_state(true);
+ #if defined(__linux__) || defined(__LINUX__)
+                                 if (g_cli_callback_mgr.is_started()) {
+@@ -5925,6 +5962,15 @@ int CLI::run(int argc, char **argv)
+     global_current_time = (long long)Slic3r::Utils::get_current_time_utc();
+     sliced_info.export_time = (size_t) (global_current_time - global_begin_time);
+ 
++    if (estimate_only) {
++        if (estimate["material_ml"].get<double>() <= 0) {
++            boost::nowide::cerr << "No printable objects to estimate" << std::endl;
++            return CLI_NO_SUITABLE_OBJECTS;
++        }
++        boost::nowide::cout << "SLICER_ESTIMATE=" << estimate.dump() << std::endl;
++        return 0;
++    }
++
+     //record the duplicate here
+     if (duplicate_count > 0)
+     {
+diff --git a/src/libslic3r/GCode.cpp b/src/libslic3r/GCode.cpp
+index dda1d0c..ed70633 100644
+--- a/src/libslic3r/GCode.cpp
++++ b/src/libslic3r/GCode.cpp
+@@ -1432,6 +1432,23 @@ bool GCode::is_BBL_Printer()
+     return false;
+ }
+ 
++void GCode::estimate(Print* print, GCodeProcessorResult& result)
++{
++    CNumericLocalesSetter locales_setter;
++    m_curr_print = print;
++    GCodeWriter::full_gcode_comment = print->config().gcode_comments;
++    GCodeProcessor::s_IsBBLPrinter = print->is_BBL_printer();
++    print->set_started(psGCodeExport);
++    m_processor.initialize("");
++    m_processor.set_print(print);
++    GCodeOutputStream stream(nullptr, m_processor);
++    this->_do_export(*print, stream, nullptr);
++    check_placeholder_parser_failed();
++    m_processor.finalize(false);
++    DoExport::update_print_estimated_stats(m_processor, m_writer.extruders(), print->m_print_statistics, print->config());
++    result = std::move(m_processor.extract_result());
++}
++
+ void GCode::do_export(Print* print, const char* path, GCodeProcessorResult* result, ThumbnailsGeneratorCallback thumbnail_cb)
+ {
+     PROFILE_CLEAR();
+@@ -5107,12 +5124,12 @@ std::string GCode::extrude_support(const ExtrusionEntityCollection &support_fill
+ 
+ bool GCode::GCodeOutputStream::is_error() const
+ {
+-    return ::ferror(this->f);
++    return this->f && ::ferror(this->f);
+ }
+ 
+ void GCode::GCodeOutputStream::flush()
+ {
+-    ::fflush(this->f);
++    if (this->f) ::fflush(this->f);
+ }
+ 
+ void GCode::GCodeOutputStream::close()
+@@ -5128,7 +5145,7 @@ void GCode::GCodeOutputStream::write(const char *what)
+     if (what != nullptr) {
+         const char* gcode = what;
+         // writes string to file
+-        fwrite(gcode, 1, ::strlen(gcode), this->f);
++        if (this->f) fwrite(gcode, 1, ::strlen(gcode), this->f);
+         //FIXME don't allocate a string, maybe process a batch of lines?
+         m_processor.process_buffer(std::string(gcode));
+     }
+diff --git a/src/libslic3r/GCode.hpp b/src/libslic3r/GCode.hpp
+index f3ce7aa..038481e 100644
+--- a/src/libslic3r/GCode.hpp
++++ b/src/libslic3r/GCode.hpp
+@@ -193,6 +193,7 @@ public:
+     // throws std::runtime_exception on error,
+     // throws CanceledException through print->throw_if_canceled().
+     void            do_export(Print* print, const char* path, GCodeProcessorResult* result = nullptr, ThumbnailsGeneratorCallback thumbnail_cb = nullptr);
++    void            estimate(Print* print, GCodeProcessorResult& result);
+ 
+     //BBS: set offset for gcode writer
+     void set_gcode_offset(double x, double y) { m_writer.set_xy_offset(x, y); m_processor.set_xy_offset(x, y);}
+diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
+index 240a05c..7f30c0d 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.cpp
++++ b/src/libslic3r/GCode/GCodeProcessor.cpp
+@@ -2659,9 +2659,13 @@ void GCodeProcessor::process_G1(const GCodeReader::GCodeLine& line, const std::o
+         else if (m_extrusion_role==ExtrusionRole::erWipeTower) {
+             m_used_filaments.increase_wipe_tower_caches(volume_extruded_filament);
+         }
+-        else {
+-            // save extruded volume to the cache
++        else if (m_extrusion_role >= erPerimeter && m_extrusion_role <= erGapFill) {
+             m_used_filaments.increase_model_caches(volume_extruded_filament);
++        } else {
++            // Priming, skirts and brims belong to the total, not the model.
++            m_used_filaments.color_change_cache += volume_extruded_filament;
++            m_used_filaments.role_cache += volume_extruded_filament;
++            m_used_filaments.total_volume_cache += volume_extruded_filament;
+         }
+         // volume extruded filament / tool displacement = area toolpath cross section
+         m_mm3_per_mm = area_toolpath_cross_section;
+@@ -3139,9 +3143,12 @@ void  GCodeProcessor::process_G2_G3(const GCodeReader::GCodeLine& line)
+             //BBS: save wipe tower volume to the cache
+             m_used_filaments.increase_wipe_tower_caches(volume_extruded_filament);
+         }
+-        else {
+-            //BBS: save extruded volume to the cache
++        else if (m_extrusion_role >= erPerimeter && m_extrusion_role <= erGapFill) {
+             m_used_filaments.increase_model_caches(volume_extruded_filament);
++        } else {
++            m_used_filaments.color_change_cache += volume_extruded_filament;
++            m_used_filaments.role_cache += volume_extruded_filament;
++            m_used_filaments.total_volume_cache += volume_extruded_filament;
+         }
+         //BBS: volume extruded filament / tool displacement = area toolpath cross section
+         m_mm3_per_mm = area_toolpath_cross_section;
+diff --git a/src/libslic3r/PrintConfig.cpp b/src/libslic3r/PrintConfig.cpp
+index 498678a..edcb9e8 100644
+--- a/src/libslic3r/PrintConfig.cpp
++++ b/src/libslic3r/PrintConfig.cpp
+@@ -7604,6 +7604,10 @@ static int print_config_static_initialized = print_config_static_initializer();
+ //BBS: remove unused command currently
+ CLIActionsConfigDef::CLIActionsConfigDef()
+ {
++    auto estimate = this->add("estimate", coBool);
++    estimate->label = "Estimate material and print time";
++    estimate->tooltip = "Calculate print statistics without writing G-code or exporting a project.";
++    estimate->set_default_value(new ConfigOptionBool(false));
+     ConfigOptionDef* def;
+ 
+     // Actions:
+diff --git a/src/slic3r/GUI/PhysicalPrinterDialog.cpp b/src/slic3r/GUI/PhysicalPrinterDialog.cpp
+index bbc4d9e..ca68418 100644
+--- a/src/slic3r/GUI/PhysicalPrinterDialog.cpp
++++ b/src/slic3r/GUI/PhysicalPrinterDialog.cpp
+@@ -373,7 +373,7 @@ void PhysicalPrinterDialog::build_printhost_settings(ConfigOptionsGroup* m_optgr
+     // Always fill in the "printhost_port" combo box from the config and select it.
+     {
+         Choice* choice = dynamic_cast<Choice*>(m_optgroup->get_field("printhost_port"));
+-        choice->set_values({ m_config->opt_string("printhost_port") });
++        choice->set_values(std::vector<std::string>{ m_config->opt_string("printhost_port") });
+         choice->set_selection();
+     }
+ 
