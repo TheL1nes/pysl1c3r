@@ -241,36 +241,21 @@ uv run lint-imports --verbose
 
 ### Running Integration Tests
 
-Integration tests require Docker with FUSE device support (for AppImage extraction):
+`test_slicers.py` checks model information, project export, invalid meshes and the effect of settings on real Prusa/Orca output. Unit tests cover CLI serialization and profile merging. The suite uses small, deterministic models instead of slicing the entire model corpus and every profile combination.
+
+Integration tests run in an Ubuntu 24.04 container. AppImages use extract-and-run, so FUSE and privileged container access are unnecessary:
 
 ```bash
 docker build . --file Dockerfile.test -t run_tests
 
-docker run \
-  --device /dev/fuse \
-  --rm \
-  --security-opt apparmor:unconfined \
-  --cap-add SYS_ADMIN \
-  run_tests \
-  bash -c "uv run pytest"
+docker run --rm run_tests
 ```
 
 ### CI Pipeline
 
-CI runs each test module as a separate parallel job using a matrix strategy:
+CI runs one test job. Kaniko builds `Dockerfile.ci`, whose final step runs the entire suite serially with `uv run --no-sync pytest -n0`. There are no test shards or duration files. Linting and publishing remain separate jobs.
 
-```yaml
-strategy:
-  fail-fast: false
-  matrix:
-    module:
-      - src/tests/unit/engines/test_base_slicer_schema_cli_args.py
-      - src/tests/unit/engines/test_orca_slicer_model_info.py
-      - src/tests/unit/engines/test_orca_slicer_process_options.py
-      - ...
-```
-
-Each module runs in an isolated Docker container with `--override-ini='addopts=-ra'` to disable local dev options (`-vvv`, `--cov`, `-n auto`).
+The suite enforces 100% Python line coverage for the complete `slicer_engine` package. Native AppImage behavior is checked by integration tests; the coverage percentage does not measure Rust/C++ code. Tests for download handling use local files, and error paths use controlled process responses. Running a subset of tests requires `--no-cov` or `--cov-fail-under=0`; the full suite and CI keep the 100% threshold.
 
 ## License
 
