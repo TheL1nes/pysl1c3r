@@ -83,6 +83,7 @@ slicer = PrusaSlicer()
 
 info = await slicer.info(*files)
 result = await slicer.slice(*files, settings=None)
+estimate = await slicer.estimate(*files, settings=None)
 path = await slicer.export_project(*files, output_file_path=path)
 ```
 
@@ -95,6 +96,7 @@ slicer = PrusaSlicerSLA()
 
 info = await slicer.info(*files)
 result = await slicer.slice(*files, settings=None)
+estimate = await slicer.estimate(*files, settings=None)
 path = await slicer.export_project(*files, output_file_path=path)
 ```
 
@@ -107,8 +109,19 @@ slicer = OrcaSlicer()
 
 info = await slicer.info(*files)
 result = await slicer.slice(*files, settings=None)
+estimate = await slicer.estimate(*files, settings=None)
 path = await slicer.export_project(*files, output_file_path=path)
 ```
+
+### Material and print-time estimates
+
+All engines expose `estimate(*files, settings=...)`. PrusaSlicer FDM/SLA and OrcaSlicer accept their usual slice settings and return `PrintEstimate` from `slicer_engine.schemas.engines.estimate`. They invoke the bundled native `--estimate` extension. Prusa SLA generates supports and evaluates sliced polygons, stopping before PNG rasterization and archive export; it does not initialize UVTools. FDM and Orca generate toolpaths and feed G-code directly to their native time processors in memory, without writing G-code or running file post-processing scripts. This still requires toolpath calculation. OrcaSlicer totals include all sliced plates.
+
+Estimates expose total `material_g`, `material_ml` and `estimated_print_time` (`timedelta`), plus `model_material_g`, `model_material_ml`, `support_material_g` and `support_material_ml`. The bundled estimators provide all seven values, using profile material densities for weights. SLA support usage includes the pad when enabled. FDM totals also include auxiliary extrusion such as skirts, brims and purging, so model plus support need not equal the total. Volumes in cm³ equal ml. Native estimates retain more precision than rounded G-code footer values.
+
+The Prusa and Orca AppImages contain an additional native executable for `--estimate`; other commands use their original slicer binaries. An explicitly selected upstream binary without this extension cannot estimate and raises an error. The default discovery uses bundled images without replacing them with upstream downloads. Runtime estimation requires Linux x86_64 with glibc 2.39 or newer (Ubuntu 24.04); no compiler, Docker, Node.js or UVTools is used by the estimate command. The Prusa estimate executable accepts STL/OBJ/3MF; STEP conversion remains available through the original slicing executable.
+
+Rebuild these two AppImages with `bash build_native_estimators.sh` (Docker required), or pass `prusa` / `orca` to build one. Builds run sequentially with one compiler job by default; override `CMAKE_BUILD_PARALLEL_LEVEL` only with sufficient RAM. The scripts pin upstream source revisions and base AppImage checksums, apply [the Prusa patch](native/prusa-estimate.patch) and [the Orca patch](native/orca-estimate.patch), and package native libraries, source patches and build metadata. Resulting AppImages and SHA-256 sidecars are written to `src/slicer_engine/resources/bin/`.
 
 ## Custom Slicer Settings
 
@@ -240,6 +253,8 @@ uv run lint-imports --verbose
 ```
 
 ### Running Integration Tests
+
+`src/tests/integration/engines/test_estimate.py` compares estimates with real PrusaSlicer FDM/Orca G-code statistics and Prusa SLA archive metadata, including support usage. It requires the extended bundled slicers and the system libraries installed by `Dockerfile.test`. UVTools is not needed for these tests. Run it with `APPIMAGE_EXTRACT_AND_RUN=1 uv run pytest src/tests/integration/engines/test_estimate.py -n0`.
 
 `test_slicers.py` checks model information, project export, invalid meshes and the effect of settings on real Prusa/Orca output. Unit tests cover CLI serialization and profile merging. The suite uses small, deterministic models instead of slicing the entire model corpus and every profile combination.
 

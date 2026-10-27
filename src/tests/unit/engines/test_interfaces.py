@@ -20,6 +20,7 @@ from slicer_engine.engines.prusa_slicer.common.slicer_run_result import (
     ("interface", "method", "arguments"),
     [
         (ISlicerEngine, "slice", {}),
+        (ISlicerEngine, "estimate", {}),
         (ISlicerEngine, "info", {}),
         (ISlicerEngine, "export_project", {"output_file_path": None}),
         (IModelInfo, "info", {}),

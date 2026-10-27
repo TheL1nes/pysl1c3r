@@ -3,8 +3,10 @@ from pathlib import Path
 from typing import Generic, TypeVar
 
 from pydantic import BaseModel, FilePath
+from typing_extensions import TypeVar as DefaultTypeVar
 
 from slicer_engine.core import BaseSlicerSettings, BaseSliceSettings
+from slicer_engine.schemas.engines.estimate import PrintEstimate
 
 from .engine_settings import BaseEngineSettings
 
@@ -19,6 +21,12 @@ SlicerSettingsType = TypeVar("SlicerSettingsType", bound=BaseSlicerSettings)
 SliceSettingsType = TypeVar("SliceSettingsType", bound=BaseSliceSettings)
 BaseSliceResultType = TypeVar("BaseSliceResultType", bound=BaseModel)
 BaseModelInfoResultType = TypeVar("BaseModelInfoResultType", bound=BaseModel)
+EstimateSettingsType = DefaultTypeVar(
+    "EstimateSettingsType", bound=BaseModel, default=BaseModel
+)
+EstimateResultType = DefaultTypeVar(
+    "EstimateResultType", bound=BaseModel, default=PrintEstimate
+)
 
 
 class ISlicerEngine(
@@ -28,6 +36,8 @@ class ISlicerEngine(
         SliceSettingsType,
         BaseSliceResultType,
         BaseModelInfoResultType,
+        EstimateSettingsType,
+        EstimateResultType,
     ],
     ABC,
 ):
@@ -35,6 +45,12 @@ class ISlicerEngine(
     async def slice(
         self, *files: FilePath, settings: SliceSettingsType | None = None
     ) -> BaseSliceResultType:
+        raise NotImplementedError()
+
+    @abstractmethod
+    async def estimate(
+        self, *files: FilePath, settings: EstimateSettingsType | None = None
+    ) -> EstimateResultType:
         raise NotImplementedError()
 
     @abstractmethod
@@ -54,12 +70,16 @@ class BaseSlicerEngine(
         SliceSettingsType,
         BaseSliceResultType,
         BaseModelInfoResultType,
+        EstimateSettingsType,
+        EstimateResultType,
     ],
     Generic[  # noqa: UP046
         SlicerSettingsType,
         SliceSettingsType,
         BaseSliceResultType,
         BaseModelInfoResultType,
+        EstimateSettingsType,
+        EstimateResultType,
     ],
     ABC,
 ): ...
@@ -71,12 +91,16 @@ class BaseSLASlicerEngine(
         SliceSettingsType,
         BaseSliceResultType,
         BaseModelInfoResultType,
+        EstimateSettingsType,
+        EstimateResultType,
     ],
     Generic[  # noqa: UP046
         SlicerSettingsType,
         SliceSettingsType,
         BaseSliceResultType,
         BaseModelInfoResultType,
+        EstimateSettingsType,
+        EstimateResultType,
     ],
     ABC,
 ): ...
@@ -88,12 +112,16 @@ class BaseFDMSlicerEngine(
         SliceSettingsType,
         BaseSliceResultType,
         BaseModelInfoResultType,
+        EstimateSettingsType,
+        EstimateResultType,
     ],
     Generic[  # noqa: UP046
         SlicerSettingsType,
         SliceSettingsType,
         BaseSliceResultType,
         BaseModelInfoResultType,
+        EstimateSettingsType,
+        EstimateResultType,
     ],
     ABC,
 ): ...

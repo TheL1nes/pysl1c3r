@@ -9,6 +9,7 @@ __all__ = ["ActionsOptions"]
 
 
 class ActionsOptions(BaseOrcaSlicerSchema):
+    estimate: bool = False
     params_priority_: int = 1
 
     export_3mf: Path | None = Field(

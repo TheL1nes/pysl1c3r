@@ -1,0 +1,262 @@
+diff --git a/src/CLI/ProcessActions.cpp b/src/CLI/ProcessActions.cpp
+index 14dd7ec..b013c57 100644
+--- a/src/CLI/ProcessActions.cpp
++++ b/src/CLI/ProcessActions.cpp
+@@ -21,6 +21,8 @@
+ #include "libslic3r/Config.hpp"
+ #include "libslic3r/Geometry.hpp"
+ #include "libslic3r/GCode/PostProcessor.hpp"
++#include "libslic3r/GCode.hpp"
++#include <nlohmann/json.hpp>
+ #include "libslic3r/Model.hpp"
+ #include "libslic3r/Preset.hpp"
+ #include <arrange-wrapper/ModelArrange.hpp>
+@@ -319,7 +321,15 @@ bool process_actions(Data& cli, const DynamicPrintConfig& print_config, std::vec
+             return 1;
+     }
+ 
+-    if (actions.has("slice") || actions.has("export_gcode") || actions.has("export_sla")) {
++    const bool estimate_only = actions.has("estimate") && actions.opt_bool("estimate");
++    nlohmann::json estimate = {
++        {"material_g", 0.0}, {"material_ml", 0.0}, {"estimated_print_time", 0.0},
++        {"model_material_g", 0.0}, {"model_material_ml", 0.0},
++        {"support_material_g", 0.0}, {"support_material_ml", 0.0}
++    };
++    if (estimate_only || actions.has("slice") || actions.has("export_gcode") || actions.has("export_sla")) {
++        if (estimate_only && models.empty())
++            throw Slic3r::RuntimeError("No model to estimate");
+         PrinterTechnology       printer_technology = Preset::printer_technology(print_config);
+         if (actions.has("export_gcode") && printer_technology == ptSLA) {
+             boost::nowide::cerr << "error: cannot export G-code for an FFF configuration" << std::endl;
+@@ -378,12 +388,65 @@ bool process_actions(Data& cli, const DynamicPrintConfig& print_config, std::vec
+ 
+             std::string outfile = output;
+ 
++            if (estimate_only && print->empty())
++                throw Slic3r::RuntimeError("No printable objects to estimate");
+             if (print->empty())
+                 boost::nowide::cout << "Nothing to print for " << outfile << " . Either the print is empty or no object is fully inside the print volume." << std::endl;
+             else
+                 try {
+                 std::string outfile_final;
++                if (estimate_only && printer_technology == ptSLA) {
++                    PrintBase::TaskParams task;
++                    task.to_print_step = slapsMergeSlicesAndEval;
++                    sla_print.set_task(task);
++                }
+                 print->process();
++                if (estimate_only) {
++                    double total_ml, total_g, model_ml = 0, model_g = 0;
++                    double support_ml = 0, support_g = 0, seconds;
++                    if (printer_technology == ptSLA) {
++                        const auto& stats = sla_print.print_statistics();
++                        const double density = sla_print.material_config().material_density.value;
++                        model_ml = stats.objects_used_material / 1000.;
++                        support_ml = stats.support_used_material / 1000.;
++                        model_g = model_ml * density;
++                        support_g = support_ml * density;
++                        total_ml = model_ml + support_ml;
++                        total_g = model_g + support_g;
++                        seconds = stats.estimated_print_time;
++                    } else {
++                        auto generator = std::make_unique<GCodeGenerator>(&fff_print);
++                        GCodeProcessorResult result;
++                        generator->estimate(&fff_print, result);
++                        const auto& stats = fff_print.print_statistics();
++                        total_ml = stats.total_extruded_volume / 1000.;
++                        total_g = stats.total_weight;
++                        seconds = stats.normal_print_time_seconds;
++                        for (const auto& [role, volume] : result.print_statistics.volumes_per_role) {
++                            const double grams = result.print_statistics.used_filaments_per_role.at(role).second;
++                            if (role == GCodeExtrusionRole::SupportMaterial || role == GCodeExtrusionRole::SupportMaterialInterface) {
++                                support_ml += volume / 1000.;
++                                support_g += grams;
++                            } else if (role >= GCodeExtrusionRole::Perimeter && role <= GCodeExtrusionRole::GapFill) {
++                                model_ml += volume / 1000.;
++                                model_g += grams;
++                            }
++                        }
++                    }
++                    if (!std::isfinite(seconds) || total_ml <= 0)
++                        throw Slic3r::RuntimeError("No valid print statistics produced");
++                    auto add = [&estimate](const char* key, double value) {
++                        estimate[key] = estimate[key].get<double>() + value;
++                    };
++                    add("material_ml", total_ml);
++                    add("material_g", total_g);
++                    add("model_material_ml", model_ml);
++                    add("model_material_g", model_g);
++                    add("support_material_ml", support_ml);
++                    add("support_material_g", support_g);
++                    add("estimated_print_time", seconds);
++                    continue;
++                }
+                 if (printer_technology == ptFFF) {
+                     // The outfile is processed by a PlaceholderParser.
+                     const std::string input_file = fff_print.model().objects.empty() ? "" : fff_print.model().objects.front()->input_file;
+@@ -415,7 +478,9 @@ bool process_actions(Data& cli, const DynamicPrintConfig& print_config, std::vec
+         }
+     }
+ 
++    if (estimate_only)
++        boost::nowide::cout << "SLICER_ESTIMATE=" << estimate.dump() << std::endl;
+     return true;
+ }
+ 
+-}
+\ No newline at end of file
++}
+diff --git a/src/CLI/ProcessTransform.cpp b/src/CLI/ProcessTransform.cpp
+index 8029a74..ab81fb2 100644
+--- a/src/CLI/ProcessTransform.cpp
++++ b/src/CLI/ProcessTransform.cpp
+@@ -50,7 +50,7 @@ bool process_transform(Data& cli, const DynamicPrintConfig& print_config, std::v
+         // Rearrange instances unless --dont-arrange is supplied
+         if (!transform.has("dont_arrange") && !transform.opt_bool("dont_arrange")) {
+             m.add_default_instances();
+-            if (actions.has("slice"))
++            if (actions.has("slice") || actions.has("estimate"))
+                 arrange_objects(m, bed, arrange_cfg);
+             else
+                 arrange_objects(m, arr2::InfiniteBed{}, arrange_cfg);//??????
+@@ -207,4 +207,4 @@ bool process_transform(Data& cli, const DynamicPrintConfig& print_config, std::v
+     return true;
+ }
+ 
+-}
+\ No newline at end of file
++}
+diff --git a/src/libslic3r/GCode.cpp b/src/libslic3r/GCode.cpp
+index a086f68..aee45ee 100644
+--- a/src/libslic3r/GCode.cpp
++++ b/src/libslic3r/GCode.cpp
+@@ -579,6 +579,21 @@ GCodeGenerator::GCodeGenerator(const Print* print) :
+     m_print(print)
+     {}
+ 
++void GCodeGenerator::estimate(Print* print, GCodeProcessorResult& result)
++{
++    CNumericLocalesSetter locales_setter;
++    print->set_started(psGCodeExport);
++    m_processor.initialize("");
++    m_processor.set_print(print);
++    GCodeOutputStream stream(nullptr, m_processor);
++    this->_do_export(*print, stream, nullptr);
++    if (!m_placeholder_parser_integration.failed_templates.empty())
++        throw Slic3r::PlaceholderParserError("Invalid custom G-code template while estimating");
++    m_processor.finalize(false);
++    DoExport::update_print_estimated_stats(m_processor, m_writer.extruders(), print->m_print_statistics);
++    result = std::move(m_processor.extract_result());
++}
++
+ void GCodeGenerator::do_export(Print* print, const char* path, GCodeProcessorResult* result, ThumbnailsGeneratorCallback thumbnail_cb)
+ {
+     CNumericLocalesSetter locales_setter;
+@@ -3219,12 +3234,12 @@ std::string GCodeGenerator::extrude_support(const std::vector<GCode::ExtrusionOr
+ 
+ bool GCodeGenerator::GCodeOutputStream::is_error() const 
+ {
+-    return ::ferror(this->f);
++    return this->f && ::ferror(this->f);
+ }
+ 
+ void GCodeGenerator::GCodeOutputStream::flush()
+ { 
+-    ::fflush(this->f);
++    if (this->f) ::fflush(this->f);
+ }
+ 
+ void GCodeGenerator::GCodeOutputStream::close()
+@@ -3241,7 +3256,7 @@ void GCodeGenerator::GCodeOutputStream::write(const char *what)
+         //FIXME don't allocate a string, maybe process a batch of lines?
+         std::string gcode(m_find_replace ? m_find_replace->process_layer(what) : what);
+         // writes string to file
+-        fwrite(gcode.c_str(), 1, gcode.size(), this->f);
++        if (this->f) fwrite(gcode.c_str(), 1, gcode.size(), this->f);
+         m_processor.process_buffer(gcode);
+     }
+ }
+diff --git a/src/libslic3r/GCode.hpp b/src/libslic3r/GCode.hpp
+index 7617dc4..9d494aa 100644
+--- a/src/libslic3r/GCode.hpp
++++ b/src/libslic3r/GCode.hpp
+@@ -113,6 +113,7 @@ public:
+     // throws std::runtime_exception on error,
+     // throws CanceledException through print->throw_if_canceled().
+     void            do_export(Print* print, const char* path, GCodeProcessorResult* result = nullptr, ThumbnailsGeneratorCallback thumbnail_cb = nullptr);
++    void            estimate(Print* print, GCodeProcessorResult& result);
+ 
+     // Exported for the helper classes (OozePrevention, Wipe) and for the Perl binding for unit tests.
+     const Vec2d&    origin() const { return m_origin; }
+diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
+index 3a36903..6eaa98c 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.cpp
++++ b/src/libslic3r/GCode/GCodeProcessor.cpp
+@@ -462,6 +462,7 @@ void GCodeProcessor::UsedFilaments::reset()
+ 
+     role_cache = 0.0;
+     filaments_per_role.clear();
++    volumes_per_role.clear();
+ 
+     extruder_retracted_volume.clear();
+ }
+@@ -515,6 +516,7 @@ void GCodeProcessor::UsedFilaments::process_role_cache(const GCodeProcessor* pro
+         filament.second = role_cache * processor->m_result.filament_densities[processor->m_extruder_id] * 0.001;
+ 
+         GCodeExtrusionRole active_role = processor->m_extrusion_role;
++        volumes_per_role[active_role] += role_cache;
+         if (filaments_per_role.find(active_role) != filaments_per_role.end()) {
+             filaments_per_role[active_role].first += filament.first;
+             filaments_per_role[active_role].second += filament.second;
+@@ -4828,6 +4830,7 @@ void GCodeProcessor::update_estimated_statistics()
+     m_result.print_statistics.volumes_per_color_change  = m_used_filaments.volumes_per_color_change;
+     m_result.print_statistics.volumes_per_extruder      = m_used_filaments.volumes_per_extruder;
+     m_result.print_statistics.used_filaments_per_role   = m_used_filaments.filaments_per_role;
++    m_result.print_statistics.volumes_per_role = m_used_filaments.volumes_per_role;
+ }
+ 
+ double GCodeProcessor::extract_absolute_position_on_axis(Axis axis, const GCodeReader::GCodeLine& line, double area_filament_cross_section)
+diff --git a/src/libslic3r/GCode/GCodeProcessor.hpp b/src/libslic3r/GCode/GCodeProcessor.hpp
+index 5fb014f..865c52d 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.hpp
++++ b/src/libslic3r/GCode/GCodeProcessor.hpp
+@@ -66,6 +66,7 @@ namespace Slic3r {
+         std::vector<double>                                     volumes_per_color_change;
+         std::map<size_t, double>                                volumes_per_extruder;
+         std::map<GCodeExtrusionRole, std::pair<double, double>> used_filaments_per_role;
++        std::map<GCodeExtrusionRole, double> volumes_per_role;
+         std::map<size_t, double>                                cost_per_extruder;
+ 
+         std::array<Mode, static_cast<size_t>(ETimeMode::Count)> modes;
+@@ -80,6 +81,7 @@ namespace Slic3r {
+             volumes_per_color_change.shrink_to_fit();
+             volumes_per_extruder.clear();
+             used_filaments_per_role.clear();
++            volumes_per_role.clear();
+             cost_per_extruder.clear();
+         }
+     };
+@@ -407,6 +409,7 @@ namespace Slic3r {
+ 
+             double role_cache;
+             std::map<GCodeExtrusionRole, std::pair<double, double>> filaments_per_role; // ExtrusionRole -> (m, g)
++            std::map<GCodeExtrusionRole, double> volumes_per_role;
+ 
+             void reset();
+ 
+diff --git a/src/libslic3r/PrintConfig.cpp b/src/libslic3r/PrintConfig.cpp
+index 872a0c3..9f07c62 100644
+--- a/src/libslic3r/PrintConfig.cpp
++++ b/src/libslic3r/PrintConfig.cpp
+@@ -5867,6 +5867,11 @@ CLIActionsConfigDef::CLIActionsConfigDef()
+     def->cli = "slice|s";
+     def->set_default_value(new ConfigOptionBool(false));
+ 
++    def = this->add("estimate", coBool);
++    def->label = "Estimate material and print time";
++    def->tooltip = "Calculate print statistics without writing G-code or rasterizing SLA layers.";
++    def->set_default_value(new ConfigOptionBool(false));
++
+     def = this->add("export_sla", coBool);
+     def->label = L("Export SLA");
+     def->tooltip = L("Slice the model and export SLA printing layers as PNG.");

@@ -3,6 +3,7 @@ from pathlib import Path
 from pydantic import FilePath
 
 from slicer_engine.engines.base import BaseFDMSlicerEngine
+from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerModelInfomation,
@@ -26,6 +27,7 @@ class OrcaSlicer(
         OrcaSlicerSliceSettingsType,
         OrcaSlicerSlicerResult,
         OrcaSlicerModelInfomation,
+        OrcaSlicerSliceSettingsType,
     ],
 ):
     def __init__(
@@ -95,4 +97,13 @@ class OrcaSlicer(
         """
         return await self._orca_slicer_exporter.export(
             *files, output_file_path=output_file_path
+        )
+
+    async def estimate(
+        self,
+        *files: FilePath,
+        settings: OrcaSlicerSliceSettingsType | None = None,
+    ) -> PrintEstimate:
+        return await self._orca_slicer_slicer.estimate(
+            *files, settings=settings
         )
