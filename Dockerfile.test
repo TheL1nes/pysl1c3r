@@ -29,10 +29,10 @@ WORKDIR /app
 COPY uv.lock pyproject.toml README.md /app
 
 # Build dependencies into `.venv`
-RUN --mount=type=secret,id=UV_INDEX_LAYERSFACTORY_USERNAME \
-    --mount=type=secret,id=UV_INDEX_LAYERSFACTORY_PASSWORD \
-    UV_INDEX_LAYERSFACTORY_USERNAME=$(cat /run/secrets/UV_INDEX_LAYERSFACTORY_USERNAME) \
-    UV_INDEX_LAYERSFACTORY_PASSWORD=$(cat /run/secrets/UV_INDEX_LAYERSFACTORY_PASSWORD) \
+RUN --mount=type=secret,id=UV_INDEX_INTERNAL_PYPI_USERNAME \
+    --mount=type=secret,id=UV_INDEX_INTERNAL_PYPI_PASSWORD \
+    UV_INDEX_INTERNAL_PYPI_USERNAME=$(cat /run/secrets/UV_INDEX_INTERNAL_PYPI_USERNAME) \
+    UV_INDEX_INTERNAL_PYPI_PASSWORD=$(cat /run/secrets/UV_INDEX_INTERNAL_PYPI_PASSWORD) \
     uv sync --frozen --no-cache
 
 

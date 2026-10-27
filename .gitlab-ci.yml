@@ -10,9 +10,9 @@
 stages: [static-analysis, test, release]
 
 variables:
-  # Auth for the explicit `layersfactory` index (pypi-group) -> uvtools.
-  UV_INDEX_LAYERSFACTORY_USERNAME: ci-pull
-  UV_INDEX_LAYERSFACTORY_PASSWORD: $NEXUS_CI_PULL
+  # Auth for the explicit `internal-pypi` index (pypi-group) -> uvtools.
+  UV_INDEX_INTERNAL_PYPI_USERNAME: ci-pull
+  UV_INDEX_INTERNAL_PYPI_PASSWORD: $NEXUS_CI_PULL
 
 include:
   # lint-imports + pyright + ruff (parity with the old Forgejo dev pipeline).

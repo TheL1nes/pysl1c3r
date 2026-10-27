@@ -1,6 +1,6 @@
 [project]
 name = "slicer-engine"
-version = "0.5.4"
+version = "0.6.0"
 description = "Slicer Engine Library"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -40,15 +40,11 @@ dev = [
 ]
 
 [tool.uv.sources]
-uvtools = { index = "layersfactory" }
+uvtools = { index = "internal-pypi" }
 
 
-# uvtools is private -> Nexus pypi-group (proxy + private pypi-hosted) on the
-# internal .net host. Auth via UV_INDEX_LAYERSFACTORY_* (ci-pull) in CI; local
-# dev needs VPN + the same creds. Public deps resolve from the CI default index
-# (UV_INDEX_URL = pypi-group, set by the templates components).
 [[tool.uv.index]]
-name = "layersfactory"
+name = "internal-pypi"
 url = "https://nexus.3dcra.net/repository/pypi-group/simple/"
 authenticate = "always"
 explicit = true
