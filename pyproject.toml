@@ -37,7 +37,6 @@ dev = [
     "ruff>=0.12.1",
     "pytest-cov>=7.0.0",
     "pyright>=1.1.407",
-    "pytest-split>=0.10.0",
 ]
 
 [tool.uv.sources]
@@ -93,6 +92,14 @@ paths = [".env.example"]
 
 [tool.pytest.ini_options]
 minversion = "6.0"
-addopts = "-ra -vvv -n auto --cov=slicer_engine"
+addopts = "-ra -q --cov=slicer_engine"
 testpaths = ["src/tests"]
 asyncio_mode = "auto"
+markers = [
+    "native_slicer: integration tests that run PrusaSlicer, OrcaSlicer or UVTools",
+]
+
+[tool.coverage.report]
+fail_under = 100
+precision = 2
+show_missing = true
