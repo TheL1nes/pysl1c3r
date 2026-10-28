@@ -2,7 +2,7 @@
 #
 # The runner has no privileged/dind and the templates' pytest image is bookworm
 # (glibc 2.36 — OrcaSlicer 2.3.1 needs 2.38). So kaniko builds this ubuntu:24.04
-# image (glibc 2.39) and its final RUN executes one pytest shard; `--no-push`
+# image (glibc 2.39) and its final RUN executes pytest; `--no-push`
 # runs the tests without a registry.
 #
 # Secrets: Nexus creds come ONLY from a .netrc (materialized by CI from the
@@ -12,9 +12,8 @@
 FROM harbor.3dcra.net/dockerhub-proxy/library/ubuntu:24.04
 
 COPY 3dcra-net-ca.crt /usr/local/share/ca-certificates/3dcra-net-ca.crt
-RUN printf 'Types: deb\nURIs: https://nexus.3dcra.net/repository/apt-proxy-ubuntu-noble\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' > /etc/apt/sources.list.d/ubuntu.sources \
-    && apt-get -o Acquire::https::CaInfo=/usr/local/share/ca-certificates/3dcra-net-ca.crt update \
-    && apt-get -o Acquire::https::CaInfo=/usr/local/share/ca-certificates/3dcra-net-ca.crt install -y --no-install-recommends \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
        ca-certificates python3.12 python3.12-venv fuse3 \
        gstreamer1.0-plugins-base gstreamer1.0-plugins-good libwebkit2gtk-4.1-0 \
     && update-ca-certificates && rm -rf /var/lib/apt/lists/*
@@ -27,7 +26,6 @@ ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never \
 WORKDIR /app
 COPY uv.lock pyproject.toml README.md ./
 COPY src ./src
-COPY .test_durations ./
 
 # Plain index URL (no creds) as a build-arg; auth is via the netrc only. No
 # --frozen: the committed lock still points uvtools at forgejo, so re-resolve
@@ -37,8 +35,5 @@ COPY .netrc /root/.netrc
 RUN UV_INDEX_URL="${UV_INDEX_URL}" NETRC=/root/.netrc uv sync --no-cache \
     && rm -f /root/.netrc
 
-# Run one duration-balanced shard as a build step. --no-sync: the venv is ready,
-# so no network/creds here. A test failure fails the build -> the job goes red.
-ARG SPLIT_TOTAL=1
-ARG SPLIT_INDEX=1
-RUN uv run --no-sync pytest -n0 --splits ${SPLIT_TOTAL} --group ${SPLIT_INDEX}
+# The venv is ready; run tests without network access or parallel workers.
+RUN uv run --no-sync pytest -n0

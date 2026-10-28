@@ -11,8 +11,8 @@ Python library for programmatic async control of 3D printing slicers. Wraps exte
 
 ```bash
 uv sync --all-groups        # Install all dependencies including dev
-uv run pytest               # Run unit tests only (integration requires Docker + AppImage)
-uv run pytest src/tests/unit/engines/test_orca_slicer_process_options.py  # Single test file
+uv run pytest               # Full suite (native integration requires Docker + AppImage)
+uv run pytest src/tests/unit/engines/test_orca_profiles.py  # Single test file
 uv run pytest -k "test_name"  # Run by test name pattern
 uv run ruff check .         # Lint
 uv run ruff format .        # Format
@@ -27,7 +27,7 @@ docker run --device /dev/fuse --rm --security-opt apparmor:unconfined \
   --cap-add SYS_ADMIN run_tests bash -c "uv run pytest"
 ```
 
-CI runs each test module as a separate parallel job via matrix strategy (12 modules).
+CI runs the focused suite serially in one Ubuntu 24.04 image build.
 
 ## Architecture
 

@@ -47,7 +47,7 @@ class OrcaSliceSliceResultSettings(BaseModel):
     before_layer_change_gcode: StringNoneType = None
     best_object_pos: FloatTupleType
     bottom_shell_layers: int
-    bottom_shell_thickness: int
+    bottom_shell_thickness: float
     bottom_solid_infill_flow_ratio: float
     bottom_surface_density: ProcentType
     bottom_surface_pattern: str
@@ -138,7 +138,11 @@ class OrcaSliceSliceResultSettings(BaseModel):
     filament_is_support: bool
     filament_loading_speed: int
     filament_loading_speed_start: int
-    filament_long_retractions_when_cut: bool
+    # Optional, like its twin `filament_retraction_distances_when_cut` below:
+    # OrcaSlicer only emits the per-filament long-retraction pair when the
+    # filament profile defines it. Generic PLA on a BBL X1C does not, so a
+    # required field here rejected an otherwise complete slice result.
+    filament_long_retractions_when_cut: bool | None = None
     filament_max_volumetric_speed: float
     filament_minimal_purge_on_wipe_tower: int
     filament_multitool_ramming: bool
@@ -487,7 +491,7 @@ class OrcaSliceSliceResultSettings(BaseModel):
     timelapse_type: int
     top_bottom_infill_wall_overlap: ProcentType
     top_shell_layers: int
-    top_shell_thickness: int
+    top_shell_thickness: float
     top_solid_infill_flow_ratio: float
     top_surface_acceleration: int
     top_surface_density: ProcentType
