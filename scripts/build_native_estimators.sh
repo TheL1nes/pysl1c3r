@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-project_directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+project_directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 if [ "${1:-}" != --container ]; then
     docker build -f "$project_directory/native/Dockerfile.estimators" \
         -t slicer-engine-estimator-build "$project_directory/native"
     docker run --rm -v "$project_directory:/workspace" \
         -e CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-1}" \
-        slicer-engine-estimator-build bash /workspace/build_native_estimators.sh --container "$@"
+        slicer-engine-estimator-build bash /workspace/scripts/build_native_estimators.sh --container "$@"
     exit
 fi
 shift
@@ -50,7 +50,7 @@ if [ "$target" = all ] || [ "$target" = prusa ]; then
         -DOPENVDB_FIND_MODULE_PATH=/usr/lib/x86_64-linux-gnu/cmake/OpenVDB \
         -DZ3_DIR="$project_directory/native/cmake" -DCMAKE_CXX_FLAGS="-I$prefix/include"
     cmake --build "$cache/prusa-build" --target PrusaSlicer
-    bash "$project_directory/build_estimate_appimage.sh" prusa
+    bash "$project_directory/scripts/build_estimate_appimage.sh" prusa
 fi
 
 if [ "$target" = all ] || [ "$target" = orca ]; then
@@ -62,5 +62,5 @@ if [ "$target" = all ] || [ "$target" = orca ]; then
         -DOPENVDB_FIND_MODULE_PATH=/usr/lib/x86_64-linux-gnu/cmake/OpenVDB \
         -DLIBNOISE_LIBRARY=/usr/lib/libnoise.so
     cmake --build "$cache/orca-build" --target OrcaSlicer
-    bash "$project_directory/build_estimate_appimage.sh" orca
+    bash "$project_directory/scripts/build_estimate_appimage.sh" orca
 fi
