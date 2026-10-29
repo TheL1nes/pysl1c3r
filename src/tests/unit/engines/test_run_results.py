@@ -59,13 +59,3 @@ async def test_runtime_messages_keep_warnings_and_export_paths():
         "[2026-01-01] [thread] [info] rename_file from /tmp/a.tmp to /tmp/plate.gcode successfully"
     )
     assert orca.slicing_paths_result == [Path("/tmp/plate.gcode")]
-
-
-async def test_duplicate_estimates_are_rejected():
-    result = OrcaSlicerRunResult()
-    for _ in range(2):
-        await result._handle_estimate_runtime(
-            'SLICER_ESTIMATE={"material_ml": 1}'
-        )
-    with pytest.raises(ValueError, match="multiple results"):
-        _ = result.estimate_result

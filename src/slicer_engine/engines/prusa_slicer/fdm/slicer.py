@@ -6,6 +6,7 @@ from slicer_engine.core import (
     PATH_TO_PRUSA_SLICER_FDM_DATADIR,
 )
 from slicer_engine.engines.base import BaseSlicer
+from slicer_engine.engines.native_estimate import NativeEstimateRunResult
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
     ActionsOptions,
@@ -173,7 +174,7 @@ class PSFDMSlicer(
     ) -> PrintEstimate:
         files, settings = await self._before_slice(*files, settings=settings)
         settings = await self._get_settings(settings)
-        result = PSFDMRunResult()
+        result = NativeEstimateRunResult(PSFDMRunResult())
         await monitor_process(
             self.slicer_settings.slicer_path,
             *(
@@ -182,8 +183,8 @@ class PSFDMSlicer(
                 )
             ),
             handle_init_process=result._handle_init,
-            handle_readline=result._handle_estimate_runtime,
-            handle_finish_process=result._handle_estimate_finish,
+            handle_readline=result._handle_runtime,
+            handle_finish_process=result._handle_finish,
         )
         return result.estimate_result
 

@@ -49,8 +49,8 @@ for soname, path in re.findall(
 patch = project / "native" / f"{name}-estimate.patch"
 for path in (
     patch,
-    project / "build_native_estimators.sh",
-    project / "build_estimate_appimage.sh",
+    project / "scripts/build_native_estimators.sh",
+    project / "scripts/build_estimate_appimage.sh",
 ):
     shutil.copy2(path, docs / path.name)
 license_file = source / ("LICENSE" if name == "prusa" else "LICENSE.txt")
