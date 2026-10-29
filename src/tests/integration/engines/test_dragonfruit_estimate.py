@@ -11,7 +11,7 @@ from slicer_engine.schemas.engines.dragonfruit import (
     DragonfruitEstimateSettings,
     DragonfruitSliceSettings,
 )
-from tests.fixtures.meshes import box_triangles
+from tests.fixtures.meshes import arch_triangles, box_triangles
 
 pytestmark = pytest.mark.dragonfruit
 
@@ -269,18 +269,24 @@ async def test_appimage_quote_is_independent_of_input_translation(
     ) == original.model_dump(exclude={"calculation_time"})
 
 
-@pytest.mark.parametrize("other_min_z", [0.0, 0.6])
-async def test_appimage_nearby_disconnected_parts_each_receive_support(
+@pytest.mark.parametrize(
+    ("other_min_z", "connected"), [(0.0, False), (0.6, False), (0.0, True)]
+)
+async def test_appimage_nearby_islands_each_receive_support(
     tmp_path: Path,
     estimate_settings: DragonfruitEstimateSettings,
     other_min_z: float,
+    connected: bool,
 ):
     source = tmp_path / "nearby-parts.stl"
-    source.write_bytes(
-        bytes(80)
-        + struct.pack("<I", 24)
-        + box_triangles((0, 0, 0), (1, 1, 2))
+    triangles = (
+        arch_triangles()
+        if connected
+        else box_triangles((0, 0, 0), (1, 1, 2))
         + box_triangles((1.5, 0, other_min_z), (2.5, 1, other_min_z + 2))
+    )
+    source.write_bytes(
+        bytes(80) + struct.pack("<I", len(triangles) // 50) + triangles
     )
     output = tmp_path / "supported.stl"
     result = await DragonfruitSlicer().estimate(
@@ -288,13 +294,15 @@ async def test_appimage_nearby_disconnected_parts_each_receive_support(
         settings=estimate_settings,
         output_mesh=output,
     )
-    assert result.model_material_ml == pytest.approx(0.004)
+    assert result.model_material_ml == pytest.approx(
+        0.0065 if connected else 0.004
+    )
     assert result.support_count >= 2
     # Top-cap centers locate the actual column contacts in the exported mesh.
     cap_centers = {
         (triangle[3], triangle[4], triangle[5])
         for triangle in struct.iter_unpack(
-            "<12fH", output.read_bytes()[84 + 24 * 50 :]
+            "<12fH", output.read_bytes()[84 + len(triangles) :]
         )
         if all(abs(triangle[i] - triangle[5]) < 1e-5 for i in (8, 11))
     }
@@ -305,4 +313,84 @@ async def test_appimage_nearby_disconnected_parts_each_receive_support(
     assert any(
         0.25 < x < 1.25 and -0.5 < y < 0.5 and abs(z - (5 + other_min_z)) < 1e-5
         for x, y, z in cap_centers
+    )
+
+
+@pytest.mark.parametrize(
+    ("first_inward", "second_inward"),
+    [(False, False), (True, True), (False, True)],
+)
+async def test_appimage_disconnected_shell_orientation(
+    tmp_path: Path,
+    estimate_settings: DragonfruitEstimateSettings,
+    first_inward: bool,
+    second_inward: bool,
+):
+    source = tmp_path / "shells.stl"
+    source.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((0, 0, 0), (1, 1, 2), inward=first_inward)
+        + box_triangles((2, 0, 0), (4, 1, 2), inward=second_inward)
+    )
+    engine = DragonfruitSlicer()
+    if first_inward != second_inward:
+        with pytest.raises(
+            DragonfruitSlicerError, match="inconsistent orientation"
+        ):
+            await engine.estimate(source, settings=estimate_settings)
+    else:
+        result = await engine.estimate(source, settings=estimate_settings)
+        assert result.model_material_ml == pytest.approx(0.006)
+        assert result.model_material_g == pytest.approx(0.0066)
+
+
+async def test_appimage_support_scan_reports_missed_component(
+    tmp_path: Path, estimate_settings: DragonfruitEstimateSettings
+):
+    source = tmp_path / "thin-part.stl"
+    source.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((0, 0, 0), (1, 1, 2))
+        + box_triangles((1.1, 0, 0), (1.15, 1, 2))
+    )
+    engine = DragonfruitSlicer()
+    output = tmp_path / "supported.stl"
+    with pytest.raises(
+        DragonfruitSlicerError,
+        match=r"missed a mesh component.*scan_pixel_size_mm",
+    ):
+        await engine.estimate(
+            source, settings=estimate_settings, output_mesh=output
+        )
+    assert not output.exists()
+    result = await engine.estimate(
+        source,
+        settings=estimate_settings.model_copy(
+            update={"scan_pixel_size_mm": 0.01}
+        ),
+    )
+    assert result.model_material_ml == pytest.approx(0.0021)
+    assert result.support_count == 2
+
+
+async def test_appimage_overlapping_supports_count_material_once(
+    tmp_path: Path, estimate_settings: DragonfruitEstimateSettings
+):
+    source = tmp_path / "overlapping-supports.stl"
+    source.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((0, 0, 0), (0.6, 0.6, 2))
+        + box_triangles((0.7, 0, 0), (1.3, 0.6, 2))
+    )
+    result = await DragonfruitSlicer().estimate(
+        source, settings=estimate_settings
+    )
+    assert result.support_count == 2
+    # Integral of the union of two circular sections, centers 0.3*sqrt(2) mm apart.
+    assert result.support_material_ml == pytest.approx(0.0079086536, rel=1e-5)
+    assert result.material_ml == pytest.approx(
+        0.00144 + result.support_material_ml
     )
