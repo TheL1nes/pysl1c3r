@@ -6,6 +6,7 @@ import aiofiles
 
 from slicer_engine.core.consts.orca_slicer import ORCA_SLICER_DATADIR_PATH
 from slicer_engine.engines.base import BaseSlicer
+from slicer_engine.engines.native_estimate import NativeEstimateRunResult
 from slicer_engine.engines.orca_slicer.slice_files import (
     generate_orca_slicer_slice_files,
 )
@@ -136,13 +137,13 @@ class OrcaSlicerSlicer(
         async with self._generate_cli_args(
             *files, settings=settings, estimate=True
         ) as (cli_args, cwd):
-            result = OrcaSlicerRunResult()
+            result = NativeEstimateRunResult(OrcaSlicerRunResult())
             await monitor_process(
                 self.slicer_settings.slicer_path,
                 *cli_args,
                 handle_init_process=result._handle_init,
-                handle_readline=result._handle_estimate_runtime,
-                handle_finish_process=result._handle_estimate_finish,
+                handle_readline=result._handle_runtime,
+                handle_finish_process=result._handle_finish,
                 cwd=cwd,
             )
         return result.estimate_result
