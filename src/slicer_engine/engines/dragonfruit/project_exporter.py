@@ -1,15 +1,19 @@
-from contextlib import nullcontext
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from pydantic import FilePath, validate_call
 
-from slicer_engine.core import DragonfruitSlicerError
+from slicer_engine.core import (
+    DRAGONFRUIT_PROJECT_SUFFIX,
+    DragonfruitSlicerError,
+)
 from slicer_engine.engines.base import BaseProjectExporter
 from slicer_engine.schemas.engines.dragonfruit import DragonfruitSlicerSettings
 from slicer_engine.utils import run_exec
 
+from .mesh import mesh_input
 from .model_validator import DragonfruitModelValidator
+
+__all__ = ["DragonfruitProjectExporter"]
 
 
 class DragonfruitProjectExporter(
@@ -30,40 +34,22 @@ class DragonfruitProjectExporter(
     ) -> FilePath:
         await self._model_validator.validate(*files)
         output = output_file_path.resolve()
-        if output.suffix.lower() != ".3mf":
+        if output.suffix.lower() != DRAGONFRUIT_PROJECT_SUFFIX:
             raise ValueError(
-                "DragonFruit project exports require a .3mf output path"
+                f"DragonFruit project exports require a {DRAGONFRUIT_PROJECT_SUFFIX} output path"
             )
         if not output.parent.is_dir():
             raise FileNotFoundError(output.parent)
-        is_positions = files[0].name == "positions.bin"
-        mesh_directory = (
-            nullcontext(str(files[0].resolve().parent))
-            if is_positions
-            else TemporaryDirectory(prefix="dragonfruit-export-")
-        )
-        with mesh_directory as directory:
-            if not is_positions:
-                status, stdout, stderr = await run_exec(
-                    self.slicer_settings.slicer_path,
-                    *self.slicer_settings.runtime_args,
-                    "mesh",
-                    "read-stl",
-                    str(files[0].resolve()),
-                    "-o",
-                    directory,
-                )
-                if status != 0:
-                    raise DragonfruitSlicerError(
-                        status, stderr or stdout, ["mesh", "read-stl"], {}
-                    )
+        async with mesh_input(
+            files[0], self.slicer_settings, directory=True
+        ) as directory:
             status, stdout, stderr = await run_exec(
                 self.slicer_settings.slicer_path,
                 *self.slicer_settings.runtime_args,
                 "mesh",
                 "export-3mf",
                 "-i",
-                directory,
+                str(directory),
                 "-o",
                 str(output),
             )

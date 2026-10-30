@@ -15,7 +15,8 @@ use std::time::Instant;
 
 #[derive(Parser)]
 struct Args {
-    input: PathBuf,
+    #[arg(required = true)]
+    input: Vec<PathBuf>,
     #[arg(long)]
     settings_json: String,
     #[arg(long)]
@@ -871,23 +872,61 @@ fn generate_supports(
     Ok(columns)
 }
 
+fn load_inputs(inputs: &[PathBuf], settings: &Settings) -> Result<Vec<f32>, String> {
+    let mut scene = Vec::new();
+    let (mut x, mut y, mut row_depth) = (0.0_f64, 0.0_f64, 0.0_f64);
+    let margin = if settings.auto_supports {
+        settings.support_base_diameter_mm
+    } else {
+        0.0
+    };
+    for input in inputs {
+        let mut flat = if input
+            .extension()
+            .and_then(|x| x.to_str())
+            .is_some_and(|x| x.eq_ignore_ascii_case("bin"))
+        {
+            read_positions_bin(input)?
+        } else {
+            load_binary_stl(input)?
+        };
+        if flat.is_empty() || flat.len() % 9 != 0 || flat.iter().any(|x| !x.is_finite()) {
+            return Err("Input must contain finite triangle coordinates".into());
+        }
+        weld_precision(&mut flat);
+        if flat.is_empty() {
+            return Err("Mesh has no non-degenerate triangles".into());
+        }
+        if inputs.len() == 1 {
+            return Ok(flat);
+        }
+        // Arrange separate files in rows; preserve relative placement inside each file.
+        let bbox = compute_bbox(&parse_triangles(&flat));
+        let width = (bbox.max_x - bbox.min_x) as f64;
+        let depth = (bbox.max_y - bbox.min_y) as f64;
+        if x > 0.0 && x + width + margin > settings.build_width_mm {
+            x = 0.0;
+            y += row_depth + settings.support_spacing_mm;
+            row_depth = 0.0;
+        }
+        for p in flat.chunks_exact_mut(3) {
+            p[0] = (p[0] as f64 - bbox.min_x as f64 + x) as f32;
+            p[1] = (p[1] as f64 - bbox.min_y as f64 + y) as f32;
+            p[2] -= bbox.min_z;
+        }
+        x += width + settings.support_spacing_mm;
+        row_depth = row_depth.max(depth);
+        scene.extend(flat);
+    }
+    Ok(scene)
+}
+
 fn run(args: Args) -> Result<(), String> {
     let started = Instant::now();
     let settings: Settings =
         serde_json::from_str(&args.settings_json).map_err(|e| e.to_string())?;
     settings.validate()?;
-    let mut flat = if args.input.extension().and_then(|x| x.to_str()) == Some("bin") {
-        read_positions_bin(&args.input)?
-    } else {
-        load_binary_stl(&args.input)?
-    };
-    if flat.is_empty() || flat.len() % 9 != 0 || flat.iter().any(|x| !x.is_finite()) {
-        return Err("Input must contain finite triangle coordinates".into());
-    }
-    weld_precision(&mut flat);
-    if flat.is_empty() {
-        return Err("Mesh has no non-degenerate triangles".into());
-    }
+    let mut flat = load_inputs(&args.input, &settings)?;
     let bbox = compute_bbox(&parse_triangles(&flat));
     let margin = if settings.auto_supports {
         settings.support_base_diameter_mm

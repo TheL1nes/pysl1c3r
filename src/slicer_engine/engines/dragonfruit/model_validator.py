@@ -7,6 +7,8 @@ from slicer_engine.schemas.engines.dragonfruit import (
 
 from .model_info import DragonfruitModelInfo
 
+__all__ = ["DragonfruitModelValidator"]
+
 
 class DragonfruitModelValidator(
     BaseModelValidator[DragonfruitModelInfo, DragonfruitSlicerSettings]

@@ -9,8 +9,10 @@ from slicer_engine import DragonfruitSlicer
 from slicer_engine.core import DragonfruitSlicerError
 from slicer_engine.schemas.engines.dragonfruit import (
     DragonfruitEstimateSettings,
+    DragonfruitSlicerSettings,
     DragonfruitSliceSettings,
 )
+from slicer_engine.utils import get_dragonfruit_slicer
 from tests.fixtures.meshes import arch_triangles, box_triangles
 
 pytestmark = pytest.mark.dragonfruit
@@ -85,11 +87,77 @@ async def test_estimate_will_not_overwrite_input(
     cube: Path, estimate_settings: DragonfruitEstimateSettings
 ):
     original = cube.read_bytes()
+    other = cube.with_name("other.stl")
+    other.write_bytes(original)
     with pytest.raises(ValueError, match="differ"):
         await DragonfruitSlicer().estimate(
-            cube, settings=estimate_settings, output_mesh=cube
+            other, cube, settings=estimate_settings, output_mesh=cube
         )
     assert cube.read_bytes() == original
+
+
+async def test_appimage_default_profile_and_per_call_overrides(cube: Path):
+    default = await DragonfruitSlicer().estimate(cube)
+    assert default.layers == 140
+    assert default.estimated_print_time.total_seconds() == pytest.approx(1653.5)
+    assert default.material_g == pytest.approx(default.material_ml * 1.1)
+
+    profile = DragonfruitEstimateSettings(
+        auto_supports=False, layer_height_mm=0.2, material_density_g_ml=1.2
+    )
+    engine = DragonfruitSlicer(
+        slicer_settings=DragonfruitSlicerSettings(
+            slicer_path=get_dragonfruit_slicer(), estimate_settings=profile
+        )
+    )
+    baseline = await engine.estimate(cube)
+    override = DragonfruitEstimateSettings(exposure_time_s=3.5)
+    changed = await engine.estimate(cube, settings=override)
+    assert baseline.layers == changed.layers == 10
+    assert baseline.support_material_g == changed.support_material_g == 0
+    assert baseline.material_g == changed.material_g == pytest.approx(0.0384)
+    assert (
+        changed.estimated_print_time - baseline.estimated_print_time
+    ).total_seconds() == pytest.approx(5)
+    assert profile.exposure_time_s == 2.5
+    assert override.model_fields_set == {"exposure_time_s"}
+
+
+async def test_appimage_multiple_inputs_share_one_plate(
+    cube: Path, estimate_settings: DragonfruitEstimateSettings
+):
+    data = cube.read_bytes()
+    positions = cube.with_name("second model.BIN")
+    positions.write_bytes(
+        b"".join(data[i + 12 : i + 48] for i in range(84, len(data), 50))
+    )
+    settings = estimate_settings.model_copy(
+        update={"build_width_mm": 16, "build_depth_mm": 16}
+    )
+    engine = DragonfruitSlicer()
+    single = await engine.estimate(cube, settings=settings)
+    output = cube.with_name("plate.stl")
+    plate = await engine.estimate(
+        cube, positions, cube, settings=settings, output_mesh=output
+    )
+    assert plate.model_material_ml == pytest.approx(
+        3 * single.model_material_ml
+    )
+    assert plate.layers == single.layers
+    assert plate.estimated_print_time == single.estimated_print_time
+    assert plate.support_count >= 3
+    (info,) = await engine.info(output)
+    assert info.size_x <= 16
+    assert info.size_y <= 16
+    assert info.min_z == 0
+    assert info.volume / 1000 == pytest.approx(plate.material_ml, rel=0.005)
+    with pytest.raises(DragonfruitSlicerError, match="fit"):
+        await engine.estimate(
+            cube,
+            positions,
+            cube,
+            settings=settings.model_copy(update={"build_depth_mm": 10}),
+        )
 
 
 async def test_appimage_estimate_exports_closed_geometry(

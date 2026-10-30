@@ -10,11 +10,17 @@ from slicer_engine.core import (
 )
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 
+from .estimate import DragonfruitEstimateSettings
+
 __all__ = ["DragonfruitSliceSettings", "DragonfruitSlicerSettings"]
 
 
 class DragonfruitSlicerSettings(BaseSlicerSettings):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    estimate_settings: DragonfruitEstimateSettings = Field(
+        default_factory=DragonfruitEstimateSettings
+    )
 
     @property
     def runtime_args(self) -> tuple[str, ...]:

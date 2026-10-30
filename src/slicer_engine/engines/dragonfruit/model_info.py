@@ -10,6 +10,10 @@ from slicer_engine.schemas.engines.dragonfruit import (
 )
 from slicer_engine.utils import run_exec
 
+from .mesh import mesh_input
+
+__all__ = ["DragonfruitModelInfo"]
+
 
 class DragonfruitModelInfo(
     BaseModelInfo[DragonfruitSlicerSettings, DragonfruitModelInformation]
@@ -18,16 +22,15 @@ class DragonfruitModelInfo(
     async def info(self, *files: FilePath) -> list[DragonfruitModelInformation]:
         result: list[DragonfruitModelInformation] = []
         for file in files:
-            # mesh info reads positions.bin from its containing directory.
-            input_path = file.parent if file.name == "positions.bin" else file
-            status, stdout, stderr = await run_exec(
-                self.slicer_settings.slicer_path,
-                *self.slicer_settings.runtime_args,
-                "mesh",
-                "info",
-                str(input_path.resolve()),
-                "--json",
-            )
+            async with mesh_input(file, self.slicer_settings) as input_path:
+                status, stdout, stderr = await run_exec(
+                    self.slicer_settings.slicer_path,
+                    *self.slicer_settings.runtime_args,
+                    "mesh",
+                    "info",
+                    str(input_path),
+                    "--json",
+                )
             if status != 0:
                 raise DragonfruitSlicerError(
                     status, stderr or stdout, ["mesh", "info"], {}

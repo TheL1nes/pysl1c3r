@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from pathlib import Path
 
 from pydantic import FilePath
@@ -64,14 +65,8 @@ class DragonfruitSlicer(
         settings: DragonfruitEstimateSettings | None = None,
         output_mesh: Path | None = None,
     ) -> DragonfruitEstimate:
-        if settings is None:
-            raise ValueError(
-                "DragonFruit estimate requires exposure, motion and density settings"
-            )
-        if len(files) != 1:
-            raise ValueError("DragonFruit requires exactly one input file")
         return await self._slicer.estimate(
-            files[0], settings=settings, output_mesh=output_mesh
+            *files, settings=settings, output_mesh=output_mesh
         )
 
     async def info(self, *files: Path) -> list[DragonfruitModelInformation]:
@@ -89,6 +84,17 @@ class DragonfruitSlicer(
     ) -> FilePath:
         return await self._slicer.preview_layer(
             archive, layer=layer, output_file_path=output_file_path
+        )
+
+    async def preview_layers(
+        self,
+        archive: FilePath,
+        *,
+        layers: Sequence[int],
+        output_directory: Path,
+    ) -> list[FilePath]:
+        return await self._slicer.preview_layers(
+            archive, layers=layers, output_directory=output_directory
         )
 
 

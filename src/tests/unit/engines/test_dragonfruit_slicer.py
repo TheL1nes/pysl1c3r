@@ -76,15 +76,13 @@ def engine(monkeypatch):
     return slicer
 
 
-async def test_quote_requires_one_model_and_print_settings(
+async def test_invalid_inputs_are_rejected_before_running_cli(
     engine, quote_settings, tmp_path
 ):
     model = tmp_path / "model.stl"
     model.touch()
-    with pytest.raises(ValueError, match="requires exposure"):
-        await engine.estimate(model)
-    with pytest.raises(ValueError, match="exactly one"):
-        await engine.estimate(model, model, settings=quote_settings)
+    with pytest.raises(ValueError, match="At least one input"):
+        await engine.estimate()
     with pytest.raises(ValueError, match="exactly one"):
         await engine.slice(model, model)
     with pytest.raises(ValueError, match="stl output"):
@@ -108,6 +106,12 @@ async def test_quote_requires_one_model_and_print_settings(
     with pytest.raises(ValueError, match="at least 1"):
         await engine.preview_layer(
             model, layer=0, output_file_path=tmp_path / "preview.png"
+        )
+    with pytest.raises(ValueError, match="At least one layer"):
+        await engine.preview_layers(model, layers=[], output_directory=tmp_path)
+    with pytest.raises(ValidationError):
+        await engine.preview_layers(
+            model, layers=[1, 0], output_directory=tmp_path
         )
 
 
@@ -138,6 +142,7 @@ async def test_command_failures_keep_exit_code_and_context(
     monkeypatch.setattr(
         f"slicer_engine.engines.dragonfruit.{module}.run_exec", run
     )
+    monkeypatch.setattr("slicer_engine.engines.dragonfruit.mesh.run_exec", run)
     with pytest.raises(DragonfruitSlicerError) as error:
         if operation == "slice":
             await engine.slice(model)

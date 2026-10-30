@@ -141,6 +141,20 @@ async def test_native_slice_contains_model(
     )
     with ZipFile(result.output_file) as archive:
         assert preview.read_bytes() == archive.read("1.png")
+    previews = await native_slicer.preview_layers(
+        result.output_file,
+        layers=range(1, result.layers + 1),
+        output_directory=result.output_file.parent,
+    )
+    with ZipFile(result.output_file) as archive:
+        assert [path.name for path in previews] == [
+            "1.png",
+            "2.png",
+            "3.png",
+            "4.png",
+        ]
+        for path in previews:
+            assert path.read_bytes() == archive.read(path.name)
 
 
 @pytest.mark.parametrize(
@@ -219,11 +233,26 @@ async def test_native_elevated_mesh_with_explicit_job(
         )
 
 
+@pytest.mark.parametrize("raw_positions", [False, True])
 async def test_native_export_3mf(
     native_slicer: DragonfruitSlicer,
     box_mesh: Path,
     tmp_path: Path,
+    raw_positions: bool,
 ):
+    if raw_positions:
+        data = box_mesh.read_bytes()
+        box_mesh = tmp_path / "renamed geometry.BIN"
+        box_mesh.write_bytes(
+            b"".join(
+                data[start + 12 : start + 48]
+                for start in range(84, len(data), 50)
+            )
+        )
+    original = box_mesh.read_bytes()
+    (info,) = await native_slicer.info(box_mesh)
+    assert info.filename == box_mesh.name
+    assert info.volume == pytest.approx(1.6)
     project = await native_slicer.export_project(
         box_mesh, output_file_path=tmp_path / "box.3mf"
     )
@@ -232,6 +261,7 @@ async def test_native_export_3mf(
         document = ET.fromstring(archive.read("3D/3dmodel.model"))
     ns = {"m": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
     assert len(document.findall(".//m:triangle", ns)) == 12
+    assert box_mesh.read_bytes() == original
 
 
 async def test_native_invalid_mesh_raises_error(
