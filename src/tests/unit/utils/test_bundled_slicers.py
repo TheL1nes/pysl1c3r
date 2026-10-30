@@ -10,6 +10,35 @@ from slicer_engine.utils import orca_slicer_repo, prusa_slicer_repo
     ("module", "name"),
     [(prusa_slicer_repo, "prusa"), (orca_slicer_repo, "orca")],
 )
+def test_bundled_slicer_is_not_replaced_by_download(
+    module, name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    constant = name.upper()
+    monkeypatch.setattr(
+        module, f"DEFAULT_{constant}_SLICER_PATH", str(tmp_path)
+    )
+    filename = getattr(
+        module, f"EXECUTABLE_{constant}_SLICER_FILE_NAME"
+    ).format(version="test")
+    bundled = tmp_path / filename
+    bundled.write_bytes(b"bundled native estimate extension")
+    download = Mock(
+        side_effect=AssertionError("Bundled slicer must be used offline")
+    )
+    monkeypatch.setattr(module, f"download_{name}_slicer_for_linux", download)
+    assert (
+        getattr(module, f"get_{name}_slicer")(
+            version="test", dest=str(tmp_path)
+        )
+        == bundled
+    )
+    download.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("module", "name"),
+    [(prusa_slicer_repo, "prusa"), (orca_slicer_repo, "orca")],
+)
 def test_release_download_cache_and_errors(module, name, tmp_path, monkeypatch):
     import json
     from hashlib import sha256
