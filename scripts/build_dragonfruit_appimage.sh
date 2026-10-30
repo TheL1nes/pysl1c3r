@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-project_directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+project_directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 binary="${1:-$project_directory/.cache/bin/dragonfruit-cli}"
 output="${2:-$project_directory/src/slicer_engine/resources/bin/Dragonfruit-CLI-2.1.0-x86_64.AppImage}"
 estimator="${3:-$project_directory/.cache/bin/dragonfruit-estimate}"

@@ -65,6 +65,9 @@ async def test_appimage_estimate_material_and_time(
             }
         ),
     )
+    assert result.material_ml is not None
+    assert result.model_material_ml is not None
+    assert result.support_material_ml is not None
     assert result.model_material_ml == pytest.approx(0.032)
     assert (result.support_count > 0) == supports
     assert (result.support_material_ml > 0) == supports
@@ -98,6 +101,7 @@ async def test_estimate_will_not_overwrite_input(
 
 async def test_appimage_default_profile_and_per_call_overrides(cube: Path):
     default = await DragonfruitSlicer().estimate(cube)
+    assert default.material_ml is not None
     assert default.layers == 140
     assert default.estimated_print_time.total_seconds() == pytest.approx(1653.5)
     assert default.material_g == pytest.approx(default.material_ml * 1.1)
@@ -136,6 +140,7 @@ async def test_appimage_multiple_inputs_share_one_plate(
     )
     engine = DragonfruitSlicer()
     single = await engine.estimate(cube, settings=settings)
+    assert single.model_material_ml is not None
     output = cube.with_name("plate.stl")
     plate = await engine.estimate(
         cube, positions, cube, settings=settings, output_mesh=output
@@ -257,6 +262,8 @@ async def test_appimage_estimate_real_mesh_with_stl_precision_seams(
             }
         ),
     )
+    assert result.material_ml is not None
+    assert result.model_material_ml is not None
     assert result.model_material_ml > 0
     assert result.support_count > 0
     assert result.material_ml > result.model_material_ml
@@ -281,6 +288,8 @@ async def test_appimage_hollow_model_has_supports_inside_cavity(
         model, settings=estimate_settings, output_mesh=exported
     )
     assert hollow.model_material_ml == pytest.approx((6**3 - 4**3) / 1000)
+    assert hollow.support_material_ml is not None
+    assert solid.support_material_ml is not None
     assert hollow.support_material_ml > solid.support_material_ml
     assert hollow.support_count > solid.support_count
     support_triangles = exported.read_bytes()[84 + 24 * 50 :]
@@ -458,6 +467,7 @@ async def test_appimage_overlapping_supports_count_material_once(
     )
     assert result.support_count == 2
     # Integral of the union of two circular sections, centers 0.3*sqrt(2) mm apart.
+    assert result.support_material_ml is not None
     assert result.support_material_ml == pytest.approx(0.0079086536, rel=1e-5)
     assert result.material_ml == pytest.approx(
         0.00144 + result.support_material_ml

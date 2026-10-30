@@ -127,113 +127,27 @@ SLA support usage includes the pad. FDM totals also include auxiliary extrusion,
 
 ### DragonFruit SLA
 
-For fast quotes, use `estimate()`. It makes one AppImage call, generates support columns in memory and returns material usage plus estimated print time without generating layer images:
-
 ```python
 from pathlib import Path
 from slicer_engine import DragonfruitSlicer
 from slicer_engine.schemas.engines.dragonfruit import DragonfruitEstimateSettings
 
-async def quote_resin():
-    result = await DragonfruitSlicer().estimate(
-        Path("model.stl"),
-        settings=DragonfruitEstimateSettings(
-            material_density_g_ml=1.1,
-            exposure_time_s=2.5,
-            bottom_exposure_time_s=30,
-            bottom_layer_count=6,
-            lift_distance_mm=5,
-            lift_speed_mm_min=60,
-            retract_speed_mm_min=180,
-            layer_height_mm=0.05,
-        ),
-    )
-    print(result.material_g, result.material_ml)
-    print(result.model_material_g, result.model_material_ml)
-    print(result.support_material_g, result.support_material_ml)
-    print(result.estimated_print_time.total_seconds())
-```
-
-`material_*` is the total; `model_material_*` and `support_material_*` are its two parts. Volumes are in ml, weights in g, and `estimated_print_time` is a `timedelta`. `estimate()` uses `DragonfruitSlicerSettings.estimate_settings` by default; explicitly supplied fields in per-call settings override that profile. Defaults use 1.1 g/ml density and DragonFruit's standard exposure/motion profile. Configure these for your resin and printer. Time uses the layer count (including support elevation), bottom/normal exposure, lift and retract travel, and configured before/after exposure waits. It does not model firmware overhead, acceleration or exposure-transition layers.
-
-Model volume comes from its closed mesh; support material uses the union of generated columns. Input model shells must not overlap. No raster or anti-aliasing volume corrections are applied.
-
-The AppImage includes an additional native `estimate` command implemented in [native/dragonfruit-estimate.rs](native/dragonfruit-estimate.rs). It links the pinned DragonFruit geometry and island-component crates. `columns_v1` is this library's support strategy: vertical rays locate the solid intervals and the gaps below them, including cavity roofs and gaps between separate parts. DragonFruit's RLE component labeling groups the contact footprints; straight columns have tapered tips and plate bases. This estimates that generated geometry; it differs from DragonFruit GUI tree supports. No raft is added. Support spacing and diameters can be configured; the projection defaults to 0.3 mm and two CPU threads. Finer projections can find smaller features and require more work.
-
-Models are centered in XY and lifted 5 mm by default. `auto_supports=False` estimates the model on the plate with zero support usage. Inputs must form a closed, consistently oriented mesh; tiny STL seams are welded at the island scanner's 0.00001 mm precision. Open or non-manifold input fails instead of returning an unreliable volume. The estimator rejects parts that do not fit the configured build plate.
-
-`estimate(*files)` arranges multiple inputs in rows on one plate, in input order without rotation, with `support_spacing_mm` between their bounding boxes. Placement within each file is preserved. Time is calculated for the combined plate; `output_mesh` contains all models and supports. An arrangement that exceeds the plate dimensions raises an error.
-
-Pass `output_mesh=Path("prepared.stl")` to inspect the model and generated columns, or slice that geometry using `slice()`. This adds mesh output work; the default quote writes no mesh or print archive. The mesh tessellates the analytic column shapes, so its volume can differ slightly from the reported estimate. The exported layout is intended for inspecting the quote; production supports require separate validation.
-
-Measured locally through the AppImage wrapper: approximately 0.1 s and 52 MB peak child-process memory for the 102,504-triangle `Box 13mm diameter.stl` test model. These are sample measurements, not latency limits.
-
-For layer archives:
-
-```python
-from pathlib import Path
-from slicer_engine import DragonfruitSlicer  # also available as DragonfruitSlicerSLA
-from slicer_engine.schemas.engines.dragonfruit import (
-    DragonfruitSlicerSettings,
-    DragonfruitSliceSettings,
+slicer = DragonfruitSlicer()
+estimate = await slicer.estimate(
+    Path("model.stl"),
+    settings=DragonfruitEstimateSettings(material_density_g_ml=1.1),
 )
-
-slicer = DragonfruitSlicer(
-    slicer_settings=DragonfruitSlicerSettings(
-        slicer_path=Path("/opt/dragonfruit/dragonfruit-cli"),
-    )
-)
-
-async def slice_resin():
-    result = await slicer.slice(
-        Path("model.stl"),
-        settings=DragonfruitSliceSettings(
-            output=Path("model.nanodlp"),
-            layer_height=0.05,
-            build_width_mm=218,
-            build_depth_mm=122,
-            source_width_px=1920,
-            source_height_px=1080,
-            anti_aliasing="4x",
-            mirror_x=True,
-        ),
-    )
-    print(result.output_file, result.layers, result.slice_time)
-    info = await slicer.info(Path("model.stl"))
-    print(info[0].volume, info[0].size_z)
-    await slicer.preview_layer(
-        result.output_file, layer=1, output_file_path=Path("layer1.png")
-    )
+print(estimate.material_g, estimate.support_material_g)
+print(estimate.estimated_print_time)
 ```
 
-`DragonfruitSlicer()` uses the bundled `Dragonfruit-CLI-2.1.0-x86_64.AppImage`, falling back to `dragonfruit-cli` on `PATH` if absent. Set `slicer_path` explicitly to override it. `estimate()` requires the AppImage's native extension. AppImages run through extract-and-run, so the wrapper does not require FUSE. Both `slice()` and `export_project()` accept exactly one binary STL file or a raw `.bin` geometry file; `info()` and `estimate()` accept multiple inputs. The wrapper uses the Rust CLI. Scene editing and DragonFruit GUI tree supports use the separate TypeScript application; the quote path uses the bundled native columns estimator.
+`DragonfruitEstimate` extends `PrintEstimate` with layer and support counts. Configure the default profile through `DragonfruitSlicerSettings.estimate_settings`; explicitly supplied per-call fields override it. Set density, exposure and motion for your resin/printer.
 
-The engine extends `BaseSlicer`, `BaseModelValidator`, `BaseModelInfo`, and `BaseProjectExporter`. Slicing options inherit `BaseSlicerSchema` serialization and use `generate_cli_args_for_slicer`; commands run through the existing `run_exec`. The quote path validates its input with Pydantic and the native estimator, retaining one process call.
+`estimate(*files)` accepts closed, consistently oriented binary STL or raw `.bin` geometry. It arranges multiple files in rows on one plate and generates vertical support columns (`columns_v1`, not GUI tree supports). Models are lifted 5 mm by default; `auto_supports=False` places them on the plate. `output_mesh=Path("prepared.stl")` exports the arranged models and supports. The default estimate writes no mesh or print archive.
 
-Without `output`, each slice writes a unique `.nanodlp` file in the system temporary directory; the caller owns that file. Other output extensions require the corresponding encoders in the installed CLI. `slice_time` is processing time, not estimated print time. The result also includes `layers_per_second` and `perf` metrics.
+`slice()` and `export_project()` accept one input. Slicing requires `min_z=0` unless `DragonfruitSliceSettings.job` covers the model's Z range. `preview_layers(archive, layers=range(1, 5), output_directory=path)` extracts layers 1–4 as PNGs into an existing directory.
 
-`DragonfruitSliceSettings(job=Path("job.json"), output=Path("model.nanodlp"))` passes a complete native job to `--job`. It cannot be combined with other slicing settings. Otherwise, unset settings use CLI defaults. Available settings include the build plate dimensions, raster resolution, PNG compression, anti-aliasing, mirroring, and a metadata dictionary in `metadata_json`.
-
-Without a `job`, slicing requires `min_z=0`; elevated or negative-Z geometry is rejected before slicing. For an elevated model, pass a job whose layer count covers its height above the build plate. The wrapper preserves input coordinates.
-
-`preview_layer()` extracts a PNG from a `.nanodlp` ZIP archive; layer numbers start at 1. Use `preview_layers(archive, layers=range(1, 5), output_directory=path)` to extract layers 1–4 into an existing directory. `export_project(..., output_file_path=Path("model.3mf"))` requires a CLI build containing [`mesh export-3mf`](https://github.com/Open-Resin-Alliance/DragonFruit/blob/main/rust/dragonfruit-cli/src/main.rs). CLI failures raise `DragonfruitSlicerError` with the exit code and diagnostics.
-
-The standalone AppImage is `src/slicer_engine/resources/bin/Dragonfruit-CLI-2.1.0-x86_64.AppImage`:
-
-```bash
-./src/slicer_engine/resources/bin/Dragonfruit-CLI-2.1.0-x86_64.AppImage --appimage-extract-and-run info
-uv run pytest src/tests/integration/engines/test_dragonfruit_slicer.py -o addopts=-ra
-```
-
-To package an existing DragonFruit CLI 2.1.0 binary:
-
-```bash
-bash build_dragonfruit_appimage.sh /absolute/path/to/dragonfruit-cli
-```
-
-The packaging script constructs the AppDir from scratch; it does not need an existing AppImage. It verifies a pinned appimagetool 1.9.1 download and reuses that release's embedded runtime. The icon and license come from a pinned upstream revision and their SHA-256 hashes are verified. It bundles the native CLI, `libgcc_s`, the icon and license, and writes a SHA-256 sidecar. The core CLI was built from DragonFruit commit `8b551788384b3dd55aec1ea15701185d970bcc8b`. Build the core CLI using the upstream [CLI instructions](https://dragonfruit-slicer.com/docs/reference/cli/). To rebuild the native estimate extension and AppImage, run `bash build_dragonfruit_estimator.sh` with Git, a C compiler, Rust 1.97.0 and Node.js available. Source dependencies are pinned to that commit and its Cargo lockfile; `DRAGONFRUIT_SOURCE_DIR` can select an existing checkout. Node.js and Rust are build tools only. The extension source and its hash are included inside the AppImage.
-
-The native integration tests check material and time estimates, support geometry, nonzero-Z handling, layer PNGs, preview extraction and 3MF export. `DRAGONFRUIT_CLI=/absolute/path/to/another/dragonfruit-cli` selects an explicit test binary; an invalid explicit path fails. CI uses the bundled AppImage.
+Rebuild with `bash scripts/build_dragonfruit_estimator.sh` (Git, C compiler, Rust 1.97.0 and Node.js required for building). To package existing binaries, use [scripts/build_dragonfruit_appimage.sh](scripts/build_dragonfruit_appimage.sh). Runtime uses the bundled AppImage without Node.js or UVTools.
 
 ### PrusaSlicer
 

@@ -2,12 +2,15 @@ from datetime import timedelta
 from math import isclose
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, FilePath, model_validator
+from pydantic import ConfigDict, Field, FilePath, model_validator
+
+from slicer_engine.core import BaseSliceSettings
+from slicer_engine.schemas.engines.estimate import PrintEstimate
 
 __all__ = ["DragonfruitEstimate", "DragonfruitEstimateSettings"]
 
 
-class DragonfruitEstimateSettings(BaseModel):
+class DragonfruitEstimateSettings(BaseSliceSettings):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     material_density_g_ml: float = Field(default=1.1, gt=0)
@@ -51,16 +54,7 @@ class DragonfruitEstimateSettings(BaseModel):
         return self
 
 
-class DragonfruitEstimate(BaseModel):
-    model_config = ConfigDict(allow_inf_nan=False)
-
-    material_g: float = Field(ge=0)
-    material_ml: float = Field(ge=0)
-    model_material_g: float = Field(ge=0)
-    model_material_ml: float = Field(ge=0)
-    support_material_g: float = Field(ge=0)
-    support_material_ml: float = Field(ge=0)
-    estimated_print_time: timedelta = Field(ge=timedelta(0))
+class DragonfruitEstimate(PrintEstimate):
     layers: int = Field(gt=0)
     support_count: int = Field(ge=0)
     support_strategy: Literal["columns_v1"]
@@ -69,19 +63,23 @@ class DragonfruitEstimate(BaseModel):
 
     @model_validator(mode="after")
     def validate_material_totals(self) -> Self:
-        for unit, total, parts in (
+        for unit, total, model, support in (
             (
                 "g",
                 self.material_g,
-                self.model_material_g + self.support_material_g,
+                self.model_material_g,
+                self.support_material_g,
             ),
             (
                 "ml",
                 self.material_ml,
-                self.model_material_ml + self.support_material_ml,
+                self.model_material_ml,
+                self.support_material_ml,
             ),
         ):
-            if not isclose(total, parts, rel_tol=1e-6, abs_tol=1e-9):
+            if total is None or model is None or support is None:
+                continue
+            if not isclose(total, model + support, rel_tol=1e-6, abs_tol=1e-9):
                 raise ValueError(
                     f"material_{unit} must equal model plus supports"
                 )

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-project_directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+project_directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 revision=8b551788384b3dd55aec1ea15701185d970bcc8b
 cache_directory="${XDG_CACHE_HOME:-$HOME/.cache}/slicer-engine"
 source_directory="${DRAGONFRUIT_SOURCE_DIR:-$cache_directory/DragonFruit-$revision}"
@@ -32,7 +32,7 @@ install -m 644 "$project_directory/native/dragonfruit-estimate.rs" "$source_dire
 for binary in dragonfruit-cli dragonfruit-estimate; do
     install -m 755 "$source_directory/rust/dragonfruit-cli/target/release/$binary" "$project_directory/.cache/bin/$binary"
 done
-bash "$project_directory/build_dragonfruit_appimage.sh" \
+bash "$project_directory/scripts/build_dragonfruit_appimage.sh" \
     "$project_directory/.cache/bin/dragonfruit-cli" \
     "${1:-$project_directory/src/slicer_engine/resources/bin/Dragonfruit-CLI-2.1.0-x86_64.AppImage}" \
     "$project_directory/.cache/bin/dragonfruit-estimate"
