@@ -6,12 +6,14 @@ import aiofiles
 
 from slicer_engine.core.consts.orca_slicer import ORCA_SLICER_DATADIR_PATH
 from slicer_engine.engines.base import BaseSlicer
+from slicer_engine.engines.native_estimate import NativeEstimateRunResult
 from slicer_engine.engines.orca_slicer.slice_files import (
     generate_orca_slicer_slice_files,
 )
 from slicer_engine.engines.orca_slicer.slicer_run_result import (
     OrcaSlicerRunResult,
 )
+from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.orca_slicer import (
     ActionsOptions,
     InputOptions,
@@ -47,7 +49,10 @@ class OrcaSlicerSlicer(
 ):
     @asynccontextmanager
     async def _generate_cli_args(
-        self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
+        self,
+        *files: Path,
+        settings: OrcaSlicerSliceSettingsType | None = None,
+        estimate: bool = False,
     ):
         _settings = (
             settings.model_copy(
@@ -62,9 +67,13 @@ class OrcaSlicerSlicer(
         )
         async with aiofiles.tempfile.TemporaryDirectory() as tmpdir:
             outputdir = (
-                (settings.outputdir if settings else None)
-                or self.slicer_settings.outputdir
-                or Path(tmpdir)
+                Path(tmpdir)
+                if estimate
+                else (
+                    (settings.outputdir if settings else None)
+                    or self.slicer_settings.outputdir
+                    or Path(tmpdir)
+                )
             )
             async with generate_orca_slicer_slice_files(_settings) as (
                 printer_file,
@@ -73,7 +82,9 @@ class OrcaSlicerSlicer(
             ):
                 yield (
                     generate_cli_args_for_slicer(
-                        ActionsOptions(slice=0),
+                        ActionsOptions(estimate=True)
+                        if estimate
+                        else ActionsOptions(slice=0),
                         *files,
                         OtherOptions(
                             datadir=Path(
@@ -118,6 +129,24 @@ class OrcaSlicerSlicer(
                     ),
                     tmpdir,
                 )
+
+    async def estimate(
+        self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
+    ) -> PrintEstimate:
+        files, settings = await self._before_slice(*files, settings=settings)
+        async with self._generate_cli_args(
+            *files, settings=settings, estimate=True
+        ) as (cli_args, cwd):
+            result = NativeEstimateRunResult(OrcaSlicerRunResult())
+            await monitor_process(
+                self.slicer_settings.slicer_path,
+                *cli_args,
+                handle_init_process=result._handle_init,
+                handle_readline=result._handle_runtime,
+                handle_finish_process=result._handle_finish,
+                cwd=cwd,
+            )
+        return result.estimate_result
 
     async def _slice(
         self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None

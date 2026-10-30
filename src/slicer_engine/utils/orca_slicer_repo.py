@@ -114,6 +114,11 @@ def get_orca_slicer(
     version: str = LATEST_TESTED_ORCA_SLICER_VERSION_FOR_LINUX,
     dest: str = DEFAULT_ORCA_SLICER_PATH,
 ):
+    bundled = Path(
+        dest, EXECUTABLE_ORCA_SLICER_FILE_NAME.format(version=version)
+    )
+    if dest == DEFAULT_ORCA_SLICER_PATH and bundled.is_file():
+        return bundled
     path_to_os = Path(
         download_orca_slicer_for_linux(version=version, dest=dest)
     )

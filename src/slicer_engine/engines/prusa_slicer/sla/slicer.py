@@ -10,6 +10,8 @@ from slicer_engine.core import (
     PATH_TO_PRUSA_SLICER_SLA_DATADIR,
 )
 from slicer_engine.engines.base import BaseSlicer
+from slicer_engine.engines.native_estimate import NativeEstimateRunResult
+from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
     ActionsOptions,
     InputOptions,
@@ -50,10 +52,13 @@ class PSSLASlicer(
         super().__init__(
             slicer_settings=slicer_settings, model_validator=model_validator
         )
-        self._uvtools = UVTools(uvtools_settings=uvtools_settings)
+        self._uvtools_settings = uvtools_settings
+        self._uvtools: UVTools | None = None
 
     @property
     def uvtools(self):
+        if self._uvtools is None:
+            self._uvtools = UVTools(uvtools_settings=self._uvtools_settings)
         return self._uvtools
 
     async def _get_settings(
@@ -62,13 +67,15 @@ class PSSLASlicer(
         return settings or PSSLASliceSettings(output=Path(gettempdir()))
 
     async def _generate_cli_args(
-        self, *files: Path, settings: PSSLASliceSettings
+        self, *files: Path, settings: PSSLASliceSettings, estimate: bool = False
     ) -> list[str]:
         return generate_cli_args_for_slicer(
-            ActionsOptions(slice=True),
+            ActionsOptions(estimate=True)
+            if estimate
+            else ActionsOptions(slice=True),
             *files,
             OtherOptions(
-                output=settings.output,
+                output=None if estimate else settings.output,
                 datadir=Path(
                     PATH_TO_PRUSA_SLICER_SLA_DATADIR,
                 ),
@@ -101,6 +108,25 @@ class PSSLASlicer(
                 if x is not None
             ),
         )
+
+    async def estimate(
+        self, *files: Path, settings: PSSLASliceSettings | None = None
+    ) -> PrintEstimate:
+        files, settings = await self._before_slice(*files, settings=settings)
+        settings = await self._get_settings(settings)
+        result = NativeEstimateRunResult(PSSLARunResult())
+        await monitor_process(
+            self.slicer_settings.slicer_path,
+            *(
+                await self._generate_cli_args(
+                    *files, settings=settings, estimate=True
+                )
+            ),
+            handle_init_process=result._handle_init,
+            handle_readline=result._handle_runtime,
+            handle_finish_process=result._handle_finish,
+        )
+        return result.estimate_result
 
     async def _slice(
         self, *files: Path, settings: PSSLASliceSettings | None = None
