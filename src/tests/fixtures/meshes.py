@@ -44,3 +44,25 @@ def box_triangles(
         )
         for face in faces
     )
+
+
+def arch_triangles() -> bytes:
+    xs, ys, zs = [0, 1, 1.5, 2.5], [0, 1], [0, 2, 3]
+    cells = {(0, 0, 0), (2, 0, 0), (0, 0, 1), (1, 0, 1), (2, 0, 1)}
+    neighbors = [
+        (0, 0, -1),
+        (0, 0, 1),
+        (0, -1, 0),
+        (1, 0, 0),
+        (0, 1, 0),
+        (-1, 0, 0),
+    ]
+    faces = []
+    for i, j, k in sorted(cells):
+        box = box_triangles(
+            (xs[i], ys[j], zs[k]), (xs[i + 1], ys[j + 1], zs[k + 1])
+        )
+        for side, (di, dj, dk) in enumerate(neighbors):
+            if (i + di, j + dj, k + dk) not in cells:
+                faces.append(box[side * 100 : (side + 1) * 100])
+    return b"".join(faces)

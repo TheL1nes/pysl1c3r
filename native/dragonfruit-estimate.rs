@@ -1,0 +1,1060 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Compiled as an additional binary in the pinned DragonFruit CLI crate.
+use clap::Parser;
+use dragonfruit_cli::io::{compute_bbox, load_binary_stl, read_positions_bin, write_binary_stl};
+use dragonfruit_islands::{
+    model::Connectivity,
+    rle::{rle_encode, rle_label_components},
+};
+use dragonfruit_slicing_engine::geometry::{parse_triangles, Triangle};
+use serde::Deserialize;
+use serde_json::json;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
+use std::time::Instant;
+
+#[derive(Parser)]
+struct Args {
+    #[arg(required = true)]
+    input: Vec<PathBuf>,
+    #[arg(long)]
+    settings_json: String,
+    #[arg(long)]
+    output_mesh: Option<PathBuf>,
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Settings {
+    material_density_g_ml: f64,
+    exposure_time_s: f64,
+    bottom_exposure_time_s: f64,
+    bottom_layer_count: u32,
+    lift_distance_mm: f64,
+    lift_speed_mm_min: f64,
+    retract_speed_mm_min: f64,
+    wait_before_exposure_s: f64,
+    wait_after_exposure_s: f64,
+    layer_height_mm: f64,
+    build_width_mm: f64,
+    build_depth_mm: f64,
+    auto_supports: bool,
+    object_elevation_mm: f64,
+    scan_pixel_size_mm: f64,
+    support_spacing_mm: f64,
+    support_pillar_diameter_mm: f64,
+    support_tip_diameter_mm: f64,
+    support_head_height_mm: f64,
+    support_base_diameter_mm: f64,
+    support_base_height_mm: f64,
+    threads: u32,
+}
+
+impl Settings {
+    fn validate(&self) -> Result<(), String> {
+        for (name, value) in [
+            ("material_density_g_ml", self.material_density_g_ml),
+            ("exposure_time_s", self.exposure_time_s),
+            ("bottom_exposure_time_s", self.bottom_exposure_time_s),
+            ("lift_speed_mm_min", self.lift_speed_mm_min),
+            ("retract_speed_mm_min", self.retract_speed_mm_min),
+            ("layer_height_mm", self.layer_height_mm),
+            ("build_width_mm", self.build_width_mm),
+            ("build_depth_mm", self.build_depth_mm),
+            ("scan_pixel_size_mm", self.scan_pixel_size_mm),
+            ("support_spacing_mm", self.support_spacing_mm),
+            (
+                "support_pillar_diameter_mm",
+                self.support_pillar_diameter_mm,
+            ),
+            ("support_tip_diameter_mm", self.support_tip_diameter_mm),
+            ("support_head_height_mm", self.support_head_height_mm),
+            ("support_base_diameter_mm", self.support_base_diameter_mm),
+            ("support_base_height_mm", self.support_base_height_mm),
+        ] {
+            if !value.is_finite() || value <= 0.0 {
+                return Err(format!("{name} must be finite and positive"));
+            }
+        }
+        for value in [
+            self.lift_distance_mm,
+            self.wait_before_exposure_s,
+            self.wait_after_exposure_s,
+            self.object_elevation_mm,
+        ] {
+            if !value.is_finite() || value < 0.0 {
+                return Err("Distances and waits must be finite and non-negative".into());
+            }
+        }
+        if self.threads == 0 || self.threads > 32 {
+            return Err("threads must be between 1 and 32".into());
+        }
+        if self.support_tip_diameter_mm > self.support_pillar_diameter_mm
+            || self.support_pillar_diameter_mm > self.support_base_diameter_mm
+            || self.support_base_diameter_mm > self.support_spacing_mm
+        {
+            return Err(
+                "Require tip diameter <= pillar diameter <= base diameter <= spacing".into(),
+            );
+        }
+        if self.auto_supports && self.object_elevation_mm <= 0.0 {
+            return Err("Automatic supports require a positive object_elevation_mm".into());
+        }
+        Ok(())
+    }
+
+    fn print_time(&self, layers: u32) -> f64 {
+        let bottom = layers.min(self.bottom_layer_count) as f64;
+        let normal = layers as f64 - bottom;
+        let travel = 60.0
+            * self.lift_distance_mm
+            * (1.0 / self.lift_speed_mm_min + 1.0 / self.retract_speed_mm_min);
+        bottom * self.bottom_exposure_time_s
+            + normal * self.exposure_time_s
+            + layers as f64 * (travel + self.wait_before_exposure_s + self.wait_after_exposure_s)
+    }
+}
+
+type Vertex = [u32; 3];
+
+fn vertex_key(values: &[f32]) -> Vertex {
+    values
+        .try_into()
+        .map(|v: &[f32; 3]| v.map(|x| if x == 0.0 { 0 } else { x.to_bits() }))
+        .unwrap()
+}
+
+fn weld_precision(flat: &mut Vec<f32>) {
+    // Match the island rasterizer's 1e-5 mm loop-stitching precision.
+    for value in flat.iter_mut() {
+        *value = ((*value as f64 * 100_000.0).round() / 100_000.0) as f32;
+    }
+    let mut length = 0;
+    for start in (0..flat.len()).step_by(9) {
+        let t = &flat[start..start + 9];
+        let u = [
+            t[3] as f64 - t[0] as f64,
+            t[4] as f64 - t[1] as f64,
+            t[5] as f64 - t[2] as f64,
+        ];
+        let v = [
+            t[6] as f64 - t[0] as f64,
+            t[7] as f64 - t[1] as f64,
+            t[8] as f64 - t[2] as f64,
+        ];
+        let cross = [
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        ];
+        if cross.iter().map(|x| x * x).sum::<f64>() < 1e-20 {
+            continue;
+        }
+        flat.copy_within(start..start + 9, length);
+        length += 9;
+    }
+    flat.truncate(length);
+}
+
+fn shell_contains(faces: &[&[f32]], point: [f64; 3]) -> bool {
+    for axis in 0..3 {
+        let coordinates = faces
+            .iter()
+            .flat_map(|t| [t[axis], t[axis + 3], t[axis + 6]]);
+        let min = coordinates.clone().fold(f32::INFINITY, f32::min) as f64;
+        let max = coordinates.fold(f32::NEG_INFINITY, f32::max) as f64;
+        if point[axis] < min || point[axis] > max {
+            return false;
+        }
+    }
+    let dot = |a: [f64; 3], b: [f64; 3]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
+    let angle: f64 = faces
+        .iter()
+        .map(|t| {
+            let [a, b, c] =
+                [0, 3, 6].map(|offset| std::array::from_fn(|i| t[offset + i] as f64 - point[i]));
+            let [la, lb, lc] = [a, b, c].map(|v| dot(v, v).sqrt());
+            let cross = [
+                b[1] * c[2] - b[2] * c[1],
+                b[2] * c[0] - b[0] * c[2],
+                b[0] * c[1] - b[1] * c[0],
+            ];
+            2.0 * dot(a, cross)
+                .atan2(la * lb * lc + dot(a, b) * lc + dot(b, c) * la + dot(c, a) * lb)
+        })
+        .sum();
+    angle.abs() > std::f64::consts::TAU
+}
+
+fn mesh_volume(flat: &[f32], components: &[usize]) -> Result<f64, String> {
+    let mut edges: HashMap<(Vertex, Vertex), (u32, i32)> = HashMap::new();
+    let mut shells: BTreeMap<usize, (f64, Vec<&[f32]>)> = BTreeMap::new();
+    for (triangle, &component) in flat.chunks_exact(9).zip(components) {
+        let a = vertex_key(&triangle[0..3]);
+        let b = vertex_key(&triangle[3..6]);
+        let c = vertex_key(&triangle[6..9]);
+        if a == b || b == c || c == a {
+            continue;
+        }
+        for (u, v) in [(a, b), (b, c), (c, a)] {
+            let (key, direction) = if u < v { ((u, v), 1) } else { ((v, u), -1) };
+            let entry = edges.entry(key).or_default();
+            entry.0 += 1;
+            entry.1 += direction;
+        }
+        let v: [f64; 9] = std::array::from_fn(|i| triangle[i] as f64);
+        let (volume, faces) = shells.entry(component).or_default();
+        faces.push(triangle);
+        *volume += (v[0] * (v[4] * v[8] - v[5] * v[7]) - v[1] * (v[3] * v[8] - v[5] * v[6])
+            + v[2] * (v[3] * v[7] - v[4] * v[6]))
+            / 6.0;
+    }
+    if edges.is_empty() || edges.values().any(|&(count, wind)| count != 2 || wind != 0) {
+        return Err("Material estimation requires a closed, consistently oriented mesh".into());
+    }
+    if shells.values().any(|(volume, _)| volume.abs() <= 1e-12) {
+        return Err("Mesh has zero enclosed volume".into());
+    }
+    // Mixed winding is valid for cavities, but not for disconnected outer shells.
+    if shells.values().any(|(v, _)| *v < 0.0) && shells.values().any(|(v, _)| *v > 0.0) {
+        let mut orientation = None;
+        for (id, (volume, faces)) in &shells {
+            let point = std::array::from_fn(|axis| {
+                (faces[0][axis] as f64 + faces[0][axis + 3] as f64 + faces[0][axis + 6] as f64)
+                    / 3.0
+            });
+            let depth = shells
+                .iter()
+                .filter(|(other, (_, shell))| other != &id && shell_contains(shell, point))
+                .count();
+            let outward = (volume > &0.0) ^ (depth % 2 != 0);
+            if orientation.is_some_and(|expected| expected != outward) {
+                return Err("Mesh shells have inconsistent orientation; repair the mesh".into());
+            }
+            orientation = Some(outward);
+        }
+    }
+    let volume: f64 = shells.values().map(|(volume, _)| volume).sum();
+    Ok(volume.abs())
+}
+
+fn mesh_components(triangles: &[Triangle]) -> Vec<usize> {
+    fn root(parents: &mut [usize], mut id: usize) -> usize {
+        while parents[id] != id {
+            parents[id] = parents[parents[id]];
+            id = parents[id];
+        }
+        id
+    }
+
+    let mut parents: Vec<_> = (0..triangles.len()).collect();
+    let mut edges = HashMap::new();
+    for (id, triangle) in triangles.iter().enumerate() {
+        let vertices =
+            [&triangle.a, &triangle.b, &triangle.c].map(|v| vertex_key(&[v.x, v.y, v.z]));
+        for (a, b) in [
+            (vertices[0], vertices[1]),
+            (vertices[1], vertices[2]),
+            (vertices[2], vertices[0]),
+        ] {
+            let edge = if a < b { (a, b) } else { (b, a) };
+            if let Some(&neighbor) = edges.get(&edge) {
+                let a = root(&mut parents, id);
+                let b = root(&mut parents, neighbor);
+                parents[a.max(b)] = a.min(b);
+            } else {
+                edges.insert(edge, id);
+            }
+        }
+    }
+    (0..triangles.len())
+        .map(|id| root(&mut parents, id))
+        .collect()
+}
+
+struct XYIndex<'a> {
+    triangles: &'a [Triangle],
+    cells: HashMap<(i32, i32), Vec<usize>>,
+    cell_mm: f64,
+    components: &'a [usize],
+}
+
+impl<'a> XYIndex<'a> {
+    fn new(triangles: &'a [Triangle], components: &'a [usize], cell_mm: f64) -> Self {
+        let mut cells: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+        for (id, t) in triangles.iter().enumerate() {
+            let xs = [t.a.x as f64, t.b.x as f64, t.c.x as f64];
+            let ys = [t.a.y as f64, t.b.y as f64, t.c.y as f64];
+            let min_x = (xs.into_iter().fold(f64::INFINITY, f64::min) / cell_mm).floor() as i32;
+            let max_x = (xs.into_iter().fold(f64::NEG_INFINITY, f64::max) / cell_mm).floor() as i32;
+            let min_y = (ys.into_iter().fold(f64::INFINITY, f64::min) / cell_mm).floor() as i32;
+            let max_y = (ys.into_iter().fold(f64::NEG_INFINITY, f64::max) / cell_mm).floor() as i32;
+            for y in min_y..=max_y {
+                for x in min_x..=max_x {
+                    cells.entry((x, y)).or_default().push(id);
+                }
+            }
+        }
+        Self {
+            triangles,
+            cells,
+            cell_mm,
+            components,
+        }
+    }
+
+    fn intersections(&self, x: f64, y: f64) -> Option<Vec<(f64, usize)>> {
+        let cell = (
+            (x / self.cell_mm).floor() as i32,
+            (y / self.cell_mm).floor() as i32,
+        );
+        let mut hits = Vec::new();
+        for &id in self.cells.get(&cell).into_iter().flatten() {
+            let t = &self.triangles[id];
+            let (ax, ay, az) = (t.a.x as f64, t.a.y as f64, t.a.z as f64);
+            let (bx, by, bz) = (t.b.x as f64, t.b.y as f64, t.b.z as f64);
+            let (cx, cy, cz) = (t.c.x as f64, t.c.y as f64, t.c.z as f64);
+            let d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+            if d.abs() < 1e-15 {
+                continue;
+            }
+            let u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d;
+            let v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d;
+            let w = 1.0 - u - v;
+            if u >= -1e-8 && v >= -1e-8 && w >= -1e-8 {
+                // Retry rays on shared edges instead of counting either
+                // duplicate triangle hits or tangent touches as solid crossings.
+                if u.min(v).min(w) <= 1e-8 {
+                    return None;
+                }
+                hits.push((
+                    u * az + v * bz + w * cz,
+                    if d > 0.0 { 1 } else { -1 },
+                    self.components[id],
+                ));
+            }
+        }
+        hits.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut crossings = Vec::new();
+        let mut start = 0;
+        let mut winding = 0;
+        while start < hits.len() {
+            let mut end = start + 1;
+            while end < hits.len() && (hits[end].0 - hits[start].0).abs() < 1e-5 {
+                end += 1;
+            }
+            let next_winding = winding + hits[start..end].iter().map(|hit| hit.1).sum::<i32>();
+            // Non-zero winding preserves cavities and merges overlapping solids.
+            if (winding == 0) != (next_winding == 0) {
+                crossings.push((hits[start].0, hits[start].2));
+            }
+            winding = next_winding;
+            start = end;
+        }
+        (winding == 0).then_some(crossings)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Column {
+    x: f64,
+    y: f64,
+    bottom: f64,
+    top: f64,
+    component: usize,
+}
+
+fn frustum_volume(z0: f64, z1: f64, d0: f64, d1: f64) -> f64 {
+    std::f64::consts::PI * (z1 - z0) * (d0 * d0 + d0 * d1 + d1 * d1) / 12.0
+}
+
+impl Column {
+    fn sections(&self, settings: &Settings) -> [(f64, f64, f64, f64); 3] {
+        let height = self.top - self.bottom;
+        let base_h = settings.support_base_height_mm.min(height / 3.0);
+        let head_h = settings.support_head_height_mm.min(height / 3.0);
+        let pillar = settings.support_pillar_diameter_mm;
+        let base = if self.bottom <= 1e-5 {
+            settings.support_base_diameter_mm
+        } else {
+            settings.support_tip_diameter_mm
+        };
+        [
+            (self.bottom, self.bottom + base_h, base, pillar),
+            (self.bottom + base_h, self.top - head_h, pillar, pillar),
+            (
+                self.top - head_h,
+                self.top,
+                pillar,
+                settings.support_tip_diameter_mm,
+            ),
+        ]
+    }
+
+    fn volume(&self, settings: &Settings) -> f64 {
+        self.sections(settings)
+            .into_iter()
+            .map(|(a, b, c, d)| frustum_volume(a, b, c, d))
+            .sum()
+    }
+
+    fn circle(&self, z: f64, settings: &Settings) -> Circle {
+        let radius = self
+            .sections(settings)
+            .into_iter()
+            .find(|&(a, b, _, _)| a <= z && z <= b)
+            .map_or(0.0, |(a, b, c, d)| (c + (d - c) * (z - a) / (b - a)) / 2.0);
+        Circle {
+            x: self.x,
+            y: self.y,
+            radius,
+        }
+    }
+
+    fn max_radius(&self, lower: f64, upper: f64, settings: &Settings) -> f64 {
+        self.sections(settings)
+            .into_iter()
+            .filter(|&(a, b, _, _)| a < upper && lower < b)
+            .flat_map(|(a, b, c, d)| {
+                [lower.clamp(a, b), upper.clamp(a, b)]
+                    .map(|z| (c + (d - c) * (z - a) / (b - a)) / 2.0)
+            })
+            .fold(0.0, f64::max)
+    }
+
+    fn append_mesh(&self, flat: &mut Vec<f32>, settings: &Settings) {
+        let sides = 32;
+        for (section, (z0, z1, d0, d1)) in self.sections(settings).into_iter().enumerate() {
+            for i in 0..sides {
+                let a = i as f64 * std::f64::consts::TAU / sides as f64;
+                let b = (i + 1) as f64 * std::f64::consts::TAU / sides as f64;
+                let point = |angle: f64, z: f64, diameter: f64| {
+                    [
+                        (self.x + angle.cos() * diameter / 2.0) as f32,
+                        (self.y + angle.sin() * diameter / 2.0) as f32,
+                        z as f32,
+                    ]
+                };
+                let p0 = point(a, z0, d0);
+                let p1 = point(b, z0, d0);
+                let p2 = point(b, z1, d1);
+                let p3 = point(a, z1, d1);
+                for p in [p0, p1, p2, p0, p2, p3] {
+                    flat.extend(p);
+                }
+                if section == 0 {
+                    for p in [[self.x as f32, self.y as f32, z0 as f32], p1, p0] {
+                        flat.extend(p);
+                    }
+                }
+                if section == 2 {
+                    for p in [[self.x as f32, self.y as f32, z1 as f32], p3, p2] {
+                        flat.extend(p);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Circle {
+    x: f64,
+    y: f64,
+    radius: f64,
+}
+
+impl Circle {
+    // Green's theorem on exposed arcs counts the union, including triple overlaps.
+    fn exposed_area(&self, id: usize, neighbors: impl Iterator<Item = (usize, Circle)>) -> f64 {
+        let tau = std::f64::consts::TAU;
+        let mut covered = Vec::new();
+        for (other_id, other) in neighbors {
+            let dx = other.x - self.x;
+            let dy = other.y - self.y;
+            let distance = dx.hypot(dy);
+            if other.radius == 0.0 || distance >= self.radius + other.radius {
+                continue;
+            }
+            if distance <= (self.radius - other.radius).abs() {
+                if self.radius < other.radius || (self.radius == other.radius && id > other_id) {
+                    return 0.0;
+                }
+                continue;
+            }
+            let half = ((distance * distance + self.radius * self.radius
+                - other.radius * other.radius)
+                / (2.0 * distance * self.radius))
+                .clamp(-1.0, 1.0)
+                .acos();
+            let start = (dy.atan2(dx) - half).rem_euclid(tau);
+            let end = start + 2.0 * half;
+            covered.push((start, end.min(tau)));
+            if end > tau {
+                covered.push((0.0, end - tau));
+            }
+        }
+        covered.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let arc_area = |a: f64, b: f64| {
+            self.radius
+                * (self.radius * (b - a)
+                    + self.x * (b.sin() - a.sin())
+                    + self.y * (a.cos() - b.cos()))
+                / 2.0
+        };
+        let mut end = 0.0_f64;
+        let mut area = 0.0;
+        for (a, b) in covered {
+            if a > end {
+                area += arc_area(end, a);
+            }
+            end = end.max(b);
+        }
+        area + arc_area(end, tau)
+    }
+}
+
+fn integrate(
+    f: &impl Fn(f64) -> f64,
+    a: f64,
+    b: f64,
+    values: [f64; 3],
+    tolerance: f64,
+    depth: u32,
+) -> f64 {
+    let [fa, fm, fb] = values;
+    let mid = (a + b) / 2.0;
+    let left_mid = f((a + mid) / 2.0);
+    let right_mid = f((mid + b) / 2.0);
+    let whole = (b - a) * (fa + 4.0 * fm + fb) / 6.0;
+    let split = (b - a) * (fa + 4.0 * left_mid + 2.0 * fm + 4.0 * right_mid + fb) / 12.0;
+    if depth == 0 || (split - whole).abs() <= 15.0 * tolerance {
+        return split + (split - whole) / 15.0;
+    }
+    integrate(f, a, mid, [fa, left_mid, fm], tolerance / 2.0, depth - 1)
+        + integrate(f, mid, b, [fm, right_mid, fb], tolerance / 2.0, depth - 1)
+}
+
+fn support_volume(columns: &[Column], settings: &Settings) -> f64 {
+    let cell_size = settings.support_base_diameter_mm;
+    let mut cells: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+    let mut neighbors = vec![Vec::new(); columns.len()];
+    for (id, column) in columns.iter().enumerate() {
+        let cell = (
+            (column.x / cell_size).floor() as i32,
+            (column.y / cell_size).floor() as i32,
+        );
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                for &other_id in cells.get(&(cell.0 + dx, cell.1 + dy)).into_iter().flatten() {
+                    let other = columns[other_id];
+                    if (column.x - other.x).hypot(column.y - other.y) < cell_size
+                        && column.bottom < other.top
+                        && other.bottom < column.top
+                    {
+                        neighbors[id].push(other_id);
+                        neighbors[other_id].push(id);
+                    }
+                }
+            }
+        }
+        cells.entry(cell).or_default().push(id);
+    }
+    let mut volumes = vec![0.0; columns.len()];
+    let chunk_size = columns.len().div_ceil(settings.threads as usize).max(1);
+    std::thread::scope(|scope| {
+        for (chunk_id, chunk) in volumes.chunks_mut(chunk_size).enumerate() {
+            let neighbors = &neighbors;
+            scope.spawn(move || {
+                for (offset, volume) in chunk.iter_mut().enumerate() {
+                    let id = chunk_id * chunk_size + offset;
+                    *volume = support_column_volume(id, columns, &neighbors[id], settings);
+                }
+            });
+        }
+    });
+    volumes.into_iter().sum()
+}
+
+fn support_column_volume(
+    id: usize,
+    columns: &[Column],
+    neighbors: &[usize],
+    settings: &Settings,
+) -> f64 {
+    let column = &columns[id];
+    if neighbors.is_empty() {
+        return column.volume(settings);
+    }
+    column
+        .sections(settings)
+        .into_iter()
+        .map(|(lower, upper, d0, d1)| {
+            let nearby: Vec<_> = neighbors
+                .iter()
+                .copied()
+                .filter(|&other| {
+                    let distance = (column.x - columns[other].x).hypot(column.y - columns[other].y);
+                    distance < d0.max(d1) / 2.0 + columns[other].max_radius(lower, upper, settings)
+                })
+                .collect();
+            if nearby.is_empty() {
+                return frustum_volume(lower, upper, d0, d1);
+            }
+            let mut breaks = vec![lower, upper];
+            for &other in &nearby {
+                for (a, b, _, _) in columns[other].sections(settings) {
+                    breaks.extend([a, b].into_iter().filter(|&z| lower < z && z < upper));
+                }
+            }
+            breaks.sort_by(f64::total_cmp);
+            breaks.dedup();
+            breaks
+                .windows(2)
+                .map(|range| {
+                    let (a, b) = (range[0], range[1]);
+                    // Sample inside each interval: caps can change the area discontinuously.
+                    let epsilon = (b - a) * 1e-8;
+                    let area = |z: f64| {
+                        let z = z.clamp(a + epsilon, b - epsilon);
+                        column.circle(z, settings).exposed_area(
+                            id,
+                            nearby
+                                .iter()
+                                .map(|&other| (other, columns[other].circle(z, settings))),
+                        )
+                    };
+                    if d0 == d1
+                        && nearby.iter().all(|&other| {
+                            columns[other].circle(a + epsilon, settings).radius
+                                == columns[other].circle(b - epsilon, settings).radius
+                        })
+                    {
+                        return area(a) * (b - a);
+                    }
+                    integrate(
+                        &area,
+                        a,
+                        b,
+                        [area(a), area((a + b) / 2.0), area(b)],
+                        1e-5,
+                        12,
+                    )
+                })
+                .sum::<f64>()
+        })
+        .sum::<f64>()
+}
+
+struct ProjectedContact {
+    col: i32,
+    row: usize,
+    column: Column,
+}
+
+struct SupportProjection {
+    width: i32,
+    height: usize,
+    contacts_by_layer: BTreeMap<u32, HashMap<(i32, usize), Column>>,
+}
+
+fn project_contacts(
+    triangles: &[Triangle],
+    components: &[usize],
+    settings: &Settings,
+) -> Result<SupportProjection, String> {
+    let bbox = compute_bbox(triangles);
+    let px = settings.scan_pixel_size_mm;
+    let step = settings.layer_height_mm;
+    let width = ((bbox.max_x as f64 - bbox.min_x as f64) / px)
+        .ceil()
+        .max(1.0);
+    let height = ((bbox.max_y as f64 - bbox.min_y as f64) / px)
+        .ceil()
+        .max(1.0);
+    let layers = bbox.max_z as f64 / step;
+    if width * height * layers.ceil() > 200_000_000.0 {
+        return Err("Support scan is too large; increase scan_pixel_size_mm".into());
+    }
+    let (width, height) = (width as i32, height as usize);
+    let index = XYIndex::new(
+        triangles,
+        components,
+        2.0_f64.max((bbox.max_x - bbox.min_x) as f64 / 64.0),
+    );
+    let projected = std::thread::scope(|scope| {
+        let mut workers = Vec::new();
+        let rows_per_worker = height.div_ceil(settings.threads as usize);
+        for start_row in (0..height).step_by(rows_per_worker) {
+            let index = &index;
+            workers.push(scope.spawn(move || -> Result<_, String> {
+                let mut contacts = Vec::new();
+                let mut seen = HashSet::new();
+                for row in start_row..(start_row + rows_per_worker).min(height) {
+                    for col in 0..width {
+                        let grid_x = bbox.min_x as f64 + (col as f64 + 0.5) * px;
+                        let grid_y = bbox.max_y as f64 - (row as f64 + 0.5) * px;
+                        // Perturb ambiguous rays by at most two mesh-welding
+                        // units; keep the resolved position for column geometry.
+                        let jitter = 2e-5_f64.min(px / 100.0);
+                        let (x, y, crossings) = [(0.0, 0.0), (jitter, jitter / 2.0),
+                            (-jitter, jitter / 2.0), (jitter / 2.0, -jitter)]
+                            .into_iter()
+                            .find_map(|(dx, dy)| {
+                                let (x, y) = (grid_x + dx, grid_y + dy);
+                                index.intersections(x, y).map(|hits| (x, y, hits))
+                            })
+                            .ok_or_else(|| format!("Ambiguous solid intervals near ({grid_x}, {grid_y}); repair the mesh"))?;
+                        seen.extend(crossings.iter().map(|hit| hit.1));
+                        let mut bottom = 0.0;
+                        for solid in crossings.chunks_exact(2) {
+                            let (top, component) = solid[0];
+                            if top - bottom > step + 1e-5 {
+                                contacts.push(ProjectedContact {
+                                    col,
+                                    row,
+                                    column: Column {
+                                        x,
+                                        y,
+                                        bottom,
+                                        top,
+                                        component,
+                                    },
+                                });
+                            }
+                            bottom = solid[1].0;
+                        }
+                    }
+                }
+                Ok((contacts, seen))
+            }));
+        }
+        let mut contacts = Vec::new();
+        let mut seen = HashSet::new();
+        for worker in workers {
+            let (hits, components) = worker
+                .join()
+                .map_err(|_| "Support projection worker failed")??;
+            contacts.extend(hits);
+            seen.extend(components);
+        }
+        if components.iter().any(|component| !seen.contains(component)) {
+            return Err(
+                "Support scan missed a mesh component; use a finer scan_pixel_size_mm".into(),
+            );
+        }
+        Ok::<_, String>(contacts)
+    })?;
+    let mut contacts_by_layer: BTreeMap<u32, HashMap<(i32, usize), Column>> = BTreeMap::new();
+    for contact in projected {
+        let layer = (contact.column.top / step + 1e-7).floor() as u32;
+        contacts_by_layer
+            .entry(layer)
+            .or_default()
+            .insert((contact.col, contact.row), contact.column);
+    }
+    Ok(SupportProjection {
+        width,
+        height,
+        contacts_by_layer,
+    })
+}
+
+fn support_candidates(
+    projection: &SupportProjection,
+    contacts: &HashMap<(i32, usize), Column>,
+    previous: &HashMap<(i32, i32, usize), f64>,
+    step: f64,
+    lattice: i32,
+    phase: i32,
+) -> Vec<(i32, usize, bool)> {
+    let mut pixels = vec![0; projection.width as usize * projection.height];
+    for &(col, row) in contacts.keys() {
+        pixels[row * projection.width as usize + col as usize] = 1;
+    }
+    let mask = rle_encode(&pixels, projection.width, projection.height as i32);
+    let (labels, _) = rle_label_components(&mask, Connectivity::Four);
+    let mut islands: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    for (row, runs) in labels.rows.iter().enumerate() {
+        for run in runs {
+            for col in run.start..run.start + run.length {
+                let component = contacts[&(col, row)].component;
+                islands
+                    .entry((run.id, component))
+                    .or_default()
+                    .push((col, row));
+            }
+        }
+    }
+    let mut candidates = Vec::new();
+    for ((_, component), pixels) in islands {
+        let mut new_island = !pixels.iter().any(|&(col, row)| {
+            let bottom = contacts[&(col, row)].bottom;
+            [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)]
+                .iter()
+                .any(|&(dx, dy)| {
+                    previous
+                        .get(&(col + dx, row as i32 + dy, component))
+                        .is_some_and(|old_bottom| (old_bottom - bottom).abs() < step * 2.0)
+                })
+        });
+        for &(col, row) in pixels
+            .iter()
+            .filter(|&&(col, row)| {
+                row as i32 % lattice == phase && col.rem_euclid(lattice) == phase
+            })
+            .chain(std::iter::once(&pixels[0]))
+        {
+            candidates.push((col, row, new_island));
+            new_island = false;
+        }
+    }
+    candidates
+}
+
+fn generate_supports(
+    triangles: &[Triangle],
+    components: &[usize],
+    settings: &Settings,
+) -> Result<Vec<Column>, String> {
+    let projection = project_contacts(triangles, components, settings)?;
+    let px = settings.scan_pixel_size_mm;
+    let step = settings.layer_height_mm;
+    let spacing = settings.support_spacing_mm;
+    let lattice = (spacing / px).ceil().max(1.0) as i32;
+    let phase = ((settings.support_tip_diameter_mm / (2.0 * px)).ceil() as i32).min(lattice - 1);
+    let mut columns: Vec<Column> = Vec::new();
+    let mut covered: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+    let mut previous = HashMap::new();
+    for contacts in projection.contacts_by_layer.values() {
+        for (col, row, new_island) in
+            support_candidates(&projection, contacts, &previous, step, lattice, phase)
+        {
+            let p = contacts[&(col, row)];
+            let cell = (
+                (p.x / spacing).floor() as i32,
+                (p.y / spacing).floor() as i32,
+            );
+            let duplicate = (-1..=1).any(|dy| {
+                (-1..=1).any(|dx| {
+                    covered
+                        .get(&(cell.0 + dx, cell.1 + dy))
+                        .into_iter()
+                        .flatten()
+                        .any(|&i| {
+                            let old = columns[i];
+                            old.component == p.component
+                                && (old.bottom - p.bottom).abs() < step * 2.0
+                                && (old.top - p.top).abs() < spacing
+                                && (old.x - p.x).hypot(old.y - p.y) < spacing - 1e-6
+                        })
+                })
+            });
+            if new_island || !duplicate {
+                if columns.len() >= 20_000 {
+                    return Err("More than 20000 supports required; adjust support spacing".into());
+                }
+                covered.entry(cell).or_default().push(columns.len());
+                columns.push(p);
+            }
+        }
+        previous.extend(
+            contacts
+                .iter()
+                .map(|(&(col, row), p)| ((col, row as i32, p.component), p.bottom)),
+        );
+    }
+    if columns.is_empty() {
+        return Err("Support scan found no contacts; use a finer scan_pixel_size_mm".into());
+    }
+    Ok(columns)
+}
+
+fn load_inputs(inputs: &[PathBuf], settings: &Settings) -> Result<Vec<f32>, String> {
+    let mut scene = Vec::new();
+    let (mut x, mut y, mut row_depth) = (0.0_f64, 0.0_f64, 0.0_f64);
+    let margin = if settings.auto_supports {
+        settings.support_base_diameter_mm
+    } else {
+        0.0
+    };
+    for input in inputs {
+        let mut flat = if input
+            .extension()
+            .and_then(|x| x.to_str())
+            .is_some_and(|x| x.eq_ignore_ascii_case("bin"))
+        {
+            read_positions_bin(input)?
+        } else {
+            load_binary_stl(input)?
+        };
+        if flat.is_empty() || flat.len() % 9 != 0 || flat.iter().any(|x| !x.is_finite()) {
+            return Err("Input must contain finite triangle coordinates".into());
+        }
+        weld_precision(&mut flat);
+        if flat.is_empty() {
+            return Err("Mesh has no non-degenerate triangles".into());
+        }
+        if inputs.len() == 1 {
+            return Ok(flat);
+        }
+        // Arrange separate files in rows; preserve relative placement inside each file.
+        let bbox = compute_bbox(&parse_triangles(&flat));
+        let width = (bbox.max_x - bbox.min_x) as f64;
+        let depth = (bbox.max_y - bbox.min_y) as f64;
+        if x > 0.0 && x + width + margin > settings.build_width_mm {
+            x = 0.0;
+            y += row_depth + settings.support_spacing_mm;
+            row_depth = 0.0;
+        }
+        for p in flat.chunks_exact_mut(3) {
+            p[0] = (p[0] as f64 - bbox.min_x as f64 + x) as f32;
+            p[1] = (p[1] as f64 - bbox.min_y as f64 + y) as f32;
+            p[2] -= bbox.min_z;
+        }
+        x += width + settings.support_spacing_mm;
+        row_depth = row_depth.max(depth);
+        scene.extend(flat);
+    }
+    Ok(scene)
+}
+
+fn run(args: Args) -> Result<(), String> {
+    let started = Instant::now();
+    let settings: Settings =
+        serde_json::from_str(&args.settings_json).map_err(|e| e.to_string())?;
+    settings.validate()?;
+    let mut flat = load_inputs(&args.input, &settings)?;
+    let bbox = compute_bbox(&parse_triangles(&flat));
+    let margin = if settings.auto_supports {
+        settings.support_base_diameter_mm
+    } else {
+        0.0
+    };
+    if (bbox.max_x - bbox.min_x) as f64 + margin > settings.build_width_mm
+        || (bbox.max_y - bbox.min_y) as f64 + margin > settings.build_depth_mm
+    {
+        return Err("Model and support bases do not fit the configured build plate".into());
+    }
+    let elevation = if settings.auto_supports {
+        settings.object_elevation_mm
+    } else {
+        0.0
+    };
+    let center_x = (bbox.min_x as f64 + bbox.max_x as f64) / 2.0;
+    let center_y = (bbox.min_y as f64 + bbox.max_y as f64) / 2.0;
+    for p in flat.chunks_exact_mut(3) {
+        p[0] = (p[0] as f64 - center_x) as f32;
+        p[1] = (p[1] as f64 - center_y) as f32;
+        p[2] = (p[2] as f64 - bbox.min_z as f64 + elevation) as f32;
+    }
+    let triangles = parse_triangles(&flat);
+    let components = mesh_components(&triangles);
+    let model_volume = mesh_volume(&flat, &components)?;
+    let columns = if settings.auto_supports {
+        generate_supports(&triangles, &components, &settings)?
+    } else {
+        Vec::new()
+    };
+    let support_volume = support_volume(&columns, &settings);
+    let max_z = compute_bbox(&triangles).max_z as f64;
+    let ratio = max_z / settings.layer_height_mm;
+    let layers = (ratio - 1e-6_f64.max(ratio.abs() * 1e-7)).ceil().max(1.0) as u32;
+    if let Some(path) = &args.output_mesh {
+        for column in &columns {
+            column.append_mesh(&mut flat, &settings);
+        }
+        write_binary_stl(path, &flat)?;
+    }
+    let model_ml = model_volume / 1000.0;
+    let support_ml = support_volume / 1000.0;
+    let total = model_ml + support_ml;
+    println!(
+        "{}",
+        json!({
+            "material_ml":total,"material_g":total*settings.material_density_g_ml,
+            "model_material_ml":model_ml,"model_material_g":model_ml*settings.material_density_g_ml,
+            "support_material_ml":support_ml,"support_material_g":support_ml*settings.material_density_g_ml,
+            "estimated_print_time":settings.print_time(layers),"layers":layers,"support_count":columns.len(),
+            "support_strategy":"columns_v1","calculation_time":started.elapsed().as_secs_f64(),
+            "output_mesh":args.output_mesh,
+        })
+    );
+    Ok(())
+}
+
+fn main() {
+    if let Err(error) = run(Args::parse()) {
+        eprintln!("{error}");
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cylinder_volume() {
+        assert!((frustum_volume(0.0, 10.0, 2.0, 2.0) - 10.0 * std::f64::consts::PI).abs() < 1e-10);
+    }
+
+    #[test]
+    fn circle_union_handles_multiple_overlaps_and_containment() {
+        let pi = std::f64::consts::PI;
+        let cases = [
+            (vec![(0.0, 1.0), (3.0, 1.0)], 2.0 * pi),
+            (vec![(0.0, 1.0), (0.0, 1.0)], pi),
+            (vec![(0.0, 1.0), (0.25, 0.5)], pi),
+            (
+                vec![(0.0, 1.0), (1.0, 1.0)],
+                2.0 * pi - 2.0 * 0.5_f64.acos() + 3.0_f64.sqrt() / 2.0,
+            ),
+            (
+                vec![(-0.5, 1.0), (0.0, 1.0), (0.5, 1.0)],
+                pi + 4.0 * (0.25_f64.asin() + 0.25 * 0.9375_f64.sqrt()),
+            ),
+        ];
+        for (circles, expected) in cases {
+            for offset in [0.0, 1000.0] {
+                let circles: Vec<_> = circles
+                    .iter()
+                    .map(|&(x, radius)| Circle {
+                        x: x + offset,
+                        y: offset,
+                        radius,
+                    })
+                    .collect();
+                let area: f64 = circles
+                    .iter()
+                    .enumerate()
+                    .map(|(id, circle)| {
+                        circle.exposed_area(
+                            id,
+                            circles
+                                .iter()
+                                .copied()
+                                .enumerate()
+                                .filter(|(other, _)| *other != id),
+                        )
+                    })
+                    .sum();
+                assert!(
+                    (area - expected).abs() < 1e-9,
+                    "area={area}, expected={expected}"
+                );
+            }
+        }
+    }
+    #[test]
+    fn open_mesh_rejected() {
+        assert!(mesh_volume(&[0., 0., 0., 1., 0., 0., 0., 1., 0.], &[0])
+            .unwrap_err()
+            .contains("closed"));
+    }
+    #[test]
+    fn zero_is_canonicalized() {
+        assert_eq!(vertex_key(&[0., 0., 0.]), vertex_key(&[-0., 0., 0.]));
+    }
+}

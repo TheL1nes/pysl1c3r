@@ -8,6 +8,7 @@ A Python library for programmatic async control of 3D printing slicers. Provides
 |--------|-----|-----|---------|
 | PrusaSlicer | + | + | 2.9.4 |
 | OrcaSlicer | + | - | 2.3.1 |
+| DragonFruit | - | + | External Rust CLI |
 
 ## Installation
 
@@ -19,6 +20,7 @@ pip install slicer-engine
 
 - Python 3.12+
 - PrusaSlicer and/or OrcaSlicer AppImage (Linux)
+- DragonFruit CLI 2.1.0 is bundled as a Linux x86_64 AppImage (glibc 2.35+). It runs without Node.js or the GUI.
 
 ## Quick Start
 
@@ -117,9 +119,35 @@ path = await slicer.export_project(*files, output_file_path=path)
 
 PrusaSlicer FDM/SLA and OrcaSlicer expose `estimate(*files, settings=...)`, which accepts the usual slice settings and returns `PrintEstimate` without exporting a print file. `material_g`, `model_material_g`, `support_material_g` and `estimated_print_time` (`timedelta`) are required. The corresponding `*_ml` volumes can be `None` when unavailable.
 
+DragonFruit uses `DragonfruitEstimateSettings` and returns `DragonfruitEstimate`, as described below.
+
 SLA support usage includes the pad. FDM totals also include auxiliary extrusion, so model plus support need not equal the total. Prusa and Orca estimation requires the bundled AppImages on Linux x86_64 with glibc 2.39+ (Ubuntu 24.04).
 
 ## Custom Slicer Settings
+
+### DragonFruit SLA
+
+```python
+from pathlib import Path
+from slicer_engine import DragonfruitSlicer
+from slicer_engine.schemas.engines.dragonfruit import DragonfruitEstimateSettings
+
+slicer = DragonfruitSlicer()
+estimate = await slicer.estimate(
+    Path("model.stl"),
+    settings=DragonfruitEstimateSettings(material_density_g_ml=1.1),
+)
+print(estimate.material_g, estimate.support_material_g)
+print(estimate.estimated_print_time)
+```
+
+`DragonfruitEstimate` extends `PrintEstimate` with layer and support counts. Configure the default profile through `DragonfruitSlicerSettings.estimate_settings`; explicitly supplied per-call fields override it. Set density, exposure and motion for your resin/printer.
+
+`estimate(*files)` accepts closed, consistently oriented binary STL or raw `.bin` geometry. It arranges multiple files in rows on one plate and generates vertical support columns (`columns_v1`, not GUI tree supports). Models are lifted 5 mm by default; `auto_supports=False` places them on the plate. `output_mesh=Path("prepared.stl")` exports the arranged models and supports. The default estimate writes no mesh or print archive.
+
+`slice()` and `export_project()` accept one input. Slicing requires `min_z=0` unless `DragonfruitSliceSettings.job` covers the model's Z range. `preview_layers(archive, layers=range(1, 5), output_directory=path)` extracts layers 1–4 as PNGs into an existing directory.
+
+Rebuild with `bash scripts/build_dragonfruit_estimator.sh` (Git, C compiler, Rust 1.97.0 and Node.js required for building). To package existing binaries, use [scripts/build_dragonfruit_appimage.sh](scripts/build_dragonfruit_appimage.sh). Runtime uses the bundled AppImage without Node.js or UVTools.
 
 ### PrusaSlicer
 
@@ -219,6 +247,7 @@ slicer_engine/
 |-- engines/
 |   |-- base/                # Abstract base classes
 |   |-- common/              # Shared engine components
+|   |-- dragonfruit/         # DragonFruit Rust CLI (SLA)
 |   |-- orca_slicer/         # OrcaSlicer implementation
 |   +-- prusa_slicer/        # PrusaSlicer implementation
 |       |-- common/          # Shared PS components

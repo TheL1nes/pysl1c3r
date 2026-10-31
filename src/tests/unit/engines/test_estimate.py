@@ -16,6 +16,7 @@ from slicer_engine.engines.prusa_slicer.fdm.slicer_run_result import (
 from slicer_engine.engines.prusa_slicer.sla.slicer_run_result import (
     PSSLARunResult,
 )
+from slicer_engine.schemas.engines.dragonfruit import DragonfruitEstimate
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 
 
@@ -27,6 +28,27 @@ def payload():
         "support_material_g": 2.5,
         "estimated_print_time": 90.5,
     }
+
+
+@pytest.fixture(
+    params=[
+        (PrintEstimate, {}),
+        (
+            DragonfruitEstimate,
+            dict(
+                layers=10,
+                support_count=2,
+                support_strategy="columns_v1",
+                calculation_time=0.01,
+                output_mesh="nil",
+            ),
+        ),
+    ],
+    ids=["common", "dragonfruit"],
+)
+def estimate_schema(request, payload):
+    model, extra = request.param
+    return model, {**payload, **extra}
 
 
 class BaseTestEstimate:
@@ -93,17 +115,19 @@ class TestOrcaEstimate(BaseTestEstimate):
         "estimated_print_time",
     ],
 )
-def test_weights_and_time_are_required(payload, field):
+def test_weights_and_time_are_required(estimate_schema, field):
+    model, payload = estimate_schema
     for invalid in (
         {**payload, field: None},
         {k: v for k, v in payload.items() if k != field},
     ):
         with pytest.raises(ValidationError, match=field):
-            PrintEstimate.model_validate(invalid)
+            model.model_validate(invalid)
 
 
-def test_volumes_may_be_null(payload):
-    result = PrintEstimate.model_validate(
+def test_volumes_may_be_null(estimate_schema):
+    model, payload = estimate_schema
+    result = model.model_validate(
         {
             **payload,
             "material_ml": None,

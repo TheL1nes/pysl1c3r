@@ -1,5 +1,6 @@
 from .common import *
 from .core import *
+from .dragonfruit import *
 from .orca_slicer import *
 from .orca_slicer_repo import *
 from .prusa_slicer import *
