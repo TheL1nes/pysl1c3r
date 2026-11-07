@@ -104,3 +104,4 @@ markers = [
 fail_under = 100
 precision = 2
 show_missing = true
+exclude_also = ["@abstractmethod"]
