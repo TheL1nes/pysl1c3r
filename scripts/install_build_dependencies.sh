@@ -14,7 +14,7 @@ case "$(uname -s)" in
             libnlopt-dev libnlopt-cxx-dev libopenvdb-dev libqhull-dev \
             libgmp-dev libmpfr-dev libcgal-dev libz3-dev libdbus-1-dev \
             libjpeg-dev libssl-dev libfreetype-dev libfontconfig1-dev libglfw3-dev \
-            nlohmann-json3-dev libopencv-dev libocct-data-exchange-dev \
+            nlohmann-json3-dev libocct-data-exchange-dev \
             libocct-visualization-dev libocct-ocaf-dev libnoise-dev
         ;;
     *) echo "Supported build hosts: Linux and macOS" >&2; exit 1 ;;
