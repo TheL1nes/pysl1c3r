@@ -475,6 +475,40 @@ def test_info_returns_geometry_for_each_input(case, model, tmp_path):
     ) == (-1, 1, 2)
 
 
+def test_orca_imports_colored_obj_geometry(tmp_path):
+    vertices = (
+        (0, 0, 0),
+        (2, 0, 0),
+        (2, 2, 0),
+        (0, 2, 0),
+        (0, 0, 2),
+        (2, 0, 2),
+        (2, 2, 2),
+        (0, 2, 2),
+    )
+    faces = (
+        (1, 4, 3, 2),
+        (5, 6, 7, 8),
+        (1, 2, 6, 5),
+        (2, 3, 7, 6),
+        (3, 4, 8, 7),
+        (4, 1, 5, 8),
+    )
+    model = tmp_path / "colored.obj"
+    model.write_text(
+        "".join(
+            f"v {x} {y} {z} {int(x == 0)} 0 {int(x > 0)}\n"
+            for x, y, z in vertices
+        )
+        + "".join("f " + " ".join(map(str, face)) + "\n" for face in faces)
+    )
+    slicer = OrcaSlicer()
+    geometry = slicer.info(model)[0]
+    assert geometry.volume == pytest.approx(8)
+    assert geometry.number_of_facets == 12
+    assert slicer.estimate(model).material_g > 0
+
+
 def test_dragonfruit_supports_for_disconnected_islands(tmp_path):
     file = tmp_path / "nearby islands.stl"
     file.write_bytes(

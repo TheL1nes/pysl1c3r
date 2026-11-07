@@ -12,16 +12,18 @@ set(build_jobs "$ENV{CMAKE_BUILD_PARALLEL_LEVEL}")
 if(NOT build_jobs)
     set(build_jobs 1)
 endif()
+string(REPLACE ";" "|" dependency_prefix "${CMAKE_PREFIX_PATH}")
 foreach(engine IN ITEMS prusa orca)
     string(TOUPPER "${engine}" ENGINE)
     set(SLICER_ENGINE_${ENGINE}_SOURCE "" CACHE PATH "Pinned ${engine} source checkout")
     ExternalProject_Add(${engine}
+        LIST_SEPARATOR "|"
         SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/native/core"
         BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/${engine}"
         CMAKE_ARGS
             -DSLICER_ENGINE_BACKEND=${engine}
             -DSLICER_ENGINE_SOURCE=${SLICER_ENGINE_${ENGINE}_SOURCE}
-            -DCMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}
+            "-DCMAKE_PREFIX_PATH:STRING=${dependency_prefix}"
             -DOPENVDB_FIND_MODULE_PATH=${OPENVDB_FIND_MODULE_PATH}
             -DLIBNOISE_LIBRARY=${LIBNOISE_LIBRARY}
             -Dpybind11_DIR=${pybind11_DIR}

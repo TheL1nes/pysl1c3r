@@ -5,6 +5,8 @@ cd "$project_directory"
 build_directory="${SLICER_ENGINE_BUILD_DIRECTORY:-$project_directory/build/native}"
 mkdir -p "$build_directory"
 build_directory="$(cd "$build_directory" && pwd)"
+# Upstream dependency patches must not be interpreted relative to this repository.
+export GIT_CEILING_DIRECTORIES="$build_directory${GIT_CEILING_DIRECTORIES:+:$GIT_CEILING_DIRECTORIES}"
 prusa_source="${SLICER_ENGINE_PRUSA_SOURCE:-$build_directory/prusa-source}"
 orca_source="${SLICER_ENGINE_ORCA_SOURCE:-$build_directory/orca-source}"
 mkdir -p "$prusa_source" "$orca_source"
@@ -68,12 +70,14 @@ if [[ -z "${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-}" ]]; then
         "${dependency_settings[@]}" "${platform_settings[@]}"
     cmake --build "$build_directory/prusa-deps" --parallel 1
     if [[ "$platform" == Darwin ]]; then
-        cmake -S "$orca_source/deps" -B "$build_directory/orca-deps" -G Ninja \
-            -DDESTDIR="$build_directory/prusa-deps/destdir" \
-            -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$prefix_path" \
+        cmake -S "$project_directory/src/native/deps" -B "$build_directory/orca-extra-deps" -G Ninja \
+            -DSLICER_ENGINE_PRUSA_SOURCE="$prusa_source" \
+            -DSLICER_ENGINE_ORCA_SOURCE="$orca_source" \
+            -DSLICER_ENGINE_DEPS_PREFIX="$build_directory/prusa-deps/destdir/usr/local" \
+            -DCMAKE_BUILD_TYPE=Release \
             "${platform_settings[@]}"
-        cmake --build "$build_directory/orca-deps" \
-            --target dep_libnoise dep_OpenCV dep_GLFW --parallel 1
+        cmake --build "$build_directory/orca-extra-deps" \
+            --target dep_libnoise dep_GLFW --parallel 1
     fi
 fi
 prusa_deps_prefix="${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-$build_directory/prusa-deps/destdir/usr/local}"
