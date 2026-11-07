@@ -1,5 +1,6 @@
 import inspect
 import struct
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from zipfile import ZipFile
@@ -8,11 +9,18 @@ import pytest
 from pydantic import ValidationError
 
 from slicer_engine import (
+    DragonfruitSlicer,
     OrcaSlicer,
     PrusaSlicer,
     PrusaSlicerSLA,
 )
 from slicer_engine.core import ModelToSmallError
+from slicer_engine.engines.dragonfruit import bindings as dragonfruit_bindings
+from slicer_engine.schemas.engines.dragonfruit import SliceJob
+from slicer_engine.schemas.engines.dragonfruit.settings import (
+    DragonfruitSlicerSettings,
+    DragonfruitSliceSettings,
+)
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
 from slicer_engine.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaOptions,
@@ -59,13 +67,16 @@ pytestmark = pytest.mark.native_slicer
 
 @dataclass
 class Case:
-    engine: PrusaSlicer | PrusaSlicerSLA | OrcaSlicer
+    engine: PrusaSlicer | PrusaSlicerSLA | OrcaSlicer | DragonfruitSlicer
     settings: (
-        PSFDMSliceSettings | PSSLASliceSettings | OrcaSlicerBBLSliceSettings
+        PSFDMSliceSettings
+        | PSSLASliceSettings
+        | OrcaSlicerBBLSliceSettings
+        | DragonfruitSliceSettings
     )
 
 
-@pytest.fixture(params=["prusa-fdm", "orca-fdm", "prusa-sla"])
+@pytest.fixture(params=["prusa-fdm", "orca-fdm", "prusa-sla", "dragonfruit"])
 def case(request, tmp_path):
     if request.param == "prusa-fdm":
         return Case(
@@ -102,6 +113,22 @@ def case(request, tmp_path):
                 ),
             ),
         )
+
+    settings = DragonfruitSlicerSettings(
+        auto_supports=False, layer_height_mm=0.25
+    )
+    return Case(
+        DragonfruitSlicer(slicer_settings=settings),
+        DragonfruitSliceSettings(
+            output=tmp_path,
+            job=SliceJob(
+                source_width_px=128,
+                source_height_px=128,
+                width_px=128,
+                height_px=128,
+            ),
+        ),
+    )
 
 
 @pytest.fixture
@@ -179,13 +206,50 @@ def test_native_lifecycle_without_subprocess(
     elif sliced.output_path.suffix == ".sl1":
         with ZipFile(sliced.output_path) as archive:
             assert any(name.endswith(".png") for name in archive.namelist())
+    else:
+        assert isinstance(case.engine, DragonfruitSlicer)
+        previews = case.engine.preview_layers(sliced.output_path, range(1, 3))
+        assert all(data.startswith(b"\x89PNG") for data in previews.values())
+        native_previews = dragonfruit_bindings.preview_layers(
+            sliced.output_path, [1, 2]
+        )
+        assert all(isinstance(data, bytes) for data in native_previews)
+        png = previews[1]
+        width, height, bit_depth, color = struct.unpack(">IIBB", png[16:26])
+        assert (width, height, bit_depth, color) == (128, 128, 8, 0)
+        compressed = bytearray()
+        offset = 8
+        while offset < len(png):
+            size = struct.unpack(">I", png[offset : offset + 4])[0]
+            if png[offset + 4 : offset + 8] == b"IDAT":
+                compressed.extend(png[offset + 8 : offset + 8 + size])
+            offset += size + 12
+        pixels = zlib.decompress(compressed)
+        assert len(pixels) == (width + 1) * height
+        assert any(value for i, value in enumerate(pixels) if i % (width + 1))
+        thicker = case.engine.slice(
+            model,
+            settings=case.settings.model_copy(
+                update={
+                    "job": case.settings.job.model_copy(
+                        update={"layer_height_mm": 0.5}
+                    )
+                }
+            ),
+        )
+        assert thicker.settings.layer_height_mm == 0.5
+        assert thicker.estimate.layers * 2 == sliced.estimate.layers
+        assert thicker.estimate.material_g == sliced.estimate.material_g
     project = case.engine.export_project(
         model, output_file_path=tmp_path / "project.3mf"
     )
     with ZipFile(project) as archive:
         mesh = archive.read("3D/3dmodel.model")
         assert b"<triangle " in mesh
-    assert case.engine.info(project)[0].volume == pytest.approx(32, rel=1e-6)
+    if not isinstance(case.engine, DragonfruitSlicer):
+        assert case.engine.info(project)[0].volume == pytest.approx(
+            32, rel=1e-6
+        )
     with pytest.raises(FileNotFoundError):
         case.engine.export_project(
             model, output_file_path=tmp_path / "missing" / "out.3mf"
@@ -225,13 +289,19 @@ def test_failure_does_not_poison_native_engine(case, model, tmp_path):
         case.engine.estimate(tiny, settings=settings)
     with pytest.raises(ModelToSmallError):
         case.engine.slice(tiny, settings=case.settings)
-    broken_step = tmp_path / "broken.step"
-    broken_step.write_text("not a STEP file")
-    with pytest.raises(RuntimeError):
-        case.engine.info(broken_step)
+    if not isinstance(case.engine, DragonfruitSlicer):
+        broken_step = tmp_path / "broken.step"
+        broken_step.write_text("not a STEP file")
+        with pytest.raises(RuntimeError):
+            case.engine.info(broken_step)
     broken_stl = tmp_path / "broken.stl"
     broken_stl.write_bytes(b"invalid STL")
-    with pytest.raises(RuntimeError):
+    native_error = (
+        ValueError
+        if isinstance(case.engine, DragonfruitSlicer)
+        else RuntimeError
+    )
+    with pytest.raises(native_error):
         case.engine.estimate(broken_stl, settings=settings)
     assert case.engine.estimate(model, settings=settings).material_g > 0
 
@@ -352,5 +422,37 @@ def test_info_returns_geometry_for_each_input(case, model, tmp_path):
     assert (
         results[second].min_x,
         results[second].max_x,
-        results[second].size_z,
+        results[second].max_z - results[second].min_z,
     ) == (-1, 1, 2)
+
+
+def test_dragonfruit_supports_for_disconnected_islands(tmp_path):
+    file = tmp_path / "nearby islands.stl"
+    file.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((0, 0, 5), (1, 1, 7))
+        + box_triangles((1.5, 0, 5), (2.5, 1, 7))
+    )
+    slicer = DragonfruitSlicer()
+    mesh = tmp_path / "supported.stl"
+    estimate = slicer.estimate(file, output_mesh=mesh)
+    assert estimate.support_count >= 2
+    assert estimate.model_material_ml == pytest.approx(0.004)
+    assert estimate.support_material_g > 0
+    assert estimate.material_g == pytest.approx(
+        estimate.model_material_g + estimate.support_material_g
+    )
+    assert slicer.info(mesh)[0].min_z == 0
+    geometry = slicer.info(file)[0]
+    center_x = (geometry.min_x + geometry.max_x) / 2
+    center_y = (geometry.min_y + geometry.max_y) / 2
+    facets = list(struct.iter_unpack("<12fH", mesh.read_bytes()[84:]))
+    for minimum_x, maximum_x in ((0, 1), (1.5, 2.5)):
+        assert any(
+            minimum_x < facet[i] + center_x < maximum_x
+            and 0 < facet[i + 1] + center_y < 1
+            and facet[i + 2] == pytest.approx(5)
+            for facet in facets
+            for i in (3, 6, 9)
+        )

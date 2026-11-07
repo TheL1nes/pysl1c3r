@@ -30,9 +30,26 @@ foreach(engine IN ITEMS prusa orca)
         BUILD_ALWAYS TRUE
     )
 endforeach()
+find_program(CARGO_EXECUTABLE cargo REQUIRED)
+set(rust_target "${CMAKE_CURRENT_BINARY_DIR}/rust")
+set(rust_library "${rust_target}/release/libbindings${CMAKE_SHARED_MODULE_SUFFIX}")
+add_custom_target(dragonfruit ALL
+    COMMAND ${CMAKE_COMMAND} -E env PYO3_PYTHON=${Python_EXECUTABLE}
+        ${CARGO_EXECUTABLE} build --manifest-path ${CMAKE_CURRENT_SOURCE_DIR}/src/native/dragonfruit/Cargo.toml
+        --target-dir ${rust_target} --release --locked --features pyo3/extension-module --jobs 1
+    BYPRODUCTS "${rust_library}"
+    VERBATIM)
+install(FILES "${rust_library}" DESTINATION slicer_engine/engines/dragonfruit RENAME "bindings${CMAKE_SHARED_MODULE_SUFFIX}" COMPONENT python)
 install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/stage/slicer_engine/engines/" DESTINATION slicer_engine/engines COMPONENT python
     PATTERN "lib" EXCLUDE)
 install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/stage/slicer_engine/licenses/" DESTINATION slicer_engine/licenses COMPONENT python)
 configure_file(src/native/core/install_dependencies.cmake.in install_dependencies.cmake @ONLY)
 install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/install_dependencies.cmake" COMPONENT python)
 install(FILES LICENSE DESTINATION slicer_engine/licenses COMPONENT python)
+install(FILES src/native/dragonfruit/core/SOURCES.json
+    DESTINATION slicer_engine/licenses/dragonfruit COMPONENT python)
+install(DIRECTORY src/native/dragonfruit/plugins/
+    DESTINATION slicer_engine/licenses/dragonfruit/plugins COMPONENT python
+    FILES_MATCHING PATTERN "LICENSE*")
+install(FILES src/native/dragonfruit/core/lumen/LICENSE-MIT src/native/dragonfruit/core/lumen/LICENSE-APACHE
+    DESTINATION slicer_engine/licenses/dragonfruit/lumen COMPONENT python)

@@ -9,6 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from slicer_engine import (
+    DragonfruitSlicer,
     OrcaSlicer,
     PrusaSlicer,
     PrusaSlicerSLA,
@@ -22,8 +23,18 @@ from slicer_engine.engines.base import (
 from slicer_engine.engines.configuration import (
     native_transforms,
 )
+from slicer_engine.engines.dragonfruit import bindings
 from slicer_engine.engines.orca_slicer import orca
 from slicer_engine.engines.prusa_slicer import prusa
+from slicer_engine.schemas.engines.dragonfruit import (
+    Estimate,
+    EstimateSettings,
+    SliceJob,
+)
+from slicer_engine.schemas.engines.dragonfruit.settings import (
+    DragonfruitSlicerSettings,
+    DragonfruitSliceSettings,
+)
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.model_info import (
     ModelInfo as NativeModelInfo,
@@ -321,3 +332,135 @@ def test_volumes_may_be_null(payload):
         result.model_material_ml,
         result.support_material_ml,
     ) == (None, None, None)
+
+
+def test_dragonfruit_default_settings_and_sync_delegation(
+    estimate, geometry, tmp_path, monkeypatch
+):
+    payload = json.dumps(
+        {
+            **estimate.model_dump(mode="json"),
+            "layers": 2,
+            "model_triangle_count": 12,
+            "support_count": 1,
+            "support_strategy": "columns_v1",
+            "calculation_time": 0.1,
+        }
+    )
+
+    def slice_to_file(files, settings, job, output):
+        output.touch()
+        return payload
+
+    driver = Mock(
+        estimate=Mock(return_value=payload),
+        slice=Mock(side_effect=slice_to_file),
+        info=Mock(return_value=geometry.model_dump_json()),
+    )
+
+    monkeypatch.setattr(bindings, "estimate", driver.estimate)
+    monkeypatch.setattr(bindings, "slice", driver.slice)
+    monkeypatch.setattr(bindings, "info", driver.info)
+    monkeypatch.setattr(bindings, "export_project", driver.export_project)
+    engine = DragonfruitSlicer(
+        slicer_settings=DragonfruitSlicerSettings(
+            exposure_time_s=3, material_density_g_ml=1.3, threads=3
+        )
+    )
+    override = DragonfruitSliceSettings(
+        estimate=EstimateSettings(exposure_time_s=4)
+    )
+    model = tmp_path / "model.stl"
+    model.touch()
+    assert engine.estimate(model, settings=override).material_g == 1.2
+    files, serialized, output_mesh = driver.estimate.call_args.args
+    assert files == [model.resolve()]
+    assert json.loads(serialized)["exposure_time_s"] == 4
+    assert json.loads(serialized)["material_density_g_ml"] == 1.3
+    assert json.loads(serialized)["threads"] == 3
+    assert output_mesh is None
+    result = engine.slice(
+        model, settings=DragonfruitSliceSettings(output=tmp_path)
+    )
+    assert json.loads(driver.slice.call_args.args[1])["exposure_time_s"] == 3
+    assert (
+        json.loads(driver.slice.call_args.args[2])["metadata_json"]
+        == result.settings.metadata_json
+    )
+    assert result.output_path.suffix == ".ctb"
+    driver.info.return_value = json.dumps(
+        {
+            "min_x": 0,
+            "min_y": 0,
+            "min_z": 0,
+            "max_x": 1,
+            "max_y": 1,
+            "max_z": 1,
+            "volume": 1,
+            "number_of_facets": 12,
+            "number_of_parts": 1,
+            "manifold": True,
+        }
+    )
+    assert engine.info(model)[0].volume == 1
+    project = tmp_path / "file.3mf"
+    assert engine.export_project(model, output_file_path=project) == project
+    assert driver.export_project.call_args.args[0] == [model.resolve()]
+    assert driver.export_project.call_args.args[2] == project
+
+    engine.slicer_settings.exposure_time_s = 5
+    engine.estimate(model)
+    assert json.loads(driver.estimate.call_args.args[1])["exposure_time_s"] == 5
+    engine.slice(model, settings=DragonfruitSliceSettings(output=tmp_path))
+    assert json.loads(driver.slice.call_args.args[1])["exposure_time_s"] == 5
+    engine.export_project(model, output_file_path=project)
+    assert (
+        json.loads(driver.export_project.call_args.args[1])["exposure_time_s"]
+        == 5
+    )
+    with pytest.raises(ValueError, match="material metadata"):
+        engine.slice(
+            model,
+            settings=DragonfruitSliceSettings(
+                output=tmp_path,
+                job=SliceJob(metadata_json='{"material":"invalid"}'),
+            ),
+        )
+    with pytest.raises(ValueError, match="start at one"):
+        engine.preview_layers(tmp_path / "print.ctb", range(0, 1))
+    prepared = tmp_path / "prepared.stl"
+    prepared.touch()
+    monkeypatch.setattr(
+        engine.slicer,
+        "_before_slice",
+        Mock(return_value=((prepared,), None)),
+    )
+    engine.estimate(model)
+    assert driver.estimate.call_args.args[0] == [prepared.resolve()]
+
+
+def test_resin_estimate_rejects_inconsistent_totals_and_support_geometry(
+    estimate,
+):
+    for schema in (EstimateSettings, DragonfruitSlicerSettings):
+        for values in (
+            {"support_tip_diameter_mm": 2},
+            {"object_elevation_mm": 0},
+            {"threads": 33},
+        ):
+            with pytest.raises(ValidationError):
+                schema.model_validate(values)
+    payload = {
+        **estimate.model_dump(),
+        "layers": 1,
+        "model_triangle_count": 12,
+        "support_count": 1,
+        "support_strategy": "columns_v1",
+        "calculation_time": timedelta(),
+        "material_ml": None,
+        "model_material_ml": None,
+        "support_material_ml": None,
+    }
+    assert Estimate.model_validate(payload).material_g == estimate.material_g
+    with pytest.raises(ValidationError, match="model plus supports"):
+        Estimate.model_validate({**payload, "material_g": 2})

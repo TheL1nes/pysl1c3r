@@ -1,3 +1,6 @@
+ARG RUST_IMAGE=harbor.3dcra.net/dockerhub-proxy/library/rust:1.97.0-slim-bookworm
+FROM ${RUST_IMAGE} AS rust
+
 FROM harbor.3dcra.net/dockerhub-proxy/library/ubuntu:24.04
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential cmake ninja-build git pkg-config ca-certificates \
@@ -11,6 +14,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libocct-visualization-dev libocct-ocaf-dev libnoise-dev \
     && rm -rf /var/lib/apt/lists/*
 
+COPY --from=rust /usr/local/cargo /usr/local/cargo
+COPY --from=rust /usr/local/rustup /usr/local/rustup
 COPY --from=harbor.3dcra.net/github-proxy/astral-sh/uv:0.8.10 /uv /usr/local/bin/uv
 COPY 3dcra-net-ca.crt /usr/local/share/ca-certificates/3dcra-net-ca.crt
 RUN update-ca-certificates \
@@ -18,7 +23,8 @@ RUN update-ca-certificates \
     && printf 'GROUP ( libopencv_core.so libopencv_imgproc.so )\n' > /usr/local/lib/libopencv_world.so
 
 ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PYTHON=python3.12 UV_NATIVE_TLS=true \
-    PATH=/app/.venv/bin:$PATH PYTHONPATH=/app/src
+    CARGO_HOME=/usr/local/cargo RUSTUP_HOME=/usr/local/rustup \
+    PATH=/app/.venv/bin:/usr/local/cargo/bin:$PATH PYTHONPATH=/app/src
 WORKDIR /app
 COPY uv.lock pyproject.toml README.md LICENSE CMakeLists.txt .importlinter .gitignore ./
 COPY src ./src

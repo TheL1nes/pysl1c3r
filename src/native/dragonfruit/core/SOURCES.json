@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/Open-Resin-Alliance/DragonFruit",
+  "revision": "8b551788384b3dd55aec1ea15701185d970bcc8b",
+  "adaptations": [
+    "lumen-format dependency points to the vendored crate.",
+    "I/O utility functions extracted without the CLI crate.",
+    "The column support estimator exposes prepare() instead of a command.",
+    "Line endings and trailing whitespace normalized in vendored Rust sources."
+  ]
+}
