@@ -16,12 +16,18 @@ from slicer_engine import (
 )
 from slicer_engine.core import ModelToSmallError
 from slicer_engine.engines.dragonfruit import bindings as dragonfruit_bindings
+from slicer_engine.engines.orca_slicer import orca
+from slicer_engine.engines.prusa_slicer import prusa
 from slicer_engine.schemas.engines.dragonfruit import SliceJob
+from slicer_engine.schemas.engines.dragonfruit import (
+    output as dragonfruit_output,
+)
 from slicer_engine.schemas.engines.dragonfruit.settings import (
     DragonfruitSlicerSettings,
     DragonfruitSliceSettings,
 )
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer import output as orca_output
 from slicer_engine.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaOptions,
 )
@@ -45,6 +51,7 @@ from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSliceSettings,
     PSSLASliceSettings,
 )
+from slicer_engine.schemas.engines.prusa_slicer import output as prusa_output
 from slicer_engine.schemas.engines.prusa_slicer.input import (
     PrintOptions as PrusaOptions,
 )
@@ -142,8 +149,50 @@ def model(tmp_path):
     return file
 
 
+@pytest.fixture
+def native_output_contract(case, monkeypatch):
+    if isinstance(case.engine, DragonfruitSlicer):
+        native_info = dragonfruit_bindings.info
+        native_estimate = dragonfruit_bindings.estimate
+
+        def validate_dragonfruit_info(*args):
+            result = native_info(*args)
+            dragonfruit_output.ModelInfo.model_validate_json(result)
+            return result
+
+        def validate_estimate(*args):
+            result = native_estimate(*args)
+            dragonfruit_output.Estimate.model_validate_json(result)
+            return result
+
+        monkeypatch.setattr(
+            dragonfruit_bindings, "info", validate_dragonfruit_info
+        )
+        monkeypatch.setattr(dragonfruit_bindings, "estimate", validate_estimate)
+    else:
+        binding = orca if isinstance(case.engine, OrcaSlicer) else prusa
+        output_schema = (
+            orca_output if isinstance(case.engine, OrcaSlicer) else prusa_output
+        )
+        native_info = binding.info
+        native_run = binding.run
+
+        def validate_info(*args):
+            result = native_info(*args)
+            output_schema.ModelInfo.model_validate(result)
+            return result
+
+        def validate_run(*args):
+            result = native_run(*args)
+            output_schema.Result.model_validate(result)
+            return result
+
+        monkeypatch.setattr(binding, "info", validate_info)
+        monkeypatch.setattr(binding, "run", validate_run)
+
+
 def test_native_lifecycle_without_subprocess(
-    case, model, tmp_path, monkeypatch
+    case, model, tmp_path, monkeypatch, native_output_contract
 ):
     def reject_process(*args, **kwargs):
         raise AssertionError("The native API must not start a subprocess")

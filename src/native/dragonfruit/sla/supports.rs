@@ -5,11 +5,27 @@ use dragonfruit_islands::{
     rle::{rle_encode, rle_label_components},
 };
 use dragonfruit_slicing_engine::geometry::{parse_triangles, Triangle};
-use serde::Deserialize;
-use serde_json::json;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::Instant;
+
+#[derive(Serialize)]
+pub struct Estimate {
+    pub material_g: f64,
+    pub material_ml: f64,
+    pub model_material_g: f64,
+    pub model_material_ml: f64,
+    pub support_material_g: f64,
+    pub support_material_ml: f64,
+    pub estimated_print_time: f64,
+    pub layers: u32,
+    pub support_count: usize,
+    pub support_strategy: &'static str,
+    pub calculation_time: f64,
+    pub output_mesh: Option<PathBuf>,
+    pub model_triangle_count: usize,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -907,7 +923,7 @@ pub fn load_inputs(inputs: &[PathBuf], settings: &Settings) -> Result<Vec<f32>, 
     Ok(scene)
 }
 
-pub fn prepare(inputs: &[PathBuf], settings: &Settings, output_mesh: Option<&PathBuf>, include_support_mesh: bool) -> Result<(Vec<f32>, serde_json::Value), String> {
+pub fn prepare(inputs: &[PathBuf], settings: &Settings, output_mesh: Option<&PathBuf>, include_support_mesh: bool) -> Result<(Vec<f32>, Estimate), String> {
     let started = Instant::now();
     settings.validate()?;
     let mut flat = load_inputs(inputs, settings)?;
@@ -956,14 +972,21 @@ pub fn prepare(inputs: &[PathBuf], settings: &Settings, output_mesh: Option<&Pat
     let model_ml = model_volume / 1000.0;
     let support_ml = support_volume / 1000.0;
     let total = model_ml + support_ml;
-    let estimate = json!({
-            "material_ml":total,"material_g":total*settings.material_density_g_ml,
-            "model_material_ml":model_ml,"model_material_g":model_ml*settings.material_density_g_ml,
-            "support_material_ml":support_ml,"support_material_g":support_ml*settings.material_density_g_ml,
-            "estimated_print_time":settings.print_time(layers),"layers":layers,"support_count":columns.len(),
-            "support_strategy":"columns_v1","calculation_time":started.elapsed().as_secs_f64(),
-            "output_mesh":output_mesh,"model_triangle_count":model_triangle_count,
-        });
+    let estimate = Estimate {
+        material_g: total * settings.material_density_g_ml,
+        material_ml: total,
+        model_material_g: model_ml * settings.material_density_g_ml,
+        model_material_ml: model_ml,
+        support_material_g: support_ml * settings.material_density_g_ml,
+        support_material_ml: support_ml,
+        estimated_print_time: settings.print_time(layers),
+        layers,
+        support_count: columns.len(),
+        support_strategy: "columns_v1",
+        calculation_time: started.elapsed().as_secs_f64(),
+        output_mesh: output_mesh.cloned(),
+        model_triangle_count,
+    };
     Ok((flat, estimate))
 }
 

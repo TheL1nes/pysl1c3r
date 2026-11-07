@@ -28,17 +28,18 @@ Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and 
 
 ## Build and test
 
-Building requires Python 3.12, CMake, Ninja, a C++17 compiler, Rust 1.97.0 and the native development dependencies listed in `Dockerfile.ci`. The build script prepares pinned upstream checkouts and dependencies, then invokes CMake to compile the bindings. Builds omit GUI and localization dependencies while preserving STEP support.
+Building requires Python 3.12, CMake 3.25 or newer, Ninja, a C++17 compiler, Rust 1.97.0 or newer, and uv. Native development dependencies are installed with `scripts/install_build_dependencies.sh` (Homebrew on macOS, apt as root on Ubuntu 24.04). On macOS, install Xcode Command Line Tools first with `xcode-select --install`. The build script prepares pinned upstream checkouts and dependencies, then invokes CMake to compile the bindings. Builds omit GUI and localization dependencies while preserving STEP support. Build, tests and runtime do not require Docker.
 
 ```bash
 bash scripts/build_wheel.sh dist
-bash scripts/build_local_tests.sh dist/slicer_engine-0.6.0-cp312-cp312-linux_x86_64.whl
-bash scripts/run_local_tests.sh
+bash scripts/run_local_tests.sh dist/*.whl
 ```
 
 `CMAKE_BUILD_PARALLEL_LEVEL` defaults to one compiler job. Existing source checkouts and Prusa dependency installations can be selected with `SLICER_ENGINE_PRUSA_SOURCE`, `SLICER_ENGINE_ORCA_SOURCE` and `SLICER_ENGINE_PRUSA_DEPS_PREFIX`.
 
-The Linux wheel targets x86_64, Python 3.12 and glibc 2.39 or newer. It includes native libraries and licenses; runtime installation needs no compiler. Tests cover native slicing and estimation, profiles, supports, Unicode STEP paths, 3MF export and recovery after failed jobs. Python coverage must reach 100%, excluding abstract declarations.
+The tested Linux wheel targets x86_64, Python 3.12 and glibc 2.39 or newer. The macOS build targets the host architecture (Apple Silicon or Intel) and uses the host macOS major version as its default deployment target; override `MACOSX_DEPLOYMENT_TARGET` to request an older compatible version. It builds pinned native dependencies and uses delocate to bundle external dylibs. Wheels include native libraries and licenses; runtime installation needs no compiler or Homebrew. macOS execution remains unverified until native builds and tests pass on a Mac. Windows is currently outside the supported build scope.
+
+Tests run against the installed wheel in an isolated environment and cover native slicing and estimation, profiles, supports, Unicode STEP paths, 3MF export and recovery after failed jobs. Python coverage must reach 100%, excluding abstract declarations.
 
 ## DragonFruit SLA
 
@@ -58,3 +59,17 @@ previews = slicer.preview_layers(result.output_path, range(1, 4))
 Estimation generates column supports automatically and reports total, model and support usage in grams and ml. Print time uses configured exposure, waits and motion. `output_mesh=Path("supported.stl")` optionally exports the supported mesh. Models are centered and normalized in Z before slicing. Separate disconnected islands retain their own support contact. Native calls release the GIL.
 
 The wheel includes the Rust extension and encoder licenses; no Rust toolchain is required at runtime. Vendored source provenance is recorded in `src/native/dragonfruit/core/SOURCES.json`.
+
+## Native schema generators
+
+The generators read the native configuration registry and C++/Rust data declarations. They write explicit Pydantic classes to `input.py` and `output.py`. They do not inspect slicer CLI commands or logs. Public wrapper classes and their settings/result types remain unchanged.
+
+Run from a checkout with the built wheel and development dependencies installed. Prusa and Orca need their matching native Ninja build trees; the generator compiles a small registry reader using the core's compiler and link settings. DragonFruit reads the vendored Rust declarations directly.
+
+```bash
+python scripts/prusaslicer/generate_schemas --source /src/PrusaSlicer --build-dir /build/prusa --output src/slicer_engine/schemas/engines/prusa_slicer
+python scripts/orcaslicer/generate_schemas --source /src/OrcaSlicer --build-dir /build/orca --output src/slicer_engine/schemas/engines/orca_slicer
+python scripts/dragonfruit/generate_schemas --source src/native/dragonfruit --output src/slicer_engine/schemas/engines/dragonfruit
+```
+
+The generated models describe native transport records: for example, native time is a number of seconds, while the public `PrintEstimate` exposes `timedelta`. Rust fields without Serde defaults remain required in the generated input models. Wrapper models continue to provide application defaults and validate geometry and material totals. Unknown source types cause generation to fail rather than producing an untyped field. Change the generator and regenerate files instead of editing generated classes.
