@@ -1,9 +1,6 @@
-from collections.abc import Generator
-from pathlib import Path
-from tempfile import TemporaryDirectory
-
 import pytest
 
+from slicer_engine import OrcaSlicer, PrusaSlicer
 from slicer_engine.engines.orca_slicer.project_exporter import (
     OrcaSlicerProjectExporter,
 )
@@ -22,14 +19,28 @@ from slicer_engine.schemas.engines.prusa_slicer import (
 )
 from tests.test_data.raw_data import ORCA_SLICER_PATH, PRUSA_SLICER_PATH
 
+__all__ = [
+    "engine",
+    "orca_slicer_project_exporter",
+    "orca_slicer_settings",
+    "ps_fdm_project_exporter",
+    "ps_fdm_slicer_settings",
+    "ps_sla_project_exporter",
+    "ps_sla_slicer_settings",
+]
 
-@pytest.fixture
-def tmp_path() -> Generator[Path, None, None]:
-    with TemporaryDirectory() as d:
-        yield Path(d)
+
+@pytest.fixture(params=["prusa", "orca"])
+def engine(
+    request: pytest.FixtureRequest,
+    ps_fdm_slicer_settings: PSFDMSlicerSettings,
+    orca_slicer_settings: OrcaSlicerBBLSlicerSettings,
+) -> PrusaSlicer | OrcaSlicer:
+    if request.param == "prusa":
+        return PrusaSlicer(slicer_settings=ps_fdm_slicer_settings)
+    return OrcaSlicer(slicer_settings=orca_slicer_settings)
 
 
-# Prusa Slicer Fixtures
 @pytest.fixture
 def ps_fdm_slicer_settings() -> PSFDMSlicerSettings:
     return PSFDMSlicerSettings(slicer_path=PRUSA_SLICER_PATH)
@@ -52,9 +63,6 @@ def ps_sla_project_exporter(
     ps_sla_slicer_settings: PSSLASlicerSettings,
 ) -> PSSLAProjectExporter:
     return PSSLAProjectExporter(slicer_settings=ps_sla_slicer_settings)
-
-
-# Orca Slicer Fixtures
 
 
 @pytest.fixture
