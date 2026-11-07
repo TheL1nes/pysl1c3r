@@ -1,4 +1,4 @@
-# Generated from native slicer sources. Regenerate instead of editing.
+# Generated from native definitions. Regenerate instead of editing.
 from typing import Annotated, Any, Literal
 
 from pydantic import ConfigDict, Field, model_validator
@@ -2514,4 +2514,4 @@ class PrintOptions(BasePrusaSlicerOptions):
         return data
 
 
-__all__: list[str] = ["PrintOptions"]
+__all__ = ["PrintOptions"]

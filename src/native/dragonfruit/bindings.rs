@@ -14,7 +14,7 @@ fn estimate(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, output_m
         let settings: supports::Settings = serde_json::from_str(&settings_json).map_err(|e| e.to_string())?;
         if files.is_empty() { return Err("At least one model is required".to_string()); }
         let (_, result) = supports::prepare(&files, &settings, output_mesh.as_ref(), false)?;
-        Ok(result.to_string())
+        serde_json::to_string(&result).map_err(|e| e.to_string())
     }).map_err(PyValueError::new_err)
 }
 
@@ -28,12 +28,26 @@ fn slice(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, job_json: S
             let (flat, estimate) = supports::prepare(&files, &settings, None, true)?;
             let mut job: SliceJobV3 = serde_json::from_str(&job_json).map_err(|e| e.to_string())?;
             job.triangles_xyz = flat;
-            job.total_layers = estimate["layers"].as_u64().ok_or("Missing layer count")? as u32;
-            job.model_triangle_count = estimate["model_triangle_count"].as_u64().ok_or("Missing model triangle count")? as u32;
+            job.total_layers = estimate.layers;
+            job.model_triangle_count = estimate.model_triangle_count as u32;
             slice_with_progress_v3_to_path(&job, &output, None, None).map_err(|e| e.to_string())?;
-            Ok(estimate.to_string())
+            serde_json::to_string(&estimate).map_err(|e| e.to_string())
         })
     }).map_err(PyValueError::new_err)
+}
+
+#[derive(serde::Serialize)]
+struct ModelInfo {
+    min_x: f32,
+    min_y: f32,
+    min_z: f32,
+    max_x: f32,
+    max_y: f32,
+    max_z: f32,
+    number_of_facets: usize,
+    volume: f64,
+    number_of_parts: usize,
+    manifold: bool,
 }
 
 #[pyfunction]
@@ -45,9 +59,14 @@ fn info(py: Python<'_>, file: PathBuf) -> PyResult<String> {
         let bbox = core_io::compute_bbox(&triangles);
         let components = supports::mesh_components(&triangles);
         let volume = supports::mesh_volume(&flat, &components)?;
-        Ok(serde_json::json!({"min_x":bbox.min_x,"min_y":bbox.min_y,"min_z":bbox.min_z,
-            "max_x":bbox.max_x,"max_y":bbox.max_y,"max_z":bbox.max_z,"number_of_facets":flat.len()/9,
-            "volume":volume,"number_of_parts":components.iter().max().map(|n|n+1).unwrap_or(0),"manifold":true}).to_string())
+        serde_json::to_string(&ModelInfo {
+            min_x: bbox.min_x, min_y: bbox.min_y, min_z: bbox.min_z,
+            max_x: bbox.max_x, max_y: bbox.max_y, max_z: bbox.max_z,
+            number_of_facets: flat.len() / 9,
+            volume,
+            number_of_parts: components.iter().max().map(|n| n + 1).unwrap_or(0),
+            manifold: true,
+        }).map_err(|e| e.to_string())
     }).map_err(PyValueError::new_err)
 }
 

@@ -7,8 +7,8 @@ include:
       checks:
         - uv sync --frozen --no-install-project
         - uv run --no-sync lint-imports --verbose
-        - uv run --no-sync pyright --pythonpath .venv/bin/python src/slicer_engine src/tests
-        - uv run --no-sync ruff check src/slicer_engine src/tests
+        - uv run --no-sync pyright --pythonpath .venv/bin/python src/slicer_engine src/tests scripts/schema_generation
+        - uv run --no-sync ruff check src/slicer_engine src/tests scripts/schema_generation
 
   - component: $CI_SERVER_FQDN/opensource/templates/pypi-publish@0.1.11
     inputs:
@@ -26,27 +26,20 @@ release:
 test:
   stage: test
   image:
-    name: harbor.3dcra.net/gcr-proxy/kaniko-project/executor:v1.23.2-debug
-    entrypoint: [""]
+    name: harbor.3dcra.net/dockerhub-proxy/library/ubuntu:24.04
   variables:
     KUBERNETES_MEMORY_REQUEST: "8Gi"
     KUBERNETES_MEMORY_LIMIT: "8Gi"
   before_script:
-    - cp "$THREE_DCRA_CA" "$CI_PROJECT_DIR/3dcra-net-ca.crt"
-    - printf 'machine nexus.3dcra.net login ci-pull password %s\n' "$NEXUS_CI_PULL" > "$CI_PROJECT_DIR/.netrc"
-    - mkdir -p /kaniko/.docker
-    - echo "$DOCKER_AUTH_CONFIG" > /kaniko/.docker/config.json
+    - bash scripts/install_build_dependencies.sh
+    - if [ -f "${THREE_DCRA_CA:-}" ]; then cp "$THREE_DCRA_CA" /usr/local/share/ca-certificates/3dcra-net-ca.crt; update-ca-certificates; fi
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.97.0
+    - curl --proto '=https' --tlsv1.2 -LsSf https://astral.sh/uv/0.8.10/install.sh | sh
+    - export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+    - export UV_NATIVE_TLS=true UV_PYTHON=3.12
   script:
-    - /kaniko/executor
-        --no-push
-        --compressed-caching=false
-        --single-snapshot
-        --use-new-run
-        --context "$CI_PROJECT_DIR"
-        --dockerfile "$CI_PROJECT_DIR/Dockerfile.ci"
-        --build-arg "UV_INDEX_URL=https://nexus.3dcra.net/repository/pypi-group/simple"
-    - /busybox/mkdir -p "$CI_PROJECT_DIR/dist"
-    - /busybox/cp /wheels/* "$CI_PROJECT_DIR/dist/"
+    - bash scripts/build_wheel.sh dist
+    - bash scripts/run_local_tests.sh dist/*.whl -n0
   artifacts:
     paths:
       - dist/*.whl
