@@ -33,6 +33,7 @@ from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
     WipeTowerMiscTowerOptions,
 )
 
+from .input import PrintOptions
 from .options import (
     TransformOptions,
 )
@@ -53,6 +54,7 @@ __all__ = ["PSFDMSliceSettings", "PSSLASliceSettings", "PSSliceSettings"]
 
 
 class PSSliceSettings(BaseSliceSettings):
+    options: PrintOptions | None = None
     output: DirectoryPath
     material_profile: str | None = None
     print_profile: str | None = None

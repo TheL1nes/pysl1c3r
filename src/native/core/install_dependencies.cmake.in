@@ -1,0 +1,17 @@
+file(GLOB modules "@CMAKE_CURRENT_BINARY_DIR@/stage/slicer_engine/engines/*_slicer/*@CMAKE_SHARED_MODULE_SUFFIX@")
+file(GET_RUNTIME_DEPENDENCIES
+    LIBRARIES ${modules}
+    RESOLVED_DEPENDENCIES_VAR dependencies
+    UNRESOLVED_DEPENDENCIES_VAR unresolved
+    POST_EXCLUDE_REGEXES "/lib(c|m|pthread|dl|rt|util|resolv)\\.so\\." "/ld-linux[^/]*\\.so")
+if(unresolved)
+    message(FATAL_ERROR "Unresolved native dependencies: ${unresolved}")
+endif()
+foreach(dependency IN LISTS dependencies)
+    # Wheels store regular files: retain the loader's name without duplicating symlink targets.
+    get_filename_component(name "${dependency}" NAME)
+    file(REAL_PATH "${dependency}" library)
+    file(INSTALL "${library}" TYPE FILE
+        DESTINATION "${CMAKE_INSTALL_PREFIX}/slicer_engine/engines/lib"
+        RENAME "${name}")
+endforeach()

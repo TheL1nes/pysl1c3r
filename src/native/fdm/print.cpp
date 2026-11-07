@@ -1,0 +1,60 @@
+#include "../core/print.hpp"
+#include "libslic3r/GCode.hpp"
+#include "libslic3r/Print.hpp"
+namespace slicer_engine {
+Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std::string& output)
+{
+    using namespace Slic3r;
+    Estimate estimate;
+    Print print;
+    print.set_status_silent();
+    for (auto* object : model.objects) print.auto_assign_extruders(object);
+    print.apply(model, config);
+#ifdef PRUSA
+    const std::string error = print.validate();
+#else
+    const std::string error = print.validate().string;
+#endif
+    if (!error.empty()) throw std::runtime_error(error);
+    if (print.empty()) throw std::runtime_error("Empty print");
+    print.process();
+    GCodeProcessorResult result;
+    if (output.empty()) {
+#ifdef PRUSA
+        GCodeGenerator generator(&print);
+#else
+        GCode generator;
+#endif
+        generator.estimate(&print, result);
+    } else print.export_gcode(output, &result);
+#ifdef PRUSA
+    const auto& stats = print.print_statistics();
+    estimate.material_ml = stats.total_extruded_volume / 1000.;
+    estimate.material_g = stats.total_weight;
+    estimate.estimated_print_time = stats.normal_print_time_seconds;
+    for (const auto& [role, volume] : result.print_statistics.volumes_per_role) {
+        const double grams = result.print_statistics.used_filaments_per_role.at(role).second;
+        if (role == GCodeExtrusionRole::SupportMaterial || role == GCodeExtrusionRole::SupportMaterialInterface) {
+            estimate.support_material_ml += volume / 1000.;
+            estimate.support_material_g += grams;
+        } else if (role >= GCodeExtrusionRole::Perimeter && role <= GCodeExtrusionRole::GapFill) {
+            estimate.model_material_ml += volume / 1000.;
+            estimate.model_material_g += grams;
+        }
+    }
+#else
+    const auto& stats = result.print_statistics;
+    auto material = [&](const auto& volumes, double& ml, double& grams) {
+        for (const auto& [extruder, volume] : volumes) {
+            ml += volume / 1000.;
+            grams += volume * result.filament_densities.at(extruder) / 1000.;
+        }
+    };
+    material(stats.total_volumes_per_extruder, estimate.material_ml, estimate.material_g);
+    material(stats.model_volumes_per_extruder, estimate.model_material_ml, estimate.model_material_g);
+    material(stats.support_volumes_per_extruder, estimate.support_material_ml, estimate.support_material_g);
+    estimate.estimated_print_time = stats.modes[static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Normal)].time;
+#endif
+    return estimate;
+}
+}

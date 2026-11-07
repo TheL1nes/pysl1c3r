@@ -1,0 +1,31 @@
+#include "api.hpp"
+#include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
+namespace py = pybind11;
+using namespace slicer_engine;
+PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
+{
+    py::class_<Estimate>(m, "Estimate", py::module_local())
+        .def_readonly("material_g", &Estimate::material_g)
+        .def_readonly("material_ml", &Estimate::material_ml)
+        .def_readonly("estimated_print_time", &Estimate::estimated_print_time)
+        .def_readonly("model_material_g", &Estimate::model_material_g)
+        .def_readonly("model_material_ml", &Estimate::model_material_ml)
+        .def_readonly("support_material_g", &Estimate::support_material_g)
+        .def_readonly("support_material_ml", &Estimate::support_material_ml);
+    py::class_<Result>(m, "Result", py::module_local())
+        .def_readonly("estimate", &Result::estimate)
+        .def_readonly("output_path", &Result::output_path)
+        .def_readonly("settings_json", &Result::settings_json)
+        .def_readonly("calculation_time", &Result::calculation_time);
+    py::class_<ModelInfo>(m, "ModelInfo", py::module_local())
+        .def_readonly("min_x", &ModelInfo::min_x).def_readonly("min_y", &ModelInfo::min_y).def_readonly("min_z", &ModelInfo::min_z)
+        .def_readonly("max_x", &ModelInfo::max_x).def_readonly("max_y", &ModelInfo::max_y).def_readonly("max_z", &ModelInfo::max_z)
+        .def_readonly("volume", &ModelInfo::volume).def_readonly("number_of_facets", &ModelInfo::number_of_facets)
+        .def_readonly("number_of_parts", &ModelInfo::number_of_parts).def_readonly("manifold", &ModelInfo::manifold);
+    m.def("run", &run, py::call_guard<py::gil_scoped_release>());
+    m.def("info", &info, py::call_guard<py::gil_scoped_release>());
+    m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());
+    m.attr("__all__") = std::vector<std::string>{
+        "Estimate", "ModelInfo", "Result", "export_project", "info", "run"};
+}

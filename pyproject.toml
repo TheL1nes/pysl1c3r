@@ -2,30 +2,28 @@
 name = "slicer-engine"
 version = "0.6.0"
 description = "Slicer Engine Library"
+license = "AGPL-3.0-or-later"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 authors = [{ name = "Illia Bahlai", email = "layersfactory@3dcra.eu" }]
 
 
 dependencies = [
-    "aiofiles>=24.1.0",
-    "aioshutil>=1.5",
-    "more-itertools>=10.8.0",
     "pydantic>=2.12.4",
     "pydantic-extra-types>=2.10.6",
     "semver>=3.0.4",
-    "tempcache>=0.0.13",
-    "tqdm>=4.67.1",
     "typing-extensions>=4.14.1",
-    "uvtools>=0.2.0",
 ]
 
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["scikit-build-core>=0.12", "pybind11>=3.0"]
+build-backend = "scikit_build_core.build"
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/slicer_engine"]
+[tool.scikit-build]
+wheel.packages = ["src/slicer_engine"]
+build.tool-args = ["-j1"]
+install.components = ["python"]
+sdist.exclude = ["src/tests/test_data/raw_data/*_stls/**"]
 
 [dependency-groups]
 dev = [
@@ -33,30 +31,18 @@ dev = [
     "ipython>=9.4.0",
     "pre-commit>=4.2.0",
     "pytest>=8.4.1",
-    "pytest-asyncio>=1.0.0",
     "pytest-xdist[psutil]>=3.8.0",
     "ruff>=0.12.1",
     "pytest-cov>=7.0.0",
     "pyright[nodejs]>=1.1.407",
 ]
 
-[tool.uv.sources]
-uvtools = { index = "internal-pypi" }
-
-
-[[tool.uv.index]]
-name = "internal-pypi"
-url = "https://nexus.3dcra.net/repository/pypi-group/simple/"
-authenticate = "always"
-explicit = true
-
-
 [tool.ruff]
 exclude = [".git", "__pycache__", "build", "dist"]
 lint.fixable = ["ALL"]
 lint.unfixable = []
 lint.ignore = ["E501"]
-lint.select = ["B", "C9", "E", "F", "I", "N", "RUF", "UP", "T"]
+lint.select = ["B", "C9", "E", "F", "I", "N", "PLC0415", "RUF", "UP", "T"]
 
 line-length = 80
 
@@ -65,6 +51,7 @@ line-length = 80
 max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
+"src/slicer_engine/schemas/engines/*/input.py" = ["N815", "RUF001"]
 "./*/__init__.py" = [
     "F401", # module imported but unused
     "F403", # 'from module import *' used; unable to detect undefined names
@@ -95,9 +82,8 @@ paths = [".env.example"]
 minversion = "6.0"
 addopts = "-ra -q --cov=slicer_engine"
 testpaths = ["src/tests"]
-asyncio_mode = "auto"
 markers = [
-    "native_slicer: integration tests that run PrusaSlicer, OrcaSlicer or UVTools",
+    "native_slicer: integration tests using the compiled slicer libraries",
 ]
 
 [tool.coverage.report]
