@@ -1,4 +1,5 @@
 from .engines import (
+    DragonfruitSlicer,
     OrcaSlicer,
     PrusaSlicer,
     PrusaSlicerFDM,
@@ -6,6 +7,7 @@ from .engines import (
 )
 
 __all__ = [
+    "DragonfruitSlicer",
     "OrcaSlicer",
     "PrusaSlicer",
     "PrusaSlicerFDM",
