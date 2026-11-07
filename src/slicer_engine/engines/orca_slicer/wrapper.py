@@ -1,17 +1,15 @@
 from pathlib import Path
 
-from pydantic import FilePath
-
 from slicer_engine.engines.base import BaseFDMSlicerEngine
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerModelInfomation,
-    OrcaSlicerSlicerResult,
     OrcaSlicerSlicerSettingsType,
     OrcaSlicerSliceSettingsType,
 )
-from slicer_engine.utils import get_orca_slicer
+from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.slice_result import SliceResult
 
 from .model_info import OrcaSlicerModelInfo
 from .model_validator import OrcaSlicerModelValidator
@@ -25,85 +23,48 @@ class OrcaSlicer(
     BaseFDMSlicerEngine[
         OrcaSlicerSlicerSettingsType,
         OrcaSlicerSliceSettingsType,
-        OrcaSlicerSlicerResult,
+        SliceResult[PrintOptions],
         OrcaSlicerModelInfomation,
         OrcaSlicerSliceSettingsType,
-    ],
+        PrintEstimate,
+    ]
 ):
     def __init__(
         self, *, slicer_settings: OrcaSlicerSlicerSettingsType | None = None
     ):
         super().__init__(
-            slicer_settings=(
-                slicer_settings
-                or OrcaSlicerBBLSlicerSettings(slicer_path=get_orca_slicer())
-            )
+            slicer_settings=slicer_settings or OrcaSlicerBBLSlicerSettings()
         )
-        self._model_info = OrcaSlicerModelInfo(
+        self.model_info = OrcaSlicerModelInfo(
             slicer_settings=self.slicer_settings
         )
-
-        self.__model_validator = OrcaSlicerModelValidator(
-            slicer_settings=self.slicer_settings, model_info=self._model_info
+        self.model_validator = OrcaSlicerModelValidator(
+            slicer_settings=self.slicer_settings, model_info=self.model_info
         )
-
-        self._orca_slicer_slicer = OrcaSlicerSlicer(
+        self.slicer = OrcaSlicerSlicer(
             slicer_settings=self.slicer_settings,
-            model_validator=self.__model_validator,
+            model_validator=self.model_validator,
         )
-        self._orca_slicer_exporter = OrcaSlicerProjectExporter(
+        self.project_exporter = OrcaSlicerProjectExporter(
             slicer_settings=self.slicer_settings
         )
 
-    async def info(self, *files: Path) -> list[OrcaSlicerModelInfomation]:
-        """
-        Get information about the given files.
+    def info(self, *files: Path) -> list[OrcaSlicerModelInfomation]:
+        return self.model_info.info(*files)
 
-        Args:
-            *files: The files to get information about.
-
-        Returns:
-            The information about the files.
-        """
-        return await self._model_info.info(*files)
-
-    async def slice(
-        self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
-    ) -> OrcaSlicerSlicerResult:
-        """
-        Slice the given files using PrusaSlicer.
-
-        Args:
-            *files: The files to slice.
-            settings: The slicing settings.
-
-        Returns:
-            The slicing result.
-        """
-        return await self._orca_slicer_slicer.slice(*files, settings=settings)
-
-    async def export_project(
-        self, *files: FilePath, output_file_path: Path
-    ) -> FilePath:
-        """
-        Export the given files to a 3MF project file.
-
-        Args:
-            *files: The model files to include in the 3MF export.
-            output_file_path: The path where the 3MF file will be saved.
-
-        Returns:
-            The path to the exported 3MF file.
-        """
-        return await self._orca_slicer_exporter.export(
-            *files, output_file_path=output_file_path
-        )
-
-    async def estimate(
+    def estimate(
         self,
-        *files: FilePath,
+        *files: Path,
         settings: OrcaSlicerSliceSettingsType | None = None,
     ) -> PrintEstimate:
-        return await self._orca_slicer_slicer.estimate(
-            *files, settings=settings
+        return self.slicer.estimate(*files, settings=settings)
+
+    def slice(
+        self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
+    ) -> SliceResult[PrintOptions]:
+        return self.slicer.slice(*files, settings=settings)
+
+    def export_project(self, *files: Path, output_file_path: Path) -> Path:
+        return self.project_exporter.export(
+            *files, output_file_path=output_file_path
         )

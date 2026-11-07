@@ -1,0 +1,38 @@
+cmake_minimum_required(VERSION 3.25)
+project(slicer_engine LANGUAGES CXX)
+find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
+execute_process(COMMAND "${Python_EXECUTABLE}" -m pybind11 --cmakedir
+    OUTPUT_VARIABLE pybind11_DIR OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+find_package(pybind11 CONFIG REQUIRED)
+include(ExternalProject)
+set(build_jobs "$ENV{CMAKE_BUILD_PARALLEL_LEVEL}")
+if(NOT build_jobs)
+    set(build_jobs 1)
+endif()
+foreach(engine IN ITEMS prusa orca)
+    string(TOUPPER "${engine}" ENGINE)
+    set(SLICER_ENGINE_${ENGINE}_SOURCE "" CACHE PATH "Pinned ${engine} source checkout")
+    ExternalProject_Add(${engine}
+        SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/native/core"
+        BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/${engine}"
+        CMAKE_ARGS
+            -DSLICER_ENGINE_BACKEND=${engine}
+            -DSLICER_ENGINE_SOURCE=${SLICER_ENGINE_${ENGINE}_SOURCE}
+            -DCMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}
+            -DOPENVDB_FIND_MODULE_PATH=${OPENVDB_FIND_MODULE_PATH}
+            -DLIBNOISE_LIBRARY=${LIBNOISE_LIBRARY}
+            -Dpybind11_DIR=${pybind11_DIR}
+            -DPython_EXECUTABLE=${Python_EXECUTABLE}
+            -DCMAKE_BUILD_TYPE=Release
+            -DCMAKE_INSTALL_PREFIX=${CMAKE_CURRENT_BINARY_DIR}/stage
+        BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target ${engine} --parallel ${build_jobs}
+        INSTALL_COMMAND ${CMAKE_COMMAND} --install <BINARY_DIR> --component python
+        BUILD_ALWAYS TRUE
+    )
+endforeach()
+install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/stage/slicer_engine/engines/" DESTINATION slicer_engine/engines COMPONENT python
+    PATTERN "lib" EXCLUDE)
+install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/stage/slicer_engine/licenses/" DESTINATION slicer_engine/licenses COMPONENT python)
+configure_file(src/native/core/install_dependencies.cmake.in install_dependencies.cmake @ONLY)
+install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/install_dependencies.cmake" COMPONENT python)
+install(FILES LICENSE DESTINATION slicer_engine/licenses COMPONENT python)

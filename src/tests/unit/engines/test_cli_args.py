@@ -1,11 +1,22 @@
-import pytest
+from pathlib import Path
 
+import pytest
+from pydantic import Field
+
+from slicer_engine.core import (
+    BaseOrcaSlicerOptions,
+    BaseOrcaSlicerProcessOptions,
+    BasePrusaSlicerOptions,
+)
+from slicer_engine.schemas.engines.prusa_slicer import InputOptions
 from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
     InfillOptions,
     LayersAndPerimetersOptions,
     SupportMaterialOptions,
 )
 from slicer_engine.utils import generate_cli_args_for_slicer
+
+__all__: list[str] = []
 
 
 @pytest.mark.parametrize(
@@ -46,8 +57,6 @@ def test_option_groups_preserve_explicit_values():
 
 
 def test_input_files_and_repeated_profiles(tmp_path):
-    from slicer_engine.schemas.engines.prusa_slicer import InputOptions
-
     configs = [tmp_path / "first.ini", tmp_path / "second.ini"]
     for path in configs:
         path.touch()
@@ -64,14 +73,42 @@ def test_input_files_and_repeated_profiles(tmp_path):
         "--fill-pattern",
         "gyroid",
     ]
+    assert InputOptions(printer_profile="Prusa").convert_to_cli_args() == [
+        "--printer-profile",
+        "Prusa",
+    ]
+    assert (
+        SupportMaterialOptions.model_validate(
+            {"support_material_pattern": "none"}
+        ).support_material_pattern
+        is None
+    )
+    with pytest.raises(Exception, match="Not exists"):
+        generate_cli_args_for_slicer(tmp_path / "missing.stl")
+
+
+def test_file_paths_are_serialized_using_the_existing_option_bases(tmp_path):
+    class PrusaPaths(BasePrusaSlicerOptions):
+        datadir: Path
+
+    class OrcaPaths(BaseOrcaSlicerOptions):
+        load_settings: list[Path] = Field(default_factory=list)
+        scale: float = 1
+
+    assert PrusaPaths(datadir=tmp_path).convert_to_cli_args() == [
+        "--datadir",
+        str(tmp_path),
+    ]
+    assert OrcaPaths(
+        load_settings=[tmp_path / "a.ini", tmp_path / "b.ini"]
+    ).convert_to_cli_args() == [
+        "--load-settings",
+        f"{tmp_path}/a.ini;{tmp_path}/b.ini",
+    ]
+    assert OrcaPaths(scale=2).convert_to_cli_args() == ["--scale", "2.0"]
 
 
 def test_orca_list_arguments_and_json_extension_values():
-    from slicer_engine.core import (
-        BaseOrcaSlicerOptions,
-        BaseOrcaSlicerProcessOptions,
-    )
-
     class PlateOptions(BaseOrcaSlicerOptions):
         plates: list[int]
 

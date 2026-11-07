@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -13,10 +13,14 @@ from slicer_engine.schemas.engines.orca_slicer.settings.mixin import (
 )
 from slicer_engine.utils import save_json_temporary
 
-__all__ = ["generate_orca_slicer_slice_files"]
+__all__ = [
+    "apply_filament_overrides",
+    "apply_process_overrides",
+    "generate_orca_slicer_slice_files",
+]
 
 
-def _apply_filament_overrides(
+def apply_filament_overrides(
     filament_dicts: list[dict[str, Any]],
     slicer_settings: BaseOrcaSlicerSettings,
 ) -> list[dict[str, Any]]:
@@ -39,7 +43,7 @@ def _apply_filament_overrides(
     return [{**fd, **overrides} for fd in filament_dicts]
 
 
-def _apply_process_overrides(
+def apply_process_overrides(
     process_dict: dict[str, Any],
     slicer_settings: BaseOrcaSlicerSettings,
 ) -> dict[str, Any]:
@@ -64,8 +68,8 @@ def _apply_process_overrides(
     return result
 
 
-@asynccontextmanager
-async def generate_orca_slicer_slice_files(
+@contextmanager
+def generate_orca_slicer_slice_files(
     slicer_settings: BaseOrcaSlicerSettings,
     *,
     base_path: Path = ORCA_SLICER_SYSTEM_PATH,
@@ -96,7 +100,7 @@ async def generate_orca_slicer_slice_files(
         ):
             process_dict = {**ORCA_SLICER_SAFE_PROCESS_DEFAULTS}
             process_dict.update(slicer_settings.process_options.to_dict())
-            async with save_json_temporary(process_dict) as (process_file,):
+            with save_json_temporary(process_dict) as (process_file,):
                 yield None, process_file, None, None
         else:
             yield None, None, None, None
@@ -120,7 +124,7 @@ async def generate_orca_slicer_slice_files(
         orca_slicer_system_files[slicer_settings.profile].map_name_process_path,
     )
     # Apply process option overrides if present
-    process_dict = _apply_process_overrides(process_dict, slicer_settings)
+    process_dict = apply_process_overrides(process_dict, slicer_settings)
 
     # Generate filament configs with optional overrides
     filament_dicts = [
@@ -136,9 +140,9 @@ async def generate_orca_slicer_slice_files(
         for x in slicer_settings.filaments
     ]
     # Apply filament option overrides if present
-    filament_dicts = _apply_filament_overrides(filament_dicts, slicer_settings)
+    filament_dicts = apply_filament_overrides(filament_dicts, slicer_settings)
 
-    async with save_json_temporary(
+    with save_json_temporary(
         printer_dict,
         process_dict,
         *filament_dicts,

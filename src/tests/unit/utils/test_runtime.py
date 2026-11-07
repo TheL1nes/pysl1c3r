@@ -1,10 +1,9 @@
-import sys
 from datetime import timedelta
-from pathlib import Path
 
 import pytest
 
 from slicer_engine.core.utils.strings import (
+    convert_empty_string_to_none,
     convert_list_of_values_to_list_of_float,
     convert_procents_to_float,
     convert_string_time_to_timedelta,
@@ -13,17 +12,19 @@ from slicer_engine.core.utils.strings import (
 from slicer_engine.utils import (
     change_slicer_line_to_toml,
     found_the_bast_match,
-    generate_cli_args_for_slicer,
-    monitor_process,
+    get_orca_slicer_toml_slicer_infomation_from_gcode,
+    get_toml_slicer_infomation_from_gcode,
     reverse_readline,
 )
-from slicer_engine.utils.wget import DownloadProgressBar, download_url
+
+__all__: list[str] = []
 
 
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
         ("42s", timedelta(seconds=42)),
+        ("2m 3s", timedelta(minutes=2, seconds=3)),
         ("1h 2m 3s", timedelta(hours=1, minutes=2, seconds=3)),
         ("2d 3h 4m 5s", timedelta(days=2, hours=3, minutes=4, seconds=5)),
         ("unknown", timedelta()),
@@ -40,6 +41,16 @@ def test_numeric_parsers_reject_bad_values():
         convert_string_to_float_tuple("2 by 3")
     with pytest.raises(ValueError, match="Not found"):
         convert_list_of_values_to_list_of_float("invalid")
+    assert convert_procents_to_float("37.5%") == 37.5
+    assert convert_procents_to_float("0.2") == 0.2
+    assert convert_list_of_values_to_list_of_float("1.2,3") == [1.2, 3]
+    assert convert_list_of_values_to_list_of_float("2.5") == [2.5]
+    assert convert_list_of_values_to_list_of_float("nil") == []
+    assert convert_string_to_float_tuple("1,2") == (1, 2)
+    assert convert_string_to_float_tuple("1x2") == (1, 2)
+    assert convert_empty_string_to_none("none") is None
+    assert convert_empty_string_to_none("PLA") == "PLA"
+    assert convert_empty_string_to_none(None) is None
 
 
 def test_filename_matching_uses_best_candidate_and_threshold():
@@ -50,32 +61,42 @@ def test_filename_matching_uses_best_candidate_and_threshold():
     assert found_the_bast_match("box.stl", []) is None
 
 
-async def test_gcode_parsing_and_reverse_lines_across_chunks(tmp_path):
+def test_gcode_parsing_and_reverse_lines_across_chunks(tmp_path):
     file = tmp_path / "output.gcode"
     file.write_text("first\nżółć\nlast")
-    assert [line async for line in reverse_readline(file, chunk_size=3)] == [
+    assert [line for line in reverse_readline(file, chunk_size=3)] == [
         "last",
         "żółć",
         "first",
     ]
-    assert await change_slicer_line_to_toml("; filament used [g]: 1.25") == {
+    assert change_slicer_line_to_toml("; filament used [g]: 1.25") == {
         "filament_used_g": "1.25"
     }
 
 
-async def test_process_callbacks_are_optional_and_missing_inputs_fail():
-    assert await monitor_process(sys.executable, "-c", "print('done')") == 0
-    with pytest.raises(Exception, match="Not exists some files"):
-        generate_cli_args_for_slicer(Path("/missing/slicer-test-model.stl"))
-
-
-def test_downloader_copies_bytes_and_reports_progress(tmp_path):
-    source = tmp_path / "source.bin"
-    source.write_bytes(bytes(range(256)) * 100)
-    output = tmp_path / "downloaded.bin"
-    download_url(source.as_uri(), str(output))
-    assert output.read_bytes() == source.read_bytes()
-    with DownloadProgressBar(disable=True) as progress:
-        progress.update_to(tsize=256)
-        progress.update_to(2, 128)
-        assert progress.total == 256
+def test_gcode_metadata_readers_respect_executable_blocks(tmp_path):
+    prusa = tmp_path / "prusa.gcode"
+    prusa.write_text(
+        "G1 X20\n; total filament used [g] = 1.25\n\n"
+        "; prusaslicer_config = begin\n; bed_temperature = 60\n"
+        '; filament type = "PLA"\n'
+    )
+    assert get_toml_slicer_infomation_from_gcode(prusa) == {
+        "total_filament_used_g": "1.25",
+        "bed_temperature": "60",
+        "filament_type": "PLA",
+    }
+    orca = tmp_path / "orca.gcode"
+    orca.write_text(
+        "; HEADER_BLOCK_START\n; bed_temperature = 60\n"
+        "; EXECUTABLE_BLOCK_START\nG1 X20\n; EXECUTABLE_BLOCK_END\n"
+        "; filament used [g]: 1.25\n; custom option: hot: chamber\n"
+        "; model printing time: 2m 3s; total estimated time: 3m 4s\n"
+    )
+    assert get_orca_slicer_toml_slicer_infomation_from_gcode(orca) == {
+        "bed_temperature": "60",
+        "filament_used_g": "1.25",
+        "custom_option": "hot: chamber",
+        "model_printing_time": "2m 3s",
+        "total_estimated_time": "3m 4s",
+    }

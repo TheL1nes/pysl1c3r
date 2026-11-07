@@ -15,7 +15,7 @@ ModelInfo = TypeVar("ModelInfo", bound=IModelInfo)
 
 class IModelValidator(Generic[ModelInfo], ABC):  # noqa: UP046
     @abstractmethod
-    async def validate(self, *files: Path) -> None:
+    def validate(self, *files: Path) -> None:
         raise NotImplementedError
 
 
@@ -26,7 +26,7 @@ class BaseModelValidator(
     ABC,
 ):
     @property
-    def model_info(self):
+    def model_info(self) -> ModelInfo:
         return self._model_info
 
     def __init__(
@@ -36,5 +36,5 @@ class BaseModelValidator(
         self._model_info = model_info
 
     @abstractmethod
-    async def validate(self, *files: Path) -> None:
+    def validate(self, *files: Path) -> None:
         raise NotImplementedError

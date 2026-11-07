@@ -1,0 +1,323 @@
+import inspect
+import json
+from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+from pydantic import ValidationError
+
+from slicer_engine import (
+    OrcaSlicer,
+    PrusaSlicer,
+    PrusaSlicerSLA,
+)
+from slicer_engine.core import ModelToSmallError
+from slicer_engine.engines.base import (
+    BaseFDMSlicerEngine,
+    BaseRunResult,
+    BaseSLASlicerEngine,
+)
+from slicer_engine.engines.configuration import (
+    native_transforms,
+)
+from slicer_engine.engines.orca_slicer import orca
+from slicer_engine.engines.prusa_slicer import prusa
+from slicer_engine.schemas.engines.estimate import PrintEstimate
+from slicer_engine.schemas.engines.model_info import (
+    ModelInfo as NativeModelInfo,
+)
+from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer.input import (
+    PrintOptions as OrcaOptions,
+)
+from slicer_engine.schemas.engines.orca_slicer.options.transform_options import (
+    TransformOptions as OrcaTransformOptions,
+)
+from slicer_engine.schemas.engines.orca_slicer.slicer_result import (
+    OrcaSlicerSlicerResult,
+)
+from slicer_engine.schemas.engines.prusa_slicer import (
+    PSFDMSlicerSettings,
+    PSFDMSliceSettings,
+    PSSLASlicerSettings,
+    PSSLASliceSettings,
+)
+from slicer_engine.schemas.engines.prusa_slicer.input import (
+    PrintOptions as PrusaOptions,
+)
+from slicer_engine.schemas.engines.prusa_slicer.options import TransformOptions
+
+__all__: list[str] = []
+
+
+@pytest.fixture
+def geometry():
+    return NativeModelInfo(
+        min_x=0,
+        min_y=0,
+        min_z=0,
+        max_x=1,
+        max_y=1,
+        max_z=1,
+        volume=1,
+        number_of_facets=12,
+        number_of_parts=1,
+        manifold=True,
+    )
+
+
+@pytest.fixture
+def estimate():
+    return PrintEstimate(
+        material_g=1.2,
+        material_ml=1,
+        estimated_print_time=timedelta(seconds=60),
+        model_material_g=1,
+        model_material_ml=0.8,
+        support_material_g=0.2,
+        support_material_ml=0.2,
+    )
+
+
+@pytest.mark.parametrize(
+    ("engine_type", "engine_settings", "slice_settings", "native_mode"),
+    [
+        (PrusaSlicer, PSFDMSlicerSettings, PSFDMSliceSettings, "fdm"),
+        (PrusaSlicerSLA, PSSLASlicerSettings, PSSLASliceSettings, "sla"),
+    ],
+)
+def test_prusa_calls_library_with_profiles_and_overrides(
+    engine_type,
+    engine_settings,
+    slice_settings,
+    native_mode,
+    estimate,
+    geometry,
+    tmp_path,
+    monkeypatch,
+):
+    def run(*args):
+        if args[5]:
+            Path(args[5]).touch()
+        return SimpleNamespace(
+            estimate=estimate,
+            output_path=args[5],
+            settings_json=args[1],
+            calculation_time=0.1,
+        )
+
+    driver = Mock(run=Mock(side_effect=run), info=Mock(return_value=geometry))
+    (tmp_path / "model.stl").touch()
+
+    monkeypatch.setattr(prusa, "run", driver.run)
+    monkeypatch.setattr(prusa, "info", driver.info)
+    monkeypatch.setattr(prusa, "export_project", driver.export_project)
+
+    engine = engine_type(
+        slicer_settings=engine_settings(
+            threads=3, options=PrusaOptions(layer_height=0.2)
+        )
+    )
+    assert isinstance(engine.slicer_settings, engine_settings)
+    if native_mode == "fdm":
+        assert isinstance(engine, BaseFDMSlicerEngine)
+        assert not isinstance(engine, BaseSLASlicerEngine)
+    else:
+        assert isinstance(engine, BaseSLASlicerEngine)
+        assert not isinstance(engine, BaseFDMSlicerEngine | PrusaSlicer)
+    assert engine.estimate(tmp_path / "model.stl").material_g == 1.2
+    assert driver.run.call_args.args[4] == native_mode
+    assert json.loads(driver.run.call_args.args[1]) == {"layer_height": 0.2}
+    assert all(
+        profile.is_file() for profile in map(Path, driver.run.call_args.args[2])
+    )
+    settings = slice_settings(
+        output=tmp_path, options=PrusaOptions(layer_height=0.1)
+    )
+    engine.estimate(tmp_path / "model.stl", settings=settings)
+    assert json.loads(driver.run.call_args.args[1]) == {"layer_height": 0.1}
+    sliced = engine.slice(tmp_path / "model.stl", settings=settings)
+    assert isinstance(sliced.settings, PrusaOptions)
+    assert sliced.settings.layer_height == 0.1
+    assert Path(driver.run.call_args.args[5]).parent == tmp_path
+    assert driver.run.call_args.args[7] == 3
+    assert not inspect.iscoroutinefunction(engine.estimate)
+    model = tmp_path / "model.stl"
+    model.touch()
+    assert engine.info(model)[0].volume == 1
+    engine.export_project(model, output_file_path=tmp_path / "project.3mf")
+    driver.export_project.assert_called_once_with(
+        [str(model.resolve())], str(tmp_path / "project.3mf")
+    )
+    engine.slicer_settings.print_profile = "missing profile"
+    with pytest.raises(FileNotFoundError):
+        engine.estimate(model)
+    calls = driver.run.call_count
+    driver.info.return_value = geometry.model_copy(update={"volume": 0.01})
+    with pytest.raises(ModelToSmallError):
+        engine.slice(model, settings=settings)
+    assert driver.run.call_count == calls
+
+
+def test_orca_resolves_native_profiles_and_releases_temporary_files(
+    estimate, geometry, tmp_path, monkeypatch
+):
+    profiles = []
+
+    def capture(*args):
+        current = list(map(Path, args[2]))
+        profiles.extend(current)
+        assert all(path.is_file() for path in current)
+        assert json.loads(current[0].read_text())["type"] == "machine"
+        assert json.loads(args[1]) == {"layer_height": 0.15}
+        if args[5]:
+            Path(args[5]).touch()
+        return SimpleNamespace(
+            estimate=estimate,
+            output_path=args[5],
+            settings_json=args[1],
+            calculation_time=0.1,
+        )
+
+    driver = Mock(
+        run=Mock(side_effect=capture), info=Mock(return_value=geometry)
+    )
+    (tmp_path / "model.stl").touch()
+
+    monkeypatch.setattr(orca, "run", driver.run)
+    monkeypatch.setattr(orca, "info", driver.info)
+
+    engine = OrcaSlicer()
+    settings = OrcaSlicerBBLSliceSettings(
+        options=OrcaOptions(layer_height=0.15), outputdir=tmp_path
+    )
+    assert (
+        engine.estimate(tmp_path / "model.stl", settings=settings).material_g
+        == 1.2
+    )
+    assert all(not path.exists() for path in profiles)
+    sliced = engine.slice(tmp_path / "model.stl", settings=settings)
+    assert isinstance(sliced.settings, OrcaOptions)
+    assert sliced.settings.layer_height == 0.15
+    assert Path(driver.run.call_args.args[5]).parent == tmp_path
+    engine.estimate(tmp_path / "model.stl", settings=settings)
+
+
+def test_typed_options_and_transforms_preserve_values():
+    options = PrusaOptions(
+        cooling=[False, True],
+        bed_shape=[(0, 0), (10, 0), (10, 10)],
+        filament_type=["PLA", "PETG"],
+        layer_height=0.1,
+        extrusion_width="100%",
+        seam_position="nearest",
+    )
+    assert json.loads(options.model_dump_json(exclude_unset=True)) == {
+        "cooling": [False, True],
+        "bed_shape": [[0, 0], [10, 0], [10, 10]],
+        "filament_type": ["PLA", "PETG"],
+        "layer_height": 0.1,
+        "extrusion_width": "100%",
+        "seam_position": "nearest",
+    }
+    assert json.loads(native_transforms(None)) == {}
+    assert json.loads(
+        native_transforms(TransformOptions(scale=2, ensure_on_bed=False))
+    ) == {
+        "scale": 2,
+        "ensure_on_bed": False,
+    }
+    for values in (
+        {"unknown_setting": 1},
+        {"layer_height": "invalid"},
+        {"layer_height": "0.1"},
+        {"cooling": ["false"]},
+        {"extrusion_width": "invalid"},
+        {"bed_temperature": [-10]},
+    ):
+        with pytest.raises(ValidationError):
+            PrusaOptions.model_validate(values)
+    with pytest.raises(ValueError, match="not supported"):
+        native_transforms(OrcaTransformOptions(orient=1))
+
+
+def test_result_contracts_forward_runtime_events_and_empty_plate_totals():
+    class RecordingResult(BaseRunResult):
+        def __init__(self):
+            super().__init__()
+            self.lines: list[str] = []
+
+        def _handle_init(self):
+            self._start_time = 5
+
+        def _handle_runtime(self, line: str):
+            self.lines.append(line)
+
+        def _handle_finish(self, status_code: int, stderr: str | None = None):
+            self._finish_time = 8
+
+    result = RecordingResult()
+    result._handle_init()
+    result("ready")
+    result._handle_finish(0)
+    assert result.lines == ["ready"]
+    assert result.processing_time == 3
+    empty = OrcaSlicerSlicerResult(
+        plates=[],
+        slicer_run_steps=[],
+        slicer_run_warnings={},
+        slice_time=timedelta(),
+    )
+    assert empty.total_estimated_time is None
+    assert empty.total_model_printing_time is None
+    assert empty.total_estimated_first_layer_printing_time_normal_mode is None
+    assert empty.total_filament_used_cm3 is None
+    assert empty.total_filament_used_mm is None
+    assert empty.total_filament_used_g is None
+    assert empty.total_filament_cost_value is None
+
+
+@pytest.fixture
+def payload() -> dict[str, float]:
+    return {
+        "material_g": 12.5,
+        "model_material_g": 10,
+        "support_material_g": 2.5,
+        "estimated_print_time": 90.5,
+    }
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "material_g",
+        "model_material_g",
+        "support_material_g",
+        "estimated_print_time",
+    ],
+)
+def test_weights_and_time_are_required(payload, field):
+    for invalid in (
+        {**payload, field: None},
+        {k: v for k, v in payload.items() if k != field},
+    ):
+        with pytest.raises(ValidationError, match=field):
+            PrintEstimate.model_validate(invalid)
+
+
+def test_volumes_may_be_null(payload):
+    result = PrintEstimate.model_validate(
+        {
+            **payload,
+            "material_ml": None,
+            "model_material_ml": None,
+            "support_material_ml": None,
+        }
+    )
+    assert (
+        result.material_ml,
+        result.model_material_ml,
+        result.support_material_ml,
+    ) == (None, None, None)

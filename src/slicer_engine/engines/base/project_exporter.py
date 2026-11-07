@@ -17,7 +17,7 @@ ModelValidator = TypeVar("ModelValidator", bound=IModelValidator)
 
 class IProjectExporter(Generic[ModelValidator], ABC):  # noqa: UP046
     @abstractmethod
-    async def export(self, *files: Path, output_file_path: Path) -> FilePath:
+    def export(self, *files: Path, output_file_path: Path) -> FilePath:
         raise NotImplementedError
 
 
@@ -28,5 +28,5 @@ class BaseProjectExporter(
     ABC,
 ):
     @abstractmethod
-    async def export(self, *files: Path, output_file_path: Path) -> FilePath:
+    def export(self, *files: Path, output_file_path: Path) -> FilePath:
         raise NotImplementedError

@@ -1,197 +1,144 @@
 from abc import ABC
 from pathlib import Path
-from typing import TypeVar
+from typing import Generic, TypeVar
 
-from pydantic import BaseModel, FilePath
-from uvtools.core import UVToolsSettings
-
-from slicer_engine.core.schema import BaseSlicerSettings, BaseSliceSettings
 from slicer_engine.engines.base import (
     BaseFDMSlicerEngine,
     BaseProjectExporter,
     BaseSLASlicerEngine,
+    BaseSlicer,
     BaseSlicerEngine,
-    ISlicerEngine,
+    IModelValidator,
 )
-from slicer_engine.engines.common import CommonModelValidator
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
-    PSFDMSliceResult,
     PSFDMSlicerSettings,
     PSFDMSliceSettings,
     PSModelInfomation,
-    PSSLASliceResult,
     PSSLASlicerSettings,
     PSSLASliceSettings,
 )
-from slicer_engine.utils import get_prusa_slicer
+from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.prusa_slicer.slice_settings import (
+    PSSliceSettings,
+)
+from slicer_engine.schemas.engines.prusa_slicer.slicer_settings import (
+    PSSlicerSettings,
+)
+from slicer_engine.schemas.engines.slice_result import SliceResult
 
 from .common import PSModelInfo
-from .fdm import (
-    PSFDMModelValidator,
-    PSFDMProjectExporter,
-    PSFDMSlicer,
-)
-from .sla import (
-    PSSLAModelValidator,
-    PSSLAProjectExporter,
-    PSSLASlicer,
-)
+from .fdm import PSFDMModelValidator, PSFDMProjectExporter, PSFDMSlicer
+from .sla import PSSLAModelValidator, PSSLAProjectExporter, PSSLASlicer
 
 __all__ = ["PrusaSlicer", "PrusaSlicerFDM", "PrusaSlicerSLA"]
 
-SlicerResultType = TypeVar("SlicerResultType", bound=BaseModel)
-SliceSettingsType = TypeVar("SliceSettingsType", bound=BaseSliceSettings)
-SlicerSettingsType = TypeVar("SlicerSettingsType", bound=BaseSlicerSettings)
+SlicerSettingsType = TypeVar("SlicerSettingsType", bound=PSSlicerSettings)
+ModelValidatorType = TypeVar("ModelValidatorType", bound=IModelValidator)
+SliceSettingsType = TypeVar("SliceSettingsType", bound=PSSliceSettings)
 
 
 class BasePrusaSlicer(
     BaseSlicerEngine[
         SlicerSettingsType,
         SliceSettingsType,
-        SlicerResultType,
+        SliceResult[PrintOptions],
         PSModelInfomation,
         SliceSettingsType,
     ],
+    Generic[SlicerSettingsType, SliceSettingsType, ModelValidatorType],  # noqa: UP046
     ABC,
 ):
-    _model_info: PSModelInfo
-    _ps_slicer: ISlicerEngine[
+    slicer: BaseSlicer[
         SlicerSettingsType,
         SliceSettingsType,
-        SlicerResultType,
-        PSModelInfomation,
-        SliceSettingsType,
+        SliceResult[PrintOptions],
+        ModelValidatorType,
     ]
-    _ps_exporter: BaseProjectExporter[
-        SlicerSettingsType,
-        CommonModelValidator[PSModelInfomation, SlicerSettingsType],
+    model_validator: ModelValidatorType
+    project_exporter: BaseProjectExporter[
+        SlicerSettingsType, ModelValidatorType
     ]
 
-    async def info(self, *files: Path) -> list[PSModelInfomation]:
-        """
-        Get information about the given files.
+    def __init__(self, *, slicer_settings: SlicerSettingsType):
+        super().__init__(slicer_settings=slicer_settings)
+        self.model_info = PSModelInfo[SlicerSettingsType](
+            slicer_settings=self.slicer_settings
+        )
 
-        Args:
-            *files: The files to get information about.
+    def info(self, *files: Path) -> list[PSModelInfomation]:
+        return self.model_info.info(*files)
 
-        Returns:
-            The information about the files.
-        """
-        return await self._model_info.info(*files)
-
-    async def slice(
+    def estimate(
         self, *files: Path, settings: SliceSettingsType | None = None
-    ) -> SlicerResultType:
-        """
-        Slice the given files using PrusaSlicer.
-
-        Args:
-            *files: The files to slice.
-            settings: The slicing settings.
-
-        Returns:
-            The slicing result.
-        """
-        return await self._ps_slicer.slice(*files, settings=settings)
-
-    async def estimate(
-        self, *files: FilePath, settings: SliceSettingsType | None = None
     ) -> PrintEstimate:
-        return await self._ps_slicer.estimate(*files, settings=settings)
+        return self.slicer.estimate(*files, settings=settings)
 
-    async def export_project(
-        self, *files: FilePath, output_file_path: Path
-    ) -> FilePath:
-        """
-        Export the given files to a 3MF project file.
+    def slice(
+        self, *files: Path, settings: SliceSettingsType | None = None
+    ) -> SliceResult[PrintOptions]:
+        return self.slicer.slice(*files, settings=settings)
 
-        Args:
-            *files: The model files to include in the 3MF export.
-            output_file_path: The path where the 3MF file will be saved.
-
-        Returns:
-            The path to the exported 3MF file.
-        """
-        return await self._ps_exporter.export(
+    def export_project(self, *files: Path, output_file_path: Path) -> Path:
+        return self.project_exporter.export(
             *files, output_file_path=output_file_path
         )
 
 
 class PrusaSlicer(
     BasePrusaSlicer[
-        PSFDMSlicerSettings,
-        PSFDMSliceSettings,
-        PSFDMSliceResult,
+        PSFDMSlicerSettings, PSFDMSliceSettings, PSFDMModelValidator
     ],
     BaseFDMSlicerEngine[
         PSFDMSlicerSettings,
         PSFDMSliceSettings,
-        PSFDMSliceResult,
+        SliceResult[PrintOptions],
         PSModelInfomation,
         PSFDMSliceSettings,
     ],
 ):
     def __init__(self, *, slicer_settings: PSFDMSlicerSettings | None = None):
         super().__init__(
-            slicer_settings=(
-                slicer_settings
-                or PSFDMSlicerSettings(slicer_path=get_prusa_slicer())
-            )
+            slicer_settings=slicer_settings or PSFDMSlicerSettings()
         )
-        self._model_info = PSModelInfo(slicer_settings=self.slicer_settings)
-        self.__model_validator = PSFDMModelValidator(
+        self.model_validator = PSFDMModelValidator(
+            slicer_settings=self.slicer_settings, model_info=self.model_info
+        )
+        self.slicer = PSFDMSlicer(
             slicer_settings=self.slicer_settings,
-            model_info=self._model_info,  # type: ignore
+            model_validator=self.model_validator,
         )
-        self._ps_slicer = PSFDMSlicer(  # pyright: ignore[reportAttributeAccessIssue]
-            slicer_settings=self.slicer_settings,
-            model_validator=self.__model_validator,
-        )
-        self._ps_exporter = PSFDMProjectExporter(  # pyright: ignore[reportAttributeAccessIssue]
+        self.project_exporter = PSFDMProjectExporter(
             slicer_settings=self.slicer_settings
         )
 
 
-PrusaSlicerFDM = PrusaSlicer  # Alias for clarity
+PrusaSlicerFDM = PrusaSlicer
 
 
 class PrusaSlicerSLA(
     BasePrusaSlicer[
-        PSSLASlicerSettings,
-        PSSLASliceSettings,
-        PSSLASliceResult,
+        PSSLASlicerSettings, PSSLASliceSettings, PSSLAModelValidator
     ],
     BaseSLASlicerEngine[
         PSSLASlicerSettings,
         PSSLASliceSettings,
-        PSSLASliceResult,
+        SliceResult[PrintOptions],
         PSModelInfomation,
         PSSLASliceSettings,
     ],
 ):
-    def __init__(
-        self,
-        *,
-        slicer_settings: PSSLASlicerSettings | None = None,
-        uvtools_settings: UVToolsSettings | None = None,
-    ):
+    def __init__(self, *, slicer_settings: PSSLASlicerSettings | None = None):
         super().__init__(
-            slicer_settings=(
-                slicer_settings
-                or PSSLASlicerSettings(slicer_path=get_prusa_slicer())
-            )
+            slicer_settings=slicer_settings or PSSLASlicerSettings()
         )
-        self._model_info = PSModelInfo(slicer_settings=self.slicer_settings)
-        self.__model_validator = PSSLAModelValidator(
+        self.model_validator = PSSLAModelValidator(
+            slicer_settings=self.slicer_settings, model_info=self.model_info
+        )
+        self.slicer = PSSLASlicer(
             slicer_settings=self.slicer_settings,
-            model_info=self._model_info,  # pyright: ignore[reportArgumentType]
+            model_validator=self.model_validator,
         )
-        self._ps_slicer = PSSLASlicer(  # pyright: ignore[reportAttributeAccessIssue]
-            slicer_settings=self.slicer_settings,
-            model_validator=self.__model_validator,
-            uvtools_settings=uvtools_settings,
-        )
-        self._ps_exporter = PSSLAProjectExporter(  # pyright: ignore[reportAttributeAccessIssue]
+        self.project_exporter = PSSLAProjectExporter(
             slicer_settings=self.slicer_settings
         )
