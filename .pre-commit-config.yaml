@@ -3,6 +3,7 @@ repos:
       rev: v6.0.0 # Use the ref you want to point at
       hooks:
           - id: trailing-whitespace
+            exclude: ^src/native/.*\.patch$
           - id: check-ast
           - id: check-yaml
           - id: check-case-conflict
@@ -12,10 +13,12 @@ repos:
           - id: debug-statements
           - id: detect-private-key
           - id: end-of-file-fixer
+            exclude: ^src/native/.*\.patch$
           - id: mixed-line-ending
           - id: no-commit-to-branch
             args: [--branch, staging, --branch, main, --branch, development]
           - id: trailing-whitespace
+            exclude: ^src/native/.*\.patch$
 
     - repo: https://github.com/astral-sh/ruff-pre-commit
       # Ruff version.
@@ -31,15 +34,16 @@ repos:
       hooks:
           - id: import-linter
             name: import-linter
-            entry: echo | uv run lint-imports --verbose
-            language: python
+            entry: uv run --no-sync lint-imports --verbose
+            language: system
+            pass_filenames: false
             types: [python]
             files: \.py$
 
           - id: pyright
             name: pyright
             # or `entry: poetry run mypy`, but perhaps both are the same
-            entry: uv run pyright
+            entry: uv run --no-sync pyright
             files: \.py$
             require_serial: true
             # From the docs it is not clear the difference between `language: python` VS `language: system`
@@ -53,3 +57,4 @@ repos:
           - id: uv-sync
           - id: uv-lock
           - id: uv-export
+            args: [--frozen, --output-file=requirements.txt, --no-dev, --no-emit-project, --no-hashes, --quiet]

@@ -4,6 +4,7 @@ __all__ = ["ActionsOptions"]
 
 
 class ActionsOptions(BasePrusaSlicerSchema):
+    estimate: bool = False
     params_priority_: int = 3
 
     # --export-3mf

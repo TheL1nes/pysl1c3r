@@ -3,6 +3,7 @@ from typing import Generic, TypeVar
 
 from pydantic import BaseModel, DirectoryPath, Field
 
+from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
 from slicer_engine.schemas.engines.orca_slicer.options import (
     OrcaSlicerFilamentOptions,
     OrcaSlicerProcessOptions,
@@ -24,6 +25,7 @@ class BaseOrcaSlicerSettings(
         ProfileType, PrinterType, FilamentType, ProcessType
     ],
 ):
+    options: PrintOptions | None = None
     profile: ProfileType | None = None
     printer: PrinterType | None = None
     filaments: list[FilamentType] | None = Field(default=None, min_length=1)

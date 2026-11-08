@@ -1,0 +1,33 @@
+diff --git a/src/libslic3r/CMakeLists.txt b/src/libslic3r/CMakeLists.txt
+--- a/src/libslic3r/CMakeLists.txt
++++ b/src/libslic3r/CMakeLists.txt
+@@ -474,7 +474,9 @@
+ cmake_policy(PUSH)
+ cmake_policy(SET CMP0011 NEW)
+ find_package(CGAL REQUIRED)
+-find_package(OpenCV REQUIRED core)
++if(SLIC3R_GUI)
++    find_package(OpenCV REQUIRED core)
++endif()
+ cmake_policy(POP)
+ 
+ add_library(libslic3r_cgal STATIC 
+@@ -557,7 +559,6 @@ target_link_libraries(libslic3r
+         libigl
+         libnest2d
+         miniz
+-        opencv_world
+     PRIVATE
+         ${CMAKE_DL_LIBS}
+         ${EXPAT_LIBRARIES}
+@@ -580,6 +581,10 @@ target_link_libraries(libslic3r
+         ZLIB::ZLIB
+     )
+ 
++if(SLIC3R_GUI)
++    target_link_libraries(libslic3r PUBLIC opencv_world)
++endif()
++
+ if(NOT WIN32)
+     # Link freetype for OCCT dependency (CAD operations need font rendering)
+     target_link_libraries(libslic3r PRIVATE ${FREETYPE_LIBRARIES})

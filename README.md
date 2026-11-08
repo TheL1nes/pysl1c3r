@@ -1,281 +1,81 @@
 # slicer-engine
 
-A Python library for programmatic async control of 3D printing slicers. Provides a unified async API for slicing models, retrieving model information, and exporting projects.
-
-## Supported Slicers
-
-| Slicer | FDM | SLA | Version |
-|--------|-----|-----|---------|
-| PrusaSlicer | + | + | 2.9.4 |
-| OrcaSlicer | + | - | 2.3.1 |
-
-## Installation
-
-```bash
-pip install slicer-engine
-```
-
-## Requirements
-
-- Python 3.12+
-- PrusaSlicer and/or OrcaSlicer AppImage (Linux)
-
-## Quick Start
-
-### Slicing a Model
+Synchronous Python wrappers for Prusa FDM/SLA and Orca FDM through pybind11, and DragonFruit SLA through PyO3. Operations run in the Python process without AppImages, CLI subprocesses or UVTools.
 
 ```python
-import asyncio
 from pathlib import Path
 from slicer_engine import PrusaSlicer
 
-async def main():
-    slicer = PrusaSlicer()
-
-    result = await slicer.slice(Path("model.stl"))
-
-    print(f"G-code: {result.gcode_path}")
-    print(f"Print time: {result.slice_time}")
-
-asyncio.run(main())
-```
-
-### Getting Model Information
-
-```python
-from slicer_engine import OrcaSlicer
-
-async def main():
-    slicer = OrcaSlicer()
-
-    info = await slicer.info(Path("model.stl"))
-
-    print(f"Size: {info[0].size_x} x {info[0].size_y} x {info[0].size_z} mm")
-    print(f"Volume: {info[0].volume} mm3")
-    print(f"Manifold: {info[0].manifold}")
-```
-
-### Exporting to 3MF
-
-```python
-from slicer_engine import PrusaSlicer
-
-async def main():
-    slicer = PrusaSlicer()
-
-    result = await slicer.export_project(
-        Path("model1.stl"),
-        Path("model2.stl"),
-        output_file_path=Path("project.3mf")
-    )
-
-    print(f"Exported: {result}")
-```
-
-## API Reference
-
-### PrusaSlicer / PrusaSlicerFDM
-
-```python
-from slicer_engine import PrusaSlicer  # or PrusaSlicerFDM
-
 slicer = PrusaSlicer()
-
-info = await slicer.info(*files)
-result = await slicer.slice(*files, settings=None)
-path = await slicer.export_project(*files, output_file_path=path)
+model = Path("model.stl")
+info = slicer.info(model)
+estimate = slicer.estimate(model)
+result = slicer.slice(model)
+project = slicer.export_project(model, output_file_path=Path("project.3mf"))
 ```
 
-### PrusaSlicerSLA
+Wrappers delegate to `slicer`, `model_info` and `project_exporter`. They retain the shared base classes, generic settings/result types and validation through `BaseSlicer.slice → _before_slice → _slice`. Prusa keeps separate `common`, `fdm` and `sla` components.
 
-```python
-from slicer_engine import PrusaSlicerSLA
+Settings retain the existing profiles and grouped overrides. Their optional `options` field accepts the explicit `PrintOptions` model from `slicer_engine.schemas.engines.prusa_slicer.input` or `orca_slicer.input`. These models describe the native configuration registry; they contain no CLI commands. `slice()` returns a typed `SliceResult` containing the output path, estimate and resolved native settings.
 
-slicer = PrusaSlicerSLA()
+`estimate()` calculates toolpaths or SLA geometry and supports without writing G-code or a print archive. It returns total, model and support usage in grams and ml, and print time as `timedelta`. SLA support usage includes the pad. FDM totals can include skirts, brims and purging. Multiple input files form one scene.
 
-info = await slicer.info(*files)
-result = await slicer.slice(*files, settings=None)
-path = await slicer.export_project(*files, output_file_path=path)
-```
+STL, OBJ, 3MF and STEP are supported. Prusa's `merge` and Orca's `arrange` use upstream placement functions. Other supported transforms include scaling, rotations and placement on the bed; unsupported transforms raise an error. Native calculations release the GIL. `threads` controls parallelism; `release_memory` releases reusable allocator buffers after a job.
 
-### OrcaSlicer
+## Structure
 
-```python
-from slicer_engine import OrcaSlicer
+Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `slicer-engine` distribution.
 
-slicer = OrcaSlicer()
+## Build and test
 
-info = await slicer.info(*files)
-result = await slicer.slice(*files, settings=None)
-path = await slicer.export_project(*files, output_file_path=path)
-```
-
-## Custom Slicer Settings
-
-### PrusaSlicer
-
-```python
-from slicer_engine import PrusaSlicer
-from slicer_engine.schemas.engines.prusa_slicer import PSFDMSlicerSettings
-
-settings = PSFDMSlicerSettings(
-    slicer_path=Path("/path/to/PrusaSlicer.AppImage"),
-    printer_profile="Original Prusa i3 MK3S",
-    print_profile="0.20mm QUALITY",
-    material_profile="Prusament PLA",
-)
-
-slicer = PrusaSlicer(slicer_settings=settings)
-```
-
-### OrcaSlicer -- Process Options
-
-Override individual print parameters via `process_options`:
-
-```python
-from slicer_engine import OrcaSlicer
-from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
-from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
-    OrcaSlicerProcessOptions,
-    SpeedOptions,
-    InfillOptions,
-    SupportOptions,
-    FuzzySkinOptions,
-)
-
-settings = OrcaSlicerBBLSliceSettings(
-    printer="Bambu Lab X1 0.4 nozzle",
-    process="0.20mm Standard @BBL X1C",
-    filaments=["Bambu PLA Basic @BBL X1C"],
-    process_options=OrcaSlicerProcessOptions(
-        speed=SpeedOptions(outer_wall_speed=100, travel_speed=500),
-        infill=InfillOptions(sparse_infill_density="20%", sparse_infill_pattern="gyroid"),
-        support=SupportOptions(enable_support=True, support_type="tree(auto)"),
-        fuzzy_skin=FuzzySkinOptions(fuzzy_skin="external", fuzzy_skin_thickness=0.3),
-    ),
-)
-
-slicer = OrcaSlicer()
-result = await slicer.slice(Path("model.stl"), settings=settings)
-```
-
-Available process option categories: `SpeedOptions`, `InfillOptions`, `LayersAndPerimetersOptions`, `SupportOptions`, `ExtrusionWidthOptions`, `AccelerationOptions`, `RetractionOptions`, `SkirtBrimRaftOptions`, `IroningOptions`, `AdvancedOptions`, `FuzzySkinOptions`.
-
-### OrcaSlicer -- Filament Options
-
-Override filament parameters (temperature, cooling, fan control):
-
-```python
-from slicer_engine.schemas.engines.orca_slicer.options.filament_options import (
-    OrcaSlicerFilamentOptions,
-    CoolingFanOptions,
-    TemperatureOptions,
-)
-
-settings = OrcaSlicerBBLSliceSettings(
-    printer="Bambu Lab X1 0.4 nozzle",
-    process="0.20mm Standard @BBL X1C",
-    filaments=["Bambu PLA Basic @BBL X1C"],
-    filament_options=OrcaSlicerFilamentOptions(
-        temperature=TemperatureOptions(nozzle_temperature=[215]),
-        cooling_fan=CoolingFanOptions(fan_min_speed=30, fan_max_speed=100),
-    ),
-)
-```
-
-Available filament option categories: `CoolingFanOptions`, `ExhaustFanOptions`, `TemperatureOptions`, `FilamentFlowOptions`, `FilamentRetractionOptions`, `FilamentPropertiesOptions`.
-
-## Architecture
-
-Strictly layered (enforced by `import-linter`):
-
-```
-engines -> schemas -> utils -> core
-```
-
-- `core/` -- Base Pydantic schemas, exceptions, types, constants
-- `schemas/` -- Concrete Pydantic settings/result models per slicer
-- `utils/` -- AppImage path discovery
-- `engines/` -- Slicer implementations (FDM and SLA variants)
-
-## Project Structure
-
-```
-slicer_engine/
-|-- core/                    # Core utilities and schemas
-|   |-- exceptions/          # Error classes
-|   |-- schema/              # Base Pydantic models
-|   |-- types/               # Type definitions
-|   +-- utils/               # Helper functions
-|-- engines/
-|   |-- base/                # Abstract base classes
-|   |-- common/              # Shared engine components
-|   |-- orca_slicer/         # OrcaSlicer implementation
-|   +-- prusa_slicer/        # PrusaSlicer implementation
-|       |-- common/          # Shared PS components
-|       |-- fdm/             # FDM-specific code
-|       +-- sla/             # SLA-specific code
-|-- schemas/                 # Pydantic schemas for settings/results
-+-- utils/                   # Utility functions
-```
-
-## Development
+Building requires Python 3.12, CMake 3.25 or newer, Ninja, a C++17 compiler, Rust 1.97.0 or newer, and uv. Native development dependencies are installed with `scripts/install_build_dependencies.sh` (Homebrew on macOS, apt as root on Ubuntu 24.04). On macOS, install Xcode Command Line Tools first with `xcode-select --install`. The build script prepares pinned upstream checkouts and dependencies, then invokes CMake to compile the bindings. Builds disable GUI and localization targets while preserving STEP support. OpenCV is excluded: Orca uses it for GUI color quantization. Build, tests and runtime do not require Docker.
 
 ```bash
-# Install dependencies
-uv sync --all-groups
-
-# Run tests
-uv run pytest
-
-# Run linting
-uv run ruff check .
-uv run ruff format .
-
-# Type checking
-uv run pyright
-
-# Validate layered architecture
-uv run lint-imports --verbose
+bash scripts/build_wheel.sh dist
+bash scripts/run_local_tests.sh dist/*.whl
 ```
 
-### Running Integration Tests
+`CMAKE_BUILD_PARALLEL_LEVEL` defaults to one compiler job. Existing source checkouts and Prusa dependency installations can be selected with `SLICER_ENGINE_PRUSA_SOURCE`, `SLICER_ENGINE_ORCA_SOURCE` and `SLICER_ENGINE_PRUSA_DEPS_PREFIX`.
 
-Integration tests require Docker with FUSE device support (for AppImage extraction):
+Regular CI downloads three native archives from GitLab Package Registry, packages them with the current Python sources, and tests one wheel without a C++ or Rust compiler. The manual `native-build` matrix has independent Prusa, Orca and Dragonfruit jobs. Prusa builds FDM and SLA together; Dragonfruit skips C++ slicer checkouts and SDK dependencies. Each artifact key tracks its backend's sources, patches, build inputs and Python/platform ABI. Common C++ interface changes invalidate Prusa and Orca; an Orca patch changes only Orca's key. Orca also tracks Prusa's dependency-recipe revision because its SDK bootstrap reuses those recipes. Python-only edits reuse all three archives.
+
+If an artifact is missing, run its `native-build` matrix job, then retry `test`. Native archives remain available independently of expiring job artifacts. Shared dependency files must have identical contents across archives; combining conflicting libraries fails instead of overwriting them.
+
+Select a local build with `SLICER_ENGINE_BACKEND=prusa bash scripts/build_wheel.sh dist` (or `orca` / `dragonfruit`; the default builds all three). `python scripts/native_artifacts.py pack prusa path/to/built.whl prusa.tar.gz` extracts one backend's libraries and licenses. `python scripts/native_artifacts.py key all` prints the three artifact versions. In CI, `download all path/to/native` assembles the matching archives; set `SLICER_ENGINE_NATIVE_DIRECTORY` to that directory before building the final wheel. Python modules and type stubs always come from the current checkout.
+
+The tested Linux wheel targets x86_64, Python 3.12 and glibc 2.39 or newer. The macOS build targets the host architecture (Apple Silicon or Intel) and uses the host macOS major version as its default deployment target; override `MACOSX_DEPLOYMENT_TARGET` to request an older compatible version. It builds pinned native dependencies and uses delocate to bundle external dylibs. Wheels include native libraries and licenses; runtime installation needs no compiler or Homebrew. macOS execution remains unverified until native builds and tests pass on a Mac. Windows is currently outside the supported build scope.
+
+Tests run against the installed wheel in an isolated environment and cover native slicing and estimation, profiles, supports, Unicode STEP paths, 3MF export and recovery after failed jobs. Python coverage must reach 100%, excluding abstract declarations.
+
+## DragonFruit SLA
+
+`DragonfruitSlicer` uses native Rust libraries without Node.js or CLI subprocesses. It accepts binary STL and triangle position buffers (`.bin`). `DragonfruitSliceSettings` configures both `estimate` and `slice`; its `estimate` field contains resin timing, density and automatic support settings, while `job` configures rasterization and the output format. Explicit job dimensions and layer height apply to both operations.
+
+```python
+from slicer_engine import DragonfruitSlicer
+from slicer_engine.schemas.engines.dragonfruit import DragonfruitSliceSettings, EstimateSettings
+
+slicer = DragonfruitSlicer()
+settings = DragonfruitSliceSettings(estimate=EstimateSettings(exposure_time_s=3))
+estimate = slicer.estimate(model, settings=settings)
+result = slicer.slice(model, settings=settings)
+previews = slicer.preview_layers(result.output_path, range(1, 4))
+```
+
+Estimation generates column supports automatically and reports total, model and support usage in grams and ml. Print time uses configured exposure, waits and motion. `output_mesh=Path("supported.stl")` optionally exports the supported mesh. Models are centered and normalized in Z before slicing. Separate disconnected islands retain their own support contact. Native calls release the GIL.
+
+The wheel includes the Rust extension and encoder licenses; no Rust toolchain is required at runtime. Vendored source provenance is recorded in `src/native/dragonfruit/core/SOURCES.json`.
+
+## Native schema generators
+
+The generators read the native configuration registry and C++/Rust data declarations. They write explicit Pydantic classes to `input.py` and `output.py`. They do not inspect slicer CLI commands or logs. Public wrapper classes and their settings/result types remain unchanged.
+
+Run from a checkout with the built wheel and development dependencies installed. Prusa and Orca need their matching native Ninja build trees; the generator compiles a small registry reader using the core's compiler and link settings. DragonFruit reads the vendored Rust declarations directly.
 
 ```bash
-docker build . --file Dockerfile.test -t run_tests
-
-docker run \
-  --device /dev/fuse \
-  --rm \
-  --security-opt apparmor:unconfined \
-  --cap-add SYS_ADMIN \
-  run_tests \
-  bash -c "uv run pytest"
+python scripts/prusaslicer/generate_schemas --source /src/PrusaSlicer --build-dir /build/prusa --output src/slicer_engine/schemas/engines/prusa_slicer
+python scripts/orcaslicer/generate_schemas --source /src/OrcaSlicer --build-dir /build/orca --output src/slicer_engine/schemas/engines/orca_slicer
+python scripts/dragonfruit/generate_schemas --source src/native/dragonfruit --output src/slicer_engine/schemas/engines/dragonfruit
 ```
 
-### CI Pipeline
-
-CI runs each test module as a separate parallel job using a matrix strategy:
-
-```yaml
-strategy:
-  fail-fast: false
-  matrix:
-    module:
-      - src/tests/unit/engines/test_base_slicer_schema_cli_args.py
-      - src/tests/unit/engines/test_orca_slicer_model_info.py
-      - src/tests/unit/engines/test_orca_slicer_process_options.py
-      - ...
-```
-
-Each module runs in an isolated Docker container with `--override-ini='addopts=-ra'` to disable local dev options (`-vvv`, `--cov`, `-n auto`).
-
-## License
-
-Proprietary - LayersFactory
-
-## Author
-
-Illia Bahlai - layersfactory@3dcra.eu
+The generated models describe native transport records: for example, native time is a number of seconds, while the public `PrintEstimate` exposes `timedelta`. Rust fields without Serde defaults remain required in the generated input models. Wrapper models continue to provide application defaults and validate geometry and material totals. Unknown source types cause generation to fail rather than producing an untyped field. Change the generator and regenerate files instead of editing generated classes.

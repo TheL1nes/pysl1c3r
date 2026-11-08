@@ -1,6 +1,4 @@
-from pathlib import Path
-
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from .mixin import base_validate_model_before_init
 
@@ -12,7 +10,8 @@ __all__ = [
 
 
 class BaseSlicerSettings(BaseModel):
-    slicer_path: Path
+    threads: int = Field(default=2, ge=1)
+    release_memory: bool = True
 
 
 class BaseSliceSettings(BaseModel):
