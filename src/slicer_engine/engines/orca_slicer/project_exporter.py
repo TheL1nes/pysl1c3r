@@ -1,6 +1,8 @@
 from pathlib import Path
 
+from slicer_engine.core.exceptions.common import Export3MFError
 from slicer_engine.engines.base import BaseProjectExporter
+from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerSlicerSettingsType,
 )
@@ -20,7 +22,8 @@ class OrcaSlicerProjectExporter(
             raise ValueError("Project output must be a 3MF file")
         if not output.parent.is_dir():
             raise FileNotFoundError(output.parent)
-        orca.export_project(
-            [str(file.resolve()) for file in files], str(output)
-        )
+        with native_errors(Export3MFError):
+            orca.export_project(
+                [str(file.resolve()) for file in files], str(output)
+            )
         return output

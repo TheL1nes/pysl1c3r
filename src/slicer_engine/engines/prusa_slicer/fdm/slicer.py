@@ -4,6 +4,8 @@ from tempfile import gettempdir
 from uuid import uuid4
 
 from slicer_engine.core import PATH_TO_PRUSA_SLICER_FDM_DATADIR
+from slicer_engine.core.exceptions.common import NativeSlicerError
+from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.engines.configuration import native_transforms
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
@@ -50,17 +52,19 @@ class PSFDMSlicer(
         transforms = (
             settings.transform_options if settings else None
         ) or self.slicer_settings.transform_options
-        result = prusa.run(
-            [str(file.resolve()) for file in files],
-            options,
-            [str(profile.resolve()) for profile in profiles],
-            native_transforms(transforms),
-            "fdm",
-            "",
-            "",
-            self.slicer_settings.threads,
-            self.slicer_settings.release_memory,
-        )
+        transforms_json = native_transforms(transforms)
+        with native_errors(NativeSlicerError):
+            result = prusa.run(
+                [str(file.resolve()) for file in files],
+                options,
+                [str(profile.resolve()) for profile in profiles],
+                transforms_json,
+                "fdm",
+                "",
+                "",
+                self.slicer_settings.threads,
+                self.slicer_settings.release_memory,
+            )
         return PrintEstimate.model_validate(
             result.estimate, from_attributes=True
         )
@@ -76,17 +80,19 @@ class PSFDMSlicer(
         transforms = (
             settings.transform_options if settings else None
         ) or self.slicer_settings.transform_options
-        result = prusa.run(
-            [str(file.resolve()) for file in files],
-            options,
-            [str(profile.resolve()) for profile in profiles],
-            native_transforms(transforms),
-            "fdm",
-            str(output),
-            "",
-            self.slicer_settings.threads,
-            self.slicer_settings.release_memory,
-        )
+        transforms_json = native_transforms(transforms)
+        with native_errors(NativeSlicerError):
+            result = prusa.run(
+                [str(file.resolve()) for file in files],
+                options,
+                [str(profile.resolve()) for profile in profiles],
+                transforms_json,
+                "fdm",
+                str(output),
+                "",
+                self.slicer_settings.threads,
+                self.slicer_settings.release_memory,
+            )
         return SliceResult[PrintOptions](
             estimate=PrintEstimate.model_validate(
                 result.estimate, from_attributes=True

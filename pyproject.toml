@@ -1,6 +1,6 @@
 [project]
 name = "slicer-engine"
-version = "0.6.0"
+version = "0.6.1"
 description = "Slicer Engine Library"
 license = "AGPL-3.0-or-later"
 readme = "README.md"
@@ -30,6 +30,7 @@ dev = [
     "import-linter>=2.3",
     "ipython>=9.4.0",
     "pre-commit>=4.2.0",
+    "psutil>=7.1",
     "pytest>=8.4.1",
     "pytest-xdist[psutil]>=3.8.0",
     "ruff>=0.12.1",

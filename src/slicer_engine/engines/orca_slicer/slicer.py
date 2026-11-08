@@ -3,8 +3,10 @@ from pathlib import Path
 from tempfile import gettempdir
 from uuid import uuid4
 
+from slicer_engine.core.exceptions.common import NativeSlicerError
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 from slicer_engine.engines.base import BaseSlicer
+from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.engines.configuration import (
     native_transforms,
 )
@@ -52,23 +54,25 @@ class OrcaSlicerSlicer(
     ) -> PrintEstimate:
         files, settings = self._before_slice(*files, settings=settings)
         effective = self.resolve_settings(settings)
+        transforms_json = native_transforms(effective.transform_options)
         with generate_orca_slicer_slice_files(effective) as profiles:
-            result = orca.run(
-                [str(file.resolve()) for file in files],
-                effective.options.model_dump_json(
-                    exclude_unset=True,
-                    exclude=set(BaseSlicerSchema.model_fields),
+            with native_errors(NativeSlicerError):
+                result = orca.run(
+                    [str(file.resolve()) for file in files],
+                    effective.options.model_dump_json(
+                        exclude_unset=True,
+                        exclude=set(BaseSlicerSchema.model_fields),
+                    )
+                    if effective.options
+                    else "{}",
+                    [str(file.resolve()) for file in profiles if file],
+                    transforms_json,
+                    "fdm",
+                    "",
+                    "",
+                    self.slicer_settings.threads,
+                    self.slicer_settings.release_memory,
                 )
-                if effective.options
-                else "{}",
-                [str(file.resolve()) for file in profiles if file],
-                native_transforms(effective.transform_options),
-                "fdm",
-                "",
-                "",
-                self.slicer_settings.threads,
-                self.slicer_settings.release_memory,
-            )
         return PrintEstimate.model_validate(
             result.estimate, from_attributes=True
         )
@@ -81,23 +85,25 @@ class OrcaSlicerSlicer(
         effective = self.resolve_settings(settings)
         directory = effective.outputdir or Path(gettempdir())
         output = (directory / f"{uuid4().hex}.gcode").resolve()
+        transforms_json = native_transforms(effective.transform_options)
         with generate_orca_slicer_slice_files(effective) as profiles:
-            result = orca.run(
-                [str(file.resolve()) for file in files],
-                effective.options.model_dump_json(
-                    exclude_unset=True,
-                    exclude=set(BaseSlicerSchema.model_fields),
+            with native_errors(NativeSlicerError):
+                result = orca.run(
+                    [str(file.resolve()) for file in files],
+                    effective.options.model_dump_json(
+                        exclude_unset=True,
+                        exclude=set(BaseSlicerSchema.model_fields),
+                    )
+                    if effective.options
+                    else "{}",
+                    [str(file.resolve()) for file in profiles if file],
+                    transforms_json,
+                    "fdm",
+                    str(output),
+                    "",
+                    self.slicer_settings.threads,
+                    self.slicer_settings.release_memory,
                 )
-                if effective.options
-                else "{}",
-                [str(file.resolve()) for file in profiles if file],
-                native_transforms(effective.transform_options),
-                "fdm",
-                str(output),
-                "",
-                self.slicer_settings.threads,
-                self.slicer_settings.release_memory,
-            )
         return SliceResult[PrintOptions](
             estimate=PrintEstimate.model_validate(
                 result.estimate, from_attributes=True

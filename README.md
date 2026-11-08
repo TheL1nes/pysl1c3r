@@ -47,6 +47,20 @@ The tested Linux wheel targets x86_64, Python 3.12 and glibc 2.39 or newer. The 
 
 Tests run against the installed wheel in an isolated environment and cover native slicing and estimation, profiles, supports, Unicode STEP paths, 3MF export and recovery after failed jobs. Python coverage must reach 100%, excluding abstract declarations.
 
+To measure repeated estimates on real models, run each backend in its own process:
+
+```bash
+uv run --no-sync python scripts/benchmark_runtime.py --engine prusa-sla --repeat 30 path/to/model.stl
+```
+
+The script requires the built wheel and development dependencies. It emits JSON Lines with wall time, process CPU time, RSS before/after each job and the process-wide peak RSS, in MiB. The first iteration includes cold initialization; later iterations show retained memory. Failed estimates record `error` and a null `estimate`; subsequent jobs still run, and the script exits nonzero if any job failed. Choose `prusa-fdm`, `prusa-sla`, `orca` or `dragonfruit`, and pass multiple models to alternate workloads. `--no-release-memory` disables the Prusa/Orca allocator cleanup for comparison. Run without other compute-heavy workloads when comparing timings. Native libraries release the GIL, but calls within each C++ backend are serialized to protect upstream global state. For a hard timeout or memory limit, the application must own a separate worker process; cancelling a Python thread does not stop native computation.
+
+## Errors
+
+Malformed or unreadable models raise `ModelReadError`. Failures during native estimation, slicing and preview raise `NativeSlicerError`; native project-export failures raise `Export3MFError`. These exceptions inherit `BaseSlicerError`, expose the native message in `detail`, and retain the original exception in `__cause__`. Import them from `slicer_engine.core`.
+
+Input validation remains separate: `slice` and `estimate` raise `FileNotFoundError` for missing files, `ValueError` for unsupported formats or an empty file list, and `ModelToSmallError` for negligible model volume. Pydantic settings validation raises `ValidationError`; unsupported transforms raise `ValueError`. A native failure does not make the engine instance unusable.
+
 ## DragonFruit SLA
 
 `DragonfruitSlicer` uses native Rust libraries without Node.js or CLI subprocesses. It accepts binary STL and triangle position buffers (`.bin`). `DragonfruitSliceSettings` configures both `estimate` and `slice`; its `estimate` field contains resin timing, density and automatic support settings, while `job` configures rasterization and the output format. Explicit job dimensions and layer height apply to both operations.
@@ -63,6 +77,8 @@ previews = slicer.preview_layers(result.output_path, range(1, 4))
 ```
 
 Estimation generates column supports automatically and reports total, model and support usage in grams and ml. Print time uses configured exposure, waits and motion. `output_mesh=Path("supported.stl")` optionally exports the supported mesh. Models are centered and normalized in Z before slicing. Separate disconnected islands retain their own support contact. Native calls release the GIL.
+
+Column clearance is checked against the model using the same 32-sided frustums as the exported support mesh, allowing contact penetration of one tip radius at model-facing ends. Each new projected island must receive a support; if no candidate fits, estimation fails instead of exporting a floating island or a column through neighboring geometry. The strategy does not route angled or tree supports. Geometry checks do not establish mechanical printability for a particular resin and printer.
 
 The wheel includes the Rust extension and encoder licenses; no Rust toolchain is required at runtime. Vendored source provenance is recorded in `src/native/dragonfruit/core/SOURCES.json`.
 
