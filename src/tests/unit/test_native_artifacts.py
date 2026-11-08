@@ -1,0 +1,183 @@
+import subprocess
+import tarfile
+import urllib.request
+from importlib.machinery import EXTENSION_SUFFIXES
+from io import BytesIO
+from pathlib import Path
+from zipfile import ZipFile
+
+import pytest
+
+from scripts.native_artifacts import (
+    BACKENDS,
+    Backend,
+    download_native,
+    native_revision,
+    pack_native,
+)
+
+__all__: list[str] = []
+
+BINARY_PATHS: dict[Backend, str] = {
+    "prusa": f"slicer_engine/engines/prusa_slicer/prusa{EXTENSION_SUFFIXES[0]}",
+    "orca": f"slicer_engine/engines/orca_slicer/orca{EXTENSION_SUFFIXES[0]}",
+    "dragonfruit": "slicer_engine/engines/dragonfruit/bindings.so",
+}
+LICENSE_PATHS: dict[Backend, str] = {
+    "prusa": "slicer_engine/licenses/prusa-LICENSE",
+    "orca": "slicer_engine/licenses/orca-LICENSE",
+    "dragonfruit": "slicer_engine/licenses/dragonfruit/LICENSE",
+}
+
+
+@pytest.fixture
+def native_wheel(tmp_path: Path) -> Path:
+    wheel = tmp_path / "slicer_engine.whl"
+    with ZipFile(wheel, "w") as archive:
+        for backend in BACKENDS:
+            archive.writestr(BINARY_PATHS[backend], backend.encode())
+            archive.writestr(LICENSE_PATHS[backend], b"license")
+        archive.writestr(
+            "slicer_engine/engines/lib/libexample.so.1", b"dependency"
+        )
+        archive.writestr("slicer_engine/licenses/", b"")
+        archive.writestr(
+            "slicer_engine/licenses/LICENSE", b"old project license"
+        )
+        archive.writestr(
+            "slicer_engine/engines/prusa_slicer/wrapper.py", "old Python"
+        )
+        archive.writestr(
+            "slicer_engine/engines/prusa_slicer/prusa.pyi", "old types"
+        )
+    return wheel
+
+
+@pytest.fixture
+def native_repository(tmp_path: Path) -> Path:
+    subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True)
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nversion = "0.6.0"\n[build-system]\nrequires = ["pybind11>=3"]\n'
+    )
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("relative_path", "affected"),
+    [
+        ("src/native/core/prusa.patch", {"prusa"}),
+        ("src/native/core/orca.patch", {"orca"}),
+        ("src/native/core/orca-revision.txt", {"orca"}),
+        ("src/native/core/prusa-revision.txt", {"prusa", "orca"}),
+        ("src/native/api.hpp", {"prusa", "orca"}),
+        ("src/native/dragonfruit/bindings.rs", {"dragonfruit"}),
+        ("rust-toolchain.toml", {"dragonfruit"}),
+        ("src/module.py", set()),
+        (".gitlab-ci.yml", set()),
+    ],
+)
+def test_native_revision_tracks_only_affected_backends(
+    native_repository: Path, relative_path: str, affected: set[Backend]
+):
+    source = native_repository / relative_path
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text("original source")
+    previous = {
+        backend: native_revision(native_repository, backend)
+        for backend in BACKENDS
+    }
+    source.write_text("changed source")
+    assert {
+        backend
+        for backend in BACKENDS
+        if native_revision(native_repository, backend) != previous[backend]
+    } == affected
+
+
+def test_python_release_reuses_bindings_but_build_requirements_invalidate_them(
+    native_repository: Path,
+):
+    project = native_repository / "pyproject.toml"
+    metadata = project.read_text()
+    previous = {
+        backend: native_revision(native_repository, backend)
+        for backend in BACKENDS
+    }
+    project.write_text(metadata.replace("0.6.0", "0.6.1"))
+    assert {
+        backend: native_revision(native_repository, backend)
+        for backend in BACKENDS
+    } == previous
+    project.write_text(metadata.replace("pybind11>=3", "pybind11>=4"))
+    assert all(
+        native_revision(native_repository, backend) != previous[backend]
+        for backend in BACKENDS
+    )
+
+
+@pytest.mark.parametrize("backend", ["prusa", "orca", "dragonfruit"])
+def test_native_archive_contains_only_selected_backend(
+    native_wheel: Path, tmp_path: Path, backend: Backend
+):
+    output = tmp_path / "native.tar.gz"
+    pack_native(native_wheel, output, backend)
+    expected = {
+        BINARY_PATHS[backend]: backend.encode(),
+        LICENSE_PATHS[backend]: b"license",
+        "slicer_engine/engines/lib/libexample.so.1": b"dependency",
+    }
+    with tarfile.open(output) as archive:
+        assert set(archive.getnames()) == set(expected)
+        for member in archive:
+            data = archive.extractfile(member)
+            assert data is not None
+            assert data.read() == expected[member.name]
+    with ZipFile(native_wheel, "w") as archive:
+        archive.writestr(
+            "slicer_engine/engines/lib/libexample.so.1", b"partial build"
+        )
+    with pytest.raises(ValueError, match="missing native binding"):
+        pack_native(native_wheel, output, backend)
+
+
+def test_native_archives_merge_shared_libraries_without_overwriting_conflicts(
+    native_wheel: Path, tmp_path: Path, monkeypatch
+):
+    archives = {}
+    for backend in ("prusa", "orca"):
+        output = tmp_path / f"{backend}.tar.gz"
+        pack_native(native_wheel, output, backend)
+        archives[f"http://localhost/{backend}"] = output.read_bytes()
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda request, timeout: BytesIO(archives[request.full_url]),
+    )
+    destination = tmp_path / "combined"
+    destination.mkdir()
+    download_native(
+        urllib.request.Request("http://localhost/prusa"), destination, "prusa"
+    )
+    download_native(
+        urllib.request.Request("http://localhost/orca"), destination, "orca"
+    )
+    assert (destination / BINARY_PATHS["prusa"]).read_bytes() == b"prusa"
+    assert (destination / BINARY_PATHS["orca"]).read_bytes() == b"orca"
+    conflicting = tmp_path / "different.whl"
+    with ZipFile(native_wheel) as original, ZipFile(conflicting, "w") as wheel:
+        for entry in original.infolist():
+            data = (
+                b"incompatible dependency"
+                if entry.filename == "slicer_engine/engines/lib/libexample.so.1"
+                else original.read(entry)
+            )
+            wheel.writestr(entry, data)
+    pack_native(conflicting, tmp_path / "orca.tar.gz", "orca")
+    archives["http://localhost/orca"] = (tmp_path / "orca.tar.gz").read_bytes()
+    with pytest.raises(ValueError, match="Conflicting native library"):
+        download_native(
+            urllib.request.Request("http://localhost/orca"), destination, "orca"
+        )
+    assert (
+        destination / "slicer_engine/engines/lib/libexample.so.1"
+    ).read_bytes() == b"dependency"
