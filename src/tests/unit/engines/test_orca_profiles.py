@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pytest
 
+from slicer_engine.core import ORCA_SLICER_SAFE_PROCESS_DEFAULTS
 from slicer_engine.engines.orca_slicer.slice_files import (
-    _apply_filament_overrides,
-    _apply_process_overrides,
+    apply_filament_overrides,
+    apply_process_overrides,
     generate_orca_slicer_slice_files,
 )
 from slicer_engine.schemas.engines.orca_slicer import (
@@ -27,6 +28,8 @@ from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
     OrcaSlicerProcessOptions,
     SupportOptions,
 )
+
+__all__: list[str] = []
 
 
 @pytest.fixture
@@ -53,14 +56,14 @@ def test_overrides_merge_without_mutating_profiles(overrides):
     process = {"wall_loops": "2", "name": "base process"}
     filaments = [{"filament_type": ["PLA"]}, {"filament_type": ["PETG"]}]
     original = deepcopy((process, filaments))
-    assert _apply_process_overrides(process, overrides) == {
+    assert apply_process_overrides(process, overrides) == {
         "name": "base process",
         "wall_loops": "4",
         "layer_height": "0.15",
         "sparse_infill_density": "40%",
         "enable_support": "0",
     }
-    assert _apply_filament_overrides(filaments, overrides) == [
+    assert apply_filament_overrides(filaments, overrides) == [
         {
             **filament,
             "nozzle_temperature": ["210", "220"],
@@ -76,7 +79,7 @@ def test_overrides_merge_without_mutating_profiles(overrides):
 def test_unset_overrides_preserve_profile(empty):
     process = {"wall_loops": "3", "layer_height": "0.2"}
     assert (
-        _apply_process_overrides(
+        apply_process_overrides(
             process, OrcaSlicerBBLSliceSettings(process_options=empty)
         )
         == process
@@ -91,7 +94,7 @@ def test_unset_overrides_preserve_profile(empty):
         OrcaSlicerPrusaSlicerSettings,
     ],
 )
-async def test_profile_files_include_overrides_and_are_cleaned_up(
+def test_profile_files_include_overrides_and_are_cleaned_up(
     settings_class, overrides
 ):
     settings = settings_class(
@@ -100,7 +103,7 @@ async def test_profile_files_include_overrides_and_are_cleaned_up(
         filament_options=overrides.filament_options,
     )
     original = settings.model_dump()
-    async with generate_orca_slicer_slice_files(settings) as paths:
+    with generate_orca_slicer_slice_files(settings) as paths:
         files = [path for path in paths if path is not None]
         assert len(files) == 2 + len(settings.filaments)
         printer, process, *filaments = [
@@ -117,9 +120,7 @@ async def test_profile_files_include_overrides_and_are_cleaned_up(
 
 
 @pytest.mark.parametrize("enabled", [False, True])
-async def test_partial_profiles_use_safe_process_defaults(enabled):
-    from slicer_engine.core import ORCA_SLICER_SAFE_PROCESS_DEFAULTS
-
+def test_partial_profiles_use_safe_process_defaults(enabled):
     settings = OrcaSlicerBBLSliceSettings(
         process_options=OrcaSlicerProcessOptions(
             support=SupportOptions(enable_support=True)
@@ -127,7 +128,7 @@ async def test_partial_profiles_use_safe_process_defaults(enabled):
         if enabled
         else None,
     )
-    async with generate_orca_slicer_slice_files(settings) as paths:
+    with generate_orca_slicer_slice_files(settings) as paths:
         printer, process, *filaments = paths
         assert printer is None and all(path is None for path in filaments)
         if enabled:

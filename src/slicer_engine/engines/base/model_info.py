@@ -16,7 +16,7 @@ ResultType = TypeVar("ResultType", bound=BaseModel)
 
 class IModelInfo(Generic[ResultType], ABC):  # noqa: UP046
     @abstractmethod
-    async def info(self, *files: Path) -> list[ResultType]:
+    def info(self, *files: Path) -> list[ResultType]:
         raise NotImplementedError
 
 
@@ -27,5 +27,5 @@ class BaseModelInfo(
     ABC,
 ):
     @abstractmethod
-    async def info(self, *files: Path) -> list[ResultType]:
+    def info(self, *files: Path) -> list[ResultType]:
         raise NotImplementedError

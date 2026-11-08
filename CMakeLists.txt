@@ -1,0 +1,103 @@
+cmake_minimum_required(VERSION 3.25)
+project(slicer_engine LANGUAGES NONE)
+if(NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$")
+    message(FATAL_ERROR "slicer-engine currently supports Linux and macOS")
+endif()
+set(SLICER_ENGINE_NATIVE_DIRECTORY "" CACHE PATH "Previously built native libraries and licenses")
+set(SLICER_ENGINE_BACKENDS "prusa;orca;dragonfruit" CACHE STRING "Native backends to build")
+foreach(engine IN LISTS SLICER_ENGINE_BACKENDS)
+    if(NOT engine MATCHES "^(prusa|orca|dragonfruit)$")
+        message(FATAL_ERROR "Unknown native backend: ${engine}")
+    endif()
+endforeach()
+if(SLICER_ENGINE_NATIVE_DIRECTORY)
+    foreach(engine IN LISTS SLICER_ENGINE_BACKENDS)
+        if(engine STREQUAL "dragonfruit")
+            set(binding "dragonfruit/bindings")
+        else()
+            set(binding "${engine}_slicer/${engine}")
+        endif()
+        file(GLOB binding_files "${SLICER_ENGINE_NATIVE_DIRECTORY}/slicer_engine/engines/${binding}*.so")
+        if(NOT binding_files)
+            message(FATAL_ERROR "Missing prebuilt binding: ${binding}")
+        endif()
+    endforeach()
+    install(DIRECTORY "${SLICER_ENGINE_NATIVE_DIRECTORY}/slicer_engine/" DESTINATION slicer_engine COMPONENT python)
+    install(FILES LICENSE DESTINATION slicer_engine/licenses COMPONENT python)
+    return()
+endif()
+find_package(Python REQUIRED COMPONENTS Interpreter)
+set(cpp_engines ${SLICER_ENGINE_BACKENDS})
+list(REMOVE_ITEM cpp_engines dragonfruit)
+if(cpp_engines)
+    enable_language(CXX)
+    find_package(Python REQUIRED COMPONENTS Development.Module)
+    execute_process(COMMAND "${Python_EXECUTABLE}" -m pybind11 --cmakedir
+        OUTPUT_VARIABLE pybind11_DIR OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+    find_package(pybind11 CONFIG REQUIRED)
+    include(ExternalProject)
+    set(build_jobs "$ENV{CMAKE_BUILD_PARALLEL_LEVEL}")
+    if(NOT build_jobs)
+        set(build_jobs 1)
+    endif()
+    string(REPLACE ";" "|" dependency_prefix "${CMAKE_PREFIX_PATH}")
+    foreach(engine IN LISTS cpp_engines)
+        string(TOUPPER "${engine}" ENGINE)
+        set(SLICER_ENGINE_${ENGINE}_SOURCE "" CACHE PATH "Pinned ${engine} source checkout")
+        ExternalProject_Add(${engine}
+            LIST_SEPARATOR "|"
+            SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/native/core"
+            BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/${engine}"
+            CMAKE_ARGS
+                -DSLICER_ENGINE_BACKEND=${engine}
+                -DSLICER_ENGINE_SOURCE=${SLICER_ENGINE_${ENGINE}_SOURCE}
+                "-DCMAKE_PREFIX_PATH:STRING=${dependency_prefix}"
+                -DOPENVDB_FIND_MODULE_PATH=${OPENVDB_FIND_MODULE_PATH}
+                -DLIBNOISE_LIBRARY=${LIBNOISE_LIBRARY}
+                -Dpybind11_DIR=${pybind11_DIR}
+                -DPython_EXECUTABLE=${Python_EXECUTABLE}
+                -DCMAKE_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}
+                -DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}
+                -DCMAKE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT}
+                -DCMAKE_BUILD_TYPE=Release
+                -DCMAKE_INSTALL_PREFIX=${CMAKE_CURRENT_BINARY_DIR}/stage
+            BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target ${engine} --parallel ${build_jobs}
+            INSTALL_COMMAND ${CMAKE_COMMAND} --install <BINARY_DIR> --component python
+            BUILD_ALWAYS TRUE
+        )
+    endforeach()
+endif()
+set(build_dragonfruit OFF)
+if("dragonfruit" IN_LIST SLICER_ENGINE_BACKENDS)
+    set(build_dragonfruit ON)
+    find_program(CARGO_EXECUTABLE cargo REQUIRED)
+    set(rust_target "${CMAKE_CURRENT_BINARY_DIR}/rust")
+    set(rust_library "${rust_target}/release/libbindings${CMAKE_SHARED_LIBRARY_SUFFIX}")
+    add_custom_target(dragonfruit ALL
+        COMMAND ${CMAKE_COMMAND} -E env PYO3_PYTHON=${Python_EXECUTABLE}
+            ${CARGO_EXECUTABLE} build --manifest-path ${CMAKE_CURRENT_SOURCE_DIR}/src/native/dragonfruit/Cargo.toml
+            --target-dir ${rust_target} --release --locked --features pyo3/extension-module --jobs 1
+        BYPRODUCTS "${rust_library}"
+        VERBATIM)
+    install(FILES "${rust_library}" DESTINATION slicer_engine/engines/dragonfruit RENAME "bindings${CMAKE_SHARED_MODULE_SUFFIX}" COMPONENT python)
+endif()
+foreach(engine IN LISTS cpp_engines)
+    install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/stage/slicer_engine/engines/${engine}_slicer/"
+        DESTINATION slicer_engine/engines/${engine}_slicer COMPONENT python)
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/stage/slicer_engine/licenses/${engine}-LICENSE"
+        DESTINATION slicer_engine/licenses COMPONENT python)
+endforeach()
+if(NOT APPLE)
+    configure_file(src/native/core/install_dependencies.cmake.in install_dependencies.cmake @ONLY)
+    install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/install_dependencies.cmake" COMPONENT python)
+endif()
+install(FILES LICENSE DESTINATION slicer_engine/licenses COMPONENT python)
+if(build_dragonfruit)
+    install(FILES src/native/dragonfruit/core/SOURCES.json
+        DESTINATION slicer_engine/licenses/dragonfruit COMPONENT python)
+    install(DIRECTORY src/native/dragonfruit/plugins/
+        DESTINATION slicer_engine/licenses/dragonfruit/plugins COMPONENT python
+        FILES_MATCHING PATTERN "LICENSE*")
+    install(FILES src/native/dragonfruit/core/lumen/LICENSE-MIT src/native/dragonfruit/core/lumen/LICENSE-APACHE
+        DESTINATION slicer_engine/licenses/dragonfruit/lumen COMPONENT python)
+endif()

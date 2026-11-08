@@ -1,0 +1,541 @@
+import inspect
+import struct
+import zlib
+from dataclasses import dataclass
+from pathlib import Path
+from zipfile import ZipFile
+
+import pytest
+from pydantic import ValidationError
+
+from slicer_engine import (
+    DragonfruitSlicer,
+    OrcaSlicer,
+    PrusaSlicer,
+    PrusaSlicerSLA,
+)
+from slicer_engine.core import ModelToSmallError
+from slicer_engine.engines.dragonfruit import bindings as dragonfruit_bindings
+from slicer_engine.engines.orca_slicer import orca
+from slicer_engine.engines.prusa_slicer import prusa
+from slicer_engine.schemas.engines.dragonfruit import SliceJob
+from slicer_engine.schemas.engines.dragonfruit import (
+    output as dragonfruit_output,
+)
+from slicer_engine.schemas.engines.dragonfruit.settings import (
+    DragonfruitSlicerSettings,
+    DragonfruitSliceSettings,
+)
+from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer import output as orca_output
+from slicer_engine.schemas.engines.orca_slicer.input import (
+    PrintOptions as OrcaOptions,
+)
+from slicer_engine.schemas.engines.orca_slicer.options.filament_options import (
+    OrcaSlicerFilamentOptions,
+    TemperatureOptions,
+)
+from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+    InfillOptions as OrcaInfill,
+)
+from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+    LayersAndPerimetersOptions as OrcaLayers,
+)
+from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+    OrcaSlicerProcessOptions,
+)
+from slicer_engine.schemas.engines.orca_slicer.options.transform_options import (
+    TransformOptions as OrcaTransforms,
+)
+from slicer_engine.schemas.engines.prusa_slicer import (
+    PSFDMSliceSettings,
+    PSSLASliceSettings,
+)
+from slicer_engine.schemas.engines.prusa_slicer import output as prusa_output
+from slicer_engine.schemas.engines.prusa_slicer.input import (
+    PrintOptions as PrusaOptions,
+)
+from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
+    InfillOptions,
+    LayersAndPerimetersOptions,
+)
+from slicer_engine.schemas.engines.prusa_slicer.options.fff_options.bed_misc_options import (
+    BedMiscOptions,
+)
+from slicer_engine.schemas.engines.prusa_slicer.options.transform_options import (
+    TransformOptions as PrusaTransforms,
+)
+from tests.fixtures.meshes import box_triangles
+
+__all__: list[str] = []
+
+pytestmark = pytest.mark.native_slicer
+
+
+@dataclass
+class Case:
+    engine: PrusaSlicer | PrusaSlicerSLA | OrcaSlicer | DragonfruitSlicer
+    settings: (
+        PSFDMSliceSettings
+        | PSSLASliceSettings
+        | OrcaSlicerBBLSliceSettings
+        | DragonfruitSliceSettings
+    )
+
+
+@pytest.fixture(params=["prusa-fdm", "orca-fdm", "prusa-sla", "dragonfruit"])
+def case(request, tmp_path):
+    if request.param == "prusa-fdm":
+        return Case(
+            PrusaSlicer(),
+            PSFDMSliceSettings(
+                output=tmp_path,
+                bed_misc_options=BedMiscOptions(
+                    bed_shape="0x0,100x0,100x100,0x100"
+                ),
+                options=PrusaOptions(layer_height=0.25, binary_gcode=False),
+            ),
+        )
+    if request.param == "orca-fdm":
+        return Case(
+            OrcaSlicer(),
+            OrcaSlicerBBLSliceSettings(
+                outputdir=tmp_path, options=OrcaOptions(layer_height=0.25)
+            ),
+        )
+    if request.param == "prusa-sla":
+        return Case(
+            PrusaSlicerSLA(),
+            PSSLASliceSettings(
+                output=tmp_path,
+                options=PrusaOptions(
+                    layer_height=0.25,
+                    initial_layer_height=0.25,
+                    display_pixels_x=128,
+                    display_pixels_y=128,
+                    hollowing_enable=False,
+                    pad_enable=False,
+                    supports_enable=False,
+                    sla_archive_format="SL1",
+                ),
+            ),
+        )
+
+    settings = DragonfruitSlicerSettings(
+        auto_supports=False, layer_height_mm=0.25
+    )
+    return Case(
+        DragonfruitSlicer(slicer_settings=settings),
+        DragonfruitSliceSettings(
+            output=tmp_path,
+            job=SliceJob(
+                source_width_px=128,
+                source_height_px=128,
+                width_px=128,
+                height_px=128,
+            ),
+        ),
+    )
+
+
+@pytest.fixture
+def model(tmp_path):
+    file = tmp_path / "elevated model with spaces.stl"
+    file.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((-2, -2, 5), (2, 2, 7))
+    )
+    return file
+
+
+@pytest.fixture
+def native_output_contract(case, monkeypatch):
+    if isinstance(case.engine, DragonfruitSlicer):
+        native_info = dragonfruit_bindings.info
+        native_estimate = dragonfruit_bindings.estimate
+
+        def validate_dragonfruit_info(*args):
+            result = native_info(*args)
+            dragonfruit_output.ModelInfo.model_validate_json(result)
+            return result
+
+        def validate_estimate(*args):
+            result = native_estimate(*args)
+            dragonfruit_output.Estimate.model_validate_json(result)
+            return result
+
+        monkeypatch.setattr(
+            dragonfruit_bindings, "info", validate_dragonfruit_info
+        )
+        monkeypatch.setattr(dragonfruit_bindings, "estimate", validate_estimate)
+    else:
+        binding = orca if isinstance(case.engine, OrcaSlicer) else prusa
+        output_schema = (
+            orca_output if isinstance(case.engine, OrcaSlicer) else prusa_output
+        )
+        native_info = binding.info
+        native_run = binding.run
+
+        def validate_info(*args):
+            result = native_info(*args)
+            output_schema.ModelInfo.model_validate(result)
+            return result
+
+        def validate_run(*args):
+            result = native_run(*args)
+            output_schema.Result.model_validate(result)
+            return result
+
+        monkeypatch.setattr(binding, "info", validate_info)
+        monkeypatch.setattr(binding, "run", validate_run)
+
+
+def test_native_lifecycle_without_subprocess(
+    case, model, tmp_path, monkeypatch, native_output_contract
+):
+    def reject_process(*args, **kwargs):
+        raise AssertionError("The native API must not start a subprocess")
+
+    monkeypatch.setattr("subprocess.Popen", reject_process)
+    assert all(
+        not inspect.iscoroutinefunction(getattr(case.engine, name))
+        for name in ("info", "estimate", "slice", "export_project")
+    )
+    geometry = case.engine.info(model)[0]
+    assert geometry.volume == pytest.approx(32, rel=1e-6)
+    assert geometry.min_z == 5
+    before = set(tmp_path.iterdir())
+    settings = case.settings
+    estimate = case.engine.estimate(model, settings=settings)
+    assert set(tmp_path.iterdir()) == before
+    assert estimate.material_g > 0
+    assert estimate.estimated_print_time.total_seconds() > 0
+    assert estimate.support_material_g == 0
+    with pytest.raises(ValueError, match="3MF"):
+        case.engine.export_project(
+            model, output_file_path=tmp_path / "invalid.stl"
+        )
+    sliced = case.engine.slice(model, settings=case.settings)
+    assert sliced.output_path.stat().st_size > 100
+    assert sliced.estimate.material_g == pytest.approx(
+        estimate.material_g, rel=1e-6
+    )
+    assert (
+        sliced.estimate.estimated_print_time.total_seconds()
+        == pytest.approx(
+            estimate.estimated_print_time.total_seconds(), rel=1e-3, abs=0.01
+        )
+    )
+    if isinstance(case.engine, PrusaSlicer | PrusaSlicerSLA | OrcaSlicer):
+        expected_options = (
+            OrcaOptions if isinstance(case.engine, OrcaSlicer) else PrusaOptions
+        )
+        assert isinstance(sliced.settings, expected_options)
+        assert sliced.settings.layer_height == 0.25
+        assert not isinstance(sliced.settings, dict)
+        if isinstance(sliced.settings, PrusaOptions):
+            assert all(
+                isinstance(value, bool) for value in sliced.settings.cooling
+            )
+            assert all(
+                isinstance(point, tuple) for point in sliced.settings.bed_shape
+            )
+            if not isinstance(case.engine, PrusaSlicerSLA):
+                assert sliced.settings.bed_shape == [
+                    (0, 0),
+                    (100, 0),
+                    (100, 100),
+                    (0, 100),
+                ]
+        with pytest.raises(ValidationError):
+            expected_options.model_validate({"layer_height": "invalid"})
+    if sliced.output_path.suffix == ".gcode":
+        assert "G1 " in sliced.output_path.read_text()
+    elif sliced.output_path.suffix == ".sl1":
+        with ZipFile(sliced.output_path) as archive:
+            assert any(name.endswith(".png") for name in archive.namelist())
+    else:
+        assert isinstance(case.engine, DragonfruitSlicer)
+        previews = case.engine.preview_layers(sliced.output_path, range(1, 3))
+        assert all(data.startswith(b"\x89PNG") for data in previews.values())
+        native_previews = dragonfruit_bindings.preview_layers(
+            sliced.output_path, [1, 2]
+        )
+        assert all(isinstance(data, bytes) for data in native_previews)
+        png = previews[1]
+        width, height, bit_depth, color = struct.unpack(">IIBB", png[16:26])
+        assert (width, height, bit_depth, color) == (128, 128, 8, 0)
+        compressed = bytearray()
+        offset = 8
+        while offset < len(png):
+            size = struct.unpack(">I", png[offset : offset + 4])[0]
+            if png[offset + 4 : offset + 8] == b"IDAT":
+                compressed.extend(png[offset + 8 : offset + 8 + size])
+            offset += size + 12
+        pixels = zlib.decompress(compressed)
+        assert len(pixels) == (width + 1) * height
+        assert any(value for i, value in enumerate(pixels) if i % (width + 1))
+        thicker = case.engine.slice(
+            model,
+            settings=case.settings.model_copy(
+                update={
+                    "job": case.settings.job.model_copy(
+                        update={"layer_height_mm": 0.5}
+                    )
+                }
+            ),
+        )
+        assert thicker.settings.layer_height_mm == 0.5
+        assert thicker.estimate.layers * 2 == sliced.estimate.layers
+        assert thicker.estimate.material_g == sliced.estimate.material_g
+    project = case.engine.export_project(
+        model, output_file_path=tmp_path / "project.3mf"
+    )
+    with ZipFile(project) as archive:
+        mesh = archive.read("3D/3dmodel.model")
+        assert b"<triangle " in mesh
+    if not isinstance(case.engine, DragonfruitSlicer):
+        assert case.engine.info(project)[0].volume == pytest.approx(
+            32, rel=1e-6
+        )
+    with pytest.raises(FileNotFoundError):
+        case.engine.export_project(
+            model, output_file_path=tmp_path / "missing" / "out.3mf"
+        )
+
+
+def test_multiple_input_files_preserve_model_material(case, model, tmp_path):
+    if isinstance(case.settings, PSFDMSliceSettings | PSSLASliceSettings):
+        case.settings.transform_options = PrusaTransforms(merge=True)
+    elif isinstance(case.settings, OrcaSlicerBBLSliceSettings):
+        case.settings.transform_options = OrcaTransforms(arrange=1)
+    settings = case.settings
+    single = case.engine.estimate(model, settings=settings)
+    second = tmp_path / "second.stl"
+    second.write_bytes(model.read_bytes())
+    multiple = case.engine.estimate(model, second, settings=settings)
+    assert multiple.model_material_g == pytest.approx(
+        2 * single.model_material_g, rel=0.05
+    )
+
+
+def test_failure_does_not_poison_native_engine(case, model, tmp_path):
+    settings = case.settings
+    with pytest.raises(FileExistsError):
+        case.engine.estimate(tmp_path / "missing.stl", settings=settings)
+    with pytest.raises(ValueError):
+        case.engine.estimate(settings=settings)
+    with pytest.raises(FileExistsError, match="Not allowed"):
+        case.engine.estimate(tmp_path / "unsupported.txt", settings=settings)
+    tiny = tmp_path / "tiny.stl"
+    tiny.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (0.4, 0.4, 0.4))
+    )
+    with pytest.raises(ModelToSmallError, match="to small"):
+        case.engine.estimate(tiny, settings=settings)
+    with pytest.raises(ModelToSmallError):
+        case.engine.slice(tiny, settings=case.settings)
+    if not isinstance(case.engine, DragonfruitSlicer):
+        broken_step = tmp_path / "broken.step"
+        broken_step.write_text("not a STEP file")
+        with pytest.raises(RuntimeError):
+            case.engine.info(broken_step)
+    broken_stl = tmp_path / "broken.stl"
+    broken_stl.write_bytes(b"invalid STL")
+    native_error = (
+        ValueError
+        if isinstance(case.engine, DragonfruitSlicer)
+        else RuntimeError
+    )
+    with pytest.raises(native_error):
+        case.engine.estimate(broken_stl, settings=settings)
+    assert case.engine.estimate(model, settings=settings).material_g > 0
+
+
+@pytest.mark.parametrize(
+    "case", ["prusa-fdm", "prusa-sla", "orca-fdm"], indirect=True
+)
+def test_step_with_unicode_path(case, tmp_path, monkeypatch):
+    def reject_process(*args, **kwargs):
+        raise AssertionError("STEP import must run in the native library")
+
+    monkeypatch.setattr("subprocess.Popen", reject_process)
+    model = tmp_path / "część żółć.step"
+    fixture = Path(__file__).parents[2] / "test_data" / "models" / "box.step"
+    model.write_bytes(fixture.read_bytes())
+    slicer = case.engine
+    geometry = slicer.info(model)[0]
+    assert geometry.volume == pytest.approx(24)
+    assert (geometry.max_x, geometry.max_y, geometry.max_z) == pytest.approx(
+        (2, 3, 4)
+    )
+    settings = case.settings
+    estimate = slicer.estimate(model, settings=settings)
+    assert estimate.material_g > 0
+    result = slicer.slice(model, settings=settings)
+    assert result.estimate.material_g == pytest.approx(estimate.material_g)
+    if result.output_path.suffix == ".gcode":
+        assert "G1 " in result.output_path.read_text()
+    else:
+        with ZipFile(result.output_path) as archive:
+            assert any(name.endswith(".png") for name in archive.namelist())
+    project = slicer.export_project(
+        model, output_file_path=tmp_path / "część żółć.3mf"
+    )
+    assert slicer.info(project)[0].volume == pytest.approx(24)
+
+
+def test_supports_for_disconnected_resin_islands(tmp_path):
+    file = tmp_path / "nearby islands.stl"
+    file.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((0, 0, 5), (1, 1, 7))
+        + box_triangles((1.5, 0, 5), (2.5, 1, 7))
+    )
+    prusa = PrusaSlicerSLA()
+    settings = PSSLASliceSettings(
+        output=tmp_path,
+        options=PrusaOptions(
+            supports_enable=True,
+            hollowing_enable=False,
+            pad_enable=False,
+            layer_height=0.1,
+            initial_layer_height=0.1,
+        ),
+    )
+    assert prusa.estimate(file, settings=settings).support_material_g > 0
+
+
+@pytest.mark.parametrize("case", ["prusa-fdm", "orca-fdm"], indirect=True)
+def test_slice_applies_profile_overrides(case, tmp_path):
+    model = tmp_path / "box with spaces.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (20, 20, 4))
+    )
+    baseline = case.engine.slice(model, settings=case.settings)
+    if isinstance(case.engine, PrusaSlicer):
+        prusa_settings = PSFDMSliceSettings(
+            output=tmp_path,
+            infill_options=InfillOptions(fill_density=80),
+            layers_and_perimeters_options=LayersAndPerimetersOptions(
+                layer_height=0.1, perimeters=5
+            ),
+        )
+        overridden = case.engine.slice(model, settings=prusa_settings)
+    else:
+        orca_settings = OrcaSlicerBBLSliceSettings(
+            outputdir=tmp_path,
+            process_options=OrcaSlicerProcessOptions(
+                infill=OrcaInfill(sparse_infill_density="80%"),
+                layers_and_perimeters=OrcaLayers(
+                    layer_height=0.1, wall_loops=5
+                ),
+            ),
+            filament_options=OrcaSlicerFilamentOptions(
+                temperature=TemperatureOptions(nozzle_temperature=[230])
+            ),
+        )
+        overridden = case.engine.slice(model, settings=orca_settings)
+    assert overridden.settings.layer_height == 0.1
+    if isinstance(overridden.settings, PrusaOptions):
+        assert overridden.settings.fill_density == 80
+        assert overridden.settings.perimeters == 5
+    else:
+        assert overridden.settings.sparse_infill_density == 80
+        assert overridden.settings.wall_loops == 5
+        assert overridden.settings.nozzle_temperature == [230]
+    assert overridden.estimate.material_g > baseline.estimate.material_g > 0
+    assert (
+        overridden.estimate.estimated_print_time
+        > baseline.estimate.estimated_print_time
+    )
+
+
+def test_info_returns_geometry_for_each_input(case, model, tmp_path):
+    second = tmp_path / "second.stl"
+    second.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((-1, -1, 0), (1, 1, 2))
+    )
+    results = {info.file_path: info for info in case.engine.info(model, second)}
+    assert set(results) == {model, second}
+    assert results[model].volume == pytest.approx(32)
+    assert results[second].volume == pytest.approx(8)
+    assert (
+        results[second].min_x,
+        results[second].max_x,
+        results[second].max_z - results[second].min_z,
+    ) == (-1, 1, 2)
+
+
+def test_orca_imports_colored_obj_geometry(tmp_path):
+    vertices = (
+        (0, 0, 0),
+        (2, 0, 0),
+        (2, 2, 0),
+        (0, 2, 0),
+        (0, 0, 2),
+        (2, 0, 2),
+        (2, 2, 2),
+        (0, 2, 2),
+    )
+    faces = (
+        (1, 4, 3, 2),
+        (5, 6, 7, 8),
+        (1, 2, 6, 5),
+        (2, 3, 7, 6),
+        (3, 4, 8, 7),
+        (4, 1, 5, 8),
+    )
+    model = tmp_path / "colored.obj"
+    model.write_text(
+        "".join(
+            f"v {x} {y} {z} {int(x == 0)} 0 {int(x > 0)}\n"
+            for x, y, z in vertices
+        )
+        + "".join("f " + " ".join(map(str, face)) + "\n" for face in faces)
+    )
+    slicer = OrcaSlicer()
+    geometry = slicer.info(model)[0]
+    assert geometry.volume == pytest.approx(8)
+    assert geometry.number_of_facets == 12
+    assert slicer.estimate(model).material_g > 0
+
+
+def test_dragonfruit_supports_for_disconnected_islands(tmp_path):
+    file = tmp_path / "nearby islands.stl"
+    file.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((0, 0, 5), (1, 1, 7))
+        + box_triangles((1.5, 0, 5), (2.5, 1, 7))
+    )
+    slicer = DragonfruitSlicer()
+    mesh = tmp_path / "supported.stl"
+    estimate = slicer.estimate(file, output_mesh=mesh)
+    assert estimate.support_count >= 2
+    assert estimate.model_material_ml == pytest.approx(0.004)
+    assert estimate.support_material_g > 0
+    assert estimate.material_g == pytest.approx(
+        estimate.model_material_g + estimate.support_material_g
+    )
+    assert slicer.info(mesh)[0].min_z == 0
+    geometry = slicer.info(file)[0]
+    center_x = (geometry.min_x + geometry.max_x) / 2
+    center_y = (geometry.min_y + geometry.max_y) / 2
+    facets = list(struct.iter_unpack("<12fH", mesh.read_bytes()[84:]))
+    for minimum_x, maximum_x in ((0, 1), (1.5, 2.5)):
+        assert any(
+            minimum_x < facet[i] + center_x < maximum_x
+            and 0 < facet[i + 1] + center_y < 1
+            and facet[i + 2] == pytest.approx(5)
+            for facet in facets
+            for i in (3, 6, 9)
+        )

@@ -31,12 +31,14 @@ from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
     WipeTowerMiscTowerOptions,
 )
 
+from .input import PrintOptions
 from .options import TransformOptions
 
 __all__ = ["PSFDMSlicerSettings", "PSSLASlicerSettings", "PSSlicerSettings"]
 
 
 class PSSlicerSettings(BaseSlicerSettings):
+    options: PrintOptions | None = None
     material_profile: str | None = None
     print_profile: str | None = None
     printer_profile: str | None = None

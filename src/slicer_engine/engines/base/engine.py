@@ -42,23 +42,23 @@ class ISlicerEngine(
     ABC,
 ):
     @abstractmethod
-    async def slice(
+    def slice(
         self, *files: FilePath, settings: SliceSettingsType | None = None
     ) -> BaseSliceResultType:
         raise NotImplementedError()
 
     @abstractmethod
-    async def estimate(
+    def estimate(
         self, *files: FilePath, settings: EstimateSettingsType | None = None
     ) -> EstimateResultType:
         raise NotImplementedError()
 
     @abstractmethod
-    async def info(self, *files: FilePath) -> list[BaseModelInfoResultType]:
+    def info(self, *files: FilePath) -> list[BaseModelInfoResultType]:
         raise NotImplementedError()
 
     @abstractmethod
-    async def export_project(
+    def export_project(
         self, *files: FilePath, output_file_path: Path
     ) -> FilePath:
         raise NotImplementedError()
