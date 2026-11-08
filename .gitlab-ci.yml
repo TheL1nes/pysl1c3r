@@ -8,6 +8,8 @@ include:
     inputs:
       apt_packages: libatomic1
       checks:
+        - cat /etc/ssl/certs/ca-certificates.crt "$THREE_DCRA_CA" > /tmp/slicer-engine-ca-bundle.crt
+        - export SSL_CERT_FILE=/tmp/slicer-engine-ca-bundle.crt
         - uv sync --frozen --no-install-project
         - uv run --no-sync lint-imports --verbose
         - uv run --no-sync pyright --pythonpath .venv/bin/python src/slicer_engine src/tests scripts/schema_generation
@@ -34,6 +36,8 @@ release:
     - job: test
       artifacts: true
   script:
+    - cat /etc/ssl/certs/ca-certificates.crt "$THREE_DCRA_CA" > /tmp/slicer-engine-ca-bundle.crt
+    - export SSL_CERT_FILE=/tmp/slicer-engine-ca-bundle.crt
     - uvx twine check dist/*
     - uvx twine upload --non-interactive dist/*
 
