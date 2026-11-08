@@ -1,5 +1,8 @@
 stages: [static-analysis, test, release]
 
+variables:
+  GIT_DEPTH: "1"
+
 include:
   - component: $CI_SERVER_FQDN/opensource/templates/python-quality@0.1.11
     inputs:
@@ -23,8 +26,8 @@ python-quality:
     KUBERNETES_MEMORY_LIMIT: "1Gi"
     KUBERNETES_HELPER_CPU_REQUEST: "100m"
     KUBERNETES_HELPER_CPU_LIMIT: "100m"
-    KUBERNETES_HELPER_MEMORY_REQUEST: "128Mi"
-    KUBERNETES_HELPER_MEMORY_LIMIT: "256Mi"
+    KUBERNETES_HELPER_MEMORY_REQUEST: "256Mi"
+    KUBERNETES_HELPER_MEMORY_LIMIT: "1Gi"
 
 release:
   needs:
@@ -45,8 +48,8 @@ test:
     KUBERNETES_MEMORY_LIMIT: "4Gi"
     KUBERNETES_HELPER_CPU_REQUEST: "100m"
     KUBERNETES_HELPER_CPU_LIMIT: "100m"
-    KUBERNETES_HELPER_MEMORY_REQUEST: "128Mi"
-    KUBERNETES_HELPER_MEMORY_LIMIT: "256Mi"
+    KUBERNETES_HELPER_MEMORY_REQUEST: "256Mi"
+    KUBERNETES_HELPER_MEMORY_LIMIT: "1Gi"
   before_script:
     - bash scripts/install_build_dependencies.sh
     - if [ -f "${THREE_DCRA_CA:-}" ]; then cp "$THREE_DCRA_CA" /usr/local/share/ca-certificates/3dcra-net-ca.crt; update-ca-certificates; fi
