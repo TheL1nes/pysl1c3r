@@ -1,6 +1,6 @@
 from abc import ABC
 from pathlib import Path
-from typing import Generic, TypeVar
+from typing import ClassVar, Generic, TypeVar
 
 from slicer_engine.core import (
     COMMON_ALLOWED_MESH_FILES,
@@ -10,41 +10,38 @@ from slicer_engine.core import (
 )
 from slicer_engine.engines.base import BaseModelInfo, BaseModelValidator
 
+__all__ = ["CommonModelValidator"]
+
 ModelInformationType = TypeVar(
-    "ModelInformationType", bound="BaseModelInfomation"
+    "ModelInformationType", bound=BaseModelInfomation
 )
-SlicerSettingsType = TypeVar("SlicerSettingsType", bound="BaseSlicerSettings")
+SlicerSettingsType = TypeVar("SlicerSettingsType", bound=BaseSlicerSettings)
 
 
 class CommonModelValidator(
     Generic[ModelInformationType, SlicerSettingsType],  # noqa: UP046
     BaseModelValidator[
         BaseModelInfo[SlicerSettingsType, ModelInformationType],
-        BaseSlicerSettings,
+        SlicerSettingsType,
     ],
     ABC,
 ):
-    async def validate(self, *files: Path) -> None:
+    allowed_mesh_files: ClassVar[tuple[str, ...]] = tuple(
+        COMMON_ALLOWED_MESH_FILES
+    )
+
+    def validate(self, *files: Path) -> None:
         if not files:
             raise ValueError("Not provide files")
-        elif not_allowed_files := list(
-            filter(
-                lambda file: "." + file.name.split(".")[-1]
-                not in COMMON_ALLOWED_MESH_FILES,
-                files,
-            )
-        ):
+        if not_allowed_files := [
+            file
+            for file in files
+            if file.suffix.lower() not in self.allowed_mesh_files
+        ]:
             raise FileExistsError(f"Not allowed files: {not_allowed_files}")
-        elif not_exists_files := list(
-            filter(
-                lambda file: not file.is_file(),
-                files,
-            )
-        ):
+        if not_exists_files := [file for file in files if not file.is_file()]:
             raise FileExistsError(f"Not exists files : {not_exists_files}")
-
-        models_information = await self._model_info.info(*files)
-        for model_info in models_information:
+        for model_info in self.model_info.info(*files):
             if model_info.volume < 0.1:
                 raise ModelToSmallError(
                     None, f"Model {model_info.filename} to small", [], {}

@@ -13,7 +13,7 @@ class IEngineSettings(Generic[SlicerSettings], ABC):  # noqa: UP046
         self._slicer_settings = slicer_settings
 
     @property
-    def slicer_settings(self):
+    def slicer_settings(self) -> SlicerSettings:
         return self._slicer_settings
 
 

@@ -14,8 +14,6 @@ __all__ = [
     "FDM_STLS_PATH",
     "ORCA_SLICER_EXCLUDED_FROM_ERROR_TEST",
     "ORCA_SLICER_EXCLUDED_FROM_SLICE_TEST",
-    "ORCA_SLICER_PATH",
-    "PRUSA_SLICER_PATH",
     "STL_FILE_1",
     "STL_FILE_1_INFO",
     "STL_FILE_1_INFO_ORCA_SLICER",
@@ -40,14 +38,6 @@ __all__ = [
 ]
 
 RAW_DATA_DIRNAME = os.path.dirname(__file__)
-
-PRUSA_SLICER_PATH = Path(
-    "./src/slicer_engine/resources/bin", "PrusaSlicer-2.9.4-x86_64.AppImage"
-)
-
-ORCA_SLICER_PATH = Path(
-    "./src/slicer_engine/resources/bin", "OrcaSlicer-v2.3.1-x86_64.AppImage"
-)
 
 FDM_STLS_PATH = Path(RAW_DATA_DIRNAME, "fdm_stls")
 BAD_FDM_STLS_PATH = Path(RAW_DATA_DIRNAME, "bad_fdm_stls")
