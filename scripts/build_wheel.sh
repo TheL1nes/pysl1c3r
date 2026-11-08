@@ -2,16 +2,30 @@
 set -euo pipefail
 project_directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$project_directory"
+backend="${SLICER_ENGINE_BACKEND:-all}"
+case "$backend" in
+    all|prusa|orca|dragonfruit) ;;
+    *) echo "Unknown native backend: $backend" >&2; exit 1 ;;
+esac
+backend_selection="$backend"
+if [[ "$backend" == all ]]; then
+    backend_selection="prusa;orca;dragonfruit"
+fi
+backend_settings=(-C "cmake.define.SLICER_ENGINE_BACKENDS=$backend_selection")
+if [[ -n "${SLICER_ENGINE_NATIVE_DIRECTORY:-}" ]]; then
+    uv build --wheel --out-dir "${1:-dist}" \
+        -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY" "${backend_settings[@]}"
+    uv build --sdist --out-dir "${1:-dist}"
+    exit 0
+fi
 build_directory="${SLICER_ENGINE_BUILD_DIRECTORY:-$project_directory/build/native}"
+if [[ "$backend" != all && -z "${SLICER_ENGINE_BUILD_DIRECTORY:-}" ]]; then
+    build_directory+="-$backend"
+fi
 mkdir -p "$build_directory"
 build_directory="$(cd "$build_directory" && pwd)"
 # Upstream dependency patches must not be interpreted relative to this repository.
 export GIT_CEILING_DIRECTORIES="$build_directory${GIT_CEILING_DIRECTORIES:+:$GIT_CEILING_DIRECTORIES}"
-prusa_source="${SLICER_ENGINE_PRUSA_SOURCE:-$build_directory/prusa-source}"
-orca_source="${SLICER_ENGINE_ORCA_SOURCE:-$build_directory/orca-source}"
-mkdir -p "$prusa_source" "$orca_source"
-prusa_source="$(cd "$prusa_source" && pwd)"
-orca_source="$(cd "$orca_source" && pwd)"
 output_directory="${1:-dist}"
 mkdir -p "$output_directory"
 output_directory="$(cd "$output_directory" && pwd)"
@@ -37,57 +51,71 @@ case "$platform" in
             -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
             -DCMAKE_OSX_SYSROOT="$(xcrun --sdk macosx --show-sdk-path)"
         )
-        for dependency in Boost CGAL Cereal Eigen EXPAT GLEW GMP JPEG MPFR NLopt OCCT OpenVDB PNG Qhull TBB Blosc OpenEXR json z3; do
-            dependency_settings+=(-DPrusaSlicer_deps_SELECT_"$dependency"=ON)
-        done
-        brew_prefix="$(brew --prefix)"
-        prefix_path="$(brew --prefix openssl@3);$(brew --prefix freetype);$brew_prefix${prefix_path:+;$prefix_path}"
+        if [[ "$backend" != dragonfruit ]]; then
+            for dependency in Boost CGAL Cereal Eigen EXPAT GLEW GMP JPEG MPFR NLopt OCCT OpenVDB PNG Qhull TBB Blosc OpenEXR json z3; do
+                dependency_settings+=(-DPrusaSlicer_deps_SELECT_"$dependency"=ON)
+            done
+            brew_prefix="$(brew --prefix)"
+            prefix_path="$(brew --prefix openssl@3);$(brew --prefix freetype);$brew_prefix${prefix_path:+;$prefix_path}"
+        fi
         ;;
     Linux) ;;
     *) echo "Supported build hosts: Linux and macOS" >&2; exit 1 ;;
 esac
-prusa_revision=69c8e569410efe82259e706cd09a05ea82da9359
-orca_revision=f2d10a0b5760c142e532e09f26fabd485579234c
+settings=(-C "build-dir=$build_directory/package" "${backend_settings[@]}")
+if [[ "$backend" != dragonfruit ]]; then
+    prusa_source="${SLICER_ENGINE_PRUSA_SOURCE:-$build_directory/prusa-source}"
+    orca_source="${SLICER_ENGINE_ORCA_SOURCE:-$build_directory/orca-source}"
+    mkdir -p "$prusa_source"
+    prusa_source="$(cd "$prusa_source" && pwd)"
+    prusa_revision="$(cat "$project_directory/src/native/core/prusa-revision.txt")"
 
-if [[ ! -d "$prusa_source/.git" ]]; then
-    git init "$prusa_source"
-    git -C "$prusa_source" remote add origin https://github.com/prusa3d/PrusaSlicer.git
-    git -C "$prusa_source" fetch --depth 1 origin "$prusa_revision"
-    git -C "$prusa_source" checkout --detach FETCH_HEAD
-fi
-if [[ ! -d "$orca_source/.git" ]]; then
-    git init "$orca_source"
-    git -C "$orca_source" remote add origin https://github.com/SoftFever/OrcaSlicer.git
-    git -C "$orca_source" fetch --depth 1 origin "$orca_revision"
-    git -C "$orca_source" checkout --detach FETCH_HEAD
-fi
-[[ "$(git -c safe.directory="$prusa_source" -C "$prusa_source" rev-parse HEAD)" == "$prusa_revision" ]]
-[[ "$(git -c safe.directory="$orca_source" -C "$orca_source" rev-parse HEAD)" == "$orca_revision" ]]
+    if [[ ! -d "$prusa_source/.git" ]]; then
+        git init "$prusa_source"
+        git -C "$prusa_source" remote add origin https://github.com/prusa3d/PrusaSlicer.git
+        git -C "$prusa_source" fetch --depth 1 origin "$prusa_revision"
+        git -C "$prusa_source" checkout --detach FETCH_HEAD
+    fi
+    [[ "$(git -c safe.directory="$prusa_source" -C "$prusa_source" rev-parse HEAD)" == "$prusa_revision" ]]
+    if [[ "$backend" != prusa ]]; then
+        mkdir -p "$orca_source"
+        orca_source="$(cd "$orca_source" && pwd)"
+        orca_revision="$(cat "$project_directory/src/native/core/orca-revision.txt")"
+        if [[ ! -d "$orca_source/.git" ]]; then
+            git init "$orca_source"
+            git -C "$orca_source" remote add origin https://github.com/SoftFever/OrcaSlicer.git
+            git -C "$orca_source" fetch --depth 1 origin "$orca_revision"
+            git -C "$orca_source" checkout --detach FETCH_HEAD
+        fi
+        [[ "$(git -c safe.directory="$orca_source" -C "$orca_source" rev-parse HEAD)" == "$orca_revision" ]]
+    fi
 
-if [[ -z "${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-}" ]]; then
-    cmake -S "$prusa_source/deps" -B "$build_directory/prusa-deps" -G Ninja \
-        -DCMAKE_BUILD_TYPE=Release \
-        "${dependency_settings[@]}" "${platform_settings[@]}"
-    cmake --build "$build_directory/prusa-deps" --parallel 1
-    if [[ "$platform" == Darwin ]]; then
-        cmake -S "$project_directory/src/native/deps" -B "$build_directory/orca-extra-deps" -G Ninja \
-            -DSLICER_ENGINE_PRUSA_SOURCE="$prusa_source" \
-            -DSLICER_ENGINE_ORCA_SOURCE="$orca_source" \
-            -DSLICER_ENGINE_DEPS_PREFIX="$build_directory/prusa-deps/destdir/usr/local" \
+    if [[ -z "${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-}" ]]; then
+        cmake -S "$prusa_source/deps" -B "$build_directory/prusa-deps" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            "${platform_settings[@]}"
-        cmake --build "$build_directory/orca-extra-deps" \
-            --target dep_libnoise dep_GLFW --parallel 1
+            "${dependency_settings[@]}" "${platform_settings[@]}"
+        cmake --build "$build_directory/prusa-deps" --parallel 1
+        if [[ "$platform" == Darwin && "$backend" != prusa ]]; then
+            cmake -S "$project_directory/src/native/deps" -B "$build_directory/orca-extra-deps" -G Ninja \
+                -DSLICER_ENGINE_PRUSA_SOURCE="$prusa_source" \
+                -DSLICER_ENGINE_ORCA_SOURCE="$orca_source" \
+                -DSLICER_ENGINE_DEPS_PREFIX="$build_directory/prusa-deps/destdir/usr/local" \
+                -DCMAKE_BUILD_TYPE=Release \
+                "${platform_settings[@]}"
+            cmake --build "$build_directory/orca-extra-deps" \
+                --target dep_libnoise dep_GLFW --parallel 1
+        fi
+    fi
+    prusa_deps_prefix="${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-$build_directory/prusa-deps/destdir/usr/local}"
+    prusa_deps_prefix="$(cd "$prusa_deps_prefix" && pwd)"
+    settings+=(-C "cmake.define.CMAKE_PREFIX_PATH=$prusa_deps_prefix${prefix_path:+;$prefix_path}")
+    if [[ "$backend" != orca ]]; then
+        settings+=(-C "cmake.define.SLICER_ENGINE_PRUSA_SOURCE=$prusa_source")
+    fi
+    if [[ "$backend" != prusa ]]; then
+        settings+=(-C "cmake.define.SLICER_ENGINE_ORCA_SOURCE=$orca_source")
     fi
 fi
-prusa_deps_prefix="${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-$build_directory/prusa-deps/destdir/usr/local}"
-prusa_deps_prefix="$(cd "$prusa_deps_prefix" && pwd)"
-settings=(
-    -C "build-dir=$build_directory/package"
-    -C "cmake.define.SLICER_ENGINE_PRUSA_SOURCE=$prusa_source"
-    -C "cmake.define.SLICER_ENGINE_ORCA_SOURCE=$orca_source"
-    -C "cmake.define.CMAKE_PREFIX_PATH=$prusa_deps_prefix${prefix_path:+;$prefix_path}"
-)
 for setting in "${platform_settings[@]}"; do
     settings+=(-C "cmake.define.${setting#-D}")
 done
