@@ -37,6 +37,9 @@ dev = [
     "pyright[nodejs]>=1.1.407",
 ]
 
+[tool.pyright]
+extraPaths = ["src"]
+
 [tool.ruff]
 exclude = [".git", "__pycache__", "build", "dist"]
 lint.fixable = ["ALL"]
