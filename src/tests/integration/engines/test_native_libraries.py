@@ -1,6 +1,7 @@
 import inspect
 import struct
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from zipfile import ZipFile
@@ -14,11 +15,16 @@ from slicer_engine import (
     PrusaSlicer,
     PrusaSlicerSLA,
 )
-from slicer_engine.core import ModelToSmallError
+from slicer_engine.core import (
+    Export3MFError,
+    ModelReadError,
+    ModelToSmallError,
+    NativeSlicerError,
+)
 from slicer_engine.engines.dragonfruit import bindings as dragonfruit_bindings
 from slicer_engine.engines.orca_slicer import orca
 from slicer_engine.engines.prusa_slicer import prusa
-from slicer_engine.schemas.engines.dragonfruit import SliceJob
+from slicer_engine.schemas.engines.dragonfruit import EstimateSettings, SliceJob
 from slicer_engine.schemas.engines.dragonfruit import (
     output as dragonfruit_output,
 )
@@ -322,11 +328,11 @@ def test_multiple_input_files_preserve_model_material(case, model, tmp_path):
 
 def test_failure_does_not_poison_native_engine(case, model, tmp_path):
     settings = case.settings
-    with pytest.raises(FileExistsError):
+    with pytest.raises(FileNotFoundError):
         case.engine.estimate(tmp_path / "missing.stl", settings=settings)
     with pytest.raises(ValueError):
         case.engine.estimate(settings=settings)
-    with pytest.raises(FileExistsError, match="Not allowed"):
+    with pytest.raises(ValueError, match="Not allowed"):
         case.engine.estimate(tmp_path / "unsupported.txt", settings=settings)
     tiny = tmp_path / "tiny.stl"
     tiny.write_bytes(
@@ -341,18 +347,52 @@ def test_failure_does_not_poison_native_engine(case, model, tmp_path):
     if not isinstance(case.engine, DragonfruitSlicer):
         broken_step = tmp_path / "broken.step"
         broken_step.write_text("not a STEP file")
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ModelReadError) as error:
             case.engine.info(broken_step)
+        assert isinstance(error.value.__cause__, RuntimeError)
     broken_stl = tmp_path / "broken.stl"
     broken_stl.write_bytes(b"invalid STL")
-    native_error = (
-        ValueError
-        if isinstance(case.engine, DragonfruitSlicer)
-        else RuntimeError
-    )
-    with pytest.raises(native_error):
+    with pytest.raises(ModelReadError) as error:
         case.engine.estimate(broken_stl, settings=settings)
+    assert isinstance(error.value.__cause__, RuntimeError | ValueError)
+    with pytest.raises(Export3MFError) as error:
+        case.engine.export_project(
+            broken_stl, output_file_path=tmp_path / "broken.3mf"
+        )
+    assert isinstance(error.value.__cause__, RuntimeError | ValueError)
     assert case.engine.estimate(model, settings=settings).material_g > 0
+
+
+def test_concurrent_estimates_keep_results_and_errors_independent(
+    case, model, tmp_path
+):
+    invalid = tmp_path / "broken.stl"
+    invalid.write_bytes(b"not an STL")
+    expected = case.engine.estimate(model, settings=case.settings)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        good = [
+            pool.submit(case.engine.estimate, model, settings=case.settings)
+            for _ in range(3)
+        ]
+        bad = pool.submit(case.engine.estimate, invalid, settings=case.settings)
+        with pytest.raises(ModelReadError):
+            bad.result(timeout=30)
+        for result in good:
+            estimate = result.result(timeout=30)
+            assert estimate.material_g == pytest.approx(
+                expected.material_g, rel=1e-6
+            )
+            assert (
+                estimate.estimated_print_time.total_seconds()
+                == pytest.approx(
+                    expected.estimated_print_time.total_seconds(),
+                    rel=1e-3,
+                    abs=0.01,
+                )
+            )
+    assert case.engine.estimate(
+        model, settings=case.settings
+    ).material_g == pytest.approx(expected.material_g)
 
 
 @pytest.mark.parametrize(
@@ -408,6 +448,36 @@ def test_supports_for_disconnected_resin_islands(tmp_path):
         ),
     )
     assert prusa.estimate(file, settings=settings).support_material_g > 0
+
+
+def test_dragonfruit_rejects_colliding_supports_and_recovers(tmp_path):
+    file = tmp_path / "narrow support clearance.stl"
+    file.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 36)
+        + box_triangles((-1, 0, 0), (-0.1, 2, 4))
+        + box_triangles((0.7, 0, 0), (1.7, 2, 4))
+        + box_triangles((0, 0, 5), (0.6, 2, 6))
+    )
+    engine = DragonfruitSlicer()
+    supported = tmp_path / "supported.stl"
+    with pytest.raises(NativeSlicerError, match="collision-free") as error:
+        engine.estimate(file, output_mesh=supported)
+    assert isinstance(error.value.__cause__, ValueError)
+    assert not supported.exists()
+    estimate = engine.estimate(
+        file,
+        settings=DragonfruitSliceSettings(
+            estimate=EstimateSettings(
+                support_pillar_diameter_mm=0.3,
+                support_tip_diameter_mm=0.2,
+                support_base_diameter_mm=0.5,
+            )
+        ),
+        output_mesh=supported,
+    )
+    assert estimate.support_count >= 3
+    assert supported.is_file()
 
 
 @pytest.mark.parametrize("case", ["prusa-fdm", "orca-fdm"], indirect=True)

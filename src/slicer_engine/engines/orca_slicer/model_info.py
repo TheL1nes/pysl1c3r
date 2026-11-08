@@ -1,6 +1,8 @@
 from pathlib import Path
 
+from slicer_engine.core.exceptions.common import ModelReadError
 from slicer_engine.engines.base import BaseModelInfo
+from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.schemas.engines.model_info import (
     ModelInfo as NativeModelInfo,
 )
@@ -20,9 +22,9 @@ class OrcaSlicerModelInfo(
     def info(self, *files: Path) -> list[OrcaSlicerModelInfomation]:
         results: list[OrcaSlicerModelInfomation] = []
         for file in files:
-            info = NativeModelInfo.model_validate(
-                orca.info(str(file.resolve())), from_attributes=True
-            )
+            with native_errors(ModelReadError):
+                native = orca.info(str(file.resolve()))
+            info = NativeModelInfo.model_validate(native, from_attributes=True)
             results.append(
                 OrcaSlicerModelInfomation(
                     filename=file.name,
