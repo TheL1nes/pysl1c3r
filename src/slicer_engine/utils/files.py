@@ -1,11 +1,10 @@
 import json
 import re
-from contextlib import asynccontextmanager
+from contextlib import contextmanager
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 from uuid import uuid4
-
-import aiofiles
 
 from slicer_engine.core import (
     GCODE_RESULT_TO_TOML,
@@ -19,20 +18,20 @@ __all__ = [
 ]
 
 
-@asynccontextmanager
-async def save_json_temporary(*dicts: dict[str, Any]):
-    async with aiofiles.tempfile.TemporaryDirectory() as tmpdir:
+@contextmanager
+def save_json_temporary(*dicts: dict[str, Any]):
+    with TemporaryDirectory() as tmpdir:
         json_files: list[Path] = []
         for d in dicts:
             file_path = Path(tmpdir, uuid4().hex + ".json")
-            async with aiofiles.open(file_path, "w") as f:
-                await f.write(json.dumps(d, indent=4))
+            with open(file_path, "w") as f:
+                f.write(json.dumps(d, indent=4))
             json_files.append(file_path)
 
         yield tuple(json_files)
 
 
-async def change_slicer_line_to_toml(line: str) -> dict[str, str] | None:
+def change_slicer_line_to_toml(line: str) -> dict[str, str] | None:
     if " = " in line:
         splited_line = line.removeprefix("; ").split(" = ")
         if nk := GCODE_RESULT_TO_TOML.get(splited_line[0]):
@@ -87,19 +86,19 @@ async def change_slicer_line_to_toml(line: str) -> dict[str, str] | None:
         return {key: value}
 
 
-async def reverse_readline(filename: Path | str, chunk_size=4096):
+def reverse_readline(filename: Path | str, chunk_size=4096):
     """Generate the lines of a file in reverse order without loading it all."""
-    async with aiofiles.open(filename, "rb") as f:
-        await f.seek(0, 2)  # Move to end of file
-        file_size = await f.tell()
+    with open(filename, "rb") as f:
+        f.seek(0, 2)  # Move to end of file
+        file_size = f.tell()
         buffer = b""
         offset = 0
 
         while offset < file_size:
             read_size = min(chunk_size, file_size - offset)
             offset += read_size
-            await f.seek(file_size - offset)
-            chunk = await f.read(read_size)
+            f.seek(file_size - offset)
+            chunk = f.read(read_size)
 
             # Split by newline
             parts = chunk.split(b"\n")

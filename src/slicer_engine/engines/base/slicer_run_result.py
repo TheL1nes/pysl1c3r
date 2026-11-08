@@ -5,18 +5,18 @@ __all__ = ["BaseRunResult", "IRunResult"]
 
 class IRunResult(ABC):
     @abstractmethod
-    async def _handle_init(self):
+    def _handle_init(self):
         raise NotImplementedError()
 
-    async def __call__(self, line: str):
-        return await self._handle_runtime(line)
+    def __call__(self, line: str):
+        return self._handle_runtime(line)
 
     @abstractmethod
-    async def _handle_runtime(self, line: str):
+    def _handle_runtime(self, line: str):
         raise NotImplementedError()
 
     @abstractmethod
-    async def _handle_finish(self, status_code: int, stderr: str | None = None):
+    def _handle_finish(self, status_code: int, stderr: str | None = None):
         raise NotImplementedError()
 
 
