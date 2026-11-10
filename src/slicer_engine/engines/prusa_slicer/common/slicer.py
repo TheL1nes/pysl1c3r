@@ -7,7 +7,12 @@ from pydantic import BaseModel, JsonValue
 
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 from slicer_engine.engines.base import BaseSlicer, IModelValidator
+from slicer_engine.engines.configuration import (
+    merge_settings,
+    native_transforms,
+)
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.prusa_slicer.options import TransformOptions
 from slicer_engine.schemas.engines.prusa_slicer.slice_settings import (
     PSSliceSettings,
 )
@@ -44,45 +49,48 @@ class PSCommonSlicer(
             self.profile_directories,
             strict=True,
         ):
-            name = (
-                getattr(settings, field, None) if settings else None
-            ) or getattr(self.slicer_settings, field)
-            if name:
+            name = getattr(settings, field, None) if settings else None
+            if name is None:
+                name = getattr(self.slicer_settings, field)
+            if name is not None:
                 profile = directory / f"{name}.ini"
                 if not profile.is_file():
                     raise FileNotFoundError(profile)
                 profiles.append(profile)
         options: dict[str, JsonValue] = {}
-        fields: dict[str, None] = dict.fromkeys(
-            [
-                *type(self.slicer_settings).model_fields,
-                *(type(settings).model_fields if settings else []),
-            ]
-        )
-        for field in fields:
-            value = (
-                getattr(settings, field, None) if settings else None
-            ) or getattr(self.slicer_settings, field, None)
-            if field not in ("transform_options", "options") and isinstance(
-                value, BaseModel
-            ):
+        for layer in (self.slicer_settings, settings):
+            if layer is None:
+                continue
+            for field in type(layer).model_fields:
+                value = getattr(layer, field)
+                if field not in ("transform_options", "options") and isinstance(
+                    value, BaseModel
+                ):
+                    options.update(
+                        value.model_dump(
+                            mode="json",
+                            exclude_unset=True,
+                            exclude_none=True,
+                            exclude=set(BaseSlicerSchema.model_fields),
+                        )
+                    )
+            if layer.options is not None:
                 options.update(
-                    value.model_dump(
+                    layer.options.model_dump(
                         mode="json",
                         exclude_unset=True,
+                        exclude_none=True,
                         exclude=set(BaseSlicerSchema.model_fields),
                     )
                 )
-        explicit = (
-            settings.options if settings else None
-        ) or self.slicer_settings.options
-        if explicit is not None:
-            options.update(
-                explicit.model_dump(
-                    mode="json",
-                    exclude_unset=True,
-                    exclude_none=True,
-                    exclude=set(BaseSlicerSchema.model_fields),
-                )
-            )
         return profiles, json.dumps(options)
+
+    def transform_configuration(
+        self, settings: SliceSettingsType | None
+    ) -> str:
+        return native_transforms(
+            merge_settings(
+                self.slicer_settings.transform_options or TransformOptions(),
+                settings.transform_options if settings is not None else None,
+            )
+        )

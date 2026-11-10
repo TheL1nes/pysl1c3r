@@ -56,6 +56,7 @@ case "$platform" in
                 dependency_settings+=(-DPrusaSlicer_deps_SELECT_"$dependency"=ON)
             done
             brew_prefix="$(brew --prefix)"
+            export PATH="$(brew --prefix texinfo)/bin:$PATH"
             prefix_path="$(brew --prefix openssl@3);$(brew --prefix freetype);$brew_prefix${prefix_path:+;$prefix_path}"
         fi
         ;;
@@ -122,9 +123,15 @@ done
 if [[ "$platform" == Darwin ]]; then
     raw_wheels="$(mktemp -d)"
     trap 'rm -rf -- "$raw_wheels"' EXIT
+    case "$backend" in
+        prusa|orca) library_directory="engines/${backend}_slicer/.dylibs" ;;
+        dragonfruit) library_directory="engines/dragonfruit/.dylibs" ;;
+        all) library_directory="engines/lib" ;;
+    esac
     uv build --wheel --out-dir "$raw_wheels" "${settings[@]}"
     uvx --from 'delocate>=0.13,<1' delocate-wheel \
-        --require-archs "$(uname -m)" -w "$output_directory" "$raw_wheels"/*.whl
+        --require-archs "$(uname -m)" --lib-sdir "$library_directory" \
+        -w "$output_directory" "$raw_wheels"/*.whl
 else
     uv build --wheel --out-dir "$output_directory" "${settings[@]}"
 fi

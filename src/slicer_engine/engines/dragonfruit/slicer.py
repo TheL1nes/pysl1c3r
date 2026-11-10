@@ -4,7 +4,9 @@ from uuid import uuid4
 
 from pydantic import JsonValue, TypeAdapter
 
+from slicer_engine.core import NativeSlicerError
 from slicer_engine.engines.base import BaseSlicer
+from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.schemas.engines.dragonfruit.models import (
     Estimate,
     EstimateSettings,
@@ -58,13 +60,14 @@ class DragonfruitSlicerSlicer(
         output_mesh: Path | None = None,
     ) -> Estimate:
         files, settings = self._before_slice(*files, settings=settings)
-        return Estimate.model_validate_json(
-            bindings.estimate(
+        configuration = self.configuration(settings).model_dump_json()
+        with native_errors(NativeSlicerError):
+            result = bindings.estimate(
                 [file.resolve() for file in files],
-                self.configuration(settings).model_dump_json(),
+                configuration,
                 output_mesh.resolve() if output_mesh else None,
             )
-        )
+        return Estimate.model_validate_json(result)
 
     def _slice(
         self, *files: Path, settings: DragonfruitSliceSettings | None = None
@@ -104,14 +107,14 @@ class DragonfruitSlicerSlicer(
         output = (
             settings.output / f"{uuid4().hex}{job.output_format}"
         ).resolve()
-        estimate = Estimate.model_validate_json(
-            bindings.slice(
+        with native_errors(NativeSlicerError):
+            result = bindings.slice(
                 [file.resolve() for file in files],
                 estimate_settings.model_dump_json(),
                 job.model_dump_json(),
                 output,
             )
-        )
+        estimate = Estimate.model_validate_json(result)
         job.total_layers = estimate.layers
         job.model_triangle_count = estimate.model_triangle_count
         return SliceResult(output_path=output, estimate=estimate, settings=job)
@@ -119,7 +122,8 @@ class DragonfruitSlicerSlicer(
     def preview_layers(self, archive: Path, layers: range) -> dict[int, bytes]:
         if any(layer < 1 for layer in layers):
             raise ValueError("Layer numbers start at one")
-        images = bindings.preview_layers(archive.resolve(), list(layers))
+        with native_errors(NativeSlicerError):
+            images = bindings.preview_layers(archive.resolve(), list(layers))
         return {
             layer: bytes(image)
             for layer, image in zip(layers, images, strict=True)

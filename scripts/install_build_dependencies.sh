@@ -9,7 +9,7 @@ case "$(uname -s)" in
     Darwin)
         brew install cmake ninja pkgconf autoconf automake libtool uv rust
         if [[ "$backend" != dragonfruit ]]; then
-            brew install freetype openssl@3
+            brew install freetype openssl@3 texinfo
         fi
         ;;
     Linux)

@@ -18,7 +18,13 @@ Wrappers delegate to `slicer`, `model_info` and `project_exporter`. They retain 
 
 Settings retain the existing profiles and grouped overrides. Their optional `options` field accepts the explicit `PrintOptions` model from `slicer_engine.schemas.engines.prusa_slicer.input` or `orca_slicer.input`. These models describe the native configuration registry; they contain no CLI commands. `slice()` returns a typed `SliceResult` containing the output path, estimate and resolved native settings.
 
+Settings are applied in this order: native defaults, selected profiles, instance overrides, then explicitly supplied call overrides. Within either override layer, flat `options` take precedence over grouped options. A call's profile selectors replace the instance selectors; Orca selectors must belong to the instance's profile family. Partial groups preserve their other instance fields. An omitted field or an optional `None` inherits the earlier value; explicit `False` and `0` override it when the field accepts them. Lists replace the entire earlier list. A `None` element inside a native nullable list retains its upstream meaning (`nil`). Native option defaults are not applied over a selected profile unless explicitly supplied. Caller settings are not mutated.
+
+Dragonfruit applies instance settings, explicitly supplied `estimate` fields, then explicitly supplied job dimensions and layer height. Job defaults do not override instance settings. A job's material timing metadata is derived from those effective estimate settings.
+
 `estimate()` calculates toolpaths or SLA geometry and supports without writing G-code or a print archive. It returns total, model and support usage in grams and ml, and print time as `timedelta`. SLA support usage includes the pad. FDM totals can include skirts, brims and purging. Multiple input files form one scene.
+
+Volumes use ml (= cm³); geometry coordinates use mm. Weights use the configured material density. Weight and time fields are required and nonnegative; volumes may be `None` if unknown. Durations serialize to ISO 8601 strings. FDM model plus support usage can be less than the total because auxiliary extrusion is included only in the total. Dragonfruit totals equal model plus supports. Estimates predict slicer behavior; physical consumption and printer time require measurements.
 
 STL, OBJ, 3MF and STEP are supported. Prusa's `merge` and Orca's `arrange` use upstream placement functions. Other supported transforms include scaling, rotations and placement on the bed; unsupported transforms raise an error. Native calculations release the GIL. `threads` controls parallelism; `release_memory` releases reusable allocator buffers after a job.
 
@@ -45,7 +51,34 @@ Select a local build with `SLICER_ENGINE_BACKEND=prusa bash scripts/build_wheel.
 
 The tested Linux wheel targets x86_64, Python 3.12 and glibc 2.39 or newer. The macOS build targets the host architecture (Apple Silicon or Intel) and uses the host macOS major version as its default deployment target; override `MACOSX_DEPLOYMENT_TARGET` to request an older compatible version. It builds pinned native dependencies and uses delocate to bundle external dylibs. Wheels include native libraries and licenses; runtime installation needs no compiler or Homebrew. macOS execution remains unverified until native builds and tests pass on a Mac. Windows is currently outside the supported build scope.
 
+Follow the [macOS validation task](docs/macos-validation.md) for the `macos` ARM64 runner and local troubleshooting commands. The initial manual `native-build-macos-arm64` matrix publishes three backend archives; `test-macos-arm64` assembles and tests a wheel from Registry. macOS publication stays disabled until validation passes. Record Apple Silicon and Intel results separately. Wrapper release acceptance covers API behavior, agreement with the native backends and package installation; physical-print calibration is outside that scope.
+
 Tests run against the installed wheel in an isolated environment and cover native slicing and estimation, profiles, supports, Unicode STEP paths, 3MF export and recovery after failed jobs. Python coverage must reach 100%, excluding abstract declarations.
+
+Compare estimates with a reference slicer's full G-code or SL1 export using `scripts/compare_upstream.py`:
+
+```bash
+python scripts/compare_upstream.py --engine prusa-fdm --executable /path/to/prusa-slicer \
+  --output build/comparison src/tests/test_data/raw_data/fdm_stls/CaliCat_Platform.stl
+```
+
+Other engines are `prusa-sla` and `orca`; `--supports` enables automatic supports (and the SLA pad). The script uses the wrapper's default profiles, sets two native threads, and matches placement without automatic rotations. For Orca, it translates a copy of the STL to the configured bed center and supplies that same copy to both engines. Prusa receives an explicit bed center. SLA rasterization uses 256×256 pixels in the reference export. Results include file/profile hashes, the reference command, signed differences and fixed tolerances: 0.0051 g/ml and 1.01 s for FDM footer rounding, 0.00001 g/ml/s for SLA archive statistics. A difference outside tolerance returns exit code 1. The script compares total usage and time; file statistics do not independently expose model/support role weights. `--command-prefix` can run the executable in an existing reference environment. See [the 0.6.1 comparison report](docs/upstream-comparison-0.6.1.md).
+
+Match the reference CPU budget as well. On Linux, append `taskset -c CPU_A,CPU_B` to the command prefix, selecting two CPUs available to the job. When using Docker for the reference, place `taskset` after the image name. Unrestricted CLI runs produced different support geometry on two corpus models even with identical profiles; the report records the controlled runs and those observations. This comparison does not establish invariance across thread counts.
+
+To measure repeated estimates on real models, run each backend in its own process:
+
+```bash
+uv run --no-sync python scripts/benchmark_runtime.py --engine prusa-sla --repeat 30 path/to/model.stl
+```
+
+The script requires the built wheel and development dependencies. It emits JSON Lines with wall time, process CPU time, RSS before/after each job and the process-wide peak RSS, in MiB. The first iteration includes cold initialization; later iterations show retained memory. Failed estimates record `error` and a null `estimate`; subsequent jobs still run, and the script exits nonzero if any job failed. Choose `prusa-fdm`, `prusa-sla`, `orca` or `dragonfruit`, and pass multiple models to alternate workloads. `--no-release-memory` disables the Prusa/Orca allocator cleanup for comparison. Run without other compute-heavy workloads when comparing timings. Native libraries release the GIL, but calls within each C++ backend are serialized to protect upstream global state. For a hard timeout or memory limit, the application must own a separate worker process; cancelling a Python thread does not stop native computation.
+
+## Errors
+
+Malformed or unreadable models raise `ModelReadError`. Failures during native estimation, slicing and preview raise `NativeSlicerError`; native project-export failures raise `Export3MFError`. These exceptions inherit `BaseSlicerError`, expose the native message in `detail`, and retain the original exception in `__cause__`. Import them from `slicer_engine.core`.
+
+Input validation remains separate: `slice` and `estimate` raise `FileNotFoundError` for missing files, `ValueError` for unsupported formats or an empty file list, and `ModelToSmallError` for negligible model volume. Pydantic settings validation raises `ValidationError`; unsupported transforms raise `ValueError`. A native failure does not make the engine instance unusable.
 
 ## DragonFruit SLA
 
@@ -63,6 +96,8 @@ previews = slicer.preview_layers(result.output_path, range(1, 4))
 ```
 
 Estimation generates column supports automatically and reports total, model and support usage in grams and ml. Print time uses configured exposure, waits and motion. `output_mesh=Path("supported.stl")` optionally exports the supported mesh. Models are centered and normalized in Z before slicing. Separate disconnected islands retain their own support contact. Native calls release the GIL.
+
+Column clearance is checked against the model using the same 32-sided frustums as the exported support mesh, allowing contact penetration of one tip radius at model-facing ends. Island detection checks connectivity to the previous sampled layer and omits surface details falling entirely between slice planes. If vertical placement fails for a floating island, a bounded search offsets the shaft and inclines its contact heads by at most 45 degrees. Both ends must remain anchored to the build plate or model, and the entire support must pass the collision check. Short model-to-model bridges preserve the configured taper angles, reducing the shaft diameter toward the tip diameter when full-length tapers cannot fit. An island without a valid support raises `NativeSlicerError`. Geometry checks do not establish mechanical printability for a particular resin and printer.
 
 The wheel includes the Rust extension and encoder licenses; no Rust toolchain is required at runtime. Vendored source provenance is recorded in `src/native/dragonfruit/core/SOURCES.json`.
 

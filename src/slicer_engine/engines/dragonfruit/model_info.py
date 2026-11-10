@@ -1,6 +1,8 @@
 from pathlib import Path
 
+from slicer_engine.core.exceptions.common import ModelReadError
 from slicer_engine.engines.base import BaseModelInfo
+from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.schemas.engines.dragonfruit.models import (
     ModelInfo,
 )
@@ -20,9 +22,9 @@ class DragonfruitModelInfo(BaseModelInfo[DragonfruitSlicerSettings, ModelInfo]):
     def info(self, *files: Path) -> list[ModelInfo]:
         result: list[ModelInfo] = []
         for file in files:
-            info = NativeModelInfo.model_validate_json(
-                bindings.info(file.resolve())
-            )
+            with native_errors(ModelReadError):
+                native = bindings.info(file.resolve())
+            info = NativeModelInfo.model_validate_json(native)
             result.append(
                 ModelInfo(
                     filename=file.name,
