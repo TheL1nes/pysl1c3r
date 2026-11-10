@@ -1,6 +1,8 @@
 from pathlib import Path
 
+from slicer_engine.core.exceptions.common import Export3MFError
 from slicer_engine.engines.base import BaseProjectExporter
+from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.schemas.engines.dragonfruit.models import (
     EstimateSettings,
 )
@@ -28,9 +30,10 @@ class DragonfruitProjectExporter(
                 include=set(EstimateSettings.model_fields)
             )
         )
-        bindings.export_project(
-            [file.resolve() for file in files],
-            estimate_settings.model_dump_json(),
-            output,
-        )
+        with native_errors(Export3MFError):
+            bindings.export_project(
+                [file.resolve() for file in files],
+                estimate_settings.model_dump_json(),
+                output,
+            )
         return output

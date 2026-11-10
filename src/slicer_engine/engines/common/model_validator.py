@@ -32,15 +32,17 @@ class CommonModelValidator(
 
     def validate(self, *files: Path) -> None:
         if not files:
-            raise ValueError("Not provide files")
+            raise ValueError("At least one model is required")
         if not_allowed_files := [
             file
             for file in files
             if file.suffix.lower() not in self.allowed_mesh_files
         ]:
-            raise FileExistsError(f"Not allowed files: {not_allowed_files}")
+            raise ValueError(f"Not allowed model formats: {not_allowed_files}")
         if not_exists_files := [file for file in files if not file.is_file()]:
-            raise FileExistsError(f"Not exists files : {not_exists_files}")
+            raise FileNotFoundError(
+                f"Model files do not exist: {not_exists_files}"
+            )
         for model_info in self.model_info.info(*files):
             if model_info.volume < 0.1:
                 raise ModelToSmallError(

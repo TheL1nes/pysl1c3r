@@ -551,7 +551,7 @@ wheels = [
 
 [[package]]
 name = "slicer-engine"
-version = "0.6.0"
+version = "0.6.1"
 source = { editable = "." }
 dependencies = [
     { name = "pydantic" },
@@ -565,6 +565,7 @@ dev = [
     { name = "import-linter" },
     { name = "ipython" },
     { name = "pre-commit" },
+    { name = "psutil" },
     { name = "pyright", extra = ["nodejs"] },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -585,6 +586,7 @@ dev = [
     { name = "import-linter", specifier = ">=2.3" },
     { name = "ipython", specifier = ">=9.4.0" },
     { name = "pre-commit", specifier = ">=4.2.0" },
+    { name = "psutil", specifier = ">=7.1" },
     { name = "pyright", extras = ["nodejs"], specifier = ">=1.1.407" },
     { name = "pytest", specifier = ">=8.4.1" },
     { name = "pytest-cov", specifier = ">=7.0.0" },

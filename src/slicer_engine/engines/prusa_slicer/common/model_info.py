@@ -1,7 +1,9 @@
 from pathlib import Path
 from typing import Generic, TypeVar
 
+from slicer_engine.core.exceptions.common import ModelReadError
 from slicer_engine.engines.base import BaseModelInfo
+from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.schemas.engines.model_info import (
     ModelInfo as NativeModelInfo,
 )
@@ -25,9 +27,9 @@ class PSModelInfo(
     def info(self, *files: Path) -> list[PSModelInfomation]:
         results: list[PSModelInfomation] = []
         for file in files:
-            info = NativeModelInfo.model_validate(
-                prusa.info(str(file.resolve())), from_attributes=True
-            )
+            with native_errors(ModelReadError):
+                native = prusa.info(str(file.resolve()))
+            info = NativeModelInfo.model_validate(native, from_attributes=True)
             results.append(
                 PSModelInfomation(
                     filename=file.name,
