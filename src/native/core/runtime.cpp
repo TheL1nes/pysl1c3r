@@ -30,6 +30,9 @@ static std::mutex mutex;
 static Model load(const std::vector<std::string>& files)
 {
     if (files.empty()) throw std::invalid_argument("At least one model is required");
+#ifndef PRUSA
+    set_temporary_dir(std::filesystem::temp_directory_path().string());
+#endif
     Model model;
     for (const auto& file : files) {
         if (!std::filesystem::is_regular_file(file)) throw std::invalid_argument("Model does not exist: " + file);

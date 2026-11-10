@@ -1,6 +1,11 @@
 from typing import Any, ClassVar
 
-__all__ = ["BaseSlicerError", "Export3MFError"]
+__all__ = [
+    "BaseSlicerError",
+    "Export3MFError",
+    "ModelReadError",
+    "NativeSlicerError",
+]
 
 
 class BaseSlicerError(Exception):
@@ -28,3 +33,11 @@ class BaseSlicerError(Exception):
 
 class Export3MFError(BaseSlicerError):
     comment = "All objects are outside of the print volume."
+
+
+class ModelReadError(BaseSlicerError):
+    """The native backend could not read a supported model."""
+
+
+class NativeSlicerError(BaseSlicerError):
+    """The native backend failed while executing an operation."""
