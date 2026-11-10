@@ -15,9 +15,9 @@ Przygotowane joby:
 1. `native-build-macos-arm64: [prusa]`, `[orca]`, `[dragonfruit]` — osobno budują backend i publikują jego archiwum w GitLab Package Registry. Job Dragonfruit uruchamia także testy Rust przed publikacją. macOS dyliby są pakowane przy danym backendzie, razem z bindingiem. Buildy mają wspólny `resource_group` i jeden proces kompilatora, aby nie uruchamiać kilku ciężkich kompilacji jednocześnie na jednym Macu.
 2. `test-macos-arm64` — pobiera trzy archiwa dla Pythona 3.12 i tego macOS/ABI, składa wheel bez ponownej kompilacji i uruchamia istniejący zestaw testów oraz Pyright. Zachowuje wheel, sdist i raporty JUnit/coverage jako artefakty joba.
 
-Na pierwszą weryfikację joby są ręczne. Uruchomić trzy buildy backendów i `test-macos-arm64`; test poczeka na zakończenie uruchomionych buildów. Linuksowy test zależy od kontroli jakości i nie czeka na buildy Maca. Kolejne testy tego samego kodu natywnego korzystają z Registry; build backendu jest potrzebny po zmianie jego klucza. Samo utworzenie jobów nie potwierdza jeszcze działania wheela na Macu.
+Buildy backendów uruchamia się ręcznie, kiedy brakuje archiwum dla danego klucza. `test-macos-arm64` uruchamia się automatycznie po zakończeniu uruchomionych buildów. Linuksowy test zależy od kontroli jakości i nie czeka na buildy Maca. Kolejne testy tego samego kodu natywnego korzystają z Registry; build backendu jest potrzebny po zmianie jego klucza. Samo utworzenie jobów nie potwierdza jeszcze działania wheela na Macu.
 
-Publikacja macOS do Nexusa pozostaje wyłączona do uzyskania pozytywnego wyniku. Intel pozostaje niezweryfikowany. Po odbiorze ARM64 można włączyć regularne uruchamianie joba testowego i publikowanie tej architektury.
+Publikacja macOS do Nexusa pozostaje wyłączona do uzyskania pozytywnego wyniku. Test macOS jest na razie nieblokujący. Intel pozostaje niezweryfikowany. Po odbiorze ARM64 można włączyć blokowanie pipeline przy błędach testu oraz publikowanie tej architektury.
 
 ## Uruchomienie lokalne do diagnostyki
 
@@ -131,7 +131,7 @@ Sprawdzić architekturę wszystkich bibliotek oraz zależności i `LC_RPATH`: ma
 - [ ] Zależności dylib są dostarczone w paczce albo systemowe; brak zależności runtime od lokalnego środowiska budowania.
 - [ ] Załączone wheel, sumy SHA-256 i logi. Większe artefakty można umieścić w GitLab Package Registry i podać link.
 - [x] Runner macOS ARM64 jest online i dostępny dla projektu.
-- [ ] Wynik oznaczony wyłącznie dla sprawdzonej architektury. Regularne testy i publikacja macOS są osobnym krokiem po pozytywnej pierwszej weryfikacji CI.
+- [ ] Wynik oznaczony wyłącznie dla sprawdzonej architektury. Włączenie blokowania pipeline i publikacji macOS jest osobnym krokiem po pozytywnej pierwszej weryfikacji CI.
 
 Wynik do zgłoszenia:
 

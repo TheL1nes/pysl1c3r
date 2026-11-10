@@ -130,8 +130,6 @@ native-build-macos-arm64:
 test-macos-arm64:
   extends: .macos-arm64
   stage: test
-  rules:
-    - when: manual
   allow_failure: true
   script:
     - uv python install 3.12
