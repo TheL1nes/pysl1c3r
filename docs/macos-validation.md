@@ -15,7 +15,7 @@ Przygotowane joby:
 1. `native-build-macos-arm64: [prusa]`, `[orca]`, `[dragonfruit]` — osobno budują backend i publikują jego archiwum w GitLab Package Registry. Job Dragonfruit uruchamia także testy Rust przed publikacją. macOS dyliby są pakowane przy danym backendzie, razem z bindingiem. Buildy mają wspólny `resource_group` i jeden proces kompilatora, aby nie uruchamiać kilku ciężkich kompilacji jednocześnie na jednym Macu.
 2. `test-macos-arm64` — pobiera trzy archiwa dla Pythona 3.12 i tego macOS/ABI, składa wheel bez ponownej kompilacji i uruchamia istniejący zestaw testów oraz Pyright. Zachowuje wheel, sdist i raporty JUnit/coverage jako artefakty joba.
 
-Na pierwszą weryfikację joby są ręczne. Po opublikowaniu bieżących zmian uruchomić trzy buildy backendów, a po ich sukcesie `test-macos-arm64`. Kolejne testy tego samego kodu natywnego korzystają z Registry; build backendu jest potrzebny po zmianie jego klucza. Bieżąca konfiguracja przeszła symulację pipeline w GitLab CI Lint bez błędów i ostrzeżeń. Samo utworzenie jobów nie potwierdza jeszcze działania wheela na Macu.
+Na pierwszą weryfikację joby są ręczne. Uruchomić trzy buildy backendów i `test-macos-arm64`; test poczeka na zakończenie uruchomionych buildów. Linuksowy test zależy od kontroli jakości i nie czeka na buildy Maca. Kolejne testy tego samego kodu natywnego korzystają z Registry; build backendu jest potrzebny po zmianie jego klucza. Samo utworzenie jobów nie potwierdza jeszcze działania wheela na Macu.
 
 Publikacja macOS do Nexusa pozostaje wyłączona do uzyskania pozytywnego wyniku. Intel pozostaje niezweryfikowany. Po odbiorze ARM64 można włączyć regularne uruchamianie joba testowego i publikowanie tej architektury.
 
