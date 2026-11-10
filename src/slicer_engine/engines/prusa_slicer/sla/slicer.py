@@ -6,7 +6,6 @@ from uuid import uuid4
 from slicer_engine.core import PATH_TO_PRUSA_SLICER_SLA_DATADIR
 from slicer_engine.core.exceptions.common import NativeSlicerError
 from slicer_engine.engines.common.native_errors import native_errors
-from slicer_engine.engines.configuration import native_transforms
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSSLASlicerSettings,
@@ -49,10 +48,7 @@ class PSSLASlicer(
     ) -> PrintEstimate:
         files, settings = self._before_slice(*files, settings=settings)
         profiles, options = self.configuration(settings)
-        transforms = (
-            settings.transform_options if settings else None
-        ) or self.slicer_settings.transform_options
-        transforms_json = native_transforms(transforms)
+        transforms_json = self.transform_configuration(settings)
         with native_errors(NativeSlicerError):
             result = prusa.run(
                 [str(file.resolve()) for file in files],
@@ -77,10 +73,7 @@ class PSSLASlicer(
         profiles, options = self.configuration(settings)
         directory = settings.output if settings else Path(gettempdir())
         output = (directory / f"{uuid4().hex}").resolve()
-        transforms = (
-            settings.transform_options if settings else None
-        ) or self.slicer_settings.transform_options
-        transforms_json = native_transforms(transforms)
+        transforms_json = self.transform_configuration(settings)
         with native_errors(NativeSlicerError):
             result = prusa.run(
                 [str(file.resolve()) for file in files],

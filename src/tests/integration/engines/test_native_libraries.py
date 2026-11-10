@@ -1,4 +1,5 @@
 import inspect
+import lzma
 import struct
 import zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -455,8 +456,8 @@ def test_dragonfruit_rejects_colliding_supports_and_recovers(tmp_path):
     file.write_bytes(
         bytes(80)
         + struct.pack("<I", 36)
-        + box_triangles((-1, 0, 0), (-0.1, 2, 4))
-        + box_triangles((0.7, 0, 0), (1.7, 2, 4))
+        + box_triangles((-2, -1, 0), (-0.1, 3, 6))
+        + box_triangles((0.7, -1, 0), (2.7, 3, 6))
         + box_triangles((0, 0, 5), (0.6, 2, 6))
     )
     engine = DragonfruitSlicer()
@@ -480,6 +481,47 @@ def test_dragonfruit_rejects_colliding_supports_and_recovers(tmp_path):
     assert supported.is_file()
 
 
+def test_dragonfruit_sappho_supports_estimate_and_export_agree(tmp_path):
+    fixture = (
+        Path(__file__).parents[2]
+        / "test_data/models/Sapphos_Head_Refined.positions.bin.xz"
+    )
+    model = tmp_path / "Sapphos_Head_Refined.bin"
+    # Exact STL triangle coordinates; omitted normals and attributes do not affect slicing.
+    model.write_bytes(lzma.decompress(fixture.read_bytes()))
+    engine = DragonfruitSlicer()
+    supported = tmp_path / "supported.stl"
+    estimate = engine.estimate(model, output_mesh=supported)
+    assert estimate.model_triangle_count == 498_018
+    assert estimate.model_material_ml == pytest.approx(0.2633156, rel=1e-6)
+    assert estimate.support_count > 0
+    assert estimate.support_material_g > 0
+    assert supported.is_file()
+    assert engine.info(supported)[0].manifold
+    result = engine.slice(
+        model,
+        settings=DragonfruitSliceSettings(
+            output=tmp_path,
+            job=SliceJob(
+                source_width_px=128,
+                source_height_px=128,
+                width_px=128,
+                height_px=128,
+                build_width_mm=20,
+                build_depth_mm=20,
+            ),
+        ),
+    )
+    assert result.estimate.material_g == pytest.approx(
+        estimate.material_g, rel=1e-6
+    )
+    assert result.estimate.support_count == estimate.support_count
+    assert result.estimate.estimated_print_time == estimate.estimated_print_time
+    assert engine.preview_layers(result.output_path, range(1, 2))[1].startswith(
+        b"\x89PNG"
+    )
+
+
 @pytest.mark.parametrize("case", ["prusa-fdm", "orca-fdm"], indirect=True)
 def test_slice_applies_profile_overrides(case, tmp_path):
     model = tmp_path / "box with spaces.stl"
@@ -490,17 +532,22 @@ def test_slice_applies_profile_overrides(case, tmp_path):
     )
     baseline = case.engine.slice(model, settings=case.settings)
     if isinstance(case.engine, PrusaSlicer):
+        case.engine.slicer_settings.options = PrusaOptions(layer_height=0.3)
         prusa_settings = PSFDMSliceSettings(
             output=tmp_path,
+            options=PrusaOptions(cooling=[False], skirts=0),
             infill_options=InfillOptions(fill_density=80),
             layers_and_perimeters_options=LayersAndPerimetersOptions(
                 layer_height=0.1, perimeters=5
             ),
         )
         overridden = case.engine.slice(model, settings=prusa_settings)
+        estimate = case.engine.estimate(model, settings=prusa_settings)
     else:
+        case.engine.slicer_settings.options = OrcaOptions(layer_height=0.3)
         orca_settings = OrcaSlicerBBLSliceSettings(
             outputdir=tmp_path,
+            options=OrcaOptions(enable_support=False, brim_width=0),
             process_options=OrcaSlicerProcessOptions(
                 infill=OrcaInfill(sparse_infill_density="80%"),
                 layers_and_perimeters=OrcaLayers(
@@ -512,14 +559,26 @@ def test_slice_applies_profile_overrides(case, tmp_path):
             ),
         )
         overridden = case.engine.slice(model, settings=orca_settings)
+        estimate = case.engine.estimate(model, settings=orca_settings)
     assert overridden.settings.layer_height == 0.1
     if isinstance(overridden.settings, PrusaOptions):
         assert overridden.settings.fill_density == 80
         assert overridden.settings.perimeters == 5
+        assert overridden.settings.cooling == [False]
+        assert overridden.settings.skirts == 0
     else:
         assert overridden.settings.sparse_infill_density == 80
         assert overridden.settings.wall_loops == 5
         assert overridden.settings.nozzle_temperature == [230]
+        assert overridden.settings.enable_support is False
+        assert overridden.settings.brim_width == 0
+    assert estimate.material_g == pytest.approx(
+        overridden.estimate.material_g, rel=1e-6
+    )
+    assert (
+        estimate.estimated_print_time
+        == overridden.estimate.estimated_print_time
+    )
     assert overridden.estimate.material_g > baseline.estimate.material_g > 0
     assert (
         overridden.estimate.estimated_print_time
