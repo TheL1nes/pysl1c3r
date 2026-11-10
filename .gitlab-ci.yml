@@ -118,7 +118,11 @@ native-build-macos-arm64:
     - uv python install 3.12
     - unset SLICER_ENGINE_NATIVE_DIRECTORY
     - export SLICER_ENGINE_BUILD_DIRECTORY="$CI_PROJECT_DIR/build/native-macos-arm64/$SLICER_ENGINE_BACKEND"
-    - bash scripts/build_wheel.sh dist/macos-native
+    - |
+      set -o pipefail
+      bash scripts/build_wheel.sh dist/macos-native 2>&1 \
+        | tee "$CI_PROJECT_DIR/build/macos-native-build.log" \
+        | sed '/^-- Installing: /d; /^-- Up-to-date: /d'
     - |
       if [ "$SLICER_ENGINE_BACKEND" = dragonfruit ]; then
         PYO3_PYTHON="$(uv python find 3.12)" cargo test \
@@ -126,6 +130,11 @@ native-build-macos-arm64:
           --target-dir "$SLICER_ENGINE_BUILD_DIRECTORY/rust-tests" --locked --lib --jobs 1
       fi
     - uv run --no-project --python 3.12 python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/macos-native/*.whl
+  artifacts:
+    when: always
+    paths:
+      - build/macos-native-build.log
+    expire_in: 1 week
 
 test-macos-arm64:
   extends: .macos-arm64
