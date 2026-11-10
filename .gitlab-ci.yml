@@ -83,8 +83,84 @@ native-build:
     - bash scripts/build_wheel.sh dist
     - python3 scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/*.whl
 
+.macos-arm64:
+  tags: [macos]
+  resource_group: slicer-engine-macos-arm64
+  variables:
+    UV_NATIVE_TLS: "true"
+    UV_PYTHON: "3.12"
+    CMAKE_BUILD_PARALLEL_LEVEL: "1"
+  before_script:
+    - export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+    - test "$(uname -s)" = Darwin
+    - test "$(uname -m)" = arm64
+    - xcrun --sdk macosx --show-sdk-path
+    - sw_vers
+    - mkdir -p build
+    - |
+      if [ -f "${THREE_DCRA_CA:-}" ]; then
+        cat /etc/ssl/cert.pem "$THREE_DCRA_CA" > "$CI_PROJECT_DIR/build/macos-ca-bundle.crt"
+        export SSL_CERT_FILE="$CI_PROJECT_DIR/build/macos-ca-bundle.crt"
+      fi
+
+native-build-macos-arm64:
+  extends: .macos-arm64
+  stage: native
+  needs: []
+  rules:
+    - when: manual
+  allow_failure: true
+  parallel:
+    matrix:
+      - SLICER_ENGINE_BACKEND: [prusa, orca, dragonfruit]
+  script:
+    - bash scripts/install_build_dependencies.sh "$SLICER_ENGINE_BACKEND"
+    - uv python install 3.12
+    - unset SLICER_ENGINE_NATIVE_DIRECTORY
+    - export SLICER_ENGINE_BUILD_DIRECTORY="$CI_PROJECT_DIR/build/native-macos-arm64/$SLICER_ENGINE_BACKEND"
+    - |
+      set -o pipefail
+      bash scripts/build_wheel.sh dist/macos-native 2>&1 \
+        | tee "$CI_PROJECT_DIR/build/macos-native-build.log" \
+        | sed '/^-- Installing: /d; /^-- Up-to-date: /d'
+    - |
+      if [ "$SLICER_ENGINE_BACKEND" = dragonfruit ]; then
+        PYO3_PYTHON="$(uv python find 3.12)" cargo test \
+          --manifest-path src/native/dragonfruit/Cargo.toml \
+          --target-dir "$SLICER_ENGINE_BUILD_DIRECTORY/rust-tests" --locked --lib --jobs 1
+      fi
+    - uv run --no-project --python 3.12 python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/macos-native/*.whl
+  artifacts:
+    when: always
+    paths:
+      - build/macos-native-build.log
+    expire_in: 1 week
+
+test-macos-arm64:
+  extends: .macos-arm64
+  stage: test
+  allow_failure: true
+  script:
+    - uv python install 3.12
+    - uv run --no-project --python 3.12 python scripts/native_artifacts.py download all build/prebuilt-native-macos-arm64
+    - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native-macos-arm64"
+    - bash scripts/build_wheel.sh dist/macos
+    - bash scripts/run_local_tests.sh dist/macos/*.whl -n0 --junitxml="$CI_PROJECT_DIR/build/macos-tests.xml" --cov-report=term-missing --cov-report=xml:"$CI_PROJECT_DIR/build/macos-coverage.xml"
+  artifacts:
+    when: always
+    paths:
+      - dist/macos/*.whl
+      - dist/macos/*.tar.gz
+    reports:
+      junit: build/macos-tests.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: build/macos-coverage.xml
+    expire_in: 1 week
+
 test:
   stage: test
+  needs: [python-quality]
   image:
     name: harbor.3dcra.net/github-proxy/astral-sh/uv:python3.12-trixie-slim
   variables:

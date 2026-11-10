@@ -37,6 +37,13 @@ def native_wheel(tmp_path: Path) -> Path:
         for backend in BACKENDS:
             archive.writestr(BINARY_PATHS[backend], backend.encode())
             archive.writestr(LICENSE_PATHS[backend], b"license")
+            archive.writestr(
+                str(
+                    Path(BINARY_PATHS[backend]).parent
+                    / ".dylibs/libprivate.dylib"
+                ),
+                backend.encode(),
+            )
         archive.writestr(
             "slicer_engine/engines/lib/libexample.so.1", b"dependency"
         )
@@ -124,6 +131,9 @@ def test_native_archive_contains_only_selected_backend(
     expected = {
         BINARY_PATHS[backend]: backend.encode(),
         LICENSE_PATHS[backend]: b"license",
+        str(
+            Path(BINARY_PATHS[backend]).parent / ".dylibs/libprivate.dylib"
+        ): backend.encode(),
         "slicer_engine/engines/lib/libexample.so.1": b"dependency",
     }
     with tarfile.open(output) as archive:
@@ -163,6 +173,12 @@ def test_native_archives_merge_shared_libraries_without_overwriting_conflicts(
     )
     assert (destination / BINARY_PATHS["prusa"]).read_bytes() == b"prusa"
     assert (destination / BINARY_PATHS["orca"]).read_bytes() == b"orca"
+    for backend in ("prusa", "orca"):
+        assert (
+            destination
+            / Path(BINARY_PATHS[backend]).parent
+            / ".dylibs/libprivate.dylib"
+        ).read_bytes() == backend.encode()
     conflicting = tmp_path / "different.whl"
     with ZipFile(native_wheel) as original, ZipFile(conflicting, "w") as wheel:
         for entry in original.infolist():

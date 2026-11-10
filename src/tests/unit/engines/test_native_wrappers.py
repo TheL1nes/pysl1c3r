@@ -39,9 +39,19 @@ from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.model_info import (
     ModelInfo as NativeModelInfo,
 )
-from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer import (
+    OrcaSlicerBBLSlicerSettings,
+    OrcaSlicerBBLSliceSettings,
+    OrcaSlicerPrusaSliceSettings,
+)
 from slicer_engine.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaOptions,
+)
+from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+    LayersAndPerimetersOptions as OrcaLayers,
+)
+from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+    OrcaSlicerProcessOptions,
 )
 from slicer_engine.schemas.engines.orca_slicer.options.transform_options import (
     TransformOptions as OrcaTransformOptions,
@@ -59,6 +69,9 @@ from slicer_engine.schemas.engines.prusa_slicer.input import (
     PrintOptions as PrusaOptions,
 )
 from slicer_engine.schemas.engines.prusa_slicer.options import TransformOptions
+from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
+    LayersAndPerimetersOptions as PrusaLayers,
+)
 
 __all__: list[str] = []
 
@@ -464,3 +477,212 @@ def test_resin_estimate_rejects_inconsistent_totals_and_support_geometry(
     assert Estimate.model_validate(payload).material_g == estimate.material_g
     with pytest.raises(ValidationError, match="model plus supports"):
         Estimate.model_validate({**payload, "material_g": 2})
+
+
+@pytest.mark.parametrize(
+    ("kind", "engine_type", "runtime_type", "call_type"),
+    [
+        ("prusa-fdm", PrusaSlicer, PSFDMSlicerSettings, PSFDMSliceSettings),
+        ("prusa-sla", PrusaSlicerSLA, PSSLASlicerSettings, PSSLASliceSettings),
+        (
+            "orca",
+            OrcaSlicer,
+            OrcaSlicerBBLSlicerSettings,
+            OrcaSlicerBBLSliceSettings,
+        ),
+        (
+            "dragonfruit",
+            DragonfruitSlicer,
+            DragonfruitSlicerSettings,
+            DragonfruitSliceSettings,
+        ),
+    ],
+)
+def test_partial_settings_preserve_instance_values(
+    kind, engine_type, runtime_type, call_type, tmp_path
+):
+    if kind == "dragonfruit":
+        engine = DragonfruitSlicer(
+            slicer_settings=DragonfruitSlicerSettings(
+                layer_height_mm=0.1,
+                exposure_time_s=4,
+                auto_supports=True,
+                wait_before_exposure_s=2,
+            )
+        )
+        overrides = DragonfruitSliceSettings(
+            estimate=EstimateSettings(
+                auto_supports=False,
+                wait_before_exposure_s=0,
+                layer_height_mm=0.2,
+            ),
+            job=SliceJob(layer_height_mm=0.15),
+        )
+        original = overrides.model_dump_json()
+        effective = engine.slicer.configuration(overrides)
+        assert effective.layer_height_mm == 0.15
+        assert effective.exposure_time_s == 4
+        assert effective.auto_supports is False
+        assert effective.wait_before_exposure_s == 0
+        assert overrides.model_dump_json() == original
+        assert (
+            engine.slicer.configuration(
+                DragonfruitSliceSettings(estimate=None)
+            ).auto_supports
+            is True
+        )
+        return
+
+    if kind == "orca":
+        engine = OrcaSlicer(
+            slicer_settings=OrcaSlicerBBLSlicerSettings(
+                options=OrcaOptions(
+                    layer_height=0.1,
+                    enable_support=True,
+                    top_shell_layers=3,
+                    filament_retraction_length=[1.0, 2.0],
+                ),
+                process_options=OrcaSlicerProcessOptions(
+                    layers_and_perimeters=OrcaLayers(
+                        layer_height=0.2, wall_loops=4
+                    )
+                ),
+                transform_options=OrcaTransformOptions(scale=2, rotate=45),
+            )
+        )
+        overrides = OrcaSlicerBBLSliceSettings(
+            printer=None,
+            options=OrcaOptions(
+                enable_support=False,
+                top_shell_layers=0,
+                filament_retraction_length=[None],
+            ),
+            process_options=OrcaSlicerProcessOptions(
+                layers_and_perimeters=OrcaLayers(
+                    layer_height=0.15, wall_loops=None
+                )
+            ),
+            transform_options=OrcaTransformOptions(
+                rotate=0, ensure_on_bed=False
+            ),
+        )
+        original = (
+            engine.slicer_settings.model_dump_json(),
+            overrides.model_dump_json(),
+        )
+        effective = engine.slicer.resolve_settings(overrides)
+        assert effective.printer == engine.slicer_settings.printer
+        assert effective.process_options is not None
+        assert effective.process_options.layers_and_perimeters is not None
+        assert effective.options is not None
+        assert effective.process_options.layers_and_perimeters.wall_loops == 4
+        assert (
+            effective.process_options.layers_and_perimeters.layer_height == 0.15
+        )
+        assert effective.options.filament_retraction_length == [None]
+        assert effective.transform_options.scale == 2
+        assert effective.transform_options.rotate == 0
+        assert effective.transform_options.ensure_on_bed is False
+        options = json.loads(engine.slicer.options_configuration(overrides))
+        assert "layer_height" not in options
+        assert options["enable_support"] is False
+        assert options["top_shell_layers"] == 0
+        assert options["filament_retraction_length"] == [None]
+        assert (
+            engine.slicer_settings.model_dump_json(),
+            overrides.model_dump_json(),
+        ) == original
+        with pytest.raises(ValueError, match="profile family"):
+            engine.slicer.resolve_settings(OrcaSlicerPrusaSliceSettings())
+        assert (
+            engine.slicer.resolve_settings(None).model_dump()
+            == engine.slicer_settings.model_dump()
+        )
+        assigned = OrcaSlicerBBLSliceSettings()
+        assigned.transform_options.rotate = 0
+        assigned.transform_options.ensure_on_bed = False
+        effective = engine.slicer.resolve_settings(assigned)
+        assert effective.transform_options.scale == 2
+        assert effective.transform_options.rotate == 0
+        assert effective.transform_options.ensure_on_bed is False
+        return
+
+    engine = engine_type(
+        slicer_settings=runtime_type(
+            options=PrusaOptions(
+                layer_height=0.2,
+                cooling=[True],
+                filament_retract_length=[1.0, 2.0],
+            ),
+            transform_options=TransformOptions(scale=2, rotate=45),
+        )
+    )
+    overrides = call_type(
+        output=tmp_path,
+        print_profile=None,
+        options=PrusaOptions(cooling=[False], filament_retract_length=[None]),
+        transform_options=TransformOptions(rotate=0, ensure_on_bed=False),
+    )
+    original = (
+        engine.slicer_settings.model_dump_json(),
+        overrides.model_dump_json(),
+    )
+    profiles, serialized = engine.slicer.configuration(overrides)
+    assert len(profiles) == 3
+    assert json.loads(serialized) == {
+        "layer_height": 0.2,
+        "cooling": [False],
+        "filament_retract_length": [None],
+    }
+    assert json.loads(engine.slicer.transform_configuration(overrides)) == {
+        "scale": 2,
+        "rotate": 0,
+        "ensure_on_bed": False,
+    }
+    assert (
+        engine.slicer_settings.model_dump_json(),
+        overrides.model_dump_json(),
+    ) == original
+    assert engine.slicer.configuration(None)[0] == profiles
+    if kind == "prusa-fdm":
+        engine.slicer_settings.layers_and_perimeters_options = PrusaLayers(
+            perimeters=4,
+            layer_height=0.3,
+        )
+        group_override = PSFDMSliceSettings(
+            output=tmp_path,
+            layers_and_perimeters_options=PrusaLayers(layer_height=0.15),
+        )
+        assert (
+            json.loads(engine.slicer.configuration(group_override)[1])[
+                "perimeters"
+            ]
+            == 4
+        )
+        assert (
+            json.loads(engine.slicer.configuration(group_override)[1])[
+                "layer_height"
+            ]
+            == 0.15
+        )
+
+
+@pytest.mark.parametrize(
+    "transform",
+    [
+        TransformOptions(cut=0),
+        TransformOptions(split=True),
+        OrcaTransformOptions(repetitions=1),
+        OrcaTransformOptions(clone_objects=[1]),
+        OrcaTransformOptions(skip_objects=[1]),
+    ],
+)
+def test_unsupported_transforms_fail_instead_of_silently_disappearing(
+    transform,
+):
+    with pytest.raises(ValueError, match="not supported"):
+        native_transforms(transform)
+
+
+def test_disabled_split_is_a_noop():
+    assert json.loads(native_transforms(TransformOptions(split=False))) == {}
