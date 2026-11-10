@@ -130,7 +130,6 @@ native-build-macos-arm64:
 test-macos-arm64:
   extends: .macos-arm64
   stage: test
-  needs: []
   rules:
     - when: manual
   allow_failure: true
@@ -154,6 +153,7 @@ test-macos-arm64:
 
 test:
   stage: test
+  needs: [python-quality]
   image:
     name: harbor.3dcra.net/github-proxy/astral-sh/uv:python3.12-trixie-slim
   variables:
