@@ -56,6 +56,7 @@ case "$platform" in
                 dependency_settings+=(-DPrusaSlicer_deps_SELECT_"$dependency"=ON)
             done
             brew_prefix="$(brew --prefix)"
+            export PATH="$(brew --prefix texinfo)/bin:$PATH"
             prefix_path="$(brew --prefix openssl@3);$(brew --prefix freetype);$brew_prefix${prefix_path:+;$prefix_path}"
         fi
         ;;
