@@ -20,12 +20,16 @@ diff --git a/src/libslic3r/CMakeLists.txt b/src/libslic3r/CMakeLists.txt
      PRIVATE
          ${CMAKE_DL_LIBS}
          ${EXPAT_LIBRARIES}
-@@ -580,6 +581,10 @@ target_link_libraries(libslic3r
+@@ -580,6 +581,14 @@ target_link_libraries(libslic3r
          ZLIB::ZLIB
      )
  
 +if(SLIC3R_GUI)
 +    target_link_libraries(libslic3r PUBLIC opencv_world)
++endif()
++
++if(APPLE AND PNG_LIBRARY_RELEASE MATCHES "\\.a$")
++    target_link_options(libslic3r INTERFACE "LINKER:-force_load,${PNG_LIBRARY_RELEASE}")
 +endif()
 +
  if(NOT WIN32)
