@@ -131,6 +131,9 @@ native-build-macos-arm64:
       fi
     - |
       if [ "$SLICER_ENGINE_BACKEND" = orca ]; then
+        grep -n 'png_create_info_struct' "$SLICER_ENGINE_BUILD_DIRECTORY/prusa-deps/destdir/usr/local/include/pnglibconf.h" >> "$CI_PROJECT_DIR/build/macos-native-build.log" || true
+        ninja -C "$SLICER_ENGINE_BUILD_DIRECTORY/package/orca" -t commands orca \
+          | grep 'PNGReadWrite.cpp' | tail -n 1 >> "$CI_PROJECT_DIR/build/macos-native-build.log"
         ninja -C "$SLICER_ENGINE_BUILD_DIRECTORY/package/orca" -t commands orca \
           | tail -n 1 >> "$CI_PROJECT_DIR/build/macos-native-build.log"
       fi
