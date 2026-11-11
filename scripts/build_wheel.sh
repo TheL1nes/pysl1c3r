@@ -104,7 +104,7 @@ if [[ "$backend" != dragonfruit ]]; then
                 -DCMAKE_BUILD_TYPE=Release \
                 "${platform_settings[@]}"
             cmake --build "$build_directory/orca-extra-deps" \
-                --target dep_libnoise dep_GLFW --parallel 1
+                --target dep_libnoise dep_GLFW dep_FREETYPE --parallel 1
         fi
     fi
     prusa_deps_prefix="${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-$build_directory/prusa-deps/destdir/usr/local}"

@@ -107,6 +107,7 @@ native-build-macos-arm64:
   extends: .macos-arm64
   stage: native
   needs: []
+  timeout: 3h
   rules:
     - when: manual
   allow_failure: true
@@ -119,10 +120,10 @@ native-build-macos-arm64:
     - unset SLICER_ENGINE_NATIVE_DIRECTORY
     - export SLICER_ENGINE_BUILD_DIRECTORY="$CI_PROJECT_DIR/build/native-macos-arm64/$SLICER_ENGINE_BACKEND"
     - |
-      set -o pipefail
-      bash scripts/build_wheel.sh dist/macos-native 2>&1 \
-        | tee "$CI_PROJECT_DIR/build/macos-native-build.log" \
-        | sed '/^-- Installing: /d; /^-- Up-to-date: /d'
+      if ! bash scripts/build_wheel.sh dist/macos-native > "$CI_PROJECT_DIR/build/macos-native-build.log" 2>&1; then
+        tail -n 100 "$CI_PROJECT_DIR/build/macos-native-build.log"
+        exit 1
+      fi
     - |
       if [ "$SLICER_ENGINE_BACKEND" = dragonfruit ]; then
         PYO3_PYTHON="$(uv python find 3.12)" cargo test \
