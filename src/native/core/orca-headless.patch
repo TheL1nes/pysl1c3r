@@ -20,7 +20,7 @@ diff --git a/src/libslic3r/CMakeLists.txt b/src/libslic3r/CMakeLists.txt
      PRIVATE
          ${CMAKE_DL_LIBS}
          ${EXPAT_LIBRARIES}
-@@ -580,6 +581,14 @@ target_link_libraries(libslic3r
+@@ -580,6 +581,24 @@ target_link_libraries(libslic3r
          ZLIB::ZLIB
      )
  
@@ -28,8 +28,18 @@ diff --git a/src/libslic3r/CMakeLists.txt b/src/libslic3r/CMakeLists.txt
 +    target_link_libraries(libslic3r PUBLIC opencv_world)
 +endif()
 +
-+if(APPLE AND PNG_LIBRARY_RELEASE MATCHES "\\.a$")
-+    target_link_options(libslic3r INTERFACE "LINKER:-force_load,${PNG_LIBRARY_RELEASE}")
++if(APPLE)
++    get_target_property(png_library PNG::PNG IMPORTED_LOCATION_RELEASE)
++    if(NOT png_library)
++        get_target_property(png_library PNG::PNG IMPORTED_LOCATION)
++    endif()
++    if(NOT png_library)
++        message(FATAL_ERROR "Cannot locate PNG library for Orca")
++    endif()
++    message(STATUS "Orca PNG library: ${png_library}")
++    if(png_library MATCHES "\\.a$")
++        target_link_options(libslic3r INTERFACE "LINKER:-force_load,${png_library}")
++    endif()
 +endif()
 +
  if(NOT WIN32)
