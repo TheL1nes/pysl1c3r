@@ -90,6 +90,7 @@ native-build:
     UV_NATIVE_TLS: "true"
     UV_PYTHON: "3.12"
     CMAKE_BUILD_PARALLEL_LEVEL: "1"
+    GIT_CLEAN_FLAGS: "-ffdx -e build/native-macos-arm64/"
   before_script:
     - export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
     - test "$(uname -s)" = Darwin
@@ -120,9 +121,18 @@ native-build-macos-arm64:
     - unset SLICER_ENGINE_NATIVE_DIRECTORY
     - export SLICER_ENGINE_BUILD_DIRECTORY="$CI_PROJECT_DIR/build/native-macos-arm64/$SLICER_ENGINE_BACKEND"
     - |
+      if [ "$SLICER_ENGINE_BACKEND" = orca ] && [ -d "$SLICER_ENGINE_BUILD_DIRECTORY/orca-source/.git" ]; then
+        git -C "$SLICER_ENGINE_BUILD_DIRECTORY/orca-source" restore -- src/libslic3r/CMakeLists.txt
+      fi
+    - |
       if ! bash scripts/build_wheel.sh dist/macos-native > "$CI_PROJECT_DIR/build/macos-native-build.log" 2>&1; then
         tail -n 100 "$CI_PROJECT_DIR/build/macos-native-build.log"
         exit 1
+      fi
+    - |
+      if [ "$SLICER_ENGINE_BACKEND" = orca ]; then
+        ninja -C "$SLICER_ENGINE_BUILD_DIRECTORY/package/orca" -t commands orca \
+          | tail -n 1 >> "$CI_PROJECT_DIR/build/macos-native-build.log"
       fi
     - |
       if [ "$SLICER_ENGINE_BACKEND" = dragonfruit ]; then
