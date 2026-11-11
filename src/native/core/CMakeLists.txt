@@ -28,13 +28,12 @@ set(SLIC3R_STATIC ${APPLE} CACHE BOOL "" FORCE)
 set(SLIC3R_ENABLE_FORMAT_STEP ON CACHE BOOL "" FORCE)
 set(ORCA_TOOLS OFF CACHE BOOL "" FORCE)
 set(Z3_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cmake" CACHE PATH "")
-if(APPLE AND SLICER_ENGINE_BACKEND STREQUAL "orca")
-    find_package(PNG REQUIRED)
+if(APPLE)
+    execute_process(COMMAND brew --prefix OUTPUT_VARIABLE homebrew_prefix
+        OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
 endif()
 foreach(prefix IN LISTS CMAKE_PREFIX_PATH)
-    if(APPLE AND SLICER_ENGINE_BACKEND STREQUAL "orca"
-            AND EXISTS "${prefix}/include/png.h"
-            AND NOT "${prefix}/include" STREQUAL PNG_INCLUDE_DIR)
+    if(APPLE AND prefix STREQUAL homebrew_prefix)
         continue()
     endif()
     include_directories("${prefix}/include")
