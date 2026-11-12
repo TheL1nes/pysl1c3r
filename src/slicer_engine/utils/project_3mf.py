@@ -30,6 +30,14 @@ XML_SIZE_LIMIT = 64 * 1024 * 1024
 MODEL_STRUCTURE_ELEMENT_LIMIT = 100_000
 MODEL_STRUCTURE_TEXT_LIMIT = 16 * 1024 * 1024
 MODEL_PLACEMENT_LIMIT = 100_000
+UNIT_IN_MM = {
+    Project3MFUnit.MICRON: 0.001,
+    Project3MFUnit.MILLIMETER: 1.0,
+    Project3MFUnit.CENTIMETER: 10.0,
+    Project3MFUnit.INCH: 25.4,
+    Project3MFUnit.FOOT: 304.8,
+    Project3MFUnit.METER: 1000.0,
+}
 
 
 class ModelStructureBuilder:
@@ -278,6 +286,19 @@ def compose_transforms(
     return Project3MFTransform.model_validate({"values": values})
 
 
+def transform_between_units(
+    transform: Project3MFTransform,
+    source: Project3MFUnit,
+    target: Project3MFUnit,
+) -> Project3MFTransform:
+    ratio = UNIT_IN_MM[source] / UNIT_IN_MM[target]
+    values = [
+        value * ratio if index < 9 else value
+        for index, value in enumerate(transform.values)
+    ]
+    return Project3MFTransform.model_validate({"values": values})
+
+
 def resolve_placements(
     objects: list[Project3MFObject],
     instances: list[Project3MFInstance],
@@ -287,14 +308,16 @@ def resolve_placements(
     placement_count = 0
     for instance in instances:
         pending: list[
-            tuple[
-                str, int, Project3MFTransform | None, frozenset[tuple[str, int]]
-            ]
+            tuple[str, int, Project3MFTransform, frozenset[tuple[str, int]]]
         ] = [
             (
                 instance.model_path,
                 instance.object_id,
-                instance.transform,
+                transform_between_units(
+                    instance.transform,
+                    index[(instance.model_path, instance.object_id)].unit,
+                    root_unit,
+                ),
                 frozenset(),
             )
         ]
@@ -313,16 +336,17 @@ def resolve_placements(
                         object_id=object_id,
                         model_path=path,
                         unit=obj.unit,
-                        transform=transform if obj.unit == root_unit else None,
+                        transform=transform,
                     )
                 )
                 continue
             for component in reversed(obj.components):
                 target = index[(component.model_path, component.object_id)]
-                next_transform = (
-                    compose_transforms(component.transform, transform)
-                    if transform and target.unit == obj.unit
-                    else None
+                next_transform = compose_transforms(
+                    transform_between_units(
+                        component.transform, target.unit, obj.unit
+                    ),
+                    transform,
                 )
                 pending.append(
                     (
