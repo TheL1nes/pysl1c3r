@@ -6,7 +6,6 @@ from pydantic import BaseModel, ConfigDict, Field, FilePath, field_validator
 from slicer_engine.core import BaseSlicerResult
 
 __all__ = [
-    "Bambu3MFProjectSettings",
     "Project3MF",
     "Project3MFComponent",
     "Project3MFInstance",
@@ -18,6 +17,7 @@ __all__ = [
     "Project3MFPlate",
     "Project3MFPlateInstance",
     "Project3MFPrinter",
+    "Project3MFSettings",
     "Project3MFSource",
     "Project3MFTransform",
     "Project3MFUnit",
@@ -38,7 +38,7 @@ class Project3MFSource(StrEnum):
     PRUSA = "prusa"
 
 
-class Bambu3MFProjectSettings(BaseModel):
+class Project3MFSettings(BaseModel):
     filament_colour: list[str | None] = Field(default_factory=list)
     filament_type: list[str | None] = Field(default_factory=list)
     filament_vendor: list[str | None] = Field(default_factory=list)
@@ -175,7 +175,8 @@ class Project3MF(BaseSlicerResult):
     file_path: FilePath
     unit: Project3MFUnit
     application: str | None = None
-    printer: Project3MFPrinter | None = None
+    printers: list[Project3MFPrinter] = Field(default_factory=list)
+    prusa_filament_vendor: str | None = None
     material_slots: list[Project3MFMaterialSlot] | None = None
     objects: list[Project3MFObject]
     instances: list[Project3MFInstance]

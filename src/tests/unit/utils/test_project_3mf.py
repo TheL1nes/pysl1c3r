@@ -20,8 +20,18 @@ def test_prusa_project_structure():
     project = inspect_3mf_structure(FIXTURES / "prusa-fdm-roundtrip.3mf")
 
     assert project.application == "PrusaSlicer-2.9.6"
-    assert project.material_slots is None
-    assert project.printer is None
+    assert project.printers[0].source == Project3MFSource.PRUSA
+    assert project.printers[0].model == "XL5IS"
+    assert project.printers[0].nozzle_diameters_mm == [0.4] * 5
+    assert project.prusa_filament_vendor == "Fiberlogy"
+    assert project.material_slots is not None
+    assert len(project.material_slots) == 5
+    assert project.material_slots[0].source == Project3MFSource.PRUSA
+    assert project.material_slots[0].material == "PVA"
+    assert project.material_slots[0].profile == "Fiberlogy BVOH @XL"
+    assert project.material_slots[0].density_g_cm3 == 1.14
+    assert project.material_slots[0].diameter_mm == 1.75
+    assert project.material_slots[0].manufacturer is None
     assert project.unit == Project3MFUnit.MILLIMETER
     assert [obj.object_id for obj in project.objects] == [1, 2]
     assert [item.object_id for item in project.instances] == [1, 2]
@@ -45,9 +55,8 @@ def test_bambu_project_structure():
     project = inspect_3mf_structure(FIXTURES / "bambu-auto-pa-line-dual.3mf")
 
     assert project.application == "BambuStudio-02.00.02.01"
-    assert project.printer is not None
-    assert project.printer.model == "Bambu Lab H2D"
-    assert project.printer.nozzle_diameters_mm == [0.4, 0.4]
+    assert project.printers[0].model == "Bambu Lab H2D"
+    assert project.printers[0].nozzle_diameters_mm == [0.4, 0.4]
     assert project.material_slots is not None
     assert len(project.material_slots) == 8
     assert project.material_slots[0].color == "#0080C0"
@@ -436,7 +445,7 @@ def test_bambu_settings_preserve_missing_slot_values(tmp_path):
             ),
         )
     result = inspect_3mf_structure(project)
-    assert result.printer is None
+    assert result.printers == []
     assert result.material_slots is not None
     assert len(result.material_slots) == 2
     assert result.material_slots[0].density_g_cm3 == 1.25
@@ -454,7 +463,7 @@ def test_project_settings_without_printer_or_slots(tmp_path):
         )
         archive.writestr("Metadata/project_settings.config", "{}")
     result = inspect_3mf_structure(project)
-    assert result.printer is None
+    assert result.printers == []
     assert result.material_slots is None
 
 
@@ -483,3 +492,95 @@ def test_invalid_material_metadata_is_rejected(tmp_path):
         )
     with pytest.raises(ValueError, match="String should match pattern"):
         inspect_3mf_structure(project)
+
+
+def test_prusa_quoted_strings_and_multiple_sources(tmp_path):
+    project = tmp_path / "two-sources.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>',
+        )
+        archive.writestr(
+            "Metadata/project_settings.config",
+            json.dumps({"printer_model": "Bambu", "filament_type": ["PLA"]}),
+        )
+        archive.writestr(
+            "Metadata/Slic3r_PE.config",
+            "; printer_model = Prusa\\nModel\n"
+            '; filament_type =  "PLA; silk"  ;PETG;   \n'
+            '; filament_settings_id = "name \\"quoted\\"";"line\\nnext"\n'
+            "; filament_density = 1.25,nil,1.2\n"
+            "; filament_vendor = Other\\\\Vendor\n",
+        )
+    result = inspect_3mf_structure(project)
+    assert [(item.source, item.model) for item in result.printers] == [
+        (Project3MFSource.BAMBU_COMPATIBLE, "Bambu"),
+        (Project3MFSource.PRUSA, "Prusa\nModel"),
+    ]
+    assert result.prusa_filament_vendor == "Other\\Vendor"
+    assert result.material_slots is not None
+    bambu, first, second, third = result.material_slots
+    assert bambu.material == "PLA"
+    assert first.material == "PLA; silk"
+    assert first.profile == 'name "quoted"'
+    assert second.profile == "line\nnext"
+    assert second.density_g_cm3 is None
+    assert third.material is None
+    assert third.density_g_cm3 == 1.2
+
+
+@pytest.mark.parametrize(
+    ("config", "message"),
+    [
+        ('; filament_type = "unterminated\n', "Unterminated"),
+        ('; filament_type = "escaped\\\n', "Invalid escaped"),
+        ('; filament_type = "complete"unexpected\n', "separator"),
+        ("; printer_model = trailing\\\n", "Invalid escaped"),
+        ("; filament_type = PLA\n; filament_type = PETG\n", "Duplicate"),
+        (
+            "; filament_vendor = first\n; filament_vendor = second\n",
+            "Duplicate",
+        ),
+    ],
+)
+def test_invalid_prusa_project_settings(tmp_path, config, message):
+    project = tmp_path / "invalid-settings.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>',
+        )
+        archive.writestr("Metadata/Slic3r_PE.config", config)
+    with pytest.raises(ValueError, match=message):
+        inspect_3mf_structure(project)
+
+
+def test_prusa_project_settings_size_limit(tmp_path, monkeypatch):
+    project = tmp_path / "large-prusa-settings.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>',
+        )
+        archive.writestr(
+            "Metadata/Slic3r_PE.config", "; printer_model = Prusa\n"
+        )
+    monkeypatch.setattr("slicer_engine.utils.project_3mf.XML_SIZE_LIMIT", 1)
+    with pytest.raises(ValueError, match="settings exceed size limit"):
+        inspect_3mf_structure(project)
+
+
+def test_prusa_trailing_empty_material_slot(tmp_path):
+    project = tmp_path / "empty-prusa-slot.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>',
+        )
+        archive.writestr(
+            "Metadata/Slic3r_PE.config", "; filament_type = PLA;\n"
+        )
+    slots = inspect_3mf_structure(project).material_slots
+    assert slots is not None
+    assert [slot.material for slot in slots] == ["PLA", None]

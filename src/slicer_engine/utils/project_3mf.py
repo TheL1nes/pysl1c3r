@@ -3,7 +3,6 @@ from xml.etree import ElementTree
 from zipfile import ZipFile
 
 from slicer_engine.schemas.engines.project_3mf import (
-    Bambu3MFProjectSettings,
     Project3MF,
     Project3MFComponent,
     Project3MFInstance,
@@ -15,6 +14,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPlate,
     Project3MFPlateInstance,
     Project3MFPrinter,
+    Project3MFSettings,
     Project3MFSource,
     Project3MFTransform,
     Project3MFUnit,
@@ -30,6 +30,7 @@ MODEL_PATH = "3D/3dmodel.model"
 BAMBU_SETTINGS_PATH = "Metadata/model_settings.config"
 BAMBU_PROJECT_SETTINGS_PATH = "Metadata/project_settings.config"
 PRUSA_SETTINGS_PATH = "Metadata/Slic3r_PE_model.config"
+PRUSA_PROJECT_SETTINGS_PATH = "Metadata/Slic3r_PE.config"
 XML_SIZE_LIMIT = 64 * 1024 * 1024
 MODEL_STRUCTURE_ELEMENT_LIMIT = 100_000
 MODEL_STRUCTURE_TEXT_LIMIT = 16 * 1024 * 1024
@@ -135,7 +136,13 @@ def read_bambu_project_settings(
     info = archive.getinfo(BAMBU_PROJECT_SETTINGS_PATH)
     if info.file_size > XML_SIZE_LIMIT:
         raise ValueError("3MF project settings exceed size limit")
-    settings = Bambu3MFProjectSettings.model_validate_json(archive.read(info))
+    settings = Project3MFSettings.model_validate_json(archive.read(info))
+    return project_settings_result(settings, Project3MFSource.BAMBU_COMPATIBLE)
+
+
+def project_settings_result(
+    settings: Project3MFSettings, source: Project3MFSource
+) -> tuple[Project3MFPrinter | None, list[Project3MFMaterialSlot] | None]:
     printer = None
     if (
         settings.printer_model
@@ -143,6 +150,7 @@ def read_bambu_project_settings(
         or settings.nozzle_diameter
     ):
         printer = Project3MFPrinter(
+            source=source,
             model=settings.printer_model or None,
             profile=settings.printer_settings_id or None,
             nozzle_diameters_mm=settings.nozzle_diameter,
@@ -169,6 +177,7 @@ def read_bambu_project_settings(
     )
     slots = [
         Project3MFMaterialSlot(
+            source=source,
             slot=index + 1,
             color=slot_value(settings.filament_colour, index),
             material=slot_value(settings.filament_type, index),
@@ -181,6 +190,105 @@ def read_bambu_project_settings(
         for index in range(count)
     ]
     return printer, slots
+
+
+def parse_prusa_quoted(value: str, index: int) -> tuple[str, int]:
+    chars: list[str] = []
+    index += 1
+    while index < len(value) and value[index] != '"':
+        char = value[index]
+        if char == "\\":
+            index += 1
+            if index == len(value):
+                raise ValueError("Invalid escaped Prusa configuration value")
+            char = {"n": "\n", "r": "\r"}.get(value[index], value[index])
+        chars.append(char)
+        index += 1
+    if index == len(value):
+        raise ValueError("Unterminated Prusa configuration value")
+    return "".join(chars), index + 1
+
+
+def parse_prusa_strings(value: str) -> list[str]:
+    result: list[str] = []
+    index = 0
+    while index < len(value):
+        while index < len(value) and value[index] in " \t":
+            index += 1
+        if index == len(value):
+            break
+        if value[index] == '"':
+            part, index = parse_prusa_quoted(value, index)
+            while index < len(value) and value[index] in " \t":
+                index += 1
+            if index < len(value) and value[index] != ";":
+                raise ValueError("Invalid Prusa configuration value separator")
+        else:
+            end = value.find(";", index)
+            end = len(value) if end < 0 else end
+            part, index = value[index:end], end
+        result.append(part)
+        if index < len(value):
+            index += 1
+            if index == len(value):
+                result.append("")
+    return result
+
+
+def parse_prusa_scalar(value: str) -> str:
+    chars = iter(value)
+    result: list[str] = []
+    for char in chars:
+        if char == "\\":
+            escaped = next(chars, None)
+            if escaped is None:
+                raise ValueError("Invalid escaped Prusa configuration value")
+            char = {"n": "\n", "r": "\r"}.get(escaped, escaped)
+        result.append(char)
+    return "".join(result)
+
+
+def read_prusa_project_settings(
+    archive: ZipFile,
+) -> tuple[
+    Project3MFPrinter | None, list[Project3MFMaterialSlot] | None, str | None
+]:
+    if PRUSA_PROJECT_SETTINGS_PATH not in archive.namelist():
+        return None, None, None
+    info = archive.getinfo(PRUSA_PROJECT_SETTINGS_PATH)
+    if info.file_size > XML_SIZE_LIMIT:
+        raise ValueError("3MF project settings exceed size limit")
+    scalar_fields = {"printer_model", "printer_settings_id", "filament_vendor"}
+    vector_fields = {"filament_colour", "filament_type", "filament_settings_id"}
+    numeric_fields = {
+        "filament_density",
+        "filament_diameter",
+        "nozzle_diameter",
+    }
+    data: dict[str, str | list[str]] = {}
+    vendor: str | None = None
+    for line in archive.read(info).decode("utf-8-sig").splitlines():
+        if not line.startswith("; "):
+            continue
+        key, separator, value = line[2:].partition(" = ")
+        if (
+            not separator
+            or key not in scalar_fields | vector_fields | numeric_fields
+        ):
+            continue
+        if key in data or (key == "filament_vendor" and vendor is not None):
+            raise ValueError(f"Duplicate Prusa project setting: {key}")
+        if key == "filament_vendor":
+            vendor = parse_prusa_scalar(value)
+        elif key in vector_fields:
+            data[key] = parse_prusa_strings(value)
+        elif key in numeric_fields:
+            data[key] = value.split(",") if value else []
+        else:
+            data[key] = parse_prusa_scalar(value)
+    settings = Project3MFSettings.model_validate(data)
+    printer, slots = project_settings_result(settings, Project3MFSource.PRUSA)
+    return printer, slots, vendor or None
 
 
 def read_object_metadata(
@@ -415,12 +523,22 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             objects, instances, Project3MFUnit(root.get("unit", "millimeter"))
         )
         application = root.find("core:metadata[@name='Application']", namespace)
-        printer, material_slots = read_bambu_project_settings(archive)
+        bambu_printer, bambu_slots = read_bambu_project_settings(archive)
+        prusa_printer, prusa_slots, prusa_vendor = read_prusa_project_settings(
+            archive
+        )
+        printers = [
+            item for item in (bambu_printer, prusa_printer) if item is not None
+        ]
+        material_slots = None
+        if bambu_slots is not None or prusa_slots is not None:
+            material_slots = (bambu_slots or []) + (prusa_slots or [])
         return Project3MF(
             file_path=path,
             unit=Project3MFUnit(root.get("unit", "millimeter")),
             application=application.text if application is not None else None,
-            printer=printer,
+            printers=printers,
+            prusa_filament_vendor=prusa_vendor,
             material_slots=material_slots,
             objects=objects,
             instances=instances,
