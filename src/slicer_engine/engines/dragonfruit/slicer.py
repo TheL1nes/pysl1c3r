@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from pydantic import JsonValue, TypeAdapter
 
-from slicer_engine.core import NativeSlicerError
+from slicer_engine.core import LayerPreviewError
 from slicer_engine.engines.base import BaseSlicer
 from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.schemas.engines.dragonfruit.models import (
@@ -19,6 +19,7 @@ from slicer_engine.schemas.engines.dragonfruit.settings import (
 )
 
 from . import bindings
+from .errors import dragonfruit_errors
 from .model_validator import DragonfruitModelValidator
 
 __all__ = ["DragonfruitSlicerSlicer"]
@@ -61,7 +62,7 @@ class DragonfruitSlicerSlicer(
     ) -> Estimate:
         files, settings = self._before_slice(*files, settings=settings)
         configuration = self.configuration(settings).model_dump_json()
-        with native_errors(NativeSlicerError):
+        with dragonfruit_errors():
             result = bindings.estimate(
                 [file.resolve() for file in files],
                 configuration,
@@ -107,7 +108,7 @@ class DragonfruitSlicerSlicer(
         output = (
             settings.output / f"{uuid4().hex}{job.output_format}"
         ).resolve()
-        with native_errors(NativeSlicerError):
+        with dragonfruit_errors():
             result = bindings.slice(
                 [file.resolve() for file in files],
                 estimate_settings.model_dump_json(),
@@ -122,7 +123,7 @@ class DragonfruitSlicerSlicer(
     def preview_layers(self, archive: Path, layers: range) -> dict[int, bytes]:
         if any(layer < 1 for layer in layers):
             raise ValueError("Layer numbers start at one")
-        with native_errors(NativeSlicerError):
+        with native_errors(LayerPreviewError):
             images = bindings.preview_layers(archive.resolve(), list(layers))
         return {
             layer: bytes(image)

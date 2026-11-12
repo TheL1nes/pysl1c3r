@@ -43,11 +43,13 @@ release:
   needs:
     - job: test
       artifacts: true
+    - job: test-macos-arm64
+      artifacts: true
   script:
     - cat /etc/ssl/certs/ca-certificates.crt "$THREE_DCRA_CA" > /tmp/slicer-engine-ca-bundle.crt
     - export SSL_CERT_FILE=/tmp/slicer-engine-ca-bundle.crt
-    - uvx twine check dist/*
-    - uvx twine upload --non-interactive dist/*
+    - uvx twine check dist/*.whl dist/*.tar.gz dist/macos/*.whl
+    - uvx twine upload --non-interactive dist/*.whl dist/*.tar.gz dist/macos/*.whl
 
 native-build:
   stage: native
@@ -154,7 +156,11 @@ native-build-macos-arm64:
 test-macos-arm64:
   extends: .macos-arm64
   stage: test
-  allow_failure: true
+  rules:
+    - if: $CI_COMMIT_TAG
+      allow_failure: false
+    - when: on_success
+      allow_failure: true
   script:
     - uv python install 3.12
     - uv run --no-project --python 3.12 python scripts/native_artifacts.py download all build/prebuilt-native-macos-arm64
