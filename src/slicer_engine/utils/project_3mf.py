@@ -22,13 +22,56 @@ PRODUCTION_NAMESPACE = (
 MODEL_PATH = "3D/3dmodel.model"
 BAMBU_SETTINGS_PATH = "Metadata/model_settings.config"
 XML_SIZE_LIMIT = 64 * 1024 * 1024
+MODEL_STRUCTURE_ELEMENT_LIMIT = 100_000
+MODEL_STRUCTURE_TEXT_LIMIT = 16 * 1024 * 1024
 
 
-def read_xml(archive: ZipFile, path: str) -> ElementTree.Element:
+class ModelStructureBuilder:
+    def __init__(self) -> None:
+        self.builder = ElementTree.TreeBuilder()
+        self.skipped_depth = 0
+        self.element_count = 0
+        self.text_length = 0
+
+    def start(self, tag: str, attrs: dict[str, str]) -> None:
+        if self.skipped_depth or tag in (
+            f"{{{CORE_NAMESPACE}}}vertex",
+            f"{{{CORE_NAMESPACE}}}triangle",
+        ):
+            self.skipped_depth += 1
+            return
+        self.element_count += 1
+        if self.element_count > MODEL_STRUCTURE_ELEMENT_LIMIT:
+            raise ValueError("3MF model structure contains too many elements")
+        self.builder.start(tag, attrs)
+
+    def end(self, tag: str) -> None:
+        if self.skipped_depth:
+            self.skipped_depth -= 1
+            return
+        self.builder.end(tag)
+
+    def data(self, data: str) -> None:
+        if not self.skipped_depth:
+            self.text_length += len(data)
+            if self.text_length > MODEL_STRUCTURE_TEXT_LIMIT:
+                raise ValueError("3MF model structure contains too much text")
+            self.builder.data(data)
+
+    def close(self) -> ElementTree.Element:
+        return self.builder.close()
+
+
+def read_xml(
+    archive: ZipFile, path: str, *, model: bool = False
+) -> ElementTree.Element:
     info = archive.getinfo(path)
-    if info.file_size > XML_SIZE_LIMIT:
+    if not model and info.file_size > XML_SIZE_LIMIT:
         raise ValueError(f"3MF XML entry exceeds size limit: {path}")
     with archive.open(info) as stream:
+        if model:
+            parser = ElementTree.XMLParser(target=ModelStructureBuilder())
+            return ElementTree.parse(stream, parser=parser).getroot()
         return ElementTree.parse(stream).getroot()
 
 
@@ -101,7 +144,9 @@ def read_models(
             continue
         visited.add(model_path)
         model = (
-            root if model_path == MODEL_PATH else read_xml(archive, model_path)
+            root
+            if model_path == MODEL_PATH
+            else read_xml(archive, model_path, model=True)
         )
         if model.tag != f"{{{CORE_NAMESPACE}}}model":
             raise ValueError("Invalid 3MF model namespace")
@@ -164,7 +209,7 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             parts = PurePosixPath(name)
             if parts.is_absolute() or ".." in parts.parts or "\\" in name:
                 raise ValueError(f"Unsafe 3MF archive path: {name}")
-        root = read_xml(archive, MODEL_PATH)
+        root = read_xml(archive, MODEL_PATH, model=True)
         namespace = {"core": CORE_NAMESPACE}
         objects, instances = read_models(archive, root)
         application = root.find("core:metadata[@name='Application']", namespace)

@@ -1,3 +1,4 @@
+import tracemalloc
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -140,7 +141,11 @@ def test_duplicate_archive_path_is_rejected(tmp_path):
 def test_large_xml_is_rejected(tmp_path, monkeypatch):
     project = tmp_path / "large.3mf"
     with ZipFile(project, "w") as archive:
-        archive.writestr("3D/3dmodel.model", "too large")
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>',
+        )
+        archive.writestr("Metadata/model_settings.config", "too large")
     monkeypatch.setattr("slicer_engine.utils.project_3mf.XML_SIZE_LIMIT", 1)
     with pytest.raises(ValueError, match="exceeds size limit"):
         inspect_3mf_structure(project)
@@ -189,4 +194,51 @@ def test_missing_component_object_is_rejected(tmp_path):
             "</build></model>",
         )
     with pytest.raises(ValueError, match="Missing 3MF component object"):
+        inspect_3mf_structure(project)
+
+
+def test_large_mesh_is_inspected_without_retaining_vertices(
+    tmp_path, monkeypatch
+):
+    project = tmp_path / "large-mesh.3mf"
+    with ZipFile(project, "w") as archive:
+        with archive.open("3D/3dmodel.model", "w") as model:
+            model.write(
+                b'<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+                b'<resources><object id="1"><mesh><vertices>'
+            )
+            for _ in range(200):
+                model.write(b'<vertex x="1" y="2" z="3"/>' * 1000)
+            model.write(
+                b"</vertices></mesh></object></resources>"
+                b'<build><item objectid="1"/></build></model>'
+            )
+    monkeypatch.setattr("slicer_engine.utils.project_3mf.XML_SIZE_LIMIT", 1)
+    tracemalloc.start()
+    try:
+        result = inspect_3mf_structure(project)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert result.objects[0].object_id == 1
+    assert peak < 8 * 1024 * 1024
+
+
+@pytest.mark.parametrize(
+    ("limit", "value", "error"),
+    [
+        ("MODEL_STRUCTURE_ELEMENT_LIMIT", 1, "too many elements"),
+        ("MODEL_STRUCTURE_TEXT_LIMIT", 1, "too much text"),
+    ],
+)
+def test_model_structure_limits(tmp_path, monkeypatch, limit, value, error):
+    project = tmp_path / "structure.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<metadata name="Application">example</metadata></model>',
+        )
+    monkeypatch.setattr(f"slicer_engine.utils.project_3mf.{limit}", value)
+    with pytest.raises(ValueError, match=error):
         inspect_3mf_structure(project)
