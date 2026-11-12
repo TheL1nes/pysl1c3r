@@ -2,6 +2,8 @@
 mod core_io;
 #[path = "sla/supports.rs"]
 mod supports;
+#[path = "sla/layers.rs"]
+mod layers;
 
 use dragonfruit_slicing_engine::{engine::slice_with_progress_v3_to_path, SliceJobV3};
 use pyo3::{exceptions::PyValueError, prelude::*};
@@ -24,11 +26,7 @@ pyo3::create_exception!(bindings, EstimateSerializationError, PyValueError);
 
 fn dragonfruit_error(error: supports::DragonfruitError) -> PyErr {
     match error {
-        supports::DragonfruitError::ScanTooLarge(message) => SupportScanTooLargeError::new_err(message),
-        supports::DragonfruitError::AmbiguousGeometry(message) => AmbiguousSupportGeometryError::new_err(message),
         supports::DragonfruitError::ProjectionWorker(message) => SupportProjectionWorkerError::new_err(message),
-        supports::DragonfruitError::MissedComponent(message) => SupportScanMissedComponentError::new_err(message),
-        supports::DragonfruitError::LimitExceeded(message) => SupportLimitExceededError::new_err(message),
         supports::DragonfruitError::Collision(message) => SupportCollisionError::new_err(message),
         supports::DragonfruitError::NoContacts(message) => NoSupportContactsError::new_err(message),
         supports::DragonfruitError::BuildPlateExceeded(message) => BuildPlateExceededError::new_err(message),

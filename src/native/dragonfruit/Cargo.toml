@@ -12,11 +12,11 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 pyo3 = { version = "0.27", features = ["abi3-py312"] }
 dragonfruit-slicing-engine = { path = "core/dragonfruit-slicing-engine" }
-dragonfruit-islands = { path = "core/dragonfruit-islands" }
 rayon = "1.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 zip = { version = "0.6.6", default-features = false, features = ["deflate"] }
+i_overlay = "9.1.0"
 
 [build-dependencies]
 pyo3-build-config = "0.27"

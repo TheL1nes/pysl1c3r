@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use crate::core_io::{compute_bbox, load_binary_stl, read_positions_bin, write_binary_stl};
-use dragonfruit_islands::{
-    model::Connectivity,
-    rle::{rle_encode, rle_label_components},
-};
+use crate::layers::{self, TriangleSweep};
 use dragonfruit_slicing_engine::geometry::{parse_triangles, Triangle};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::time::Instant;
 
-const WELD_SCALE: f64 = 100_000.0;
-const MAX_PROJECTION_HEADER_BYTES: usize = 48 * 1024 * 1024;
+const WELD_SCALE: f64 = layers::COORDINATE_SCALE;
 
 #[derive(Serialize)]
 pub struct Estimate {
@@ -132,7 +128,7 @@ fn vertex_key(values: &[f32]) -> Vertex {
 }
 
 fn weld_precision(flat: &mut Vec<f32>) {
-    // Match the island rasterizer's 1e-5 mm loop-stitching precision.
+    // Use the same coordinate precision as the polygon cross-sections.
     for value in flat.iter_mut() {
         *value = ((*value as f64 * WELD_SCALE).round() / WELD_SCALE) as f32;
     }
@@ -284,6 +280,8 @@ struct XYIndex<'a> {
     cells: HashMap<(i32, i32), Vec<usize>>,
     cell_mm: f64,
     components: &'a [usize],
+    min_z: f64,
+    orientation: i32,
 }
 
 impl<'a> XYIndex<'a> {
@@ -307,6 +305,26 @@ impl<'a> XYIndex<'a> {
             cells,
             cell_mm,
             components,
+            min_z: triangles
+                .iter()
+                .map(|t| t.z_min as f64)
+                .fold(f64::INFINITY, f64::min),
+            orientation: if triangles
+                .iter()
+                .map(|t| {
+                    let a = [t.a.x as f64, t.a.y as f64, t.a.z as f64];
+                    let b = [t.b.x as f64, t.b.y as f64, t.b.z as f64];
+                    let c = [t.c.x as f64, t.c.y as f64, t.c.z as f64];
+                    a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+                        + a[2] * (b[0] * c[1] - b[1] * c[0])
+                })
+                .sum::<f64>()
+                > 0.0
+            {
+                1
+            } else {
+                -1
+            },
         }
     }
 
@@ -347,12 +365,12 @@ impl<'a> XYIndex<'a> {
         let mut winding = 0;
         while start < hits.len() {
             let mut end = start + 1;
-            while end < hits.len() && (hits[end].0 - hits[start].0).abs() < 1e-5 {
+            while end < hits.len() && (hits[end].0 - hits[start].0).abs() < 1e-9 {
                 end += 1;
             }
             let next_winding = winding + hits[start..end].iter().map(|hit| hit.1).sum::<i32>();
-            // Non-zero winding preserves cavities and merges overlapping solids.
-            if (winding == 0) != (next_winding == 0) {
+            // Consistent winding preserves cavities and merges overlapping solids.
+            if (winding * self.orientation < 0) != (next_winding * self.orientation < 0) {
                 crossings.push((hits[start].0, hits[start].2));
             }
             winding = next_winding;
@@ -361,68 +379,49 @@ impl<'a> XYIndex<'a> {
         (winding == 0).then_some(crossings)
     }
 
-    fn segment_crosses_surface(&self, a: [f64; 2], b: [f64; 2], z: f64, component: usize) -> bool {
-        let cross = |a: [f64; 2], b: [f64; 2]| a[0] * b[1] - a[1] * b[0];
-        let subtract = |a: [f64; 2], b: [f64; 2]| [a[0] - b[0], a[1] - b[1]];
-        let direction = subtract(b, a);
-        let min = [a[0].min(b[0]), a[1].min(b[1])];
-        let max = [a[0].max(b[0]), a[1].max(b[1])];
-        let mut cuts = vec![0.0, 1.0];
-        for y in (min[1] / self.cell_mm).floor() as i32..=(max[1] / self.cell_mm).floor() as i32 {
-            for x in (min[0] / self.cell_mm).floor() as i32..=(max[0] / self.cell_mm).floor() as i32 {
-                for &id in self.cells.get(&(x, y)).into_iter().flatten() {
-                    let t = &self.triangles[id];
-                    if z < t.z_min as f64 || z > t.z_max as f64 {
-                        continue;
-                    }
-                    let vertices = [&t.a, &t.b, &t.c].map(|p| [p.x as f64, p.y as f64, p.z as f64]);
-                    if (0..2).any(|axis| vertices.iter().all(|v| v[axis] < min[axis])
-                        || vertices.iter().all(|v| v[axis] > max[axis])) {
-                        continue;
-                    }
-                    let mut points = Vec::with_capacity(2);
-                    for (u, v) in [(vertices[0], vertices[1]), (vertices[1], vertices[2]), (vertices[2], vertices[0])] {
-                        if (u[2] - z).abs() < 1e-9 || (v[2] - z).abs() < 1e-9 {
-                            return true;
-                        }
-                        if (u[2] < z) != (v[2] < z) {
-                            let fraction = (z - u[2]) / (v[2] - u[2]);
-                            points.push([u[0] + fraction * (v[0] - u[0]), u[1] + fraction * (v[1] - u[1])]);
-                        }
-                    }
-                    if points.len() != 2 {
-                        continue;
-                    }
-                    let edge = subtract(points[1], points[0]);
-                    let relative = subtract(points[0], a);
-                    let determinant = cross(direction, edge);
-                    if determinant.abs() < 1e-12 {
-                        if cross(relative, direction).abs() < 1e-12 {
-                            return true;
-                        }
-                        continue;
-                    }
-                    let along = cross(relative, edge) / determinant;
-                    let across = cross(relative, direction) / determinant;
-                    if (0.0..=1.0).contains(&along) && (0.0..=1.0).contains(&across) {
-                        cuts.push(along);
-                    }
-                }
+    fn contact_at(&self, x: f64, y: f64, z: f64, step: f64) -> Option<Column> {
+        let jitter = 1.0 / WELD_SCALE;
+        let (x, y, hits) = [(0.0, 0.0), (jitter, jitter / 2.0), (-jitter, jitter / 2.0)]
+            .into_iter()
+            .find_map(|(dx, dy)| {
+                self.intersections(x + dx, y + dy)
+                    .map(|hits| (x + dx, y + dy, hits))
+            })?;
+        let mut bottom = 0.0;
+        for solid in hits.chunks_exact(2) {
+            let (top, component) = solid[0];
+            if top <= z && z < solid[1].0 && top - bottom > 1e-5 {
+                return Some(Column {
+                    x,
+                    y,
+                    base_x: x,
+                    base_y: y,
+                    tip_x: x,
+                    tip_y: y,
+                    bottom,
+                    top,
+                    component,
+                    inclined: false,
+                });
+            }
+            // A lower shell thinner than a layer may never be printed. It
+            // cannot anchor a support unless an earlier slice intersects it.
+            let first_plane = ((solid[0].0 / step - 0.5).ceil() + 0.5) * step;
+            if first_plane < solid[1].0 && first_plane < z {
+                bottom = solid[1].0;
             }
         }
-        cuts.sort_by(f64::total_cmp);
-        cuts.dedup();
-        // Overlapping shells may cross the segment without leaving the solid union.
-        cuts.windows(2).any(|interval| {
-            let t = (interval[0] + interval[1]) / 2.0;
-            !self.intersections(a[0] + t * direction[0], a[1] + t * direction[1])
-                .is_some_and(|crossings| crossings.chunks_exact(2).any(|solid| {
-                    solid[0].1 == component && solid[0].0 <= z && z < solid[1].0
-                }))
-        })
+        None
     }
 
     fn obstructs(&self, column: &Column, settings: &Settings) -> bool {
+        // Allow contact penetration by one tip radius at each model-facing end.
+        let contact = settings.support_tip_diameter_mm / 2.0;
+        let bottom = column.bottom + if column.bottom > 1e-5 { contact } else { 0.0 };
+        let top = column.top - contact;
+        if top <= self.min_z || bottom >= top {
+            return false;
+        }
         let radius = settings.support_base_diameter_mm / 2.0;
         let mut neighbors = Vec::new();
         for y in ((column.y.min(column.tip_y).min(column.base_y) - radius) / self.cell_mm).floor()
@@ -440,10 +439,6 @@ impl<'a> XYIndex<'a> {
         }
         neighbors.sort_unstable();
         neighbors.dedup();
-        // Allow contact penetration by one tip radius at each model-facing end.
-        let contact = settings.support_tip_diameter_mm / 2.0;
-        let bottom = column.bottom + if column.bottom > 1e-5 { contact } else { 0.0 };
-        let top = column.top - contact;
         for (z0, z1, d0, d1) in column.sections(settings) {
             let (lower, upper) = (z0.max(bottom), z1.min(top));
             if lower >= upper {
@@ -522,8 +517,23 @@ impl<'a> XYIndex<'a> {
     }
 
     fn route_column(&self, contact: Column, settings: &Settings) -> Option<Column> {
-        for distance_step in 1..=4 {
-            let distance = settings.support_head_height_mm * distance_step as f64 / 4.0;
+        let slope_limit = settings.support_tip_diameter_mm / (2.0 * settings.layer_height_mm);
+        let local_head = settings
+            .support_head_height_mm
+            .min((contact.top - contact.bottom) / 3.0);
+        let distances = (1..=4)
+            .map(|i| local_head * i as f64 / 4.0)
+            .chain(
+                (1..=4)
+                    .filter(move |_| local_head < settings.support_head_height_mm)
+                    .map(|i| settings.support_head_height_mm * i as f64 / 4.0),
+            )
+            .chain(
+                (1..=4)
+                    .filter(move |_| slope_limit > 1.0)
+                    .map(|i| settings.support_head_height_mm * slope_limit * i as f64 / 4.0),
+            );
+        for distance in distances {
             for direction in 0..16 {
                 let angle = direction as f64 * std::f64::consts::TAU / 16.0;
                 let x = contact.tip_x + distance * angle.cos();
@@ -550,7 +560,7 @@ impl<'a> XYIndex<'a> {
                         continue;
                     }
                     let head = settings.support_head_height_mm.min(height / 3.0);
-                    if distance > head + 1e-6 || contact.top - head > upper + 1e-6 {
+                    if distance > head * slope_limit + 1e-6 || contact.top - head > upper + 1e-6 {
                         continue;
                     }
                     let column = Column {
@@ -568,7 +578,7 @@ impl<'a> XYIndex<'a> {
                 let height = contact.top - contact.bottom;
                 let base = settings.support_base_height_mm.min(height / 3.0);
                 let head = settings.support_head_height_mm.min(height / 3.0);
-                if distance <= base.min(head) + 1e-6 {
+                if distance <= base.min(head) * slope_limit + 1e-6 {
                     let column = Column { x, y, ..contact };
                     if !self.obstructs(&column, settings) {
                         return Some(column);
@@ -579,43 +589,97 @@ impl<'a> XYIndex<'a> {
         None
     }
 
-    fn route_nearby(&self, contact: Column, settings: &Settings, px: f64) -> Option<Column> {
+    fn route_growing_island(
+        &self,
+        island: &layers::Shape,
+        z: f64,
+        settings: &Settings,
+    ) -> Option<Column> {
         let step = settings.layer_height_mm;
-        let layer = (contact.top / step + 1e-7).floor();
-        let z = ((contact.top / step - 0.5 - 1e-7).ceil() + 0.5) * step;
-        for dy in -2..=2 {
-            for dx in -2..=2 {
-                let x = contact.x + dx as f64 * px / 5.0;
-                let y = contact.y + dy as f64 * px / 5.0;
-                let Some(crossings) = self.intersections(x, y) else {
-                    continue;
-                };
-                let mut bottom = 0.0;
-                for solid in crossings.chunks_exact(2) {
-                    let top = solid[0].0;
-                    if solid[0].1 == contact.component
-                        && (top / step + 1e-7).floor() == layer
-                        && top - bottom > step + 1e-5
-                        && top <= z && z < solid[1].0
-                        && !self.segment_crosses_surface([contact.x, contact.y], [x, y], z, contact.component)
-                    {
-                        let candidate = Column {
-                            x, y, base_x: x, base_y: y, tip_x: x, tip_y: y,
-                            bottom, top, component: contact.component,
-                        };
-                        if !self.obstructs(&candidate, settings) {
-                            return Some(candidate);
-                        }
-                        if let Some(column) = self.route_column(candidate, settings) {
-                            return Some(column);
-                        }
-                    }
-                    bottom = solid[1].0;
-                }
+        let contact_depth = settings.support_tip_diameter_mm / 2.0;
+        let root_layer = (z / step - 0.5).round() as f32;
+        let previous_z = ((root_layer - 0.5) * step as f32) as f64;
+        for layer in 1..=(contact_depth / step).floor() as u32 {
+            let next_z = ((root_layer + layer as f32 + 0.5) * step as f32) as f64;
+            let triangles: Vec<_> = self
+                .triangles
+                .iter()
+                .filter(|t| t.z_min as f64 <= next_z && next_z < t.z_max as f64)
+                .collect();
+            let future = layers::slice(&triangles, next_z, self.orientation);
+            let regions = layers::contact_region(island, &future, settings.support_head_height_mm);
+            let contacts = || {
+                regions
+                    .iter()
+                    .flat_map(|shape| {
+                        layers::contacts(shape, settings.support_tip_diameter_mm / 4.0, 8)
+                    })
+                    .filter_map(|[x, y]| self.contact_at(x, y, next_z, step))
+                    .filter(|column| column.top >= z && column.top - z <= contact_depth)
+            };
+            let covers_first_layer = |column: &Column| {
+                let circle = column.circle(previous_z, settings);
+                circle.radius > 0.0
+                    && layers::intersects_support(island, circle.x, circle.y, circle.radius)
+            };
+            if let Some(column) = contacts()
+                .find(|column| covers_first_layer(column) && !self.obstructs(column, settings))
+            {
+                return Some(column);
             }
+            if let Some(column) = contacts()
+                .filter_map(|column| self.route_column(column, settings))
+                .find(covers_first_layer)
+            {
+                return Some(column);
+            };
         }
         None
     }
+
+    fn route_inclined(&self, contact: Column, settings: &Settings) -> Option<Column> {
+        // Adjacent printed sections retain overlap even at the narrowest tip.
+        let slope_limit = settings.support_tip_diameter_mm / (2.0 * settings.layer_height_mm);
+        let mut distance = settings.support_head_height_mm;
+        while distance <= contact.top * slope_limit {
+            for direction in 0..32 {
+                let angle = direction as f64 * std::f64::consts::TAU / 32.0;
+                let x = contact.tip_x + distance * angle.cos();
+                let y = contact.tip_y + distance * angle.sin();
+                let radius = settings.support_base_diameter_mm / 2.0;
+                if x.abs() + radius > settings.build_width_mm / 2.0
+                    || y.abs() + radius > settings.build_depth_mm / 2.0
+                {
+                    continue;
+                }
+                let Some(hits) = self.intersections(x, y) else {
+                    continue;
+                };
+                let bottoms = std::iter::once(0.0).chain(hits.chunks_exact(2).map(|solid| solid[1].0));
+                for bottom in bottoms {
+                    if (contact.top - bottom) * slope_limit < distance {
+                        continue;
+                    }
+                    let column = Column {
+                        x: (x + contact.tip_x) / 2.0,
+                        y: (y + contact.tip_y) / 2.0,
+                        base_x: x,
+                        base_y: y,
+                        bottom,
+                        inclined: true,
+                        ..contact
+                    };
+                    if !self.obstructs(&column, settings) {
+                        return Some(column);
+                    }
+                }
+            }
+            distance *= 2.0;
+        }
+        None
+    }
+
+
 }
 
 #[derive(Clone, Copy)]
@@ -629,6 +693,7 @@ struct Column {
     bottom: f64,
     top: f64,
     component: usize,
+    inclined: bool,
 }
 
 fn frustum_volume(z0: f64, z1: f64, d0: f64, d1: f64) -> f64 {
@@ -637,6 +702,13 @@ fn frustum_volume(z0: f64, z1: f64, d0: f64, d1: f64) -> f64 {
 
 impl Column {
     fn center(&self, z: f64, settings: &Settings) -> (f64, f64) {
+        if self.inclined {
+            let t = ((z - self.bottom) / (self.top - self.bottom)).clamp(0.0, 1.0);
+            return (
+                self.base_x + t * (self.tip_x - self.base_x),
+                self.base_y + t * (self.tip_y - self.base_y),
+            );
+        }
         let base = settings
             .support_base_height_mm
             .min((self.top - self.bottom) / 3.0);
@@ -746,13 +818,13 @@ impl Column {
                 for p in [p0, p1, p2, p0, p2, p3] {
                     flat.extend(p);
                 }
-                if section == 0 {
-                    for p in [[self.base_x as f32, self.base_y as f32, z0 as f32], p1, p0] {
+                if section == 0 && i > 0 && i < sides - 1 {
+                    for p in [point(0.0, z0, d0), p1, p0] {
                         flat.extend(p);
                     }
                 }
-                if section == 2 {
-                    for p in [[self.tip_x as f32, self.tip_y as f32, z1 as f32], p3, p2] {
+                if section == 2 && i > 0 && i < sides - 1 {
+                    for p in [point(0.0, z1, d1), p3, p2] {
                         flat.extend(p);
                     }
                 }
@@ -958,149 +1030,9 @@ fn support_column_volume(
         .sum::<f64>()
 }
 
-struct ProjectedContact {
-    col: i32,
-    row: usize,
-    column: Column,
-}
-
-#[derive(Clone, Copy)]
-struct SolidInterval {
-    lower: f64,
-    upper: f64,
-    component: usize,
-}
-
-struct SupportProjection {
-    width: i32,
-    height: usize,
-    contacts_by_layer: BTreeMap<u32, HashMap<(i32, usize), Column>>,
-    solids: Vec<Vec<SolidInterval>>,
-    missed_components: HashSet<usize>,
-    anchored: bool,
-}
-
-impl SupportProjection {
-    fn continues_from_previous_layer(
-        &self,
-        island: &SupportIsland,
-        contacts: &HashMap<(i32, usize), Column>,
-        step: f64,
-    ) -> bool {
-        let component = contacts[&island.pixels[0]].component;
-        let mut seeds_by_layer: BTreeMap<u32, HashSet<usize>> = BTreeMap::new();
-        for &(col, row) in &island.pixels {
-            let top = contacts[&(col, row)].top;
-            let layer = (top / step - 0.5 - 1e-7).ceil().max(0.0) as u32;
-            seeds_by_layer
-                .entry(layer)
-                .or_default()
-                .insert(row * self.width as usize + col as usize);
-        }
-        for (layer, seeds) in seeds_by_layer {
-            let z = (layer as f64 + 0.5) * step;
-            let mut current = vec![0; self.solids.len()];
-            let mut previous = vec![0; self.solids.len()];
-            for (pixel, intervals) in self.solids.iter().enumerate() {
-                for interval in intervals
-                    .iter()
-                    .filter(|interval| interval.component == component)
-                {
-                    current[pixel] |= u8::from(interval.lower <= z && z < interval.upper);
-                    previous[pixel] |=
-                        u8::from(interval.lower <= z - step && z - step < interval.upper);
-                }
-            }
-            if seeds.iter().any(|&pixel| current[pixel] == 0) {
-                return false;
-            }
-            let mask = rle_encode(&current, self.width, self.height as i32);
-            let (labels, _) = rle_label_components(&mask, Connectivity::Four);
-            let mut attached = HashSet::new();
-            let mut required = HashSet::new();
-            for (row, runs) in labels.rows.iter().enumerate() {
-                for run in runs {
-                    let start = row * self.width as usize + run.start as usize;
-                    let end = start + run.length as usize;
-                    if previous[start..end].iter().any(|&pixel| pixel != 0) {
-                        attached.insert(run.id);
-                    }
-                    if (start..end).any(|pixel| seeds.contains(&pixel)) {
-                        required.insert(run.id);
-                    }
-                }
-            }
-            if !required.is_subset(&attached) {
-                return false;
-            }
-        }
-        true
-    }
-
-    fn continues_between_samples(
-        &self,
-        island: &SupportIsland,
-        contacts: &HashMap<(i32, usize), Column>,
-        step: f64,
-        px: f64,
-        index: &XYIndex<'_>,
-    ) -> bool {
-        let spacing = px / 4.0;
-        'pixels: for pixel in &island.pixels {
-            let contact = contacts[pixel];
-            let layer = (contact.top / step - 0.5 - 1e-7).ceil().max(0.0);
-            let z = (layer + 0.5) * step;
-            let point = |(x, y): (i32, i32)| {
-                [contact.x + x as f64 * spacing, contact.y + y as f64 * spacing]
-            };
-            let mut parents = HashMap::from([((0, 0), None)]);
-            let mut queue = VecDeque::from([(0, 0)]);
-            while let Some(position) = queue.pop_front() {
-                let [x, y] = point(position);
-                let Some(crossings) = index.intersections(x, y) else {
-                    continue;
-                };
-                let occupied = |height| crossings.chunks_exact(2).any(|solid| {
-                    solid[0].1 == contact.component && solid[0].0 <= height && height < solid[1].0
-                });
-                if !occupied(z) {
-                    continue;
-                }
-                if occupied(z - step) {
-                    let mut child = position;
-                    let mut connected = true;
-                    while let Some(parent) = parents[&child] {
-                        if index.segment_crosses_surface(point(child), point(parent), z, contact.component) {
-                            connected = false;
-                            break;
-                        }
-                        child = parent;
-                    }
-                    if connected {
-                        continue 'pixels;
-                    }
-                }
-                for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-                    let next = (position.0 + dx, position.1 + dy);
-                    if next.0.abs() <= 16 && next.1.abs() <= 16 && !parents.contains_key(&next) {
-                        parents.insert(next, Some(position));
-                        queue.push_back(next);
-                    }
-                }
-            }
-            return false;
-        }
-        true
-    }
-}
-
 #[derive(Debug)]
 pub enum DragonfruitError {
-    ScanTooLarge(String),
-    AmbiguousGeometry(String),
     ProjectionWorker(String),
-    MissedComponent(String),
-    LimitExceeded(String),
     Collision(String),
     NoContacts(String),
     BuildPlateExceeded(String),
@@ -1112,381 +1044,123 @@ pub enum DragonfruitError {
     Serialization(String),
 }
 
-fn project_contacts(
-    triangles: &[Triangle],
-    components: &[usize],
-    settings: &Settings,
-    index: &XYIndex<'_>,
-    px: f64,
-    anchor: Option<[f64; 2]>,
-) -> Result<SupportProjection, DragonfruitError> {
-    let bbox = compute_bbox(triangles);
-    let target_components: HashSet<_> = components.iter().copied().collect();
-    let step = settings.layer_height_mm;
-    let width = ((bbox.max_x as f64 - bbox.min_x as f64) / px)
-        .ceil()
-        .max(1.0);
-    let height = ((bbox.max_y as f64 - bbox.min_y as f64) / px)
-        .ceil()
-        .max(1.0);
-    // The projection allocates one interval list per XY pixel, not one per layer.
-    if width * height * std::mem::size_of::<Vec<SolidInterval>>() as f64
-        > MAX_PROJECTION_HEADER_BYTES as f64
-    {
-        return Err(DragonfruitError::ScanTooLarge("Support scan is too large; increase scan_pixel_size_mm".into()));
-    }
-    let (offset_x, offset_y) = anchor.map_or((0.5, 0.5), |[x, y]| {
-        (
-            ((x - bbox.min_x as f64) / px).fract(),
-            ((bbox.max_y as f64 - y) / px).fract(),
-        )
-    });
-    let (width, height) = (width as i32, height as usize);
-    let projected = std::thread::scope(|scope| {
-        let mut workers = Vec::new();
-        let rows_per_worker = height.div_ceil(settings.threads as usize);
-        for start_row in (0..height).step_by(rows_per_worker) {
-            let target_components = &target_components;
-            workers.push(scope.spawn(move || -> Result<_, DragonfruitError> {
-                let mut contacts = Vec::new();
-                let mut seen = HashSet::new();
-                let mut solids = Vec::new();
-                for row in start_row..(start_row + rows_per_worker).min(height) {
-                    for col in 0..width {
-                        let grid_x = bbox.min_x as f64 + (col as f64 + offset_x) * px;
-                        let grid_y = bbox.max_y as f64 - (row as f64 + offset_y) * px;
-                        // Perturb ambiguous rays by at most two mesh-welding
-                        // units; keep the resolved position for column geometry.
-                        let jitter = 2e-5_f64.min(px / 100.0);
-                        let (x, y, crossings) = [(0.0, 0.0), (jitter, jitter / 2.0),
-                            (-jitter, jitter / 2.0), (jitter / 2.0, -jitter)]
-                            .into_iter()
-                            .find_map(|(dx, dy)| {
-                                let (x, y) = (grid_x + dx, grid_y + dy);
-                                index.intersections(x, y).map(|hits| (x, y, hits))
-                            })
-                            .ok_or_else(|| DragonfruitError::AmbiguousGeometry(format!("Ambiguous solid intervals near ({grid_x}, {grid_y}); repair the mesh")))?;
-                        seen.extend(crossings.iter().map(|hit| hit.1));
-                        if !crossings.is_empty() {
-                            let intervals: Vec<_> = crossings.chunks_exact(2).map(|pair| SolidInterval {
-                                lower: pair[0].0, upper: pair[1].0, component: pair[0].1,
-                            }).collect();
-                            solids.push((row * width as usize + col as usize, intervals));
-                        }
-                        let mut bottom = 0.0;
-                        for solid in crossings.chunks_exact(2) {
-                            let (top, component) = solid[0];
-                            let first_slice_z = ((top / step - 0.5 - 1e-7).ceil() + 0.5) * step;
-                            if target_components.contains(&component) && top - bottom > step + 1e-5 && first_slice_z < solid[1].0 {
-                                contacts.push(ProjectedContact {
-                                    col,
-                                    row,
-                                    column: Column {
-                                        x,
-                                        y,
-                                        base_x: x,
-                                        base_y: y,
-                                        tip_x: x,
-                                        tip_y: y,
-                                        bottom,
-                                        top,
-                                        component,
-                                    },
-                                });
-                            }
-                            bottom = solid[1].0;
-                        }
-                    }
-                }
-                Ok((contacts, seen, solids))
-            }));
-        }
-        let mut contacts = Vec::new();
-        let mut seen = HashSet::new();
-        let mut solids = vec![Vec::new(); width as usize * height];
-        for worker in workers {
-            let (hits, components, intervals) = worker
-                .join()
-                .map_err(|_| DragonfruitError::ProjectionWorker("Support projection worker failed".into()))??;
-            contacts.extend(hits);
-            seen.extend(components);
-            for (pixel, intervals) in intervals {
-                solids[pixel] = intervals;
-            }
-        }
-        let missed = target_components.difference(&seen).copied().collect();
-        Ok::<_, DragonfruitError>((contacts, solids, missed))
-    })?;
-    let mut contacts_by_layer: BTreeMap<u32, HashMap<(i32, usize), Column>> = BTreeMap::new();
-    for contact in projected.0 {
-        let layer = (contact.column.top / step + 1e-7).floor() as u32;
-        contacts_by_layer
-            .entry(layer)
-            .or_default()
-            .insert((contact.col, contact.row), contact.column);
-    }
-    Ok(SupportProjection {
-        width,
-        height,
-        contacts_by_layer,
-        solids: projected.1,
-        missed_components: projected.2,
-        anchored: anchor.is_some(),
-    })
-}
-
-struct SupportIsland {
-    pixels: Vec<(i32, usize)>,
-    new_island: bool,
-}
-
-fn support_candidates(
-    projection: &SupportProjection,
-    contacts: &HashMap<(i32, usize), Column>,
-    previous: &HashMap<(i32, i32, usize), f64>,
-    step: f64,
-    lattice: i32,
-    phase: i32,
-    index: &XYIndex<'_>,
-) -> Vec<SupportIsland> {
-    let mut pixels = vec![0; projection.width as usize * projection.height];
-    for &(col, row) in contacts.keys() {
-        pixels[row * projection.width as usize + col as usize] = 1;
-    }
-    if projection.anchored {
-        for (&(col, row), contact) in contacts {
-            for dx in [-1, 1] {
-                let next_col = col + dx;
-                if next_col < 0 || next_col >= projection.width || row + 1 >= projection.height {
-                    continue;
-                }
-                let Some(next) = contacts.get(&(next_col, row + 1)) else {
-                    continue;
-                };
-                if contact.component != next.component {
-                    continue;
-                }
-                let z = ((contact.top.max(next.top) / step - 0.5 - 1e-7).ceil() + 0.5) * step;
-                let x = (contact.x + next.x) / 2.0;
-                let y = (contact.y + next.y) / 2.0;
-                let jitter =
-                    2e-5_f64.min((contact.x - next.x).hypot(contact.y - next.y) / 100.0);
-                let connected = [
-                    (0.0, 0.0),
-                    (jitter, jitter / 2.0),
-                    (-jitter, jitter / 2.0),
-                    (jitter / 2.0, -jitter),
-                ]
-                .into_iter()
-                .find_map(|(dx, dy)| index.intersections(x + dx, y + dy))
-                .is_some_and(|crossings| {
-                    crossings.chunks_exact(2).any(|solid| {
-                        solid[0].1 == contact.component && solid[0].0 <= z && z < solid[1].0
-                    })
-                });
-                if connected {
-                    pixels[row * projection.width as usize + next_col as usize] = 1;
-                }
-            }
-        }
-    }
-    let mask = rle_encode(&pixels, projection.width, projection.height as i32);
-    let (labels, _) = rle_label_components(&mask, Connectivity::Four);
-    let mut islands: BTreeMap<_, Vec<_>> = BTreeMap::new();
-    for (row, runs) in labels.rows.iter().enumerate() {
-        for run in runs {
-            for col in run.start..run.start + run.length {
-                if let Some(contact) = contacts.get(&(col, row)) {
-                    islands
-                        .entry((run.id, contact.component))
-                        .or_default()
-                        .push((col, row));
-                }
-            }
-        }
-    }
-    let mut candidates = Vec::new();
-    for ((_, component), mut pixels) in islands {
-        let new_island = !pixels.iter().any(|&(col, row)| {
-            let bottom = contacts[&(col, row)].bottom;
-            [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)]
-                .iter()
-                .any(|&(dx, dy)| {
-                    previous
-                        .get(&(col + dx, row as i32 + dy, component))
-                        .is_some_and(|old_bottom| (old_bottom - bottom).abs() < step * 2.0)
-                })
-        });
-        pixels.sort_by_key(|&(col, row)| {
-            (
-                !(row as i32 % lattice == phase && col.rem_euclid(lattice) == phase),
-                row,
-                col,
-            )
-        });
-        candidates.push(SupportIsland { pixels, new_island });
-    }
-    candidates
-}
-
 fn generate_supports(
     triangles: &[Triangle],
     components: &[usize],
     settings: &Settings,
 ) -> Result<Vec<Column>, DragonfruitError> {
     let bbox = compute_bbox(triangles);
-    let index = XYIndex::new(
-        triangles,
-        components,
-        2.0_f64.max((bbox.max_x - bbox.min_x) as f64 / 64.0),
-    );
-    let px = settings.scan_pixel_size_mm;
-    let projection = project_contacts(triangles, components, settings, &index, px, None)?;
-    let mut projections = Vec::new();
-    let mut missed_triangles: BTreeMap<usize, Vec<Triangle>> = BTreeMap::new();
-    for (triangle, &component) in triangles.iter().zip(components) {
-        if projection.missed_components.contains(&component) {
-            missed_triangles.entry(component).or_default().push(*triangle);
-        }
+    if triangles.iter().flat_map(|t| [&t.a, &t.b, &t.c]).any(|p| {
+        [p.x, p.y, p.z]
+            .into_iter()
+            .any(|v| !v.is_finite() || (v as f64).abs() * WELD_SCALE >= (1_i64 << 61) as f64)
+    }) {
+        return Err(DragonfruitError::InvalidGeometry(
+            "Coordinates exceed the precision range of the support geometry".into(),
+        ));
     }
-    for (component, local_triangles) in missed_triangles {
-        let local_components = vec![component; local_triangles.len()];
-        let anchor = local_triangles
-            .iter()
-            .filter_map(|triangle| {
-                let (ax, ay) = (triangle.a.x as f64, triangle.a.y as f64);
-                let (bx, by) = (triangle.b.x as f64, triangle.b.y as f64);
-                let (cx, cy) = (triangle.c.x as f64, triangle.c.y as f64);
-                let area = ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)).abs();
-                (area > 1e-15)
-                    .then_some((area, [(ax + bx + cx) / 3.0, (ay + by + cy) / 3.0]))
-            })
-            .max_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(_, point)| point);
-        let mut local_px = px;
-        let mut local_projection = None;
-        loop {
-            let candidate = project_contacts(
-                &local_triangles,
-                &local_components,
-                settings,
-                &index,
-                local_px,
-                anchor,
-            )?;
-            if candidate.missed_components.is_empty() {
-                local_projection = Some(candidate);
-                break;
-            }
-            if local_px <= 1.0 / WELD_SCALE {
-                break;
-            }
-            local_px = (local_px / 2.0).max(1.0 / WELD_SCALE);
-        }
-        projections.push((local_projection.ok_or_else(|| DragonfruitError::MissedComponent(
-            "Support scan missed a mesh component; use a finer scan_pixel_size_mm".into(),
-        ))?, local_px));
-    }
-    projections.insert(0, (projection, px));
-    let step = settings.layer_height_mm;
-    let spacing = settings.support_spacing_mm;
+    let extent = (bbox.max_x - bbox.min_x).max(bbox.max_y - bbox.min_y) as f64;
+    let area = (bbox.max_x - bbox.min_x) as f64 * (bbox.max_y - bbox.min_y) as f64;
+    // Target about 64 triangles per cell; cap the grid at 64 cells per axis.
+    let cell_mm = (extent / 64.0)
+        .max((area / triangles.len() as f64).sqrt() * 8.0)
+        .max(1.0 / WELD_SCALE);
+    let index = XYIndex::new(triangles, components, cell_mm);
+    let mut sweep = TriangleSweep::new(triangles);
+    let mut previous = Vec::new();
     let mut columns: Vec<Column> = Vec::new();
     let mut covered: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
-    for (projection, px) in projections {
-        let lattice = (spacing / px).ceil().max(1.0) as i32;
-        let phase = ((settings.support_tip_diameter_mm / (2.0 * px)).ceil() as i32).min(lattice - 1);
-        let mut previous = HashMap::new();
-        for contacts in projection.contacts_by_layer.values() {
-            for island in support_candidates(
-                &projection,
-                contacts,
-                &previous,
-                step,
-                lattice,
-                phase,
-                &index,
-            ) {
-                let origin = contacts[&island.pixels[0]];
-                let mut supported = !island.new_island;
-                for &(col, row) in &island.pixels {
-                    let on_lattice = row as i32 % lattice == phase && col.rem_euclid(lattice) == phase;
-                    if supported && !on_lattice && !projection.anchored {
-                        continue;
-                    }
-                    let p = contacts[&(col, row)];
-                    let cell = (
-                        (p.x / spacing).floor() as i32,
-                        (p.y / spacing).floor() as i32,
-                    );
-                    let duplicate = (-1..=1).any(|dy| {
-                        (-1..=1).any(|dx| {
-                            covered
-                                .get(&(cell.0 + dx, cell.1 + dy))
-                                .into_iter()
-                                .flatten()
-                                .any(|&i| {
-                                    let old = columns[i];
-                                    old.component == p.component
-                                        && (old.bottom - p.bottom).abs() < step * 2.0
-                                        && (old.top - p.top).abs() < spacing
-                                        && (old.tip_x - p.tip_x).hypot(old.tip_y - p.tip_y)
-                                            < spacing - 1e-6
-                                })
-                        })
-                    });
-                    if (!supported || !duplicate) && !index.obstructs(&p, settings) {
-                        if columns.len() >= 20_000 {
-                            return Err(DragonfruitError::LimitExceeded(
-                                "More than 20000 supports required; adjust support spacing".into()
-                            ));
-                        }
-                        covered.entry(cell).or_default().push(columns.len());
-                        columns.push(p);
-                        supported = true;
-                    }
+    let step = settings.layer_height_mm;
+    let spacing = settings.support_spacing_mm;
+    if bbox.max_z as f64 / step > u32::MAX as f64 {
+        return Err(DragonfruitError::InvalidSettings(
+            "Layer count exceeds the supported 32-bit range".into(),
+        ));
+    }
+    let first = (bbox.min_z as f64 / step - 0.5).ceil().max(0.0) as u32;
+    let last = (bbox.max_z as f64 / step - 0.5).ceil().max(0.0) as u32;
+    for layer in first..last {
+        // Match the native rasterizer's f32 layer plane.
+        let z = ((layer as f32 + 0.5) * step as f32) as f64;
+        let previous_z = ((layer as f32 - 0.5) * step as f32) as f64;
+        let current = layers::slice(&sweep.at(z), z, index.orientation);
+        for shape in &current {
+            let mut supported = !layers::intersection(shape, &previous).is_empty()
+                || columns.iter().any(|column| {
+                    let circle = column.circle(previous_z, settings);
+                    circle.radius > 0.0
+                        && layers::intersects_support(shape, circle.x, circle.y, circle.radius)
+                });
+            let new_regions = layers::difference(shape, &previous);
+            let contacts = new_regions
+                .iter()
+                .flat_map(|region| layers::contacts(region, spacing / 4.0, 1))
+                .filter_map(|[x, y]| index.contact_at(x, y, z, step));
+            for contact in contacts {
+                let cell = (
+                    (contact.x / spacing).floor() as i32,
+                    (contact.y / spacing).floor() as i32,
+                );
+                let duplicate = (-1..=1).any(|dy| {
+                    (-1..=1).any(|dx| {
+                        covered
+                            .get(&(cell.0 + dx, cell.1 + dy))
+                            .into_iter()
+                            .flatten()
+                            .any(|&id| {
+                                let old = columns[id];
+                                old.component == contact.component
+                                    && (old.bottom - contact.bottom).abs() < step * 2.0
+                                    && (old.top - contact.top).abs() < spacing
+                                    && (old.tip_x - contact.tip_x).hypot(old.tip_y - contact.tip_y)
+                                        < spacing - 1e-6
+                            })
+                    })
+                });
+                if supported && duplicate {
+                    continue;
                 }
-                // A new underside patch can belong to a slice already attached to
-                // the previous layer; it is not necessarily a newly floating island.
-                if !supported && !projection.continues_from_previous_layer(&island, contacts, step) {
-                    let routed = island
-                        .pixels
-                        .iter()
-                        .find_map(|pixel| index.route_column(contacts[pixel], settings));
-                    if routed.is_none()
-                        && projection.continues_between_samples(&island, contacts, step, px, &index)
-                    {
-                        continue;
-                    }
-                    let routed = routed.or_else(|| island.pixels.iter().find_map(|pixel| {
-                        index.route_nearby(contacts[pixel], settings, px)
-                    }));
-                    if let Some(column) = routed {
-                        if columns.len() >= 20_000 {
-                            return Err(DragonfruitError::LimitExceeded(
-                                "More than 20000 supports required; adjust support spacing".into()
-                            ));
-                        }
-                        let cell = (
-                            (column.tip_x / spacing).floor() as i32,
-                            (column.tip_y / spacing).floor() as i32,
-                        );
-                        covered.entry(cell).or_default().push(columns.len());
-                        columns.push(column);
-                    } else {
-                        return Err(DragonfruitError::Collision(format!("No collision-free column can support an island near ({:.3}, {:.3}, {:.3}), spanning Z {:.3}..{:.3}; change orientation or support dimensions",
-                            origin.x, origin.y, origin.top, origin.bottom, origin.top)));
-                    }
+                if index.obstructs(&contact, settings) {
+                    continue;
+                }
+                covered.entry(cell).or_default().push(columns.len());
+                columns.push(contact);
+                supported = true;
+            }
+            if !supported {
+                let contacts = || {
+                    layers::contacts(shape, settings.support_tip_diameter_mm / 4.0, 8)
+                        .filter_map(|[x, y]| index.contact_at(x, y, z, step))
+                };
+                let routed = contacts()
+                    .find(|contact| !index.obstructs(contact, settings))
+                    .or_else(|| {
+                        contacts().find_map(|contact| index.route_column(contact, settings))
+                    })
+                    .or_else(|| index.route_growing_island(shape, z, settings))
+                    .or_else(|| {
+                        contacts().find_map(|contact| index.route_inclined(contact, settings))
+                    });
+                if let Some(column) = routed {
+                    let cell = (
+                        (column.tip_x / spacing).floor() as i32,
+                        (column.tip_y / spacing).floor() as i32,
+                    );
+                    covered.entry(cell).or_default().push(columns.len());
+                    columns.push(column);
+                } else {
+                    return Err(DragonfruitError::Collision(format!(
+                        "No collision-free support for a disconnected island at Z {z:.5} mm"
+                    )));
                 }
             }
-            previous.extend(
-                contacts
-                    .iter()
-                    .map(|(&(col, row), p)| ((col, row as i32, p.component), p.bottom)),
-            );
         }
+        previous = current;
     }
     if columns.is_empty() {
-        return Err(DragonfruitError::NoContacts("Support scan found no contacts; use a finer scan_pixel_size_mm".into()));
+        return Err(DragonfruitError::NoContacts(
+            "No printable cross-section at the configured layer height".into(),
+        ));
     }
     Ok(columns)
 }
@@ -1609,6 +1283,7 @@ pub fn prepare(inputs: &[PathBuf], settings: &Settings, output_mesh: Option<&Pat
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
     use super::*;
 
     fn settings() -> Settings {
@@ -1674,44 +1349,58 @@ mod tests {
     }
 
     #[test]
-    fn reject_columns_that_cannot_fit_between_neighboring_solids() {
+    fn open_channel_can_be_routed_but_enclosed_channel_rejects_wide_pillars() {
         let mut triangles = box_mesh([-2.0, -1.0, 5.0], [-0.1, 3.0, 11.0]);
         triangles.extend(box_mesh([0.7, -1.0, 5.0], [2.7, 3.0, 11.0]));
         triangles.extend(box_mesh([0.0, 0.0, 10.0], [0.6, 2.0, 11.0]));
+        let components = mesh_components(&triangles);
+        let columns = generate_supports(&triangles, &components, &settings()).unwrap();
+        let index = XYIndex::new(&triangles, &components, 2.0);
+        assert!(columns
+            .iter()
+            .all(|column| !index.obstructs(column, &settings())));
+        let upper = columns
+            .iter()
+            .find(|column| (column.top - 10.0).abs() < 1e-5)
+            .unwrap();
+        assert!(upper.inclined || upper.max_offset() > settings().support_head_height_mm);
+        for column in &columns {
+            for (z0, z1, _, _) in column.sections(&settings()) {
+                let (a, b) = (
+                    column.center(z0, &settings()),
+                    column.center(z1, &settings()),
+                );
+                let shift_per_layer =
+                    (b.0 - a.0).hypot(b.1 - a.1) / (z1 - z0) * settings().layer_height_mm;
+                assert!(shift_per_layer <= settings().support_tip_diameter_mm / 2.0 + 1e-6);
+            }
+        }
+        triangles.extend(box_mesh([-1.9, -0.9, 5.0], [2.6, -0.1, 11.0]));
+        triangles.extend(box_mesh([-1.9, 2.1, 5.0], [2.6, 2.9, 11.0]));
         let components = mesh_components(&triangles);
         let result = generate_supports(&triangles, &components, &settings());
         assert!(result.is_err(), "A 1 mm pillar cannot fit in a 0.8 mm gap");
     }
 
     #[test]
-    fn scans_missed_components_at_a_finer_local_resolution() {
+    fn supports_subpixel_components() {
         let mut triangles = box_mesh([0.0, 0.0, 5.0], [2.0, 2.0, 7.0]);
         triangles.extend(box_mesh([6.0, 0.0, 5.0], [6.1, 0.1, 5.2]));
         let components = mesh_components(&triangles);
         let mut settings = settings();
         settings.scan_pixel_size_mm = 0.3;
-        let index = XYIndex::new(&triangles, &components, 2.0);
-        let coarse = project_contacts(&triangles, &components, &settings, &index, 0.3, None).unwrap();
-        assert_eq!(coarse.missed_components.len(), 1);
         let columns = generate_supports(&triangles, &components, &settings).unwrap();
         let supported: HashSet<_> = columns.iter().map(|column| column.component).collect();
         assert_eq!(supported.len(), 2);
     }
 
     #[test]
-    fn scans_small_component_when_global_fine_scan_exceeds_limit() {
+    fn supports_small_component_beside_large_model() {
         let mut triangles = box_mesh([0.0, 0.0, 5.0], [40.0, 30.0, 105.0]);
         triangles.extend(box_mesh([44.0, 0.0, 5.0], [44.1, 0.1, 5.2]));
         let components = mesh_components(&triangles);
         let mut settings = settings();
         settings.scan_pixel_size_mm = 0.3;
-        let index = XYIndex::new(&triangles, &components, 2.0);
-        assert!(matches!(
-            project_contacts(&triangles, &components, &settings, &index, 0.01, None),
-            Err(DragonfruitError::ScanTooLarge(_))
-        ));
-        let coarse = project_contacts(&triangles, &components, &settings, &index, 0.3, None).unwrap();
-        assert_eq!(coarse.missed_components.len(), 1);
         let columns = generate_supports(&triangles, &components, &settings).unwrap();
         let supported: HashSet<_> = columns.iter().map(|column| column.component).collect();
         assert_eq!(supported.len(), 2);
@@ -1746,62 +1435,32 @@ mod tests {
         let components = mesh_components(&triangles);
         let mut settings = settings();
         settings.scan_pixel_size_mm = 0.3;
-        let index = XYIndex::new(&triangles, &components, 3.0);
-        let projection = project_contacts(&triangles, &components, &settings, &index, 0.3, None).unwrap();
-        assert!(projection.missed_components.is_empty());
-        assert!(!projection.contacts_by_layer.is_empty());
+        let columns = generate_supports(&triangles, &components, &settings).unwrap();
+        assert!(!columns.is_empty());
     }
 
     #[test]
-    fn detects_subpixel_connections_without_crossing_empty_space() {
-        let mut triangles = box_mesh([0.0, 0.0, 5.0], [1.0, 1.0, 6.0]);
-        triangles.extend(box_mesh([0.0, 0.0, 0.0], [0.16, 1.0, 5.04]));
-        let components = vec![0; triangles.len()];
-        let index = XYIndex::new(&triangles, &components, 2.0);
-        let projection = SupportProjection {
-            width: 1,
-            height: 1,
-            contacts_by_layer: BTreeMap::new(),
-            solids: Vec::new(),
-            missed_components: HashSet::new(),
-            anchored: false,
-        };
-        let contact = Column {
-            x: 0.3,
-            y: 0.31,
-            base_x: 0.3,
-            base_y: 0.31,
-            tip_x: 0.3,
-            tip_y: 0.31,
-            bottom: 0.0,
-            top: 5.0,
-            component: 0,
-        };
-        let contacts = HashMap::from([((0, 0), contact)]);
-        let island = SupportIsland { pixels: vec![(0, 0)], new_island: true };
-        assert!(projection.continues_between_samples(&island, &contacts, 0.05, 0.3, &index));
-        assert!(!index.segment_crosses_surface([0.3, 0.31], [0.1, 0.31], 5.025, 0));
+    fn slice_topology_preserves_subpixel_gaps_and_holes() {
+        let mut triangles = box_mesh([0.0, 0.0, 5.0], [0.16, 1.0, 6.0]);
+        triangles.extend(box_mesh([0.161, 0.0, 5.0], [1.0, 1.0, 6.0]));
+        let refs: Vec<_> = triangles.iter().collect();
+        assert_eq!(layers::slice(&refs, 5.025, 1).len(), 2);
 
-        let mut separated = box_mesh([0.0, 0.0, 5.0], [0.16, 1.0, 6.0]);
-        separated.extend(box_mesh([0.161, 0.0, 5.0], [1.0, 1.0, 6.0]));
-        separated.extend(box_mesh([0.0, 0.0, 0.0], [0.16, 1.0, 5.04]));
-        let separate_components = vec![0; separated.len()];
-        let separate_index = XYIndex::new(&separated, &separate_components, 2.0);
-        assert!(separate_index.segment_crosses_surface([0.3, 0.31], [0.1, 0.31], 5.025, 0));
-        assert!(!projection.continues_between_samples(&island, &contacts, 0.05, 0.3, &separate_index));
-    }
-
-    #[test]
-    fn diagonal_contacts_remain_separate_when_the_space_between_is_empty() {
-        let mut triangles = box_mesh([0.1, 0.1, 5.0], [0.2, 0.2, 6.0]);
-        triangles.extend(box_mesh([0.4, 0.4, 5.0], [0.5, 0.5, 6.0]));
-        let components = vec![0; triangles.len()];
-        let settings = settings();
-        let index = XYIndex::new(&triangles, &components, 2.0);
-        let projection = project_contacts(&triangles, &components, &settings, &index, 0.3, Some([0.15, 0.15])).unwrap();
-        let contacts = projection.contacts_by_layer.values().next().unwrap();
-        let islands = support_candidates(&projection, contacts, &HashMap::new(), 0.05, 10, 0, &index);
-        assert_eq!(islands.len(), 2);
+        let mut shell = box_mesh([0.0, 0.0, 0.0], [10.0, 10.0, 10.0]);
+        let mut cavity = box_mesh([2.0, 2.0, 2.0], [8.0, 8.0, 8.0]);
+        for triangle in &mut cavity {
+            std::mem::swap(&mut triangle.b, &mut triangle.c);
+            triangle.dir_x = -triangle.dir_x;
+            triangle.dir_y = -triangle.dir_y;
+        }
+        shell.extend(cavity);
+        let refs: Vec<_> = shell.iter().collect();
+        let sliced = layers::slice(&refs, 5.025, 1);
+        assert_eq!(sliced.len(), 1);
+        assert_eq!(sliced[0].len(), 2);
+        assert!(
+            layers::contacts(&sliced[0], 0.5, 1).all(|[x, y]| x < 2.0 || x > 8.0 || y < 2.0 || y > 8.0)
+        );
     }
 
     #[test]
@@ -1825,27 +1484,6 @@ mod tests {
                 .chunks_exact(2)
                 .any(|solid| (solid[1].0 - column.bottom).abs() < 1e-5));
         }
-    }
-
-    #[test]
-    fn searches_between_samples_when_a_contact_is_blocked() {
-        let mut triangles = box_mesh([-1.0, 0.0, 5.0], [-0.1, 2.0, 9.0]);
-        triangles.extend(box_mesh([1.4, 0.0, 5.0], [2.4, 2.0, 9.0]));
-        triangles.extend(box_mesh([0.0, 0.0, 10.0], [0.6, 2.0, 11.0]));
-        let components = mesh_components(&triangles);
-        let index = XYIndex::new(&triangles, &components, 2.0);
-        let mut settings = settings();
-        settings.support_head_height_mm = 0.05;
-        let contact = Column {
-            x: 0.3, y: 0.97, base_x: 0.3, base_y: 0.97,
-            tip_x: 0.3, tip_y: 0.97, bottom: 0.0, top: 10.0,
-            component: components[24],
-        };
-        assert!(index.obstructs(&contact, &settings));
-        assert!(index.route_column(contact, &settings).is_none());
-        let routed = index.route_nearby(contact, &settings, 0.3).unwrap();
-        assert!(!index.obstructs(&routed, &settings));
-        assert!(routed.tip_x > contact.tip_x);
     }
 
     #[test]
@@ -1892,7 +1530,7 @@ mod tests {
         assert!(columns.iter().any(|column| column.x > 0.7));
         assert!(columns
             .iter()
-            .all(|column| column.bottom == 0.0 && column.top == 5.0));
+            .all(|column| column.bottom.abs() < 1e-8 && (column.top - 5.0).abs() < 1e-8));
     }
 
     #[test]
@@ -1927,7 +1565,7 @@ mod tests {
         assert!(!columns.is_empty());
         assert!(columns
             .iter()
-            .all(|column| column.bottom == 0.0 && column.top == 5.0));
+            .all(|column| column.bottom.abs() < 1e-8 && (column.top - 5.0).abs() < 1e-8));
     }
 
     #[test]
@@ -1940,7 +1578,7 @@ mod tests {
         assert_eq!(supported.len(), 2);
         assert!(columns
             .iter()
-            .all(|column| column.bottom == 0.0 && column.top == 5.0));
+            .all(|column| column.bottom.abs() < 1e-8 && (column.top - 5.0).abs() < 1e-8));
     }
 
     #[test]
@@ -1952,7 +1590,8 @@ mod tests {
         let columns = generate_supports(&triangles, &components, &settings()).unwrap();
         let upper: Vec<_> = columns.iter().filter(|column| column.top == 10.0).collect();
         assert!(!upper.is_empty());
-        assert!(upper.iter().all(|column| column.x > 0.39));
+        let index = XYIndex::new(&triangles, &components, 2.0);
+        assert!(upper.iter().all(|column| !index.obstructs(column, &settings())));
     }
 
     #[test]
@@ -1969,7 +1608,7 @@ mod tests {
             tip_y: 0.0,
             bottom: 0.0,
             top: 5.0,
-            component: 0,
+            component: 0, inclined: false,
         };
         assert!(index.obstructs(&column, &settings()));
         assert!(!index.obstructs(
@@ -1994,7 +1633,7 @@ mod tests {
             tip_y: 0.2,
             bottom: 0.0,
             top: 5.0,
-            component: 0,
+            component: 0, inclined: false,
         };
         let mut flat = Vec::new();
         column.append_mesh(&mut flat, &settings());
@@ -2020,7 +1659,7 @@ mod tests {
                 tip_y: 0.0,
                 bottom: 0.0,
                 top: 5.0,
-                component: 0,
+                component: 0, inclined: false,
             },
             Column {
                 x: 0.8,
@@ -2031,7 +1670,7 @@ mod tests {
                 tip_y: 0.0,
                 bottom: 0.0,
                 top: 5.0,
-                component: 1,
+                component: 1, inclined: false,
             },
         ];
         let dz = 5.0 / 20_000.0;
@@ -2061,6 +1700,125 @@ mod tests {
                     - 1e-3
         );
     }
+    #[test]
+    fn folded_faces_do_not_create_phantom_islands() {
+        let outline = [[0.0, 0.0], [4.0, 0.0], [0.0, 4.0], [1.0, 4.0]];
+        let vertices: Vec<_> = [5.0, 7.0]
+            .into_iter()
+            .flat_map(|z| outline.map(|[x, y]| [x, y, z]))
+            .collect();
+        let mut faces = vec![[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7]];
+        for a in 0..4 {
+            let b = (a + 1) % 4;
+            faces.extend([[a, b, b + 4], [a, b + 4, a + 4]]);
+        }
+        let flat: Vec<_> = faces
+            .into_iter()
+            .flatten()
+            .flat_map(|id| vertices[id])
+            .collect();
+        let mut triangles = parse_triangles(&flat);
+        let components = mesh_components(&triangles);
+        assert!((mesh_volume(&flat, &components).unwrap() - 12.0).abs() < 1e-8);
+        for orientation in [1, -1] {
+            let refs: Vec<_> = triangles.iter().collect();
+            let shapes = layers::slice(&refs, 5.025, orientation);
+            assert_eq!(shapes.len(), 1);
+            assert!(shapes[0].iter().flatten().all(|p| p.y <= 320_000));
+            let columns = generate_supports(&triangles, &components, &settings()).unwrap();
+            assert!(!columns.is_empty());
+            assert!(columns.iter().all(|column| column.tip_y <= 3.2));
+            for triangle in &mut triangles {
+                std::mem::swap(&mut triangle.b, &mut triangle.c);
+                triangle.dir_x = -triangle.dir_x;
+                triangle.dir_y = -triangle.dir_y;
+            }
+        }
+    }
+
+    #[test]
+    fn later_contact_still_supports_the_first_layer_of_a_growing_island() {
+        let vertices = [
+            [0.0, 0.0, 5.0],
+            [-1.0, -1.0, 6.0],
+            [1.0, -1.0, 6.0],
+            [1.0, 1.0, 6.0],
+            [-1.0, 1.0, 6.0],
+        ];
+        let faces = [
+            [0, 2, 1],
+            [0, 3, 2],
+            [0, 4, 3],
+            [0, 1, 4],
+            [1, 2, 3],
+            [1, 3, 4],
+        ];
+        let flat: Vec<_> = faces
+            .into_iter()
+            .flatten()
+            .flat_map(|id| vertices[id])
+            .collect();
+        let triangles = parse_triangles(&flat);
+        let components = mesh_components(&triangles);
+        let index = XYIndex::new(&triangles, &components, 2.0);
+        let refs: Vec<_> = triangles.iter().collect();
+        let island = layers::slice(&refs, 5.025, 1);
+        let column = index
+            .route_growing_island(&island[0], 5.025, &settings())
+            .unwrap();
+        assert!(column.top > 5.025);
+        assert!(!index.obstructs(&column, &settings()));
+        let footprint = column.circle(4.975, &settings());
+        assert!(layers::intersects_support(
+            &island[0],
+            footprint.x,
+            footprint.y,
+            footprint.radius
+        ));
+    }
+
+    #[test]
+    fn sub_layer_gaps_and_unsampled_lower_shells_receive_supports() {
+        for (lower_top, upper_bottom, expected_bottom) in [(5.01, 5.02, 0.0), (5.117, 5.16, 5.117)] {
+            let mut triangles = box_mesh([0.0, 0.0, 5.0], [1.0, 1.0, lower_top]);
+            triangles.extend(box_mesh([0.0, 0.0, upper_bottom], [1.0, 1.0, 6.0]));
+            let components = mesh_components(&triangles);
+            let columns = generate_supports(&triangles, &components, &settings()).unwrap();
+            assert!(columns
+                .iter()
+                .any(|column| (column.top - upper_bottom as f64).abs() < 1e-5
+                    && (column.bottom - expected_bottom).abs() < 1e-5));
+        }
+    }
+
+    #[test]
+    fn inclined_shaft_clears_an_obstacle_and_exports_a_closed_mesh() {
+        let triangles = box_mesh([-0.5, -0.5, 4.0], [0.5, 0.5, 8.0]);
+        let components = mesh_components(&triangles);
+        let index = XYIndex::new(&triangles, &components, 2.0);
+        let contact = Column {
+            x: 0.0,
+            y: 0.0,
+            base_x: 0.0,
+            base_y: 0.0,
+            tip_x: 0.0,
+            tip_y: 0.0,
+            bottom: 0.0,
+            top: 10.0,
+            component: 0,
+            inclined: false,
+        };
+        let column = index.route_inclined(contact, &settings()).unwrap();
+        assert!(column.inclined);
+        assert!(!index.obstructs(&column, &settings()));
+        let mut flat = Vec::new();
+        column.append_mesh(&mut flat, &settings());
+        let mesh = parse_triangles(&flat);
+        let volume = mesh_volume(&flat, &mesh_components(&mesh)).unwrap();
+        let polygon_factor = (std::f64::consts::TAU / 32.0).sin() / (std::f64::consts::TAU / 32.0);
+        assert!((volume - column.volume(&settings()) * polygon_factor).abs() < 1e-5);
+    }
+
     #[test]
     fn cylinder_volume() {
         assert!((frustum_volume(0.0, 10.0, 2.0, 2.0) - 10.0 * std::f64::consts::PI).abs() < 1e-10);
