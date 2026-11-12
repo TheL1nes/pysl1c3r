@@ -19,6 +19,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFTransform,
     Project3MFUnit,
 )
+from slicer_engine.utils.project_3mf_preview import read_previews
 
 __all__ = ["inspect_3mf_structure"]
 
@@ -125,6 +126,7 @@ def read_plates(archive: ZipFile) -> list[Project3MFPlate] | None:
                 {
                     "plate_id": metadata.get("plater_id"),
                     "name": metadata.get("plater_name") or None,
+                    "thumbnail_path": metadata.get("thumbnail_file") or None,
                     "instances": instances,
                 }
             )
@@ -419,6 +421,7 @@ def read_models(
                         "name": item.get("name"),
                         "model_path": model_path,
                         "unit": model.get("unit", "millimeter"),
+                        "thumbnail_path": item.get("thumbnail"),
                         "components": components,
                     }
                 )
@@ -557,6 +560,8 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
         material_slots = None
         if bambu_slots is not None or prusa_slots is not None:
             material_slots = (bambu_slots or []) + (prusa_slots or [])
+        plates = read_plates(archive)
+        previews = read_previews(archive, objects, plates)
         return Project3MF(
             file_path=path,
             unit=Project3MFUnit(root.get("unit", "millimeter")),
@@ -564,7 +569,8 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             printers=printers,
             prusa_filament_vendor=prusa_vendor,
             material_slots=material_slots,
+            previews=previews,
             objects=objects,
             instances=instances,
-            plates=read_plates(archive),
+            plates=plates,
         )

@@ -16,6 +16,9 @@ __all__ = [
     "Project3MFPlacedObject",
     "Project3MFPlate",
     "Project3MFPlateInstance",
+    "Project3MFPreview",
+    "Project3MFPreviewFormat",
+    "Project3MFPreviewScope",
     "Project3MFPrinter",
     "Project3MFSettings",
     "Project3MFSource",
@@ -36,6 +39,17 @@ class Project3MFUnit(StrEnum):
 class Project3MFSource(StrEnum):
     BAMBU_COMPATIBLE = "bambu-compatible"
     PRUSA = "prusa"
+
+
+class Project3MFPreviewFormat(StrEnum):
+    PNG = "image/png"
+    JPEG = "image/jpeg"
+
+
+class Project3MFPreviewScope(StrEnum):
+    PROJECT = "project"
+    PLATE = "plate"
+    OBJECT = "object"
 
 
 class Project3MFSettings(BaseModel):
@@ -139,6 +153,7 @@ class Project3MFObject(BaseSlicerResult):
     name: str | None = None
     model_path: str
     unit: Project3MFUnit
+    thumbnail_path: str | None = None
     slicer_metadata: list[Project3MFObjectMetadata] = Field(
         default_factory=list
     )
@@ -168,7 +183,17 @@ class Project3MFPlateInstance(BaseSlicerResult):
 class Project3MFPlate(BaseSlicerResult):
     plate_id: int = Field(ge=1)
     name: str | None = None
+    thumbnail_path: str | None = None
     instances: list[Project3MFPlateInstance] = Field(default_factory=list)
+
+
+class Project3MFPreview(BaseSlicerResult):
+    path: str
+    format: Project3MFPreviewFormat
+    scope: Project3MFPreviewScope
+    plate_id: int | None = Field(default=None, ge=1)
+    object_id: int | None = Field(default=None, ge=1)
+    model_path: str | None = None
 
 
 class Project3MF(BaseSlicerResult):
@@ -178,6 +203,7 @@ class Project3MF(BaseSlicerResult):
     printers: list[Project3MFPrinter] = Field(default_factory=list)
     prusa_filament_vendor: str | None = None
     material_slots: list[Project3MFMaterialSlot] | None = None
+    previews: list[Project3MFPreview] = Field(default_factory=list)
     objects: list[Project3MFObject]
     instances: list[Project3MFInstance]
     plates: list[Project3MFPlate] | None = None
