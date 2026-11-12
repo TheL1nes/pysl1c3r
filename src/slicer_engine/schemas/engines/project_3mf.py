@@ -57,6 +57,7 @@ class Project3MFObject(BaseSlicerResult):
 
 class Project3MFInstance(BaseSlicerResult):
     object_id: int = Field(ge=1)
+    model_path: str
     transform: Project3MFTransform = Field(default_factory=Project3MFTransform)
     printable: bool = True
 

@@ -28,7 +28,17 @@ def test_bambu_project_structure():
     project = inspect_3mf_structure(FIXTURES / "bambu-auto-pa-line-dual.3mf")
 
     assert project.application == "BambuStudio-02.00.02.01"
-    assert [obj.object_id for obj in project.objects] == list(range(3, 11))
+    assert [
+        obj.object_id
+        for obj in project.objects
+        if obj.model_path == "3D/3dmodel.model"
+    ] == list(range(3, 11))
+    external = [
+        obj
+        for obj in project.objects
+        if obj.model_path == "3D/Objects/object_1.model"
+    ]
+    assert [obj.object_id for obj in external] == [1, 2]
     assert (
         project.objects[0].components[0].model_path
         == "3D/Objects/object_1.model"
@@ -133,4 +143,50 @@ def test_large_xml_is_rejected(tmp_path, monkeypatch):
         archive.writestr("3D/3dmodel.model", "too large")
     monkeypatch.setattr("slicer_engine.utils.project_3mf.XML_SIZE_LIMIT", 1)
     with pytest.raises(ValueError, match="exceeds size limit"):
+        inspect_3mf_structure(project)
+
+
+def test_external_build_item_and_broken_references(tmp_path):
+    model = (
+        '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '
+        'xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06">'
+        '<resources/><build><item objectid="2" p:path="/3D/part.model"/>'
+        "</build></model>"
+    )
+    part = (
+        '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+        '<resources><object id="2"/></resources></model>'
+    )
+    project = tmp_path / "external.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr("3D/3dmodel.model", model)
+        archive.writestr("3D/part.model", part)
+    result = inspect_3mf_structure(project)
+    assert result.instances[0].model_path == "3D/part.model"
+    assert result.objects[0].object_id == 2
+    assert result.objects[0].model_path == "3D/part.model"
+
+    with ZipFile(project, "w") as archive:
+        archive.writestr("3D/3dmodel.model", model)
+    with pytest.raises(ValueError, match="Missing 3MF build model"):
+        inspect_3mf_structure(project)
+
+    with ZipFile(project, "w") as archive:
+        archive.writestr("3D/3dmodel.model", model)
+        archive.writestr("3D/part.model", part.replace('id="2"', 'id="3"'))
+    with pytest.raises(ValueError, match="Missing 3MF build object"):
+        inspect_3mf_structure(project)
+
+
+def test_missing_component_object_is_rejected(tmp_path):
+    project = tmp_path / "broken.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1"><components><component objectid="2"/>'
+            '</components></object></resources><build><item objectid="1"/>'
+            "</build></model>",
+        )
+    with pytest.raises(ValueError, match="Missing 3MF component object"):
         inspect_3mf_structure(project)

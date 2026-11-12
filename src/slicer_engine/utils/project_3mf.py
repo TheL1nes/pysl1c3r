@@ -70,38 +70,56 @@ def read_plates(archive: ZipFile) -> list[Project3MFPlate] | None:
     return plates
 
 
-def inspect_3mf_structure(path: Path) -> Project3MF:
-    with ZipFile(path) as archive:
-        names = archive.namelist()
-        if len(names) != len(set(names)):
-            raise ValueError("3MF archive contains duplicate paths")
-        for name in names:
-            parts = PurePosixPath(name)
-            if parts.is_absolute() or ".." in parts.parts or "\\" in name:
-                raise ValueError(f"Unsafe 3MF archive path: {name}")
-        root = read_xml(archive, MODEL_PATH)
-        if root.tag != f"{{{CORE_NAMESPACE}}}model":
+def read_models(
+    archive: ZipFile, root: ElementTree.Element
+) -> tuple[list[Project3MFObject], list[Project3MFInstance]]:
+    names = set(archive.namelist())
+    namespace = {"core": CORE_NAMESPACE}
+    objects: list[Project3MFObject] = []
+    instances: list[Project3MFInstance] = []
+    pending = [MODEL_PATH]
+    visited: set[str] = set()
+    for item in root.findall("core:build/core:item", namespace):
+        target = item.get(f"{{{PRODUCTION_NAMESPACE}}}path")
+        target = target.lstrip("/") if target else MODEL_PATH
+        if target not in names:
+            raise ValueError(f"Missing 3MF build model: {target}")
+        pending.append(target)
+        instances.append(
+            Project3MFInstance.model_validate(
+                {
+                    "object_id": item.get("objectid"),
+                    "model_path": target,
+                    "transform": transform_from_xml(item.get("transform")),
+                    "printable": item.get("printable", "1"),
+                }
+            )
+        )
+    while pending:
+        model_path = pending.pop()
+        if model_path in visited:
+            continue
+        visited.add(model_path)
+        model = (
+            root if model_path == MODEL_PATH else read_xml(archive, model_path)
+        )
+        if model.tag != f"{{{CORE_NAMESPACE}}}model":
             raise ValueError("Invalid 3MF model namespace")
-        namespace = {"core": CORE_NAMESPACE}
-        objects = []
-        for item in root.findall("core:resources/core:object", namespace):
+        for item in model.findall("core:resources/core:object", namespace):
             components = []
             for component in item.findall(
                 "core:components/core:component", namespace
             ):
-                model_path = component.get(f"{{{PRODUCTION_NAMESPACE}}}path")
-                model_path = (
-                    model_path.lstrip("/") if model_path else MODEL_PATH
-                )
-                if model_path not in names:
-                    raise ValueError(
-                        f"Missing 3MF component model: {model_path}"
-                    )
+                target = component.get(f"{{{PRODUCTION_NAMESPACE}}}path")
+                target = target.lstrip("/") if target else model_path
+                if target not in names:
+                    raise ValueError(f"Missing 3MF component model: {target}")
+                pending.append(target)
                 components.append(
                     Project3MFComponent.model_validate(
                         {
                             "object_id": component.get("objectid"),
-                            "model_path": model_path,
+                            "model_path": target,
                             "transform": transform_from_xml(
                                 component.get("transform")
                             ),
@@ -113,21 +131,42 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
                     {
                         "object_id": item.get("id"),
                         "name": item.get("name"),
-                        "model_path": MODEL_PATH,
+                        "model_path": model_path,
                         "components": components,
                     }
                 )
             )
-        instances = [
-            Project3MFInstance.model_validate(
-                {
-                    "object_id": item.get("objectid"),
-                    "transform": transform_from_xml(item.get("transform")),
-                    "printable": item.get("printable", "1"),
-                }
-            )
-            for item in root.findall("core:build/core:item", namespace)
-        ]
+    validate_model_references(objects, instances)
+    return objects, instances
+
+
+def validate_model_references(
+    objects: list[Project3MFObject], instances: list[Project3MFInstance]
+) -> None:
+    object_ids = {(item.model_path, item.object_id) for item in objects}
+    for instance in instances:
+        if (instance.model_path, instance.object_id) not in object_ids:
+            raise ValueError(f"Missing 3MF build object: {instance.object_id}")
+    for item in objects:
+        for component in item.components:
+            if (component.model_path, component.object_id) not in object_ids:
+                raise ValueError(
+                    f"Missing 3MF component object: {component.object_id}"
+                )
+
+
+def inspect_3mf_structure(path: Path) -> Project3MF:
+    with ZipFile(path) as archive:
+        names = archive.namelist()
+        if len(names) != len(set(names)):
+            raise ValueError("3MF archive contains duplicate paths")
+        for name in names:
+            parts = PurePosixPath(name)
+            if parts.is_absolute() or ".." in parts.parts or "\\" in name:
+                raise ValueError(f"Unsafe 3MF archive path: {name}")
+        root = read_xml(archive, MODEL_PATH)
+        namespace = {"core": CORE_NAMESPACE}
+        objects, instances = read_models(archive, root)
         application = root.find("core:metadata[@name='Application']", namespace)
         return Project3MF(
             file_path=path,
