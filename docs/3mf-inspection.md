@@ -19,3 +19,5 @@ This first step does not calculate dimensions or resolve visual colors. A missin
 Material slots and printer details are values saved in the project, not the live state of a printer or feeder. Missing values remain absent. If both settings formats occur, their printer profiles and material slots are retained separately with their source. PrusaSlicer stores `filament_vendor` as a project-wide value; the reader does not infer a manufacturer for individual slots.
 
 Previews identify whether they belong to the project, a plate or an object. Their format is identified by the file signature; the reader does not decode or generate images. Preview contents are read only when requested and are limited to 16 MiB.
+
+`saved_estimates` contains previously saved Bambu-compatible slice results by plate when present. Times are in seconds, weights in grams and filament lengths in meters. They are historical project metadata, not a new estimate; absent values remain absent and no model/support split is inferred.

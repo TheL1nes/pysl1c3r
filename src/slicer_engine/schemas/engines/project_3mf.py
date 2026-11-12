@@ -20,6 +20,8 @@ __all__ = [
     "Project3MFPreviewFormat",
     "Project3MFPreviewScope",
     "Project3MFPrinter",
+    "Project3MFSavedEstimate",
+    "Project3MFSavedMaterial",
     "Project3MFSettings",
     "Project3MFSource",
     "Project3MFTransform",
@@ -196,6 +198,24 @@ class Project3MFPreview(BaseSlicerResult):
     model_path: str | None = None
 
 
+class Project3MFSavedMaterial(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    slot: int = Field(ge=1)
+    length_m: float | None = Field(default=None, ge=0)
+    material_g: float | None = Field(default=None, ge=0)
+
+
+class Project3MFSavedEstimate(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    source: Project3MFSource = Project3MFSource.BAMBU_COMPATIBLE
+    plate_id: int = Field(ge=1)
+    estimated_print_time: float | None = Field(default=None, ge=0)
+    material_g: float | None = Field(default=None, ge=0)
+    materials: list[Project3MFSavedMaterial] = Field(default_factory=list)
+
+
 class Project3MF(BaseSlicerResult):
     file_path: FilePath
     unit: Project3MFUnit
@@ -204,6 +224,7 @@ class Project3MF(BaseSlicerResult):
     prusa_filament_vendor: str | None = None
     material_slots: list[Project3MFMaterialSlot] | None = None
     previews: list[Project3MFPreview] = Field(default_factory=list)
+    saved_estimates: list[Project3MFSavedEstimate] | None = None
     objects: list[Project3MFObject]
     instances: list[Project3MFInstance]
     plates: list[Project3MFPlate] | None = None

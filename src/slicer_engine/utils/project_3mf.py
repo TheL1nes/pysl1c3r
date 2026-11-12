@@ -19,6 +19,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFTransform,
     Project3MFUnit,
 )
+from slicer_engine.utils.project_3mf_estimate import read_saved_estimates
 from slicer_engine.utils.project_3mf_preview import read_previews
 
 __all__ = ["inspect_3mf_structure"]
@@ -570,6 +571,7 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             prusa_filament_vendor=prusa_vendor,
             material_slots=material_slots,
             previews=previews,
+            saved_estimates=read_saved_estimates(archive),
             objects=objects,
             instances=instances,
             plates=plates,
