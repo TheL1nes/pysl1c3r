@@ -11,4 +11,4 @@ project = inspect_3mf_structure(Path("project.3mf"))
 print(project.application, project.unit, project.plates)
 ```
 
-This first step does not calculate dimensions, traverse external component models, resolve slicer-specific object names, interpret materials or read previews. A missing plate list means no supported plate metadata was found; it does not imply a single plate. Transforms are the original 12 values, not composed world transforms. XML entries above 64 MiB are currently rejected; streaming large models is pending. Do not use this partial result to validate a project for printing.
+This first step does not calculate dimensions, resolve slicer-specific object names, interpret materials or read previews. A missing plate list means no supported plate metadata was found; it does not imply a single plate. Transforms are the original 12 values, not composed world transforms. XML entries above 64 MiB are currently rejected; streaming large models is pending. Do not use this partial result to validate a project for printing.
