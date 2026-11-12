@@ -42,6 +42,8 @@ def test_prusa_project_structure():
     metadata = project.objects[0].slicer_metadata[0]
     assert metadata.source == Project3MFSource.PRUSA
     assert metadata.name == "Shape-Box"
+    assert metadata.declared_extruder is None
+    assert [part.declared_extruder for part in metadata.parts] == [3, 0]
     assert [
         (part.name, part.first_triangle, part.last_triangle)
         for part in metadata.parts
@@ -81,6 +83,14 @@ def test_bambu_project_structure():
     metadata = project.objects[0].slicer_metadata[0]
     assert metadata.source == Project3MFSource.BAMBU_COMPATIBLE
     assert metadata.name == "立方体"
+    assert metadata.declared_extruder == 1
+    object_four = next(
+        obj
+        for obj in project.objects
+        if obj.object_id == 4 and obj.model_path == "3D/3dmodel.model"
+    )
+    assert object_four.slicer_metadata[0].declared_extruder == 2
+    assert object_four.slicer_metadata[0].parts[0].declared_extruder == 2
     assert [(part.part_id, part.kind) for part in metadata.parts] == [
         (1, "normal_part"),
         (2, "modifier_part"),
@@ -590,3 +600,21 @@ def test_prusa_trailing_empty_material_slot(tmp_path):
     slots = inspect_3mf_structure(project).material_slots
     assert slots is not None
     assert [slot.material for slot in slots] == ["PLA", None]
+
+
+def test_invalid_declared_extruder_is_rejected(tmp_path):
+    project = tmp_path / "invalid-extruder.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1"/></resources>'
+            '<build><item objectid="1"/></build></model>',
+        )
+        archive.writestr(
+            "Metadata/model_settings.config",
+            '<config><object id="1"><metadata key="extruder" value="-1"/>'
+            "</object></config>",
+        )
+    with pytest.raises(ValueError, match="greater than or equal to 0"):
+        inspect_3mf_structure(project)

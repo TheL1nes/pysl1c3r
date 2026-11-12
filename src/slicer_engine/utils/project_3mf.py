@@ -343,6 +343,7 @@ def read_object_metadata(
                         {
                             "part_id": part.get("id"),
                             "name": values.get("name"),
+                            "declared_extruder": values.get("extruder") or None,
                             "kind": part.get("subtype")
                             or values.get("volume_type"),
                             "first_triangle": part.get("firstid"),
@@ -351,8 +352,13 @@ def read_object_metadata(
                     )
                 )
             model_objects[object_id].slicer_metadata.append(
-                Project3MFObjectMetadata(
-                    source=source, name=metadata.get("name"), parts=parts
+                Project3MFObjectMetadata.model_validate(
+                    {
+                        "source": source,
+                        "name": metadata.get("name"),
+                        "declared_extruder": metadata.get("extruder") or None,
+                        "parts": parts,
+                    }
                 )
             )
 

@@ -140,6 +140,7 @@ class Project3MFPart(BaseSlicerResult):
     part_id: int | None = Field(default=None, ge=1)
     name: str | None = None
     kind: str | None = None
+    declared_extruder: int | None = Field(default=None, ge=0)
     first_triangle: int | None = Field(default=None, ge=0)
     last_triangle: int | None = Field(default=None, ge=0)
 
@@ -147,6 +148,7 @@ class Project3MFPart(BaseSlicerResult):
 class Project3MFObjectMetadata(BaseSlicerResult):
     source: Project3MFSource
     name: str | None = None
+    declared_extruder: int | None = Field(default=None, ge=0)
     parts: list[Project3MFPart]
 
 
