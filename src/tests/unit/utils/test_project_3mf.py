@@ -4,7 +4,10 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine.schemas.engines.project_3mf import Project3MFUnit
+from slicer_engine.schemas.engines.project_3mf import (
+    Project3MFSource,
+    Project3MFUnit,
+)
 from slicer_engine.utils.project_3mf import inspect_3mf_structure
 
 __all__: list[str] = []
@@ -23,6 +26,16 @@ def test_prusa_project_structure():
         (109.438736, 195.194153, 18)
     )
     assert project.plates is None
+    metadata = project.objects[0].slicer_metadata[0]
+    assert metadata.source == Project3MFSource.PRUSA
+    assert metadata.name == "Shape-Box"
+    assert [
+        (part.name, part.first_triangle, part.last_triangle)
+        for part in metadata.parts
+    ] == [
+        ("Shape-Box", 0, 11),
+        ("Generic-Box", 12, 23),
+    ]
 
 
 def test_bambu_project_structure():
@@ -44,6 +57,13 @@ def test_bambu_project_structure():
         project.objects[0].components[0].model_path
         == "3D/Objects/object_1.model"
     )
+    metadata = project.objects[0].slicer_metadata[0]
+    assert metadata.source == Project3MFSource.BAMBU
+    assert metadata.name == "立方体"
+    assert [(part.part_id, part.kind) for part in metadata.parts] == [
+        (1, "normal_part"),
+        (2, "modifier_part"),
+    ]
     assert project.plates is not None
     assert len(project.plates) == 1
     assert project.plates[0].plate_id == 1
@@ -241,4 +261,56 @@ def test_model_structure_limits(tmp_path, monkeypatch, limit, value, error):
         )
     monkeypatch.setattr(f"slicer_engine.utils.project_3mf.{limit}", value)
     with pytest.raises(ValueError, match=error):
+        inspect_3mf_structure(project)
+
+
+def test_object_names_remain_separate_when_sources_disagree(tmp_path):
+    project = tmp_path / "conflicting-names.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1" name="core"/></resources>'
+            '<build><item objectid="1"/></build></model>',
+        )
+        archive.writestr(
+            "Metadata/model_settings.config",
+            '<config><object id="1"><metadata key="name" value="bambu"/>'
+            "</object></config>",
+        )
+        archive.writestr(
+            "Metadata/Slic3r_PE_model.config",
+            '<config><object id="1"><metadata key="name" value="prusa"/>'
+            "</object></config>",
+        )
+    obj = inspect_3mf_structure(project).objects[0]
+    assert obj.name == "core"
+    assert [
+        (metadata.source, metadata.name) for metadata in obj.slicer_metadata
+    ] == [
+        (Project3MFSource.BAMBU, "bambu"),
+        (Project3MFSource.PRUSA, "prusa"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("items", "message"),
+    [
+        ('<object id="1"/><object id="1"/>', "Duplicate 3MF object metadata"),
+        ('<object id="2"/>', "Missing 3MF metadata object"),
+    ],
+)
+def test_broken_slicer_object_metadata(tmp_path, items, message):
+    project = tmp_path / "broken-object-metadata.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1"/></resources>'
+            '<build><item objectid="1"/></build></model>',
+        )
+        archive.writestr(
+            "Metadata/model_settings.config", f"<config>{items}</config>"
+        )
+    with pytest.raises(ValueError, match=message):
         inspect_3mf_structure(project)
