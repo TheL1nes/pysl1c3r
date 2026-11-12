@@ -22,9 +22,9 @@ Settings are applied in this order: native defaults, selected profiles, instance
 
 Dragonfruit applies instance settings, explicitly supplied `estimate` fields, then explicitly supplied job dimensions and layer height. Job defaults do not override instance settings. A job's material timing metadata is derived from those effective estimate settings.
 
-`estimate()` calculates toolpaths or SLA geometry and supports without writing G-code or a print archive. It returns total, model and support usage in grams and ml, and print time as `timedelta`. SLA support usage includes the pad. FDM totals can include skirts, brims and purging. Multiple input files form one scene.
+`estimate()` calculates toolpaths or SLA geometry and supports without writing G-code or a print archive. It returns total, model and support usage in grams and ml, and print time in seconds. SLA support usage includes the pad. FDM totals can include skirts, brims and purging. Multiple input files form one scene.
 
-Volumes use ml (= cm³); geometry coordinates use mm. Weights use the configured material density. Weight and time fields are required and nonnegative; volumes may be `None` if unknown. Durations serialize to ISO 8601 strings. FDM model plus support usage can be less than the total because auxiliary extrusion is included only in the total. Dragonfruit totals equal model plus supports. Estimates predict slicer behavior; physical consumption and printer time require measurements.
+Volumes use ml (= cm³); geometry coordinates use mm. Weights use the configured material density. Weight and time fields are required and nonnegative; volumes may be `None` if unknown. Estimate and calculation times are expressed in seconds. FDM model plus support usage can be less than the total because auxiliary extrusion is included only in the total. Dragonfruit totals equal model plus supports. Estimates predict slicer behavior; physical consumption and printer time require measurements.
 
 STL, OBJ, 3MF and STEP are supported. Prusa's `merge` and Orca's `arrange` use upstream placement functions. Other supported transforms include scaling, rotations and placement on the bed; unsupported transforms raise an error. Native calculations release the GIL. `threads` controls parallelism; `release_memory` releases reusable allocator buffers after a job.
 
@@ -115,4 +115,4 @@ python scripts/orcaslicer/generate_schemas --source /src/OrcaSlicer --build-dir 
 python scripts/dragonfruit/generate_schemas --source src/native/dragonfruit --output src/slicer_engine/schemas/engines/dragonfruit
 ```
 
-The generated models describe native transport records: for example, native time is a number of seconds, while the public `PrintEstimate` exposes `timedelta`. Rust fields without Serde defaults remain required in the generated input models. Wrapper models continue to provide application defaults and validate geometry and material totals. Unknown source types cause generation to fail rather than producing an untyped field. Change the generator and regenerate files instead of editing generated classes.
+The generated models describe native transport records: for example, native and public estimate times are numbers of seconds. Rust fields without Serde defaults remain required in the generated input models. Wrapper models continue to provide application defaults and validate geometry and material totals. Unknown source types cause generation to fail rather than producing an untyped field. Change the generator and regenerate files instead of editing generated classes.

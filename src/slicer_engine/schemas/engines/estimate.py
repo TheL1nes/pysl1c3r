@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 from pydantic import ConfigDict, Field
 
 from slicer_engine.core import BaseSlicerResult
@@ -16,9 +14,9 @@ class PrintEstimate(BaseSlicerResult):
     material_ml: float | None = Field(
         default=None, ge=0, description="Total volume in ml (cm³), when known."
     )
-    estimated_print_time: timedelta = Field(
-        ge=timedelta(0),
-        description="Slicer prediction; JSON uses ISO 8601 duration.",
+    estimated_print_time: float = Field(
+        ge=0,
+        description="Slicer prediction in seconds.",
     )
     model_material_g: float = Field(
         ge=0, description="Model material in grams."

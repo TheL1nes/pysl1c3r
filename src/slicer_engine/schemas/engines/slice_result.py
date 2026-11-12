@@ -1,4 +1,3 @@
-from datetime import timedelta
 from typing import Generic, TypeVar
 
 from pydantic import ConfigDict, Field, FilePath
@@ -14,9 +13,11 @@ SettingsType = TypeVar("SettingsType", bound=BaseSlicerSchema)
 
 
 class SliceResult(BaseSlicerResult, Generic[SettingsType]):  # noqa: UP046
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, allow_inf_nan=False)
 
     estimate: PrintEstimate
     output_path: FilePath
     settings: SettingsType
-    calculation_time: timedelta = Field(ge=timedelta(0))
+    calculation_time: float = Field(
+        ge=0, description="Calculation time in seconds."
+    )

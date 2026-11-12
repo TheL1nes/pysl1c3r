@@ -316,7 +316,7 @@ def compare(
     time_tolerance = 1.01 if engine != "prusa-sla" else 0.00001
     mass_delta = native.material_g - reference.material_g
     volume_delta = native.material_ml - reference.material_ml
-    time_delta = native.estimated_print_time.total_seconds() - reference.time_s
+    time_delta = native.estimated_print_time - reference.time_s
     result = Comparison(
         engine=engine,
         supports=supports,
