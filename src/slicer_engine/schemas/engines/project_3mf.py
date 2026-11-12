@@ -1,6 +1,6 @@
 from enum import StrEnum
 
-from pydantic import Field, FilePath
+from pydantic import ConfigDict, Field, FilePath
 
 from slicer_engine.core import BaseSlicerResult
 
@@ -11,6 +11,7 @@ __all__ = [
     "Project3MFObject",
     "Project3MFObjectMetadata",
     "Project3MFPart",
+    "Project3MFPlacedObject",
     "Project3MFPlate",
     "Project3MFPlateInstance",
     "Project3MFSource",
@@ -34,6 +35,8 @@ class Project3MFSource(StrEnum):
 
 
 class Project3MFTransform(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     values: tuple[
         float,
         float,
@@ -74,10 +77,18 @@ class Project3MFObject(BaseSlicerResult):
     object_id: int = Field(ge=1)
     name: str | None = None
     model_path: str
+    unit: Project3MFUnit
     slicer_metadata: list[Project3MFObjectMetadata] = Field(
         default_factory=list
     )
     components: list[Project3MFComponent] = Field(default_factory=list)
+
+
+class Project3MFPlacedObject(BaseSlicerResult):
+    object_id: int = Field(ge=1)
+    model_path: str
+    unit: Project3MFUnit
+    transform: Project3MFTransform | None
 
 
 class Project3MFInstance(BaseSlicerResult):
@@ -85,6 +96,7 @@ class Project3MFInstance(BaseSlicerResult):
     model_path: str
     transform: Project3MFTransform = Field(default_factory=Project3MFTransform)
     printable: bool = True
+    placed_objects: list[Project3MFPlacedObject] = Field(default_factory=list)
 
 
 class Project3MFPlateInstance(BaseSlicerResult):
