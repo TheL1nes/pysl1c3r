@@ -9,6 +9,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFObject,
     Project3MFObjectMetadata,
     Project3MFPart,
+    Project3MFPlacedObject,
     Project3MFPlate,
     Project3MFPlateInstance,
     Project3MFSource,
@@ -28,6 +29,7 @@ PRUSA_SETTINGS_PATH = "Metadata/Slic3r_PE_model.config"
 XML_SIZE_LIMIT = 64 * 1024 * 1024
 MODEL_STRUCTURE_ELEMENT_LIMIT = 100_000
 MODEL_STRUCTURE_TEXT_LIMIT = 16 * 1024 * 1024
+MODEL_PLACEMENT_LIMIT = 100_000
 
 
 class ModelStructureBuilder:
@@ -236,6 +238,7 @@ def read_models(
                         "object_id": item.get("id"),
                         "name": item.get("name"),
                         "model_path": model_path,
+                        "unit": model.get("unit", "millimeter"),
                         "components": components,
                     }
                 )
@@ -259,6 +262,78 @@ def validate_model_references(
                 )
 
 
+def compose_transforms(
+    child: Project3MFTransform, parent: Project3MFTransform
+) -> Project3MFTransform:
+    first, second = child.values, parent.values
+    values = [
+        sum(
+            first[row * 3 + axis] * second[axis * 3 + column]
+            for axis in range(3)
+        )
+        + (second[9 + column] if row == 3 else 0)
+        for row in range(4)
+        for column in range(3)
+    ]
+    return Project3MFTransform.model_validate({"values": values})
+
+
+def resolve_placements(
+    objects: list[Project3MFObject],
+    instances: list[Project3MFInstance],
+    root_unit: Project3MFUnit,
+) -> None:
+    index = {(item.model_path, item.object_id): item for item in objects}
+    placement_count = 0
+    for instance in instances:
+        pending: list[
+            tuple[
+                str, int, Project3MFTransform | None, frozenset[tuple[str, int]]
+            ]
+        ] = [
+            (
+                instance.model_path,
+                instance.object_id,
+                instance.transform,
+                frozenset(),
+            )
+        ]
+        while pending:
+            placement_count += 1
+            if placement_count > MODEL_PLACEMENT_LIMIT:
+                raise ValueError("3MF component placement limit exceeded")
+            path, object_id, transform, ancestors = pending.pop()
+            key = (path, object_id)
+            if key in ancestors:
+                raise ValueError(f"Cyclic 3MF components: {object_id}")
+            obj = index[key]
+            if not obj.components:
+                instance.placed_objects.append(
+                    Project3MFPlacedObject(
+                        object_id=object_id,
+                        model_path=path,
+                        unit=obj.unit,
+                        transform=transform if obj.unit == root_unit else None,
+                    )
+                )
+                continue
+            for component in reversed(obj.components):
+                target = index[(component.model_path, component.object_id)]
+                next_transform = (
+                    compose_transforms(component.transform, transform)
+                    if transform and target.unit == obj.unit
+                    else None
+                )
+                pending.append(
+                    (
+                        component.model_path,
+                        component.object_id,
+                        next_transform,
+                        ancestors | {key},
+                    )
+                )
+
+
 def inspect_3mf_structure(path: Path) -> Project3MF:
     with ZipFile(path) as archive:
         names = archive.namelist()
@@ -272,6 +347,9 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
         namespace = {"core": CORE_NAMESPACE}
         objects, instances = read_models(archive, root)
         read_object_metadata(archive, objects)
+        resolve_placements(
+            objects, instances, Project3MFUnit(root.get("unit", "millimeter"))
+        )
         application = root.find("core:metadata[@name='Application']", namespace)
         return Project3MF(
             file_path=path,
