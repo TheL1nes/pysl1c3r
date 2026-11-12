@@ -222,7 +222,10 @@ def test_native_lifecycle_without_subprocess(
     estimate = case.engine.estimate(model, settings=settings)
     assert set(tmp_path.iterdir()) == before
     assert estimate.material_g > 0
-    assert estimate.estimated_print_time.total_seconds() > 0
+    assert estimate.estimated_print_time > 0
+    assert isinstance(
+        estimate.model_dump(mode="json")["estimated_print_time"], float
+    )
     assert estimate.support_material_g == 0
     with pytest.raises(ValueError, match="3MF"):
         case.engine.export_project(
@@ -233,13 +236,13 @@ def test_native_lifecycle_without_subprocess(
     assert sliced.estimate.material_g == pytest.approx(
         estimate.material_g, rel=1e-6
     )
-    assert (
-        sliced.estimate.estimated_print_time.total_seconds()
-        == pytest.approx(
-            estimate.estimated_print_time.total_seconds(), rel=1e-3, abs=0.01
-        )
+    assert sliced.estimate.estimated_print_time == pytest.approx(
+        estimate.estimated_print_time, rel=1e-3, abs=0.01
     )
     if isinstance(case.engine, PrusaSlicer | PrusaSlicerSLA | OrcaSlicer):
+        assert isinstance(
+            sliced.model_dump(mode="json")["calculation_time"], float
+        )
         expected_options = (
             OrcaOptions if isinstance(case.engine, OrcaSlicer) else PrusaOptions
         )
@@ -269,6 +272,13 @@ def test_native_lifecycle_without_subprocess(
             assert any(name.endswith(".png") for name in archive.namelist())
     else:
         assert isinstance(case.engine, DragonfruitSlicer)
+        assert isinstance(
+            sliced.model_dump(mode="json")["estimate"]["calculation_time"],
+            float,
+        )
+        assert isinstance(
+            estimate.model_dump(mode="json")["calculation_time"], float
+        )
         previews = case.engine.preview_layers(sliced.output_path, range(1, 3))
         assert all(data.startswith(b"\x89PNG") for data in previews.values())
         native_previews = dragonfruit_bindings.preview_layers(
@@ -388,13 +398,10 @@ def test_concurrent_estimates_keep_results_and_errors_independent(
             assert estimate.material_g == pytest.approx(
                 expected.material_g, rel=1e-6
             )
-            assert (
-                estimate.estimated_print_time.total_seconds()
-                == pytest.approx(
-                    expected.estimated_print_time.total_seconds(),
-                    rel=1e-3,
-                    abs=0.01,
-                )
+            assert estimate.estimated_print_time == pytest.approx(
+                expected.estimated_print_time,
+                rel=1e-3,
+                abs=0.01,
             )
     assert case.engine.estimate(
         model, settings=case.settings

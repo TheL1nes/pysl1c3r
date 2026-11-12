@@ -1,4 +1,3 @@
-from datetime import timedelta
 from math import isclose
 from typing import Literal, Self
 
@@ -69,7 +68,9 @@ class Estimate(PrintEstimate):
     layers: int = Field(gt=0)
     support_count: int = Field(ge=0)
     support_strategy: Literal["columns_v1"]
-    calculation_time: timedelta = Field(ge=timedelta(0))
+    calculation_time: float = Field(
+        ge=0, description="Calculation time in seconds."
+    )
     output_mesh: FilePath | None = None
 
     @model_validator(mode="after")

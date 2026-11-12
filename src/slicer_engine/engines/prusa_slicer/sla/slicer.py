@@ -1,4 +1,3 @@
-from datetime import timedelta
 from pathlib import Path
 from tempfile import gettempdir
 from uuid import uuid4
@@ -92,5 +91,5 @@ class PSSLASlicer(
             ),
             output_path=Path(result.output_path),
             settings=PrintOptions.model_validate_json(result.settings_json),
-            calculation_time=timedelta(seconds=result.calculation_time),
+            calculation_time=result.calculation_time,
         )

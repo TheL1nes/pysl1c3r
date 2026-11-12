@@ -97,7 +97,7 @@ def estimate():
     return PrintEstimate(
         material_g=1.2,
         material_ml=1,
-        estimated_print_time=timedelta(seconds=60),
+        estimated_print_time=60.0,
         model_material_g=1,
         model_material_ml=0.8,
         support_material_g=0.2,
@@ -340,6 +340,8 @@ def test_volumes_may_be_null(payload):
             "support_material_ml": None,
         }
     )
+    assert result.estimated_print_time == 90.5
+    assert result.model_dump(mode="json")["estimated_print_time"] == 90.5
     assert (
         result.material_ml,
         result.model_material_ml,
@@ -400,6 +402,8 @@ def test_dragonfruit_default_settings_and_sync_delegation(
         json.loads(driver.slice.call_args.args[2])["metadata_json"]
         == result.settings.metadata_json
     )
+    assert result.estimate.calculation_time == 0.1
+    assert result.estimate.model_dump(mode="json")["calculation_time"] == 0.1
     assert result.output_path.suffix == ".ctb"
     driver.info.return_value = json.dumps(
         {
@@ -469,7 +473,7 @@ def test_resin_estimate_rejects_inconsistent_totals_and_support_geometry(
         "model_triangle_count": 12,
         "support_count": 1,
         "support_strategy": "columns_v1",
-        "calculation_time": timedelta(),
+        "calculation_time": 0.0,
         "material_ml": None,
         "model_material_ml": None,
         "support_material_ml": None,
