@@ -7,6 +7,8 @@ from slicer_engine.core import BaseSlicerResult
 
 __all__ = [
     "Project3MF",
+    "Project3MFBaseMaterial",
+    "Project3MFBaseMaterialGroup",
     "Project3MFComponent",
     "Project3MFInstance",
     "Project3MFMaterialSlot",
@@ -111,6 +113,17 @@ class Project3MFPrinter(BaseSlicerResult):
     )
 
 
+class Project3MFBaseMaterial(BaseSlicerResult):
+    name: str
+    display_color: str = Field(pattern=r"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
+
+
+class Project3MFBaseMaterialGroup(BaseSlicerResult):
+    group_id: int = Field(ge=1)
+    model_path: str
+    materials: list[Project3MFBaseMaterial]
+
+
 class Project3MFTransform(BaseSlicerResult):
     model_config = ConfigDict(allow_inf_nan=False)
 
@@ -158,6 +171,8 @@ class Project3MFObject(BaseSlicerResult):
     model_path: str
     unit: Project3MFUnit
     thumbnail_path: str | None = None
+    property_group_id: int | None = Field(default=None, ge=1)
+    property_index: int | None = Field(default=None, ge=0)
     slicer_metadata: list[Project3MFObjectMetadata] = Field(
         default_factory=list
     )
@@ -228,6 +243,9 @@ class Project3MF(BaseSlicerResult):
     material_slots: list[Project3MFMaterialSlot] | None = None
     previews: list[Project3MFPreview] = Field(default_factory=list)
     saved_estimates: list[Project3MFSavedEstimate] | None = None
+    base_material_groups: list[Project3MFBaseMaterialGroup] = Field(
+        default_factory=list
+    )
     objects: list[Project3MFObject]
     instances: list[Project3MFInstance]
     plates: list[Project3MFPlate] | None = None

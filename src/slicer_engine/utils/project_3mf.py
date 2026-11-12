@@ -4,6 +4,8 @@ from zipfile import ZipFile
 
 from slicer_engine.schemas.engines.project_3mf import (
     Project3MF,
+    Project3MFBaseMaterial,
+    Project3MFBaseMaterialGroup,
     Project3MFComponent,
     Project3MFInstance,
     Project3MFMaterialSlot,
@@ -372,13 +374,45 @@ def read_object_metadata(
             )
 
 
+def read_base_materials(
+    model: ElementTree.Element, model_path: str
+) -> list[Project3MFBaseMaterialGroup]:
+    namespace = {"core": CORE_NAMESPACE}
+    groups = []
+    for group in model.findall("core:resources/core:basematerials", namespace):
+        materials = [
+            Project3MFBaseMaterial.model_validate(
+                {
+                    "name": item.get("name"),
+                    "display_color": item.get("displaycolor"),
+                }
+            )
+            for item in group.findall("core:base", namespace)
+        ]
+        groups.append(
+            Project3MFBaseMaterialGroup.model_validate(
+                {
+                    "group_id": group.get("id"),
+                    "model_path": model_path,
+                    "materials": materials,
+                }
+            )
+        )
+    return groups
+
+
 def read_models(
     archive: ZipFile, root: ElementTree.Element, root_model_path: str
-) -> tuple[list[Project3MFObject], list[Project3MFInstance]]:
+) -> tuple[
+    list[Project3MFObject],
+    list[Project3MFInstance],
+    list[Project3MFBaseMaterialGroup],
+]:
     names = set(archive.namelist())
     namespace = {"core": CORE_NAMESPACE}
     objects: list[Project3MFObject] = []
     instances: list[Project3MFInstance] = []
+    material_groups: list[Project3MFBaseMaterialGroup] = []
     pending = [root_model_path]
     visited: set[str] = set()
     for item in root.findall("core:build/core:item", namespace):
@@ -409,6 +443,7 @@ def read_models(
         )
         if model.tag != f"{{{CORE_NAMESPACE}}}model":
             raise ValueError("Invalid 3MF model namespace")
+        material_groups.extend(read_base_materials(model, model_path))
         for item in model.findall("core:resources/core:object", namespace):
             components = []
             for component in item.findall(
@@ -438,12 +473,20 @@ def read_models(
                         "model_path": model_path,
                         "unit": model.get("unit", "millimeter"),
                         "thumbnail_path": item.get("thumbnail"),
+                        "property_group_id": item.get("pid"),
+                        "property_index": item.get("pindex"),
                         "components": components,
                     }
                 )
             )
     validate_model_references(objects, instances)
-    return objects, instances
+    resource_ids = [(item.model_path, item.object_id) for item in objects]
+    resource_ids.extend(
+        (item.model_path, item.group_id) for item in material_groups
+    )
+    if len(resource_ids) != len(set(resource_ids)):
+        raise ValueError("Duplicate 3MF resource identifier within a model")
+    return objects, instances, material_groups
 
 
 def validate_model_references(
@@ -566,7 +609,9 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             raise ValueError(f"Missing 3MF root model: {root_model_path}")
         root = read_xml(archive, root_model_path, model=True)
         namespace = {"core": CORE_NAMESPACE}
-        objects, instances = read_models(archive, root, root_model_path)
+        objects, instances, material_groups = read_models(
+            archive, root, root_model_path
+        )
         read_object_metadata(archive, objects, root_model_path)
         resolve_placements(
             objects, instances, Project3MFUnit(root.get("unit", "millimeter"))
@@ -594,6 +639,7 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             material_slots=material_slots,
             previews=previews,
             saved_estimates=read_saved_estimates(archive),
+            base_material_groups=material_groups,
             objects=objects,
             instances=instances,
             plates=plates,

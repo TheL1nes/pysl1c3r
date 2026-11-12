@@ -27,3 +27,5 @@ Slicer object and part metadata expose a declared extruder number when one is sa
 XML files read during inspection reject DTD declarations. Object identifiers must be unique within each model file; the same identifier may be used in different model files. This is not complete 3MF schema validation.
 
 The root model path comes from the package's 3D model relationship. For archives without that relationship, inspection falls back to `3D/3dmodel.model`; this compatibility fallback does not certify that the archive conforms to the 3MF packaging specification.
+
+Standard 3MF base material groups retain their model path, group ID, names and `displaycolor`. Objects retain the property group and index declared in the model. `displaycolor` is a rendering color and is not treated as a physical filament assignment; triangle-level properties and material extensions are not yet read.
