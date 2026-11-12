@@ -179,7 +179,7 @@ def test_external_build_item_and_broken_references(tmp_path):
         "</build></model>"
     )
     part = (
-        '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+        '<model unit="inch" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
         '<resources><object id="2"/></resources></model>'
     )
     project = tmp_path / "external.3mf"
@@ -190,6 +190,11 @@ def test_external_build_item_and_broken_references(tmp_path):
     assert result.instances[0].model_path == "3D/part.model"
     assert result.objects[0].object_id == 2
     assert result.objects[0].model_path == "3D/part.model"
+    assert result.instances[0].placed_objects[
+        0
+    ].transform.values == pytest.approx(
+        (25.4, 0, 0, 0, 25.4, 0, 0, 0, 25.4, 0, 0, 0)
+    )
 
     with ZipFile(project, "w") as archive:
         archive.writestr("3D/3dmodel.model", model)
@@ -331,7 +336,6 @@ def test_component_transform_is_composed_in_build_order(tmp_path):
     result = inspect_3mf_structure(project)
     placed = result.instances[0].placed_objects[0]
     assert placed.object_id == 1
-    assert placed.transform is not None
     assert placed.transform.values == pytest.approx(
         (0, 1, 0, -1, 0, 0, 0, 0, 1, 10, 22, 0)
     )
@@ -351,7 +355,7 @@ def test_component_cycles_are_rejected(tmp_path):
         inspect_3mf_structure(project)
 
 
-def test_mixed_model_units_do_not_produce_guessed_transform(tmp_path):
+def test_mixed_model_units_are_converted_to_root_unit(tmp_path):
     project = tmp_path / "mixed-units.3mf"
     with ZipFile(project, "w") as archive:
         archive.writestr(
@@ -370,7 +374,9 @@ def test_mixed_model_units_do_not_produce_guessed_transform(tmp_path):
         )
     placed = inspect_3mf_structure(project).instances[0].placed_objects[0]
     assert placed.unit == Project3MFUnit.INCH
-    assert placed.transform is None
+    assert placed.transform.values == pytest.approx(
+        (25.4, 0, 0, 0, 25.4, 0, 0, 0, 25.4, 0, 0, 0)
+    )
 
 
 def test_non_finite_transforms_are_rejected(tmp_path):

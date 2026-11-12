@@ -88,7 +88,7 @@ class Project3MFPlacedObject(BaseSlicerResult):
     object_id: int = Field(ge=1)
     model_path: str
     unit: Project3MFUnit
-    transform: Project3MFTransform | None
+    transform: Project3MFTransform
 
 
 class Project3MFInstance(BaseSlicerResult):
