@@ -1,0 +1,136 @@
+from pathlib import Path
+from zipfile import ZipFile
+
+import pytest
+
+from slicer_engine.schemas.engines.project_3mf import Project3MFUnit
+from slicer_engine.utils.project_3mf import inspect_3mf_structure
+
+__all__: list[str] = []
+
+FIXTURES = Path(__file__).parents[2] / "test_data" / "models" / "three_mf"
+
+
+def test_prusa_project_structure():
+    project = inspect_3mf_structure(FIXTURES / "prusa-fdm-roundtrip.3mf")
+
+    assert project.application == "PrusaSlicer-2.9.6"
+    assert project.unit == Project3MFUnit.MILLIMETER
+    assert [obj.object_id for obj in project.objects] == [1, 2]
+    assert [item.object_id for item in project.instances] == [1, 2]
+    assert project.instances[0].transform.values[9:] == pytest.approx(
+        (109.438736, 195.194153, 18)
+    )
+    assert project.plates is None
+
+
+def test_bambu_project_structure():
+    project = inspect_3mf_structure(FIXTURES / "bambu-auto-pa-line-dual.3mf")
+
+    assert project.application == "BambuStudio-02.00.02.01"
+    assert [obj.object_id for obj in project.objects] == list(range(3, 11))
+    assert (
+        project.objects[0].components[0].model_path
+        == "3D/Objects/object_1.model"
+    )
+    assert project.plates is not None
+    assert len(project.plates) == 1
+    assert project.plates[0].plate_id == 1
+    assert [item.object_id for item in project.plates[0].instances] == list(
+        range(3, 11)
+    )
+
+
+def test_unsafe_archive_path_is_rejected(tmp_path):
+    project = tmp_path / "unsafe.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr("../outside", "data")
+
+    with pytest.raises(ValueError, match="Unsafe 3MF archive path"):
+        inspect_3mf_structure(project)
+
+
+def test_standard_3mf_defaults_and_boolean_printable(tmp_path):
+    project = tmp_path / "standard.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1" name="box"/></resources>'
+            '<build><item objectid="1" printable="true"/></build></model>',
+        )
+
+    result = inspect_3mf_structure(project)
+    assert result.application is None
+    assert result.unit == Project3MFUnit.MILLIMETER
+    assert result.objects[0].name == "box"
+    assert result.instances[0].printable is True
+    assert result.instances[0].transform.values == (
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+    )
+    assert result.plates is None
+
+
+def test_missing_external_component_is_rejected(tmp_path):
+    project = tmp_path / "missing.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '
+            'xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06">'
+            '<resources><object id="1"><components><component objectid="2" '
+            'p:path="/3D/missing.model"/></components></object></resources>'
+            '<build><item objectid="1"/></build></model>',
+        )
+
+    with pytest.raises(ValueError, match="Missing 3MF component model"):
+        inspect_3mf_structure(project)
+
+
+@pytest.mark.parametrize(
+    ("contents", "error"),
+    [
+        (
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources/><build><item objectid="1" transform="1 2"/></build></model>',
+            "3MF transform must contain 12 values",
+        ),
+        ('<model xmlns="urn:incorrect"/>', "Invalid 3MF model namespace"),
+    ],
+)
+def test_invalid_model_is_rejected(tmp_path, contents, error):
+    project = tmp_path / "invalid.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr("3D/3dmodel.model", contents)
+    with pytest.raises(ValueError, match=error):
+        inspect_3mf_structure(project)
+
+
+def test_duplicate_archive_path_is_rejected(tmp_path):
+    project = tmp_path / "duplicate.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr("3D/3dmodel.model", "")
+        with pytest.warns(UserWarning, match="Duplicate name"):
+            archive.writestr("3D/3dmodel.model", "")
+    with pytest.raises(ValueError, match="duplicate paths"):
+        inspect_3mf_structure(project)
+
+
+def test_large_xml_is_rejected(tmp_path, monkeypatch):
+    project = tmp_path / "large.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr("3D/3dmodel.model", "too large")
+    monkeypatch.setattr("slicer_engine.utils.project_3mf.XML_SIZE_LIMIT", 1)
+    with pytest.raises(ValueError, match="exceeds size limit"):
+        inspect_3mf_structure(project)
