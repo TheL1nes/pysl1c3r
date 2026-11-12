@@ -9,10 +9,8 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPreviewScope,
 )
 from slicer_engine.utils.project_3mf import inspect_3mf_structure
-from slicer_engine.utils.project_3mf_preview import (
-    preview_path,
-    read_3mf_preview,
-)
+from slicer_engine.utils.project_3mf_package import archive_path
+from slicer_engine.utils.project_3mf_preview import read_3mf_preview
 
 __all__: list[str] = []
 
@@ -81,7 +79,7 @@ def test_relative_object_thumbnail(tmp_path):
 )
 def test_unsafe_thumbnail_paths_are_rejected(path):
     with pytest.raises(ValueError):
-        preview_path(path)
+        archive_path(path)
 
 
 def test_preview_must_belong_to_project(tmp_path):
@@ -138,7 +136,7 @@ def test_relationship_size_limit(tmp_path, monkeypatch):
         archive.writestr("3D/3dmodel.model", MODEL)
         archive.writestr("_rels/.rels", "<Relationships/>")
     monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf_preview.RELATIONSHIP_SIZE_LIMIT", 1
+        "slicer_engine.utils.project_3mf_package.RELATIONSHIP_SIZE_LIMIT", 1
     )
     with pytest.raises(ValueError, match="relationships exceed size"):
         inspect_3mf_structure(path)

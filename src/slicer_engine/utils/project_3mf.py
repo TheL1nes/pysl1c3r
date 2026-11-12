@@ -20,6 +20,11 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFUnit,
 )
 from slicer_engine.utils.project_3mf_estimate import read_saved_estimates
+from slicer_engine.utils.project_3mf_package import (
+    archive_path,
+    read_package_relationships,
+    read_root_model_path,
+)
 from slicer_engine.utils.project_3mf_preview import read_previews
 from slicer_engine.utils.project_3mf_xml import Safe3MFTreeBuilder
 
@@ -29,7 +34,6 @@ CORE_NAMESPACE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
 PRODUCTION_NAMESPACE = (
     "http://schemas.microsoft.com/3dmanufacturing/production/2015/06"
 )
-MODEL_PATH = "3D/3dmodel.model"
 BAMBU_SETTINGS_PATH = "Metadata/model_settings.config"
 BAMBU_PROJECT_SETTINGS_PATH = "Metadata/project_settings.config"
 PRUSA_SETTINGS_PATH = "Metadata/Slic3r_PE_model.config"
@@ -308,13 +312,13 @@ def read_prusa_project_settings(
 
 
 def read_object_metadata(
-    archive: ZipFile, objects: list[Project3MFObject]
+    archive: ZipFile, objects: list[Project3MFObject], root_model_path: str
 ) -> None:
     names = archive.namelist()
     model_objects = {
         item.object_id: item
         for item in objects
-        if item.model_path == MODEL_PATH
+        if item.model_path == root_model_path
     }
     for path, source in (
         (BAMBU_SETTINGS_PATH, Project3MFSource.BAMBU_COMPATIBLE),
@@ -369,17 +373,17 @@ def read_object_metadata(
 
 
 def read_models(
-    archive: ZipFile, root: ElementTree.Element
+    archive: ZipFile, root: ElementTree.Element, root_model_path: str
 ) -> tuple[list[Project3MFObject], list[Project3MFInstance]]:
     names = set(archive.namelist())
     namespace = {"core": CORE_NAMESPACE}
     objects: list[Project3MFObject] = []
     instances: list[Project3MFInstance] = []
-    pending = [MODEL_PATH]
+    pending = [root_model_path]
     visited: set[str] = set()
     for item in root.findall("core:build/core:item", namespace):
         target = item.get(f"{{{PRODUCTION_NAMESPACE}}}path")
-        target = target.lstrip("/") if target else MODEL_PATH
+        target = archive_path(target) if target else root_model_path
         if target not in names:
             raise ValueError(f"Missing 3MF build model: {target}")
         pending.append(target)
@@ -400,7 +404,7 @@ def read_models(
         visited.add(model_path)
         model = (
             root
-            if model_path == MODEL_PATH
+            if model_path == root_model_path
             else read_xml(archive, model_path, model=True)
         )
         if model.tag != f"{{{CORE_NAMESPACE}}}model":
@@ -411,7 +415,7 @@ def read_models(
                 "core:components/core:component", namespace
             ):
                 target = component.get(f"{{{PRODUCTION_NAMESPACE}}}path")
-                target = target.lstrip("/") if target else model_path
+                target = archive_path(target) if target else model_path
                 if target not in names:
                     raise ValueError(f"Missing 3MF component model: {target}")
                 pending.append(target)
@@ -556,10 +560,14 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             parts = PurePosixPath(name)
             if parts.is_absolute() or ".." in parts.parts or "\\" in name:
                 raise ValueError(f"Unsafe 3MF archive path: {name}")
-        root = read_xml(archive, MODEL_PATH, model=True)
+        relationships = read_package_relationships(archive)
+        root_model_path = read_root_model_path(relationships)
+        if root_model_path not in names:
+            raise ValueError(f"Missing 3MF root model: {root_model_path}")
+        root = read_xml(archive, root_model_path, model=True)
         namespace = {"core": CORE_NAMESPACE}
-        objects, instances = read_models(archive, root)
-        read_object_metadata(archive, objects)
+        objects, instances = read_models(archive, root, root_model_path)
+        read_object_metadata(archive, objects, root_model_path)
         resolve_placements(
             objects, instances, Project3MFUnit(root.get("unit", "millimeter"))
         )
@@ -575,9 +583,10 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
         if bambu_slots is not None or prusa_slots is not None:
             material_slots = (bambu_slots or []) + (prusa_slots or [])
         plates = read_plates(archive)
-        previews = read_previews(archive, objects, plates)
+        previews = read_previews(archive, objects, plates, relationships)
         return Project3MF(
             file_path=path,
+            root_model_path=root_model_path,
             unit=Project3MFUnit(root.get("unit", "millimeter")),
             application=application.text if application is not None else None,
             printers=printers,

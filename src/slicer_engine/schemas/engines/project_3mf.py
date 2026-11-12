@@ -220,6 +220,7 @@ class Project3MFSavedEstimate(BaseSlicerResult):
 
 class Project3MF(BaseSlicerResult):
     file_path: FilePath
+    root_model_path: str
     unit: Project3MFUnit
     application: str | None = None
     printers: list[Project3MFPrinter] = Field(default_factory=list)
