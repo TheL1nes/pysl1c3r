@@ -83,7 +83,7 @@ native-build:
     - export UV_NATIVE_TLS=true UV_PYTHON=3.12
   script:
     - bash scripts/build_wheel.sh dist
-    - python3 scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/*.whl
+    - uv run --no-project --python 3.12 python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/*.whl
 
 .macos-arm64:
   tags: [macos]
