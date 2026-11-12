@@ -6,6 +6,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MF,
     Project3MFBaseMaterial,
     Project3MFBaseMaterialGroup,
+    Project3MFColorGroup,
     Project3MFComponent,
     Project3MFInstance,
     Project3MFMaterialSlot,
@@ -33,6 +34,9 @@ from slicer_engine.utils.project_3mf_xml import Safe3MFTreeBuilder
 __all__ = ["inspect_3mf_structure"]
 
 CORE_NAMESPACE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+MATERIAL_NAMESPACE = (
+    "http://schemas.microsoft.com/3dmanufacturing/material/2015/02"
+)
 PRODUCTION_NAMESPACE = (
     "http://schemas.microsoft.com/3dmanufacturing/production/2015/06"
 )
@@ -401,18 +405,42 @@ def read_base_materials(
     return groups
 
 
+def read_color_groups(
+    model: ElementTree.Element, model_path: str
+) -> list[Project3MFColorGroup]:
+    namespace = {"core": CORE_NAMESPACE, "material": MATERIAL_NAMESPACE}
+    return [
+        Project3MFColorGroup.model_validate(
+            {
+                "group_id": group.get("id"),
+                "model_path": model_path,
+                "display_properties_id": group.get("displaypropertiesid"),
+                "colors": [
+                    item.get("color")
+                    for item in group.findall("material:color", namespace)
+                ],
+            }
+        )
+        for group in model.findall(
+            "core:resources/material:colorgroup", namespace
+        )
+    ]
+
+
 def read_models(
     archive: ZipFile, root: ElementTree.Element, root_model_path: str
 ) -> tuple[
     list[Project3MFObject],
     list[Project3MFInstance],
     list[Project3MFBaseMaterialGroup],
+    list[Project3MFColorGroup],
 ]:
     names = set(archive.namelist())
     namespace = {"core": CORE_NAMESPACE}
     objects: list[Project3MFObject] = []
     instances: list[Project3MFInstance] = []
     material_groups: list[Project3MFBaseMaterialGroup] = []
+    color_groups: list[Project3MFColorGroup] = []
     pending = [root_model_path]
     visited: set[str] = set()
     for item in root.findall("core:build/core:item", namespace):
@@ -444,6 +472,7 @@ def read_models(
         if model.tag != f"{{{CORE_NAMESPACE}}}model":
             raise ValueError("Invalid 3MF model namespace")
         material_groups.extend(read_base_materials(model, model_path))
+        color_groups.extend(read_color_groups(model, model_path))
         for item in model.findall("core:resources/core:object", namespace):
             components = []
             for component in item.findall(
@@ -484,9 +513,12 @@ def read_models(
     resource_ids.extend(
         (item.model_path, item.group_id) for item in material_groups
     )
+    resource_ids.extend(
+        (item.model_path, item.group_id) for item in color_groups
+    )
     if len(resource_ids) != len(set(resource_ids)):
         raise ValueError("Duplicate 3MF resource identifier within a model")
-    return objects, instances, material_groups
+    return objects, instances, material_groups, color_groups
 
 
 def validate_model_references(
@@ -609,7 +641,7 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             raise ValueError(f"Missing 3MF root model: {root_model_path}")
         root = read_xml(archive, root_model_path, model=True)
         namespace = {"core": CORE_NAMESPACE}
-        objects, instances, material_groups = read_models(
+        objects, instances, material_groups, color_groups = read_models(
             archive, root, root_model_path
         )
         read_object_metadata(archive, objects, root_model_path)
@@ -640,6 +672,7 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             previews=previews,
             saved_estimates=read_saved_estimates(archive),
             base_material_groups=material_groups,
+            color_groups=color_groups,
             objects=objects,
             instances=instances,
             plates=plates,

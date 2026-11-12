@@ -9,6 +9,7 @@ __all__ = [
     "Project3MF",
     "Project3MFBaseMaterial",
     "Project3MFBaseMaterialGroup",
+    "Project3MFColorGroup",
     "Project3MFComponent",
     "Project3MFInstance",
     "Project3MFMaterialSlot",
@@ -122,6 +123,15 @@ class Project3MFBaseMaterialGroup(BaseSlicerResult):
     group_id: int = Field(ge=1)
     model_path: str
     materials: list[Project3MFBaseMaterial]
+
+
+class Project3MFColorGroup(BaseSlicerResult):
+    group_id: int = Field(ge=1)
+    model_path: str
+    display_properties_id: int | None = Field(default=None, ge=1)
+    colors: list[
+        Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")]
+    ]
 
 
 class Project3MFTransform(BaseSlicerResult):
@@ -246,6 +256,7 @@ class Project3MF(BaseSlicerResult):
     base_material_groups: list[Project3MFBaseMaterialGroup] = Field(
         default_factory=list
     )
+    color_groups: list[Project3MFColorGroup] = Field(default_factory=list)
     objects: list[Project3MFObject]
     instances: list[Project3MFInstance]
     plates: list[Project3MFPlate] | None = None
