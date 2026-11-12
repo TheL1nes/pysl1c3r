@@ -9,8 +9,11 @@ __all__ = [
     "Project3MFComponent",
     "Project3MFInstance",
     "Project3MFObject",
+    "Project3MFObjectMetadata",
+    "Project3MFPart",
     "Project3MFPlate",
     "Project3MFPlateInstance",
+    "Project3MFSource",
     "Project3MFTransform",
     "Project3MFUnit",
 ]
@@ -23,6 +26,11 @@ class Project3MFUnit(StrEnum):
     INCH = "inch"
     FOOT = "foot"
     METER = "meter"
+
+
+class Project3MFSource(StrEnum):
+    BAMBU = "bambu"
+    PRUSA = "prusa"
 
 
 class Project3MFTransform(BaseSlicerResult):
@@ -48,10 +56,27 @@ class Project3MFComponent(BaseSlicerResult):
     transform: Project3MFTransform = Field(default_factory=Project3MFTransform)
 
 
+class Project3MFPart(BaseSlicerResult):
+    part_id: int | None = Field(default=None, ge=1)
+    name: str | None = None
+    kind: str | None = None
+    first_triangle: int | None = Field(default=None, ge=0)
+    last_triangle: int | None = Field(default=None, ge=0)
+
+
+class Project3MFObjectMetadata(BaseSlicerResult):
+    source: Project3MFSource
+    name: str | None = None
+    parts: list[Project3MFPart]
+
+
 class Project3MFObject(BaseSlicerResult):
     object_id: int = Field(ge=1)
     name: str | None = None
     model_path: str
+    slicer_metadata: list[Project3MFObjectMetadata] = Field(
+        default_factory=list
+    )
     components: list[Project3MFComponent] = Field(default_factory=list)
 
 
