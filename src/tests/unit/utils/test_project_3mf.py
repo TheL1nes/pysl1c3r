@@ -1,3 +1,4 @@
+import json
 import tracemalloc
 from pathlib import Path
 from zipfile import ZipFile
@@ -19,6 +20,8 @@ def test_prusa_project_structure():
     project = inspect_3mf_structure(FIXTURES / "prusa-fdm-roundtrip.3mf")
 
     assert project.application == "PrusaSlicer-2.9.6"
+    assert project.material_slots is None
+    assert project.printer is None
     assert project.unit == Project3MFUnit.MILLIMETER
     assert [obj.object_id for obj in project.objects] == [1, 2]
     assert [item.object_id for item in project.instances] == [1, 2]
@@ -42,6 +45,15 @@ def test_bambu_project_structure():
     project = inspect_3mf_structure(FIXTURES / "bambu-auto-pa-line-dual.3mf")
 
     assert project.application == "BambuStudio-02.00.02.01"
+    assert project.printer is not None
+    assert project.printer.model == "Bambu Lab H2D"
+    assert project.printer.nozzle_diameters_mm == [0.4, 0.4]
+    assert project.material_slots is not None
+    assert len(project.material_slots) == 8
+    assert project.material_slots[0].color == "#0080C0"
+    assert project.material_slots[0].material == "PLA"
+    assert project.material_slots[0].density_g_cm3 == 1.26
+    assert project.material_slots[0].diameter_mm == 1.75
     assert [
         obj.object_id
         for obj in project.objects
@@ -58,7 +70,7 @@ def test_bambu_project_structure():
         == "3D/Objects/object_1.model"
     )
     metadata = project.objects[0].slicer_metadata[0]
-    assert metadata.source == Project3MFSource.BAMBU
+    assert metadata.source == Project3MFSource.BAMBU_COMPATIBLE
     assert metadata.name == "立方体"
     assert [(part.part_id, part.kind) for part in metadata.parts] == [
         (1, "normal_part"),
@@ -288,7 +300,7 @@ def test_object_names_remain_separate_when_sources_disagree(tmp_path):
     assert [
         (metadata.source, metadata.name) for metadata in obj.slicer_metadata
     ] == [
-        (Project3MFSource.BAMBU, "bambu"),
+        (Project3MFSource.BAMBU_COMPATIBLE, "bambu"),
         (Project3MFSource.PRUSA, "prusa"),
     ]
 
@@ -401,4 +413,73 @@ def test_component_placement_limit(tmp_path, monkeypatch):
         "slicer_engine.utils.project_3mf.MODEL_PLACEMENT_LIMIT", 1
     )
     with pytest.raises(ValueError, match="component placement limit"):
+        inspect_3mf_structure(project)
+
+
+def test_bambu_settings_preserve_missing_slot_values(tmp_path):
+    project = tmp_path / "settings.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1"/></resources>'
+            '<build><item objectid="1"/></build></model>',
+        )
+        archive.writestr(
+            "Metadata/project_settings.config",
+            json.dumps(
+                {
+                    "filament_colour": ["#FFFFFF", ""],
+                    "filament_type": ["PLA"],
+                    "filament_density": ["1.25", "nil"],
+                }
+            ),
+        )
+    result = inspect_3mf_structure(project)
+    assert result.printer is None
+    assert result.material_slots is not None
+    assert len(result.material_slots) == 2
+    assert result.material_slots[0].density_g_cm3 == 1.25
+    assert result.material_slots[1].color is None
+    assert result.material_slots[1].material is None
+    assert result.material_slots[1].density_g_cm3 is None
+
+
+def test_project_settings_without_printer_or_slots(tmp_path):
+    project = tmp_path / "empty-settings.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>',
+        )
+        archive.writestr("Metadata/project_settings.config", "{}")
+    result = inspect_3mf_structure(project)
+    assert result.printer is None
+    assert result.material_slots is None
+
+
+def test_project_settings_size_limit(tmp_path, monkeypatch):
+    project = tmp_path / "large-settings.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>',
+        )
+        archive.writestr("Metadata/project_settings.config", "{}")
+    monkeypatch.setattr("slicer_engine.utils.project_3mf.XML_SIZE_LIMIT", 1)
+    with pytest.raises(ValueError, match="settings exceed size limit"):
+        inspect_3mf_structure(project)
+
+
+def test_invalid_material_metadata_is_rejected(tmp_path):
+    project = tmp_path / "invalid-material.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>',
+        )
+        archive.writestr(
+            "Metadata/project_settings.config", '{"filament_colour": ["bad"]}'
+        )
+    with pytest.raises(ValueError, match="String should match pattern"):
         inspect_3mf_structure(project)

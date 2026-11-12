@@ -1,19 +1,23 @@
 from enum import StrEnum
+from typing import Annotated
 
-from pydantic import ConfigDict, Field, FilePath
+from pydantic import BaseModel, ConfigDict, Field, FilePath, field_validator
 
 from slicer_engine.core import BaseSlicerResult
 
 __all__ = [
+    "Bambu3MFProjectSettings",
     "Project3MF",
     "Project3MFComponent",
     "Project3MFInstance",
+    "Project3MFMaterialSlot",
     "Project3MFObject",
     "Project3MFObjectMetadata",
     "Project3MFPart",
     "Project3MFPlacedObject",
     "Project3MFPlate",
     "Project3MFPlateInstance",
+    "Project3MFPrinter",
     "Project3MFSource",
     "Project3MFTransform",
     "Project3MFUnit",
@@ -30,8 +34,65 @@ class Project3MFUnit(StrEnum):
 
 
 class Project3MFSource(StrEnum):
-    BAMBU = "bambu"
+    BAMBU_COMPATIBLE = "bambu-compatible"
     PRUSA = "prusa"
+
+
+class Bambu3MFProjectSettings(BaseModel):
+    filament_colour: list[str | None] = Field(default_factory=list)
+    filament_type: list[str | None] = Field(default_factory=list)
+    filament_vendor: list[str | None] = Field(default_factory=list)
+    filament_settings_id: list[str | None] = Field(default_factory=list)
+    filament_ids: list[str | None] = Field(default_factory=list)
+    filament_density: list[float | None] = Field(default_factory=list)
+    filament_diameter: list[float | None] = Field(default_factory=list)
+    printer_model: str | None = None
+    printer_settings_id: str | None = None
+    nozzle_diameter: list[float | None] = Field(default_factory=list)
+
+    @field_validator(
+        "filament_colour",
+        "filament_type",
+        "filament_vendor",
+        "filament_settings_id",
+        "filament_ids",
+        "filament_density",
+        "filament_diameter",
+        "nozzle_diameter",
+        mode="before",
+    )
+    @classmethod
+    def normalize_empty_values(
+        cls, values: list[str | float | None]
+    ) -> list[str | float | None]:
+        return [None if value in ("", "nil") else value for value in values]
+
+
+class Project3MFMaterialSlot(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    source: Project3MFSource = Project3MFSource.BAMBU_COMPATIBLE
+    slot: int = Field(ge=1)
+    color: str | None = Field(
+        default=None, pattern=r"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+    )
+    material: str | None = None
+    manufacturer: str | None = None
+    profile: str | None = None
+    filament_id: str | None = None
+    density_g_cm3: float | None = Field(default=None, gt=0)
+    diameter_mm: float | None = Field(default=None, gt=0)
+
+
+class Project3MFPrinter(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    source: Project3MFSource = Project3MFSource.BAMBU_COMPATIBLE
+    model: str | None = None
+    profile: str | None = None
+    nozzle_diameters_mm: list[Annotated[float, Field(gt=0)] | None] = Field(
+        default_factory=list
+    )
 
 
 class Project3MFTransform(BaseSlicerResult):
@@ -114,6 +175,8 @@ class Project3MF(BaseSlicerResult):
     file_path: FilePath
     unit: Project3MFUnit
     application: str | None = None
+    printer: Project3MFPrinter | None = None
+    material_slots: list[Project3MFMaterialSlot] | None = None
     objects: list[Project3MFObject]
     instances: list[Project3MFInstance]
     plates: list[Project3MFPlate] | None = None

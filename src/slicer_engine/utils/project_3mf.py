@@ -3,15 +3,18 @@ from xml.etree import ElementTree
 from zipfile import ZipFile
 
 from slicer_engine.schemas.engines.project_3mf import (
+    Bambu3MFProjectSettings,
     Project3MF,
     Project3MFComponent,
     Project3MFInstance,
+    Project3MFMaterialSlot,
     Project3MFObject,
     Project3MFObjectMetadata,
     Project3MFPart,
     Project3MFPlacedObject,
     Project3MFPlate,
     Project3MFPlateInstance,
+    Project3MFPrinter,
     Project3MFSource,
     Project3MFTransform,
     Project3MFUnit,
@@ -25,6 +28,7 @@ PRODUCTION_NAMESPACE = (
 )
 MODEL_PATH = "3D/3dmodel.model"
 BAMBU_SETTINGS_PATH = "Metadata/model_settings.config"
+BAMBU_PROJECT_SETTINGS_PATH = "Metadata/project_settings.config"
 PRUSA_SETTINGS_PATH = "Metadata/Slic3r_PE_model.config"
 XML_SIZE_LIMIT = 64 * 1024 * 1024
 MODEL_STRUCTURE_ELEMENT_LIMIT = 100_000
@@ -119,6 +123,66 @@ def read_plates(archive: ZipFile) -> list[Project3MFPlate] | None:
     return plates
 
 
+def slot_value[T](values: list[T], index: int) -> T | None:
+    return values[index] if index < len(values) else None
+
+
+def read_bambu_project_settings(
+    archive: ZipFile,
+) -> tuple[Project3MFPrinter | None, list[Project3MFMaterialSlot] | None]:
+    if BAMBU_PROJECT_SETTINGS_PATH not in archive.namelist():
+        return None, None
+    info = archive.getinfo(BAMBU_PROJECT_SETTINGS_PATH)
+    if info.file_size > XML_SIZE_LIMIT:
+        raise ValueError("3MF project settings exceed size limit")
+    settings = Bambu3MFProjectSettings.model_validate_json(archive.read(info))
+    printer = None
+    if (
+        settings.printer_model
+        or settings.printer_settings_id
+        or settings.nozzle_diameter
+    ):
+        printer = Project3MFPrinter(
+            model=settings.printer_model or None,
+            profile=settings.printer_settings_id or None,
+            nozzle_diameters_mm=settings.nozzle_diameter,
+        )
+    slot_fields = {
+        "filament_colour",
+        "filament_type",
+        "filament_vendor",
+        "filament_settings_id",
+        "filament_ids",
+        "filament_density",
+        "filament_diameter",
+    }
+    if not (settings.model_fields_set & slot_fields):
+        return printer, None
+    count = max(
+        len(settings.filament_colour),
+        len(settings.filament_type),
+        len(settings.filament_vendor),
+        len(settings.filament_settings_id),
+        len(settings.filament_ids),
+        len(settings.filament_density),
+        len(settings.filament_diameter),
+    )
+    slots = [
+        Project3MFMaterialSlot(
+            slot=index + 1,
+            color=slot_value(settings.filament_colour, index),
+            material=slot_value(settings.filament_type, index),
+            manufacturer=slot_value(settings.filament_vendor, index),
+            profile=slot_value(settings.filament_settings_id, index),
+            filament_id=slot_value(settings.filament_ids, index),
+            density_g_cm3=slot_value(settings.filament_density, index),
+            diameter_mm=slot_value(settings.filament_diameter, index),
+        )
+        for index in range(count)
+    ]
+    return printer, slots
+
+
 def read_object_metadata(
     archive: ZipFile, objects: list[Project3MFObject]
 ) -> None:
@@ -129,7 +193,7 @@ def read_object_metadata(
         if item.model_path == MODEL_PATH
     }
     for path, source in (
-        (BAMBU_SETTINGS_PATH, Project3MFSource.BAMBU),
+        (BAMBU_SETTINGS_PATH, Project3MFSource.BAMBU_COMPATIBLE),
         (PRUSA_SETTINGS_PATH, Project3MFSource.PRUSA),
     ):
         if path not in names:
@@ -351,10 +415,13 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             objects, instances, Project3MFUnit(root.get("unit", "millimeter"))
         )
         application = root.find("core:metadata[@name='Application']", namespace)
+        printer, material_slots = read_bambu_project_settings(archive)
         return Project3MF(
             file_path=path,
             unit=Project3MFUnit(root.get("unit", "millimeter")),
             application=application.text if application is not None else None,
+            printer=printer,
+            material_slots=material_slots,
             objects=objects,
             instances=instances,
             plates=read_plates(archive),
