@@ -1,5 +1,6 @@
 import inspect
 import lzma
+import math
 import struct
 import zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -497,6 +498,34 @@ def test_dragonfruit_scans_small_components_locally(tmp_path):
     engine = DragonfruitSlicer()
     estimate = engine.estimate(file)
     assert estimate.support_count >= 2
+
+
+@pytest.mark.parametrize("thin", [False, True])
+def test_dragonfruit_scans_large_or_thin_models(tmp_path, thin):
+    file = tmp_path / "model.stl"
+    dimensions = (70.71068, 0.0002, 10.0) if thin else (140.0, 100.0, 70.0)
+    data = bytearray(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), dimensions)
+    )
+    if thin:
+        factor = math.sqrt(0.5)
+        for offset in range(84, len(data), 50):
+            for vertex in range(3):
+                position = offset + 12 + vertex * 12
+                x, y, z = struct.unpack_from("<3f", data, position)
+                struct.pack_into(
+                    "<3f", data, position, (x - y) * factor, (x + y) * factor, z
+                )
+    file.write_bytes(data)
+    settings = DragonfruitSlicerSettings(
+        build_width_mm=330, build_depth_mm=185, layer_height_mm=0.05
+    )
+    estimate = DragonfruitSlicer(slicer_settings=settings).estimate(file)
+    assert estimate.layers == (300 if thin else 1500)
+    if thin:
+        assert 20 <= estimate.support_count <= 30
+    else:
+        assert estimate.support_count > 1000
 
 
 def test_dragonfruit_reports_invalid_preview_archive(tmp_path):
