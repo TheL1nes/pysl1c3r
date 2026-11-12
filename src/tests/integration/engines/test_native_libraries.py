@@ -26,7 +26,6 @@ from slicer_engine.core import (
     ModelWriteError,
     SliceArchiveError,
     SupportCollisionError,
-    SupportScanTooLargeError,
 )
 from slicer_engine.engines.dragonfruit import bindings as dragonfruit_bindings
 from slicer_engine.engines.orca_slicer import orca
@@ -461,10 +460,12 @@ def test_dragonfruit_rejects_colliding_supports_and_recovers(tmp_path):
     file = tmp_path / "narrow support clearance.stl"
     file.write_bytes(
         bytes(80)
-        + struct.pack("<I", 36)
+        + struct.pack("<I", 60)
         + box_triangles((-2, -1, 0), (-0.1, 3, 6))
         + box_triangles((0.7, -1, 0), (2.7, 3, 6))
         + box_triangles((0, 0, 5), (0.6, 2, 6))
+        + box_triangles((-1.9, -0.9, 0), (2.6, -0.1, 6))
+        + box_triangles((-1.9, 2.1, 0), (2.6, 2.9, 6))
     )
     engine = DragonfruitSlicer()
     supported = tmp_path / "supported.stl"
@@ -549,15 +550,18 @@ def test_dragonfruit_reports_output_errors(model, tmp_path):
         )
 
 
-def test_dragonfruit_reports_scan_limit_and_build_plate(model):
+def test_dragonfruit_scan_resolution_does_not_limit_model_size(model):
     engine = DragonfruitSlicer()
-    with pytest.raises(SupportScanTooLargeError):
-        engine.estimate(
-            model,
-            settings=DragonfruitSliceSettings(
-                estimate=EstimateSettings(scan_pixel_size_mm=0.0001)
-            ),
-        )
+    estimate = engine.estimate(model)
+    fine = engine.estimate(
+        model,
+        settings=DragonfruitSliceSettings(
+            estimate=EstimateSettings(scan_pixel_size_mm=0.0001)
+        ),
+    )
+    assert fine.support_count == estimate.support_count
+    assert fine.material_g == estimate.material_g
+    assert fine.layers == estimate.layers
     with pytest.raises(BuildPlateExceededError):
         engine.estimate(
             model,
