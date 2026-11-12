@@ -17,10 +17,15 @@ from slicer_engine import (
     PrusaSlicerSLA,
 )
 from slicer_engine.core import (
+    BuildPlateExceededError,
     Export3MFError,
+    LayerPreviewError,
     ModelReadError,
     ModelToSmallError,
-    NativeSlicerError,
+    ModelWriteError,
+    SliceArchiveError,
+    SupportCollisionError,
+    SupportScanTooLargeError,
 )
 from slicer_engine.engines.dragonfruit import bindings as dragonfruit_bindings
 from slicer_engine.engines.orca_slicer import orca
@@ -462,7 +467,7 @@ def test_dragonfruit_rejects_colliding_supports_and_recovers(tmp_path):
     )
     engine = DragonfruitSlicer()
     supported = tmp_path / "supported.stl"
-    with pytest.raises(NativeSlicerError, match="collision-free") as error:
+    with pytest.raises(SupportCollisionError, match="collision-free") as error:
         engine.estimate(file, output_mesh=supported)
     assert isinstance(error.value.__cause__, ValueError)
     assert not supported.exists()
@@ -479,6 +484,58 @@ def test_dragonfruit_rejects_colliding_supports_and_recovers(tmp_path):
     )
     assert estimate.support_count >= 3
     assert supported.is_file()
+
+
+def test_dragonfruit_scans_small_components_locally(tmp_path):
+    file = tmp_path / "small component.stl"
+    file.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((0, 0, 0), (2, 2, 2))
+        + box_triangles((6, 0, 0), (6.1, 0.1, 0.2))
+    )
+    engine = DragonfruitSlicer()
+    estimate = engine.estimate(file)
+    assert estimate.support_count >= 2
+
+
+def test_dragonfruit_reports_invalid_preview_archive(tmp_path):
+    archive = tmp_path / "invalid.ctb"
+    archive.write_bytes(b"invalid")
+    with pytest.raises(LayerPreviewError):
+        DragonfruitSlicer().preview_layers(archive, range(1, 2))
+
+
+def test_dragonfruit_reports_output_errors(model, tmp_path):
+    engine = DragonfruitSlicer()
+    with pytest.raises(ModelWriteError):
+        engine.estimate(model, output_mesh=tmp_path)
+    with pytest.raises(SliceArchiveError):
+        engine.slice(
+            model,
+            settings=DragonfruitSliceSettings(
+                output=tmp_path,
+                job=SliceJob(output_format=".unsupported"),
+            ),
+        )
+
+
+def test_dragonfruit_reports_scan_limit_and_build_plate(model):
+    engine = DragonfruitSlicer()
+    with pytest.raises(SupportScanTooLargeError):
+        engine.estimate(
+            model,
+            settings=DragonfruitSliceSettings(
+                estimate=EstimateSettings(scan_pixel_size_mm=0.0001)
+            ),
+        )
+    with pytest.raises(BuildPlateExceededError):
+        engine.estimate(
+            model,
+            settings=DragonfruitSliceSettings(
+                estimate=EstimateSettings(build_width_mm=0.5)
+            ),
+        )
 
 
 def test_dragonfruit_sappho_supports_estimate_and_export_agree(tmp_path):

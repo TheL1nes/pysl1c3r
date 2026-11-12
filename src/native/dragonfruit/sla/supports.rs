@@ -10,6 +10,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::Instant;
 
+const WELD_SCALE: f64 = 100_000.0;
+
 #[derive(Serialize)]
 pub struct Estimate {
     pub material_g: f64,
@@ -131,7 +133,7 @@ fn vertex_key(values: &[f32]) -> Vertex {
 fn weld_precision(flat: &mut Vec<f32>) {
     // Match the island rasterizer's 1e-5 mm loop-stitching precision.
     for value in flat.iter_mut() {
-        *value = ((*value as f64 * 100_000.0).round() / 100_000.0) as f32;
+        *value = ((*value as f64 * WELD_SCALE).round() / WELD_SCALE) as f32;
     }
     let mut length = 0;
     for start in (0..flat.len()).step_by(9) {
@@ -874,6 +876,7 @@ struct SupportProjection {
     height: usize,
     contacts_by_layer: BTreeMap<u32, HashMap<(i32, usize), Column>>,
     solids: Vec<Vec<SolidInterval>>,
+    missed_components: HashSet<usize>,
 }
 
 impl SupportProjection {
@@ -934,14 +937,33 @@ impl SupportProjection {
     }
 }
 
+#[derive(Debug)]
+pub enum DragonfruitError {
+    ScanTooLarge(String),
+    AmbiguousGeometry(String),
+    ProjectionWorker(String),
+    MissedComponent(String),
+    LimitExceeded(String),
+    Collision(String),
+    NoContacts(String),
+    BuildPlateExceeded(String),
+    InvalidSettings(String),
+    ModelRead(String),
+    InvalidGeometry(String),
+    ModelWrite(String),
+    ArchiveWrite(String),
+    Serialization(String),
+}
+
 fn project_contacts(
     triangles: &[Triangle],
     components: &[usize],
     settings: &Settings,
     index: &XYIndex<'_>,
-) -> Result<SupportProjection, String> {
+    px: f64,
+) -> Result<SupportProjection, DragonfruitError> {
     let bbox = compute_bbox(triangles);
-    let px = settings.scan_pixel_size_mm;
+    let target_components: HashSet<_> = components.iter().copied().collect();
     let step = settings.layer_height_mm;
     let width = ((bbox.max_x as f64 - bbox.min_x as f64) / px)
         .ceil()
@@ -951,14 +973,15 @@ fn project_contacts(
         .max(1.0);
     let layers = bbox.max_z as f64 / step;
     if width * height * layers.ceil() > 200_000_000.0 {
-        return Err("Support scan is too large; increase scan_pixel_size_mm".into());
+        return Err(DragonfruitError::ScanTooLarge("Support scan is too large; increase scan_pixel_size_mm".into()));
     }
     let (width, height) = (width as i32, height as usize);
     let projected = std::thread::scope(|scope| {
         let mut workers = Vec::new();
         let rows_per_worker = height.div_ceil(settings.threads as usize);
         for start_row in (0..height).step_by(rows_per_worker) {
-            workers.push(scope.spawn(move || -> Result<_, String> {
+            let target_components = &target_components;
+            workers.push(scope.spawn(move || -> Result<_, DragonfruitError> {
                 let mut contacts = Vec::new();
                 let mut seen = HashSet::new();
                 let mut solids = Vec::new();
@@ -976,7 +999,7 @@ fn project_contacts(
                                 let (x, y) = (grid_x + dx, grid_y + dy);
                                 index.intersections(x, y).map(|hits| (x, y, hits))
                             })
-                            .ok_or_else(|| format!("Ambiguous solid intervals near ({grid_x}, {grid_y}); repair the mesh"))?;
+                            .ok_or_else(|| DragonfruitError::AmbiguousGeometry(format!("Ambiguous solid intervals near ({grid_x}, {grid_y}); repair the mesh")))?;
                         seen.extend(crossings.iter().map(|hit| hit.1));
                         if !crossings.is_empty() {
                             let intervals: Vec<_> = crossings.chunks_exact(2).map(|pair| SolidInterval {
@@ -988,7 +1011,7 @@ fn project_contacts(
                         for solid in crossings.chunks_exact(2) {
                             let (top, component) = solid[0];
                             let first_slice_z = ((top / step - 0.5 - 1e-7).ceil() + 0.5) * step;
-                            if top - bottom > step + 1e-5 && first_slice_z < solid[1].0 {
+                            if target_components.contains(&component) && top - bottom > step + 1e-5 && first_slice_z < solid[1].0 {
                                 contacts.push(ProjectedContact {
                                     col,
                                     row,
@@ -1018,19 +1041,15 @@ fn project_contacts(
         for worker in workers {
             let (hits, components, intervals) = worker
                 .join()
-                .map_err(|_| "Support projection worker failed")??;
+                .map_err(|_| DragonfruitError::ProjectionWorker("Support projection worker failed".into()))??;
             contacts.extend(hits);
             seen.extend(components);
             for (pixel, intervals) in intervals {
                 solids[pixel] = intervals;
             }
         }
-        if components.iter().any(|component| !seen.contains(component)) {
-            return Err(
-                "Support scan missed a mesh component; use a finer scan_pixel_size_mm".into(),
-            );
-        }
-        Ok::<_, String>((contacts, solids))
+        let missed = target_components.difference(&seen).copied().collect();
+        Ok::<_, DragonfruitError>((contacts, solids, missed))
     })?;
     let mut contacts_by_layer: BTreeMap<u32, HashMap<(i32, usize), Column>> = BTreeMap::new();
     for contact in projected.0 {
@@ -1045,6 +1064,7 @@ fn project_contacts(
         height,
         contacts_by_layer,
         solids: projected.1,
+        missed_components: projected.2,
     })
 }
 
@@ -1107,96 +1127,122 @@ fn generate_supports(
     triangles: &[Triangle],
     components: &[usize],
     settings: &Settings,
-) -> Result<Vec<Column>, String> {
+) -> Result<Vec<Column>, DragonfruitError> {
     let bbox = compute_bbox(triangles);
     let index = XYIndex::new(
         triangles,
         components,
         2.0_f64.max((bbox.max_x - bbox.min_x) as f64 / 64.0),
     );
-    let projection = project_contacts(triangles, components, settings, &index)?;
     let px = settings.scan_pixel_size_mm;
-    let step = settings.layer_height_mm;
-    let spacing = settings.support_spacing_mm;
-    let lattice = (spacing / px).ceil().max(1.0) as i32;
-    let phase = ((settings.support_tip_diameter_mm / (2.0 * px)).ceil() as i32).min(lattice - 1);
-    let mut columns: Vec<Column> = Vec::new();
-    let mut covered: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
-    let mut previous = HashMap::new();
-    for contacts in projection.contacts_by_layer.values() {
-        for island in support_candidates(&projection, contacts, &previous, step, lattice, phase) {
-            let origin = contacts[&island.pixels[0]];
-            let mut supported = !island.new_island;
-            for &(col, row) in &island.pixels {
-                let on_lattice = row as i32 % lattice == phase && col.rem_euclid(lattice) == phase;
-                if supported && !on_lattice {
-                    continue;
-                }
-                let p = contacts[&(col, row)];
-                let cell = (
-                    (p.x / spacing).floor() as i32,
-                    (p.y / spacing).floor() as i32,
-                );
-                let duplicate = (-1..=1).any(|dy| {
-                    (-1..=1).any(|dx| {
-                        covered
-                            .get(&(cell.0 + dx, cell.1 + dy))
-                            .into_iter()
-                            .flatten()
-                            .any(|&i| {
-                                let old = columns[i];
-                                old.component == p.component
-                                    && (old.bottom - p.bottom).abs() < step * 2.0
-                                    && (old.top - p.top).abs() < spacing
-                                    && (old.tip_x - p.tip_x).hypot(old.tip_y - p.tip_y)
-                                        < spacing - 1e-6
-                            })
-                    })
-                });
-                if (!supported || !duplicate) && !index.obstructs(&p, settings) {
-                    if columns.len() >= 20_000 {
-                        return Err(
-                            "More than 20000 supports required; adjust support spacing".into()
-                        );
-                    }
-                    covered.entry(cell).or_default().push(columns.len());
-                    columns.push(p);
-                    supported = true;
-                }
-            }
-            // A new underside patch can belong to a slice already attached to
-            // the previous layer; it is not necessarily a newly floating island.
-            if !supported && !projection.continues_from_previous_layer(&island, contacts, step) {
-                let routed = island
-                    .pixels
-                    .iter()
-                    .find_map(|pixel| index.route_column(contacts[pixel], settings));
-                if let Some(column) = routed {
-                    if columns.len() >= 20_000 {
-                        return Err(
-                            "More than 20000 supports required; adjust support spacing".into()
-                        );
-                    }
-                    let cell = (
-                        (column.tip_x / spacing).floor() as i32,
-                        (column.tip_y / spacing).floor() as i32,
-                    );
-                    covered.entry(cell).or_default().push(columns.len());
-                    columns.push(column);
-                } else {
-                    return Err(format!("No collision-free column can support an island near ({:.3}, {:.3}, {:.3}), spanning Z {:.3}..{:.3}; change orientation or support dimensions",
-                        origin.x, origin.y, origin.top, origin.bottom, origin.top));
-                }
+    let projection = project_contacts(triangles, components, settings, &index, px)?;
+    let mut projections = Vec::new();
+    let mut missed_triangles: BTreeMap<usize, Vec<Triangle>> = BTreeMap::new();
+    for (triangle, &component) in triangles.iter().zip(components) {
+        if projection.missed_components.contains(&component) {
+            missed_triangles.entry(component).or_default().push(*triangle);
+        }
+    }
+    for (component, local_triangles) in missed_triangles {
+        let local_components = vec![component; local_triangles.len()];
+        let mut local_px = px;
+        let mut local_projection = None;
+        while local_px > 1.0 / WELD_SCALE {
+            local_px = (local_px / 2.0).max(1.0 / WELD_SCALE);
+            let candidate = project_contacts(&local_triangles, &local_components, settings, &index, local_px)?;
+            if candidate.missed_components.is_empty() {
+                local_projection = Some(candidate);
+                break;
             }
         }
-        previous.extend(
-            contacts
-                .iter()
-                .map(|(&(col, row), p)| ((col, row as i32, p.component), p.bottom)),
-        );
+        projections.push((local_projection.ok_or_else(|| DragonfruitError::MissedComponent(
+            "Support scan missed a mesh component; use a finer scan_pixel_size_mm".into(),
+        ))?, local_px));
+    }
+    projections.insert(0, (projection, px));
+    let step = settings.layer_height_mm;
+    let spacing = settings.support_spacing_mm;
+    let mut columns: Vec<Column> = Vec::new();
+    let mut covered: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+    for (projection, px) in projections {
+        let lattice = (spacing / px).ceil().max(1.0) as i32;
+        let phase = ((settings.support_tip_diameter_mm / (2.0 * px)).ceil() as i32).min(lattice - 1);
+        let mut previous = HashMap::new();
+        for contacts in projection.contacts_by_layer.values() {
+            for island in support_candidates(&projection, contacts, &previous, step, lattice, phase) {
+                let origin = contacts[&island.pixels[0]];
+                let mut supported = !island.new_island;
+                for &(col, row) in &island.pixels {
+                    let on_lattice = row as i32 % lattice == phase && col.rem_euclid(lattice) == phase;
+                    if supported && !on_lattice {
+                        continue;
+                    }
+                    let p = contacts[&(col, row)];
+                    let cell = (
+                        (p.x / spacing).floor() as i32,
+                        (p.y / spacing).floor() as i32,
+                    );
+                    let duplicate = (-1..=1).any(|dy| {
+                        (-1..=1).any(|dx| {
+                            covered
+                                .get(&(cell.0 + dx, cell.1 + dy))
+                                .into_iter()
+                                .flatten()
+                                .any(|&i| {
+                                    let old = columns[i];
+                                    old.component == p.component
+                                        && (old.bottom - p.bottom).abs() < step * 2.0
+                                        && (old.top - p.top).abs() < spacing
+                                        && (old.tip_x - p.tip_x).hypot(old.tip_y - p.tip_y)
+                                            < spacing - 1e-6
+                                })
+                        })
+                    });
+                    if (!supported || !duplicate) && !index.obstructs(&p, settings) {
+                        if columns.len() >= 20_000 {
+                            return Err(DragonfruitError::LimitExceeded(
+                                "More than 20000 supports required; adjust support spacing".into()
+                            ));
+                        }
+                        covered.entry(cell).or_default().push(columns.len());
+                        columns.push(p);
+                        supported = true;
+                    }
+                }
+                // A new underside patch can belong to a slice already attached to
+                // the previous layer; it is not necessarily a newly floating island.
+                if !supported && !projection.continues_from_previous_layer(&island, contacts, step) {
+                    let routed = island
+                        .pixels
+                        .iter()
+                        .find_map(|pixel| index.route_column(contacts[pixel], settings));
+                    if let Some(column) = routed {
+                        if columns.len() >= 20_000 {
+                            return Err(DragonfruitError::LimitExceeded(
+                                "More than 20000 supports required; adjust support spacing".into()
+                            ));
+                        }
+                        let cell = (
+                            (column.tip_x / spacing).floor() as i32,
+                            (column.tip_y / spacing).floor() as i32,
+                        );
+                        covered.entry(cell).or_default().push(columns.len());
+                        columns.push(column);
+                    } else {
+                        return Err(DragonfruitError::Collision(format!("No collision-free column can support an island near ({:.3}, {:.3}, {:.3}), spanning Z {:.3}..{:.3}; change orientation or support dimensions",
+                            origin.x, origin.y, origin.top, origin.bottom, origin.top)));
+                    }
+                }
+            }
+            previous.extend(
+                contacts
+                    .iter()
+                    .map(|(&(col, row), p)| ((col, row as i32, p.component), p.bottom)),
+            );
+        }
     }
     if columns.is_empty() {
-        return Err("Support scan found no contacts; use a finer scan_pixel_size_mm".into());
+        return Err(DragonfruitError::NoContacts("Support scan found no contacts; use a finer scan_pixel_size_mm".into()));
     }
     Ok(columns)
 }
@@ -1250,10 +1296,10 @@ pub fn load_inputs(inputs: &[PathBuf], settings: &Settings) -> Result<Vec<f32>, 
     Ok(scene)
 }
 
-pub fn prepare(inputs: &[PathBuf], settings: &Settings, output_mesh: Option<&PathBuf>, include_support_mesh: bool) -> Result<(Vec<f32>, Estimate), String> {
+pub fn prepare(inputs: &[PathBuf], settings: &Settings, output_mesh: Option<&PathBuf>, include_support_mesh: bool) -> Result<(Vec<f32>, Estimate), DragonfruitError> {
     let started = Instant::now();
-    settings.validate()?;
-    let mut flat = load_inputs(inputs, settings)?;
+    settings.validate().map_err(DragonfruitError::InvalidSettings)?;
+    let mut flat = load_inputs(inputs, settings).map_err(DragonfruitError::ModelRead)?;
     let model_triangle_count = flat.len() / 9;
     let bbox = compute_bbox(&parse_triangles(&flat));
     let margin = if settings.auto_supports {
@@ -1264,7 +1310,7 @@ pub fn prepare(inputs: &[PathBuf], settings: &Settings, output_mesh: Option<&Pat
     if (bbox.max_x - bbox.min_x) as f64 + margin > settings.build_width_mm
         || (bbox.max_y - bbox.min_y) as f64 + margin > settings.build_depth_mm
     {
-        return Err("Model and support bases do not fit the configured build plate".into());
+        return Err(DragonfruitError::BuildPlateExceeded("Model and support bases do not fit the configured build plate".into()));
     }
     let elevation = if settings.auto_supports {
         settings.object_elevation_mm
@@ -1280,7 +1326,7 @@ pub fn prepare(inputs: &[PathBuf], settings: &Settings, output_mesh: Option<&Pat
     }
     let triangles = parse_triangles(&flat);
     let components = mesh_components(&triangles);
-    let model_volume = mesh_volume(&flat, &components)?;
+    let model_volume = mesh_volume(&flat, &components).map_err(DragonfruitError::InvalidGeometry)?;
     let columns = if settings.auto_supports {
         generate_supports(&triangles, &components, &settings)?
     } else {
@@ -1295,7 +1341,7 @@ pub fn prepare(inputs: &[PathBuf], settings: &Settings, output_mesh: Option<&Pat
             column.append_mesh(&mut flat, &settings);
         }
     }
-    if let Some(path) = output_mesh { write_binary_stl(path, &flat)?; }
+    if let Some(path) = output_mesh { write_binary_stl(path, &flat).map_err(DragonfruitError::ModelWrite)?; }
     let model_ml = model_volume / 1000.0;
     let support_ml = support_volume / 1000.0;
     let total = model_ml + support_ml;
@@ -1391,6 +1437,40 @@ mod tests {
         let components = mesh_components(&triangles);
         let result = generate_supports(&triangles, &components, &settings());
         assert!(result.is_err(), "A 1 mm pillar cannot fit in a 0.8 mm gap");
+    }
+
+    #[test]
+    fn scans_missed_components_at_a_finer_local_resolution() {
+        let mut triangles = box_mesh([0.0, 0.0, 5.0], [2.0, 2.0, 7.0]);
+        triangles.extend(box_mesh([6.0, 0.0, 5.0], [6.1, 0.1, 5.2]));
+        let components = mesh_components(&triangles);
+        let mut settings = settings();
+        settings.scan_pixel_size_mm = 0.3;
+        let index = XYIndex::new(&triangles, &components, 2.0);
+        let coarse = project_contacts(&triangles, &components, &settings, &index, 0.3).unwrap();
+        assert_eq!(coarse.missed_components.len(), 1);
+        let columns = generate_supports(&triangles, &components, &settings).unwrap();
+        let supported: HashSet<_> = columns.iter().map(|column| column.component).collect();
+        assert_eq!(supported.len(), 2);
+    }
+
+    #[test]
+    fn scans_small_component_when_global_fine_scan_exceeds_limit() {
+        let mut triangles = box_mesh([0.0, 0.0, 5.0], [40.0, 30.0, 105.0]);
+        triangles.extend(box_mesh([44.0, 0.0, 5.0], [44.1, 0.1, 5.2]));
+        let components = mesh_components(&triangles);
+        let mut settings = settings();
+        settings.scan_pixel_size_mm = 0.3;
+        let index = XYIndex::new(&triangles, &components, 2.0);
+        assert!(matches!(
+            project_contacts(&triangles, &components, &settings, &index, 0.1),
+            Err(DragonfruitError::ScanTooLarge(_))
+        ));
+        let coarse = project_contacts(&triangles, &components, &settings, &index, 0.3).unwrap();
+        assert_eq!(coarse.missed_components.len(), 1);
+        let columns = generate_supports(&triangles, &components, &settings).unwrap();
+        let supported: HashSet<_> = columns.iter().map(|column| column.component).collect();
+        assert_eq!(supported.len(), 2);
     }
 
     #[test]

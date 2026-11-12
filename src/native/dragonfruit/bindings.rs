@@ -7,33 +7,67 @@ use dragonfruit_slicing_engine::{engine::slice_with_progress_v3_to_path, SliceJo
 use pyo3::{exceptions::PyValueError, prelude::*};
 use std::path::PathBuf;
 
+pyo3::create_exception!(bindings, SupportScanTooLargeError, PyValueError);
+pyo3::create_exception!(bindings, AmbiguousSupportGeometryError, PyValueError);
+pyo3::create_exception!(bindings, SupportProjectionWorkerError, PyValueError);
+pyo3::create_exception!(bindings, SupportScanMissedComponentError, PyValueError);
+pyo3::create_exception!(bindings, SupportLimitExceededError, PyValueError);
+pyo3::create_exception!(bindings, SupportCollisionError, PyValueError);
+pyo3::create_exception!(bindings, NoSupportContactsError, PyValueError);
+pyo3::create_exception!(bindings, BuildPlateExceededError, PyValueError);
+pyo3::create_exception!(bindings, InvalidSlicerSettingsError, PyValueError);
+pyo3::create_exception!(bindings, ModelReadError, PyValueError);
+pyo3::create_exception!(bindings, InvalidModelGeometryError, PyValueError);
+pyo3::create_exception!(bindings, ModelWriteError, PyValueError);
+pyo3::create_exception!(bindings, SliceArchiveError, PyValueError);
+pyo3::create_exception!(bindings, EstimateSerializationError, PyValueError);
+
+fn dragonfruit_error(error: supports::DragonfruitError) -> PyErr {
+    match error {
+        supports::DragonfruitError::ScanTooLarge(message) => SupportScanTooLargeError::new_err(message),
+        supports::DragonfruitError::AmbiguousGeometry(message) => AmbiguousSupportGeometryError::new_err(message),
+        supports::DragonfruitError::ProjectionWorker(message) => SupportProjectionWorkerError::new_err(message),
+        supports::DragonfruitError::MissedComponent(message) => SupportScanMissedComponentError::new_err(message),
+        supports::DragonfruitError::LimitExceeded(message) => SupportLimitExceededError::new_err(message),
+        supports::DragonfruitError::Collision(message) => SupportCollisionError::new_err(message),
+        supports::DragonfruitError::NoContacts(message) => NoSupportContactsError::new_err(message),
+        supports::DragonfruitError::BuildPlateExceeded(message) => BuildPlateExceededError::new_err(message),
+        supports::DragonfruitError::InvalidSettings(message) => InvalidSlicerSettingsError::new_err(message),
+        supports::DragonfruitError::ModelRead(message) => ModelReadError::new_err(message),
+        supports::DragonfruitError::InvalidGeometry(message) => InvalidModelGeometryError::new_err(message),
+        supports::DragonfruitError::ModelWrite(message) => ModelWriteError::new_err(message),
+        supports::DragonfruitError::ArchiveWrite(message) => SliceArchiveError::new_err(message),
+        supports::DragonfruitError::Serialization(message) => EstimateSerializationError::new_err(message),
+    }
+}
+
 #[pyfunction]
 #[pyo3(signature = (files, settings_json, output_mesh=None))]
 fn estimate(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, output_mesh: Option<PathBuf>) -> PyResult<String> {
-    py.detach(move || {
-        let settings: supports::Settings = serde_json::from_str(&settings_json).map_err(|e| e.to_string())?;
-        if files.is_empty() { return Err("At least one model is required".to_string()); }
+    py.detach(move || -> Result<String, supports::DragonfruitError> {
+        let settings: supports::Settings = serde_json::from_str(&settings_json).map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
+        if files.is_empty() { return Err(supports::DragonfruitError::ModelRead("At least one model is required".into())); }
         let (_, result) = supports::prepare(&files, &settings, output_mesh.as_ref(), false)?;
-        serde_json::to_string(&result).map_err(|e| e.to_string())
-    }).map_err(PyValueError::new_err)
+        serde_json::to_string(&result).map_err(|e| supports::DragonfruitError::Serialization(e.to_string()))
+    }).map_err(dragonfruit_error)
 }
 
 #[pyfunction]
 fn slice(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, job_json: String, output: PathBuf) -> PyResult<String> {
-    py.detach(move || {
-        if files.is_empty() { return Err("At least one model is required".to_string()); }
-        let settings: supports::Settings = serde_json::from_str(&settings_json).map_err(|e| e.to_string())?;
-        let pool = rayon::ThreadPoolBuilder::new().num_threads(settings.threads as usize).build().map_err(|e| e.to_string())?;
+    py.detach(move || -> Result<String, supports::DragonfruitError> {
+        if files.is_empty() { return Err(supports::DragonfruitError::ModelRead("At least one model is required".into())); }
+        let settings: supports::Settings = serde_json::from_str(&settings_json).map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(settings.threads as usize).build().map_err(|e| supports::DragonfruitError::ProjectionWorker(e.to_string()))?;
         pool.install(|| {
             let (flat, estimate) = supports::prepare(&files, &settings, None, true)?;
-            let mut job: SliceJobV3 = serde_json::from_str(&job_json).map_err(|e| e.to_string())?;
+            let mut job: SliceJobV3 = serde_json::from_str(&job_json).map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
             job.triangles_xyz = flat;
             job.total_layers = estimate.layers;
             job.model_triangle_count = estimate.model_triangle_count as u32;
-            slice_with_progress_v3_to_path(&job, &output, None, None).map_err(|e| e.to_string())?;
-            serde_json::to_string(&estimate).map_err(|e| e.to_string())
+            slice_with_progress_v3_to_path(&job, &output, None, None).map_err(|e| supports::DragonfruitError::ArchiveWrite(e.to_string()))?;
+            serde_json::to_string(&estimate).map_err(|e| supports::DragonfruitError::Serialization(e.to_string()))
         })
-    }).map_err(PyValueError::new_err)
+    }).map_err(dragonfruit_error)
 }
 
 #[derive(serde::Serialize)]
@@ -89,11 +123,25 @@ fn preview_layers(py: Python<'_>, file: PathBuf, layers: Vec<u32>) -> PyResult<V
 
 #[pymodule]
 fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add("SupportScanTooLargeError", m.py().get_type::<SupportScanTooLargeError>())?;
+    m.add("AmbiguousSupportGeometryError", m.py().get_type::<AmbiguousSupportGeometryError>())?;
+    m.add("SupportProjectionWorkerError", m.py().get_type::<SupportProjectionWorkerError>())?;
+    m.add("SupportScanMissedComponentError", m.py().get_type::<SupportScanMissedComponentError>())?;
+    m.add("SupportLimitExceededError", m.py().get_type::<SupportLimitExceededError>())?;
+    m.add("SupportCollisionError", m.py().get_type::<SupportCollisionError>())?;
+    m.add("NoSupportContactsError", m.py().get_type::<NoSupportContactsError>())?;
+    m.add("BuildPlateExceededError", m.py().get_type::<BuildPlateExceededError>())?;
+    m.add("InvalidSlicerSettingsError", m.py().get_type::<InvalidSlicerSettingsError>())?;
+    m.add("ModelReadError", m.py().get_type::<ModelReadError>())?;
+    m.add("InvalidModelGeometryError", m.py().get_type::<InvalidModelGeometryError>())?;
+    m.add("ModelWriteError", m.py().get_type::<ModelWriteError>())?;
+    m.add("SliceArchiveError", m.py().get_type::<SliceArchiveError>())?;
+    m.add("EstimateSerializationError", m.py().get_type::<EstimateSerializationError>())?;
     m.add_function(wrap_pyfunction!(estimate, m)?)?;
     m.add_function(wrap_pyfunction!(slice, m)?)?;
     m.add_function(wrap_pyfunction!(info, m)?)?;
     m.add_function(wrap_pyfunction!(export_project, m)?)?;
     m.add_function(wrap_pyfunction!(preview_layers, m)?)?;
-    m.add("__all__", vec!["estimate", "export_project", "info", "preview_layers", "slice"])?;
+    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "estimate", "export_project", "info", "preview_layers", "slice"])?;
     Ok(())
 }

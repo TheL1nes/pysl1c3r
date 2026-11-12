@@ -1,10 +1,24 @@
 from typing import Any, ClassVar
 
 __all__ = [
+    "AmbiguousSupportGeometryError",
     "BaseSlicerError",
+    "BuildPlateExceededError",
+    "EstimateSerializationError",
     "Export3MFError",
+    "InvalidModelGeometryError",
+    "InvalidSlicerSettingsError",
+    "LayerPreviewError",
     "ModelReadError",
+    "ModelWriteError",
     "NativeSlicerError",
+    "NoSupportContactsError",
+    "SliceArchiveError",
+    "SupportCollisionError",
+    "SupportLimitExceededError",
+    "SupportProjectionWorkerError",
+    "SupportScanMissedComponentError",
+    "SupportScanTooLargeError",
 ]
 
 
@@ -41,3 +55,59 @@ class ModelReadError(BaseSlicerError):
 
 class NativeSlicerError(BaseSlicerError):
     """The native backend failed while executing an operation."""
+
+
+class LayerPreviewError(NativeSlicerError):
+    """A layer preview could not be read from the archive."""
+
+
+class InvalidSlicerSettingsError(NativeSlicerError):
+    """The native slicer rejected its configuration."""
+
+
+class InvalidModelGeometryError(NativeSlicerError):
+    """The model geometry is unsuitable for material estimation."""
+
+
+class ModelWriteError(NativeSlicerError):
+    """The prepared model could not be written."""
+
+
+class SliceArchiveError(NativeSlicerError):
+    """The sliced archive could not be generated."""
+
+
+class EstimateSerializationError(NativeSlicerError):
+    """The estimate could not be serialized by the native backend."""
+
+
+class SupportScanTooLargeError(NativeSlicerError):
+    """The support scan exceeds its size limit."""
+
+
+class AmbiguousSupportGeometryError(NativeSlicerError):
+    """The mesh has ambiguous solid intervals during support generation."""
+
+
+class SupportProjectionWorkerError(NativeSlicerError):
+    """A support projection worker failed."""
+
+
+class SupportScanMissedComponentError(NativeSlicerError):
+    """The support scan missed a disconnected component of the mesh."""
+
+
+class SupportLimitExceededError(NativeSlicerError):
+    """The number of required supports exceeds the limit."""
+
+
+class SupportCollisionError(NativeSlicerError):
+    """An island cannot be supported without intersecting the model."""
+
+
+class NoSupportContactsError(NativeSlicerError):
+    """The support scan found no usable contact points."""
+
+
+class BuildPlateExceededError(NativeSlicerError):
+    """The model and its supports do not fit on the build plate."""

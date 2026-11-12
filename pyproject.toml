@@ -1,6 +1,6 @@
 [project]
 name = "slicer-engine"
-version = "0.6.1"
+version = "0.6.2"
 description = "Slicer Engine Library"
 license = "AGPL-3.0-or-later"
 readme = "README.md"
