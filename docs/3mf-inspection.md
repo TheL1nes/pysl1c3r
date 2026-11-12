@@ -23,3 +23,5 @@ Previews identify whether they belong to the project, a plate or an object. Thei
 `saved_estimates` contains previously saved Bambu-compatible slice results by plate when present. Times are in seconds, weights in grams and filament lengths in meters. They are historical project metadata, not a new estimate; absent values remain absent and no model/support split is inferred.
 
 Slicer object and part metadata expose a declared extruder number when one is saved. A saved `0` remains `0`; the reader does not infer an effective feeder slot or apply inheritance.
+
+XML files read during inspection reject DTD declarations. Object identifiers must be unique within each model file; the same identifier may be used in different model files. This is not complete 3MF schema validation.

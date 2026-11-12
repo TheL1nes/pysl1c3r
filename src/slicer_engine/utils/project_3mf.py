@@ -21,6 +21,7 @@ from slicer_engine.schemas.engines.project_3mf import (
 )
 from slicer_engine.utils.project_3mf_estimate import read_saved_estimates
 from slicer_engine.utils.project_3mf_preview import read_previews
+from slicer_engine.utils.project_3mf_xml import Safe3MFTreeBuilder
 
 __all__ = ["inspect_3mf_structure"]
 
@@ -82,6 +83,9 @@ class ModelStructureBuilder:
     def close(self) -> ElementTree.Element:
         return self.builder.close()
 
+    def doctype(self, name: str, pubid: str | None, system: str | None) -> None:
+        raise ValueError("DTD is not permitted in 3MF XML")
+
 
 def read_xml(
     archive: ZipFile, path: str, *, model: bool = False
@@ -93,7 +97,8 @@ def read_xml(
         if model:
             parser = ElementTree.XMLParser(target=ModelStructureBuilder())
             return ElementTree.parse(stream, parser=parser).getroot()
-        return ElementTree.parse(stream).getroot()
+        parser = ElementTree.XMLParser(target=Safe3MFTreeBuilder())
+        return ElementTree.parse(stream, parser=parser).getroot()
 
 
 def transform_from_xml(value: str | None) -> Project3MFTransform:
@@ -441,6 +446,8 @@ def validate_model_references(
     objects: list[Project3MFObject], instances: list[Project3MFInstance]
 ) -> None:
     object_ids = {(item.model_path, item.object_id) for item in objects}
+    if len(object_ids) != len(objects):
+        raise ValueError("Duplicate 3MF object identifier within a model")
     for instance in instances:
         if (instance.model_path, instance.object_id) not in object_ids:
             raise ValueError(f"Missing 3MF build object: {instance.object_id}")

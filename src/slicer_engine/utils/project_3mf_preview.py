@@ -11,6 +11,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPreviewFormat,
     Project3MFPreviewScope,
 )
+from slicer_engine.utils.project_3mf_xml import Safe3MFTreeBuilder
 
 __all__ = ["read_3mf_preview"]
 
@@ -69,7 +70,8 @@ def read_previews(
         if info.file_size > RELATIONSHIP_SIZE_LIMIT:
             raise ValueError("3MF relationships exceed size limit")
         with archive.open(info) as stream:
-            root = ElementTree.parse(stream).getroot()
+            parser = ElementTree.XMLParser(target=Safe3MFTreeBuilder())
+            root = ElementTree.parse(stream, parser=parser).getroot()
         for relation in root.findall(
             f"{{{RELATIONSHIPS_NAMESPACE}}}Relationship"
         ):

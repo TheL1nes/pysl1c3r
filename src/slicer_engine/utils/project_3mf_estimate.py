@@ -5,6 +5,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFSavedEstimate,
     Project3MFSavedMaterial,
 )
+from slicer_engine.utils.project_3mf_xml import Safe3MFTreeBuilder
 
 __all__ = ["read_saved_estimates"]
 
@@ -21,7 +22,8 @@ def read_saved_estimates(
     if info.file_size > SLICE_INFO_SIZE_LIMIT:
         raise ValueError("3MF slice information exceeds size limit")
     with archive.open(info) as stream:
-        root = ElementTree.parse(stream).getroot()
+        parser = ElementTree.XMLParser(target=Safe3MFTreeBuilder())
+        root = ElementTree.parse(stream, parser=parser).getroot()
     estimates = []
     seen: set[int] = set()
     for plate in root.findall("plate"):
