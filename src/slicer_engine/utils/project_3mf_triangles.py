@@ -19,8 +19,11 @@ READ_CHUNK_SIZE = 64 * 1024
 
 
 class TrianglePropertyReader:
-    def __init__(self, model_path: str, object_ids: set[int]) -> None:
+    def __init__(
+        self, model_path: str, object_ids: set[int], include_unassigned: bool
+    ) -> None:
         self.model_path = model_path
+        self.include_unassigned = include_unassigned
         self.object_ids = object_ids
         self.seen_ids: set[int] = set()
         self.elements: list[str] = []
@@ -48,7 +51,9 @@ class TrianglePropertyReader:
             TRIANGLE_TAG,
         ]:
             return
-        if any(key in attrs for key in ("pid", "p1", "p2", "p3")):
+        if self.include_unassigned or any(
+            key in attrs for key in ("pid", "p1", "p2", "p3")
+        ):
             self.properties.append(
                 Project3MFTriangleProperty.model_validate(
                     {
@@ -80,14 +85,14 @@ class TrianglePropertyReader:
 
 
 def iter_3mf_triangle_properties(
-    project: Project3MF, model_path: str
+    project: Project3MF, model_path: str, *, include_unassigned: bool = False
 ) -> Iterator[Project3MFTriangleProperty]:
     object_ids = {
         obj.object_id for obj in project.objects if obj.model_path == model_path
     }
     if not object_ids and model_path != project.root_model_path:
         raise ValueError("Model does not belong to the inspected 3MF project")
-    reader = TrianglePropertyReader(model_path, object_ids)
+    reader = TrianglePropertyReader(model_path, object_ids, include_unassigned)
     parser = expat.ParserCreate(namespace_separator="}")
     parser.StartElementHandler = reader.start
     parser.EndElementHandler = reader.end

@@ -26,6 +26,9 @@ __all__ = [
     "Project3MFPreviewFormat",
     "Project3MFPreviewScope",
     "Project3MFPrinter",
+    "Project3MFPropertyKind",
+    "Project3MFPropertyStatus",
+    "Project3MFResolvedTriangleProperty",
     "Project3MFSavedEstimate",
     "Project3MFSavedMaterial",
     "Project3MFSettings",
@@ -65,6 +68,21 @@ class Project3MFPlateReferenceStatus(StrEnum):
     RESOLVED = "resolved"
     MISSING = "missing"
     AMBIGUOUS = "ambiguous"
+
+
+class Project3MFPropertyKind(StrEnum):
+    BASE_MATERIAL = "base-material"
+    COLOR = "color"
+
+
+class Project3MFPropertyStatus(StrEnum):
+    RESOLVED = "resolved"
+    NO_PROPERTY = "no-property"
+    MISSING_INDEX = "missing-index"
+    MISSING_GROUP = "missing-group"
+    UNKNOWN_GROUP = "unknown-group"
+    INVALID_INDEX = "invalid-index"
+    INVALID_BASE_GRADIENT = "invalid-base-gradient"
 
 
 class Project3MFSettings(BaseModel):
@@ -280,6 +298,27 @@ class Project3MFMeshBounds(BaseSlicerResult):
     placed_index: int = Field(ge=0)
     triangle_count: int = Field(ge=0)
     bounds: Project3MFBoundingBox | None
+
+
+class Project3MFResolvedTriangleProperty(BaseSlicerResult):
+    model_path: str
+    object_id: int = Field(ge=1)
+    triangle_index: int = Field(ge=0)
+    property_group_id: int | None = Field(default=None, ge=1)
+    property_indices: tuple[int | None, int | None, int | None]
+    kind: Project3MFPropertyKind | None = None
+    status: Project3MFPropertyStatus
+    material_names: tuple[str | None, str | None, str | None] = (
+        None,
+        None,
+        None,
+    )
+    display_colors: tuple[str | None, str | None, str | None] = (
+        None,
+        None,
+        None,
+    )
+    model_colors: tuple[str | None, str | None, str | None] = (None, None, None)
 
 
 class Project3MF(BaseSlicerResult):
