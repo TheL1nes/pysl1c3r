@@ -95,6 +95,27 @@ def test_render_obj(tmp_path: Path):
 
 
 @pytest.mark.native_slicer
+def test_preview_accepts_open_surfaces_and_small_models(tmp_path: Path):
+    surface = tmp_path / "surface.obj"
+    surface.write_text("v 0 0 0\nv 10 0 0\nv 0 10 0\nf 1 2 3\n")
+    small = tmp_path / "small.stl"
+    small.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (0.1, 0.1, 0.1))
+    )
+    engine = OrcaSlicer()
+    for file in (surface, small):
+        before = file.read_bytes()
+        result = engine.preview_model(
+            file, settings=ModelPreviewSettings(view="top")
+        )
+        image = Image.open(BytesIO(result.data))
+        assert len(image.getcolors(maxcolors=1000) or []) > 1
+        assert file.read_bytes() == before
+
+
+@pytest.mark.native_slicer
 def test_top_preview_hides_geometry_behind_nearer_faces(tmp_path: Path):
     near = tmp_path / "near.obj"
     combined = tmp_path / "combined.obj"
