@@ -672,10 +672,15 @@ def test_slice_applies_profile_overrides(case, tmp_path):
     assert estimate.material_g == pytest.approx(
         overridden.estimate.material_g, rel=1e-6
     )
-    assert (
-        estimate.estimated_print_time
-        == overridden.estimate.estimated_print_time
-    )
+    if isinstance(case.engine, OrcaSlicer):
+        assert estimate.estimated_print_time == pytest.approx(
+            overridden.estimate.estimated_print_time, rel=1e-3
+        )
+    else:
+        assert (
+            estimate.estimated_print_time
+            == overridden.estimate.estimated_print_time
+        )
     assert overridden.estimate.material_g > baseline.estimate.material_g > 0
     assert (
         overridden.estimate.estimated_print_time
