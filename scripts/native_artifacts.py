@@ -53,6 +53,7 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
         "scripts/uvtools/dotnet-version.txt",
         "scripts/uvtools/source-revision.txt",
         "scripts/uvtools/build_native.sh",
+        "scripts/uvtools/copy_licenses.py",
     ),
 }
 

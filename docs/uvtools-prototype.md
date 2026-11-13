@@ -2,7 +2,7 @@
 
 This is an experiment, not part of the installed package or its public API. It pins UVtools 7.1.2 source revision [`c2d984c50a80409ec9ca11775e3687e9f3719caa`](https://github.com/sn4k3/UVtools/tree/c2d984c50a80409ec9ca11775e3687e9f3719caa) and uses .NET 10.0.15. It reads metadata, thumbnails and layer PNGs and prototypes diagnostics, conversion and empty-layer removal; it does not provide error reporting suitable for the library. A reported zero is the value returned by UVTools, not proof that material or time is known.
 
-Build with a checkout at the pinned revision, a .NET 10 SDK, Python, pybind11, a C++ compiler and platform dependencies for Emgu CV:
+Build with a checkout at the pinned revision, a .NET 10 SDK, Python, pybind11, Pydantic, a C++ compiler and platform dependencies for Emgu CV:
 
 ```sh
 UVTOOLS_SOURCE=/path/to/UVtools DOTNET_ROOT=/path/to/dotnet \
@@ -12,6 +12,8 @@ UVTOOLS_SOURCE=/path/to/UVtools DOTNET_ROOT=/path/to/dotnet \
 The output defaults to `build/uvtools-prototype`; set `UVTOOLS_PROTOTYPE_OUTPUT` to change it. This builds a pybind11 module and a managed bridge. The module loads `hostfxr`, obtains an unmanaged entry point, and calls UVTools inside the Python process.
 
 `scripts/uvtools/build_bundle.sh NEW_OUTPUT_DIRECTORY` builds an experimental relocatable directory containing the bridge, UVTools dependencies and the matching .NET 10 host and runtime. It requires the same `UVTOOLS_SOURCE`, `DOTNET_ROOT` and build prerequisites as above; SDK and runtime versions are pinned in `scripts/uvtools/dotnet-version.txt`. `PYTHON=/path/to/python scripts/uvtools/check_bundle.sh NEW_OUTPUT_DIRECTORY` copies it to a temporary directory and tests SL1 and CTB operations with .NET and library-path environment overrides removed. The tested uncompressed directories occupy approximately 161 MiB on Linux x86_64 and 130 MiB on macOS arm64. They contain the UVTools and .NET license files, but the full third-party license and dependency audit, system compatibility, CI verification and distribution policy remain open. These are experimental bundles, not release artifacts.
+
+The bundle also includes NuGet package license metadata and available license and notice files under `licenses/nuget`. The list comes from the restore graph and includes packages not necessarily distributed on the selected platform. Some packages, including KdTree and Portable.BouncyCastle in the tested graph, supply only a license URL in their package metadata. Emgu CV and ImageSharp provide their own license texts. These records do not constitute a completed license or distribution audit.
 
 For an experimental wheel, set `SLICER_ENGINE_UVTOOLS_BUNDLE` to the absolute bundle path when running `scripts/build_wheel.sh`. The installed `slicer_engine.engines.uvtools` module exposes typed `metadata`, `thumbnails`, `preview_layers`, `diagnostics`, `convert` and `remove_empty_layers` functions; preview ranges are zero-based and half-open. Diagnostic issue ranges are zero-based and inclusive. A wheel built without the bundle does not include the UVTools binding. The repair result sets `other_changes` to `"unknown"` because it does not report every modification or unresolved issue.
 

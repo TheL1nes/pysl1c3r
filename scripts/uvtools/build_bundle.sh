@@ -36,4 +36,6 @@ done
 cp "$UVTOOLS_SOURCE/LICENSE" "$output/licenses/UVtools-LICENSE"
 cp "$DOTNET_ROOT/LICENSE.txt" "$output/licenses/dotnet-LICENSE"
 cp "$DOTNET_ROOT/ThirdPartyNotices.txt" "$output/licenses/dotnet-ThirdPartyNotices.txt"
+"${PYTHON:-python3}" "$project_directory/scripts/uvtools/copy_licenses.py" \
+    "$build/artifacts/obj/Probe/project.assets.json" "$output/licenses/nuget"
 printf 'UVTools prototype bundle: %s\n' "$output"

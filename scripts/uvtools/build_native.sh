@@ -44,7 +44,7 @@ export UVTOOLS_SOURCE DOTNET_ROOT
 build="$(mktemp -d)"
 trap 'rm -rf -- "$build"' EXIT
 uv venv "$build/venv" --python "${UV_PYTHON:-3.12}"
-uv pip install --python "$build/venv/bin/python" 'pybind11==3.1.0'
+uv pip install --python "$build/venv/bin/python" 'pybind11==3.1.0' 'pydantic==2.12.4'
 export PYTHON="$build/venv/bin/python"
 bash "$project_directory/scripts/uvtools/build_bundle.sh" "$build/bundle"
 bash "$project_directory/scripts/uvtools/check_bundle.sh" "$build/bundle"

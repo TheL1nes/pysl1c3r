@@ -79,6 +79,10 @@ def native_wheel(tmp_path: Path) -> Path:
         executable.external_attr = 0o100755 << 16
         archive.writestr(executable, b"executable")
         archive.writestr(
+            "slicer_engine/engines/uvtools/licenses/nuget/NUGet-NOTICES.md",
+            b"notices",
+        )
+        archive.writestr(
             "slicer_engine/engines/uvtools/__init__.py", b"old Python"
         )
         archive.writestr(
@@ -110,6 +114,7 @@ def native_repository(tmp_path: Path) -> Path:
         ("scripts/uvtools/dotnet-version.txt", {"uvtools"}),
         ("scripts/uvtools/source-revision.txt", {"uvtools"}),
         ("scripts/uvtools/build_native.sh", {"uvtools"}),
+        ("scripts/uvtools/copy_licenses.py", {"uvtools"}),
         ("src/module.py", set()),
         (".gitlab-ci.yml", set()),
     ],
@@ -239,6 +244,10 @@ def test_uvtools_artifact_contains_runtime_but_not_python_files(
         names = archive.getnames()
         assert BINARY_PATHS["uvtools"] in names
         assert LICENSE_PATHS["uvtools"] in names
+        assert (
+            "slicer_engine/engines/uvtools/licenses/nuget/NUGet-NOTICES.md"
+            in names
+        )
         assert any(name.endswith("/libhostfxr.so") for name in names)
         assert any(
             name.endswith("/System.Private.CoreLib.dll") for name in names
