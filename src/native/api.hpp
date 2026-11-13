@@ -55,4 +55,6 @@ std::vector<GCodeMove> read_gcode_moves(const std::string& file, std::optional<u
 STLDiagnostics inspect_stl(const std::string& file);
 bool fits_prusa_build_volume(const std::string& file, const std::string& options_json,
                              const std::vector<std::string>& profiles, const std::string& technology);
+bool fits_orca_build_volume(const std::string& file, const std::string& options_json,
+                            const std::vector<std::string>& profiles);
 }

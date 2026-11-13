@@ -1,6 +1,9 @@
 from pathlib import Path
 
 from slicer_engine.engines.base import BaseFDMSlicerEngine
+from slicer_engine.schemas.engines.build_volume_validation import (
+    BuildVolumeValidation,
+)
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaPreparedMesh,
@@ -53,6 +56,11 @@ class OrcaSlicer(
 
     def info(self, *files: Path) -> list[OrcaSlicerModelInfomation]:
         return self.model_info.info(*files)
+
+    def validate_build_volume(
+        self, file: Path, *, settings: OrcaSlicerSliceSettingsType | None = None
+    ) -> BuildVolumeValidation:
+        return self.slicer.validate_build_volume(file, settings=settings)
 
     def prepare_mesh(
         self,
