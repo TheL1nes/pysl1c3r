@@ -32,7 +32,7 @@ Volumes use ml (= cm³); geometry coordinates use mm. Weights use the configured
 
 STL, OBJ, 3MF and STEP are supported. Prusa's `merge` and Orca's `arrange` use upstream placement functions. Other supported transforms include scaling, rotations and placement on the bed; unsupported transforms raise an error. Native calculations release the GIL. Prusa and Orca use `threads` for their TBB task arena; `release_memory` releases reusable allocator buffers after a successful job. Dragonfruit uses `threads` for support generation and its slicing pool, but archive encoders may create additional workers, so it is not a process-wide thread limit.
 
-Automatic arrangement must fit within the configured physical build volume. If it requires a virtual bed or cannot arrange a printable object, estimation and slicing raise `BuildPlateExceededError` before writing output. Orca includes the object name in individual placement and height errors. Arrangement for an explicitly selected Prusa project plate is not supported.
+Automatic arrangement must fit within the configured physical build volume. If it requires a virtual bed or cannot arrange a printable object, estimation and slicing raise `BuildPlateExceededError` before writing output. Individual placement and height errors include the object name when available. Arrangement for an explicitly selected Prusa project plate is not supported.
 
 Orca arrangement keeps the current object rotation by default. Set `TransformOptions(arrange=1, allow_rotations=True)` to let Orca rotate objects on the bed while arranging them. This is separate from automatic orientation.
 

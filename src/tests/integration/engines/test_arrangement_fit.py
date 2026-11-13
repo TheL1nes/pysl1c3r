@@ -201,7 +201,12 @@ def test_orca_arrangement_rotates_only_when_enabled(tmp_path: Path):
 
 
 @pytest.mark.native_slicer
-def test_orca_arrangement_names_object_that_does_not_fit(tmp_path: Path):
+@pytest.mark.parametrize(
+    "engine_type", [PrusaSlicer, PrusaSlicerSLA, OrcaSlicer]
+)
+def test_arrangement_names_object_that_does_not_fit(
+    engine_type: type[Slicer], tmp_path: Path
+):
     small = tmp_path / "small.stl"
     oversized = tmp_path / "oversized.stl"
     for path, width in ((small, 8), (oversized, 50)):
@@ -212,7 +217,7 @@ def test_orca_arrangement_names_object_that_does_not_fit(tmp_path: Path):
         )
     originals = [path.read_bytes() for path in (small, oversized)]
     with pytest.raises(BuildPlateExceededError, match=r"oversized\.stl"):
-        run_on_bed(OrcaSlicer(), (small, oversized), 40, tmp_path)
+        run_on_bed(engine_type(), (small, oversized), 40, tmp_path)
     assert [path.read_bytes() for path in (small, oversized)] == originals
     assert sorted(path.name for path in tmp_path.iterdir()) == [
         "oversized.stl",

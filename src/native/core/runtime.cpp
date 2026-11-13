@@ -385,7 +385,14 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                     auto arrangement_result = task->process_native(arr2::DummyCtl{});
                     // apply_on skips unarranged items and accepts virtual beds.
                     for (const auto& item : task->printable.selected)
-                        if (arr2::get_bed_index(item) != 0) throw PlacementError("Objects could not fit on the configured bed");
+                        if (arr2::get_bed_index(item) != 0) {
+                            if (const auto id = arr2::retrieve_id(item))
+                                for (const auto* object : model.objects)
+                                    for (const auto* instance : object->instances)
+                                        if (instance->id() == *id)
+                                            throw PlacementError("Object " + object->name + " could not fit on the configured bed");
+                            throw PlacementError("Objects could not fit on the configured bed");
+                        }
                     if (!arrangement_result->apply_on(scene.model())) throw PlacementError("Objects could not fit on the configured bed");
                     BuildVolume volume(bed->values, config.opt_float("max_print_height"));
                     s_multiple_beds.update_shown_beds(model, volume);
@@ -394,7 +401,7 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                         for (const auto* instance : object->instances)
                             if (instance->printable && (assignments.find(instance->id()) == assignments.end()
                                 || assignments.at(instance->id()) != 0 || instance->print_volume_state != ModelInstancePVS_Inside))
-                                throw PlacementError("Objects could not fit on the configured bed");
+                                throw PlacementError("Object " + object->name + " could not fit within the configured build volume");
 #else
                     ArrangeParams params(scaled(min_object_distance(config)));
                     params.allow_rotations = allow_rotations;
