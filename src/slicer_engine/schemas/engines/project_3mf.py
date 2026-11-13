@@ -9,10 +9,12 @@ __all__ = [
     "Project3MF",
     "Project3MFBaseMaterial",
     "Project3MFBaseMaterialGroup",
+    "Project3MFBoundingBox",
     "Project3MFColorGroup",
     "Project3MFComponent",
     "Project3MFInstance",
     "Project3MFMaterialSlot",
+    "Project3MFMeshBounds",
     "Project3MFObject",
     "Project3MFObjectMetadata",
     "Project3MFPart",
@@ -252,6 +254,23 @@ class Project3MFTriangleProperty(BaseSlicerResult):
     first_property_index: int | None = Field(default=None, ge=0)
     second_property_index: int | None = Field(default=None, ge=0)
     third_property_index: int | None = Field(default=None, ge=0)
+
+
+class Project3MFBoundingBox(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    min_mm: tuple[float, float, float]
+    max_mm: tuple[float, float, float]
+    size_mm: tuple[float, float, float]
+
+
+class Project3MFMeshBounds(BaseSlicerResult):
+    model_path: str
+    object_id: int = Field(ge=1)
+    instance_index: int = Field(ge=0)
+    placed_index: int = Field(ge=0)
+    triangle_count: int = Field(ge=0)
+    bounds: Project3MFBoundingBox | None
 
 
 class Project3MF(BaseSlicerResult):
