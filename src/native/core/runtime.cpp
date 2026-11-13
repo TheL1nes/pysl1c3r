@@ -46,8 +46,15 @@ STLDiagnostics inspect_stl(const std::string& file)
     indexed_triangle_set mesh;
     stl_generate_shared_vertices(&stl, mesh);
     const auto neighbors = its_face_neighbors(mesh);
+    size_t degenerate_faces = stl.stats.degenerate_facets;
+    for (const auto& face : mesh.indices) {
+        const auto& a = mesh.vertices[face[0]];
+        const auto& b = mesh.vertices[face[1]];
+        const auto& c = mesh.vertices[face[2]];
+        if ((b - a).cross(c - a).squaredNorm() == 0) ++degenerate_faces;
+    }
     return {its_num_open_edges(neighbors),
-            static_cast<size_t>(stl.stats.degenerate_facets + its_num_degenerate_faces(mesh)),
+            degenerate_faces,
             its_is_splittable(mesh, neighbors)};
 }
 
