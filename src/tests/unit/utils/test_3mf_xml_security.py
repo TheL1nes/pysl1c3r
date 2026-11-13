@@ -74,6 +74,97 @@ def test_same_object_identifier_in_different_models_is_valid(tmp_path: Path):
 
 
 @pytest.mark.parametrize(
+    ("resources", "build"),
+    [
+        (
+            '<object id="2"><components><component objectid="2"/></components></object>',
+            '<item objectid="1"/>',
+        ),
+        (
+            '<object id="2"><components><component objectid="3"/></components></object><object id="3"><components><component objectid="2"/></components></object>',
+            '<item objectid="1"/>',
+        ),
+        (
+            '<object id="2"><components><component objectid="2"/></components></object>',
+            "",
+        ),
+    ],
+)
+def test_unplaced_component_cycles_are_rejected(
+    tmp_path: Path, resources: str, build: str
+):
+    path = tmp_path / "unplaced-cycle.3mf"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            f'<resources><object id="1"/>{resources}</resources><build>{build}</build></model>',
+        )
+    with pytest.raises(ValueError, match="Cyclic 3MF components"):
+        inspect_3mf_structure(path)
+
+
+def test_unplaced_cycle_across_models_is_rejected(tmp_path: Path):
+    path = tmp_path / "cross-model-cycle.3mf"
+    namespace = (
+        '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '
+        'xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06">'
+    )
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            namespace + '<resources><object id="1"/><object id="2"><components>'
+            '<component objectid="2" p:path="/3D/part.model"/></components></object>'
+            '</resources><build><item objectid="1"/></build></model>',
+        )
+        archive.writestr(
+            "3D/part.model",
+            namespace + '<resources><object id="2"><components>'
+            '<component objectid="2" p:path="/3D/3dmodel.model"/>'
+            "</components></object></resources></model>",
+        )
+    with pytest.raises(ValueError, match="Cyclic 3MF components"):
+        inspect_3mf_structure(path)
+
+
+def test_shared_component_graph_is_valid(tmp_path: Path):
+    path = tmp_path / "shared-components.3mf"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1"><components><component objectid="2"/>'
+            '<component objectid="3"/></components></object>'
+            '<object id="2"><components><component objectid="4"/></components></object>'
+            '<object id="3"><components><component objectid="4"/></components></object>'
+            '<object id="4"/></resources><build><item objectid="1"/></build></model>',
+        )
+    project = inspect_3mf_structure(path)
+    assert [item.object_id for item in project.instances[0].placed_objects] == [
+        4,
+        4,
+    ]
+
+
+def test_deep_component_chain_does_not_require_recursion(tmp_path: Path):
+    path = tmp_path / "deep-components.3mf"
+    objects = "".join(
+        f'<object id="{i}"><components><component objectid="{i + 1}"/>'
+        "</components></object>"
+        for i in range(1, 1200)
+    )
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            f'<resources>{objects}<object id="1200"/></resources>'
+            '<build><item objectid="1"/></build></model>',
+        )
+    project = inspect_3mf_structure(path)
+    assert project.instances[0].placed_objects[0].object_id == 1200
+
+
+@pytest.mark.parametrize(
     ("entry", "settings"),
     [
         (

@@ -762,6 +762,33 @@ def validate_model_references(
                 raise ValueError(
                     f"Missing 3MF component object: {component.object_id}"
                 )
+    validate_component_cycles(objects)
+
+
+def validate_component_cycles(objects: list[Project3MFObject]) -> None:
+    index = {(item.model_path, item.object_id): item for item in objects}
+    visited: set[tuple[str, int]] = set()
+    active: set[tuple[str, int]] = set()
+    for start in index:
+        if start in visited:
+            continue
+        pending = [(start, False)]
+        while pending:
+            key, leaving = pending.pop()
+            if leaving:
+                active.remove(key)
+                visited.add(key)
+            elif key in visited:
+                continue
+            elif key in active:
+                raise ValueError(f"Cyclic 3MF components: {key[1]}")
+            else:
+                active.add(key)
+                pending.append((key, True))
+                pending.extend(
+                    ((component.model_path, component.object_id), False)
+                    for component in index[key].components
+                )
 
 
 def compose_transforms(
@@ -806,7 +833,6 @@ def resolve_placements(
                 str,
                 int,
                 Project3MFTransform,
-                frozenset[tuple[str, int]],
                 tuple[int, ...],
             ]
         ] = [
@@ -818,7 +844,6 @@ def resolve_placements(
                     index[(instance.model_path, instance.object_id)].unit,
                     root_unit,
                 ),
-                frozenset(),
                 (),
             )
         ]
@@ -826,12 +851,8 @@ def resolve_placements(
             placement_count += 1
             if placement_count > MODEL_PLACEMENT_LIMIT:
                 raise ValueError("3MF component placement limit exceeded")
-            path, object_id, transform, ancestors, component_indices = (
-                pending.pop()
-            )
+            path, object_id, transform, component_indices = pending.pop()
             key = (path, object_id)
-            if key in ancestors:
-                raise ValueError(f"Cyclic 3MF components: {object_id}")
             obj = index[key]
             if not obj.components:
                 instance.placed_objects.append(
@@ -863,7 +884,6 @@ def resolve_placements(
                         component.model_path,
                         component.object_id,
                         next_transform,
-                        ancestors | {key},
                         (*component_indices, component_index),
                     )
                 )
