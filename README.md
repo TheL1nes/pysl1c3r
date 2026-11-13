@@ -103,6 +103,8 @@ Input validation remains separate: `slice` and `estimate` raise `FileNotFoundErr
 
 ## G-code layer previews
 
+`read_gcode_thumbnails(path)` from `slicer_engine.utils.gcode_thumbnail` reads embedded Prusa and Orca G-code thumbnails without slicing. Each `GCodeThumbnail` contains the original image bytes, dimensions, format (`PNG`, `JPEG` or `QOI`) and `source="embedded"`. No thumbnail returns an empty list. Unsupported thumbnail formats and malformed blocks raise `ValueError`; each encoded image is limited to 16 MiB and the combined encoded images to 64 MiB. These images are stored previews and are not verified against the current model or toolpaths.
+
 ```python
 from pathlib import Path
 from slicer_engine.utils.gcode import render_gcode_layer
