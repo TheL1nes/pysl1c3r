@@ -68,6 +68,58 @@ def test_component_indices_distinguish_reused_nested_mesh(tmp_path: Path):
     assert project.instances[1].placed_objects[0].component_indices == ()
 
 
+def test_part_matrices_from_bambu_and_prusa_projects():
+    bambu = inspect_3mf_structure(FIXTURES / "bambu-auto-pa-line-dual.3mf")
+    bambu_part = next(iter_3mf_bambu_part_references(bambu)).part
+    assert bambu_part.volume_matrix is not None
+    assert len(bambu_part.volume_matrix) == 16
+    assert bambu_part.volume_matrix[0] == pytest.approx(298.02320036257123)
+    assert bambu_part.volume_matrix[-1] == 1
+
+    prusa = inspect_3mf_structure(FIXTURES / "prusa-fdm-roundtrip.3mf")
+    parts = prusa.objects[0].slicer_metadata[0].parts
+    assert parts[0].volume_matrix == (
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+    )
+    assert parts[1].volume_matrix is not None
+    assert parts[1].volume_matrix[3] == pytest.approx(-75.454380247035118)
+    assert parts[1].volume_matrix[7] == pytest.approx(-102.37710513478453)
+
+
+@pytest.mark.parametrize("matrix", ["", "0 " * 15, "0 " * 17, "nan " * 16])
+def test_invalid_part_matrix_is_rejected(tmp_path: Path, matrix: str):
+    path = tmp_path / "invalid-matrix.3mf"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1"/></resources></model>',
+        )
+        archive.writestr(
+            "Metadata/model_settings.config",
+            '<config><object id="1"><part id="1">'
+            f'<metadata key="matrix" value="{matrix}"/>'
+            '</part><part id="2"/></object></config>',
+        )
+    with pytest.raises(ValidationError):
+        inspect_3mf_structure(path)
+
+
 def test_3mf_object_types_and_default(tmp_path: Path):
     path = tmp_path / "types.3mf"
     types = ["model", "solidsupport", "support", "surface", "other"]

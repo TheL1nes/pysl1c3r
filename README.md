@@ -117,6 +117,8 @@ Layers are zero-based. Extrusion colors distinguish tool indices; travel moves a
 
 Each resolved `placed_object` carries `component_indices`: zero-based indices into each parent object's component list, from the build item to the placed object. The tuple is empty for a direct mesh. It distinguishes separate uses of the same mesh and can be matched to Bambu part references.
 
+`Project3MFPart.volume_matrix` preserves the optional 4×4 row-major matrix stored in Prusa or Bambu part metadata. It is distinct from the 3MF component and build transforms; consumers should not apply it a second time to geometry that is already positioned in the model.
+
 ## STL geometry validation
 
 ```python
