@@ -72,4 +72,5 @@
 
 - [ ] 9.1 Run integrated real-model and project regressions across supported backends and platforms; record results and unresolved limitations.
   - Initial Linux wheel and macOS native overlay results: `docs/integrated-native-test-0.7.0.md`; release artifacts and clean-environment testing remain outstanding.
+  - Locally assembled combined wheels passed 518 tests on Linux and 516 on macOS 27 arm64, with 100% measured Python coverage; two Linux-only tests were skipped on macOS. Release artifacts, clean systems and macOS 26 remain unverified.
 - [ ] 9.2 Verify release packages, licenses, migrations and per-platform artifacts before preparing version 0.7.0.

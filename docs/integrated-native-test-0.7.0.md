@@ -13,3 +13,13 @@ On macOS arm64, the same four backends were loaded together from a local native 
 A locally assembled macOS 27 arm64 wheel was delocated and installed in a separate Python environment. Four lifecycle cases, four ASCII STL cases and the UVTools archive test passed; the Linux-only missing-ICU test was skipped. Five further installed-wheel cases passed for STEP import and Orca orientation of STEP and 3MF projects. `otool` inspection of 25 native files found no dependencies pointing to Homebrew or build directories, excluding each library’s own install name. This test wheel was 103 MiB, SHA-256 `a0c685f8e9f0b6d85af79e38f898297eb9cab678908de4b1cdfd517d2e209033`. It was not tested on a clean Mac and did not include the complete Prusa, Orca and DragonFruit license set.
 
 Release verification still requires complete per-backend license packaging, clean-environment tests on both platforms, full license review and the unresolved upstream comparison in [issue #6](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/6). The comprehensive per-platform and real-model release tasks remain open.
+
+## Combined draft changes
+
+A later local integration of the unmerged changes assembled wheels from separately built native components: PrusaSlicer 2.9.7 with sequential default support routing, OrcaSlicer 2.5.0, DragonFruit 0.2.2 and UVTools with the existing-runtime checks. The Python distribution and import package are `pysl1c3r`. The builds also include the three Prusa static-dependency license notices. These wheels were not produced by the release pipeline.
+
+The Linux x86_64 wheel SHA-256 was `e6af0598074902384ea4e9c574eedb0fe07009d7bd0ecd8badd44fdc73087547`. Installed in a separate Python 3.12 environment, it passed 518 tests with 100% measured Python coverage. Pyright against the installed wheel reported no errors or warnings; Ruff, import-linter and strict OpenSpec validation passed.
+
+The macOS 27 arm64 wheel SHA-256 was `b42bfb3b980962db3895ce8d50504c74d2e98a82e5ebccb4814ff182dd3f25f8`. Installed in a separate Python 3.12 environment on the available Mac, it passed 516 tests with 100% measured Python coverage; two Linux-only ICU tests were skipped. This was not a clean-system or macOS 26 test, and this wheel was not independently delocated for release.
+
+The wheels were assembled from local binaries rather than rebuilt as a single release artifact. Their tests do not complete the static-dependency license audit, establish compatibility with other systems, or resolve the branching support variability tracked in [issue #9](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/9).
