@@ -3,6 +3,9 @@ from tempfile import gettempdir
 from uuid import uuid4
 
 from slicer_engine.core import PATH_TO_PRUSA_SLICER_FDM_DATADIR
+from slicer_engine.schemas.engines.build_volume_validation import (
+    BuildVolumeValidation,
+)
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
@@ -31,6 +34,13 @@ class PSFDMSlicer(
         PATH_TO_PRUSA_SLICER_FDM_DATADIR / "print",
         PATH_TO_PRUSA_SLICER_FDM_DATADIR / "filament",
     )
+
+    def validate_build_volume(
+        self, file: Path, *, settings: PSFDMSliceSettings | None = None
+    ) -> BuildVolumeValidation:
+        return self.check_build_volume(
+            file, settings=settings, technology="fdm"
+        )
 
     def __init__(
         self,

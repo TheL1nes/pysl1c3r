@@ -1,3 +1,5 @@
+from typing import Literal
+
 from slicer_engine.schemas.engines.bindings import Estimate, ModelInfo, Result
 
 __all__ = [
@@ -10,6 +12,7 @@ __all__ = [
     "Result",
     "STLDiagnostics",
     "export_project",
+    "fits_prusa_build_volume",
     "info",
     "inspect_stl",
     "read_gcode_moves",
@@ -59,5 +62,12 @@ def run(
 ) -> Result: ...
 def info(file: str, /) -> ModelInfo: ...
 def inspect_stl(file: str, /) -> STLDiagnostics: ...
+def fits_prusa_build_volume(
+    file: str,
+    options_json: str,
+    profiles: list[str],
+    technology: Literal["fdm", "sla"],
+    /,
+) -> bool: ...
 def read_gcode_moves(file: str, layer: int | None, /) -> list[GCodeMove]: ...
 def export_project(files: list[str], output_path: str, /) -> None: ...

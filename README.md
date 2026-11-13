@@ -124,6 +124,8 @@ report = validate_stl_geometry(Path("model.stl"))
 
 The report identifies open edges, edges shared by more than two faces, inconsistent winding between neighboring faces, degenerate faces and disconnected components without slicing or changing the file. It also lists the checks performed and skipped: globally inverted shells and self-intersections are not yet detected, and disconnected components are not checked when edges have more than two faces. Exact vertex matching is used; nearly coincident vertices are not merged.
 
+Prusa FDM and SLA can also check a centered model against the configured bed shape and maximum height without slicing: `slicer.validate_build_volume(model, settings=settings)`. The returned report identifies the checks performed and skips geometry, supports and material. This initial check rejects selected project plates and transform settings; it does not test multi-object arrangement.
+
 ## DragonFruit SLA
 
 `DragonfruitSlicer` uses native Rust libraries without Node.js or CLI subprocesses. It accepts binary STL and triangle position buffers (`.bin`). `DragonfruitSliceSettings` configures both `estimate` and `slice`; its `estimate` field contains resin timing, density and automatic support settings, while `job` configures rasterization and the output format. Explicit job dimensions and layer height apply to both operations.

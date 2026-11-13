@@ -124,6 +124,52 @@ static Model load(const std::vector<std::string>& files, int plate_id = 0)
     return model;
 }
 
+static DynamicPrintConfig load_configuration(const std::string& technology,
+                                              const std::vector<std::string>& profiles,
+                                              const std::string& options_json)
+{
+    DynamicPrintConfig config;
+#ifdef PRUSA
+    if (technology == "sla") config.apply(SLAFullPrintConfig(), true);
+    else
+#endif
+        config.apply(FullPrintConfig(), true);
+    for (const auto& profile : profiles) {
+        if (!std::filesystem::is_regular_file(profile)) throw std::invalid_argument("Profile does not exist: " + profile);
+#ifdef PRUSA
+        config.load(profile, ForwardCompatibilitySubstitutionRule::Disable);
+#else
+        ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Disable);
+        std::map<std::string, std::string> values;
+        std::string reason;
+        if (config.load_from_json(profile, substitutions, true, values, reason) != 0)
+            throw std::invalid_argument("Invalid profile: " + reason);
+#endif
+    }
+    configuration::apply_json(config, options_json);
+    return config;
+}
+
+#ifdef PRUSA
+bool fits_prusa_build_volume(const std::string& file, const std::string& options_json,
+                             const std::vector<std::string>& profiles, const std::string& technology)
+{
+    if (technology != "fdm" && technology != "sla") throw std::invalid_argument("Unsupported technology");
+    std::lock_guard<std::mutex> guard(mutex);
+    auto config = load_configuration(technology, profiles, options_json);
+    const auto* bed = config.option<ConfigOptionPoints>("bed_shape");
+    if (!bed || bed->values.empty()) throw std::invalid_argument("A build plate is required");
+    BuildVolume volume(bed->values, config.opt_float("max_print_height"));
+    if (!volume.valid()) throw std::invalid_argument("Invalid build plate shape");
+    auto model = load({file});
+    model.add_default_instances();
+    model.center_instances_around_point(volume.bed_center());
+    for (auto* object : model.objects) object->ensure_on_bed();
+    auto mesh = model.mesh();
+    return volume.object_state(mesh.its, Transform3f::Identity(), false, false) == BuildVolume::ObjectState::Inside;
+}
+#endif
+
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
            const std::string& output_path, const std::string& resources, int threads, bool release_memory, int plate_id)
@@ -143,25 +189,7 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
         arena.execute([&] {
             set_logging_level(0);
             if (!resources.empty()) set_resources_dir(resources);
-            DynamicPrintConfig config;
-#ifdef PRUSA
-            if (technology == "sla") config.apply(SLAFullPrintConfig(), true);
-            else
-#endif
-                config.apply(FullPrintConfig(), true);
-            for (const auto& profile : profiles) {
-                if (!std::filesystem::is_regular_file(profile)) throw std::invalid_argument("Profile does not exist: " + profile);
-#ifdef PRUSA
-                config.load(profile, ForwardCompatibilitySubstitutionRule::Disable);
-#else
-                ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Disable);
-                std::map<std::string, std::string> values;
-                std::string reason;
-                if (config.load_from_json(profile, substitutions, true, values, reason) != 0)
-                    throw std::invalid_argument("Invalid profile: " + reason);
-#endif
-            }
-            configuration::apply_json(config, options_json);
+            DynamicPrintConfig config = load_configuration(technology, profiles, options_json);
             result.output_path = output_path;
 #ifdef PRUSA
             if (technology == "sla" && !output_path.empty()) {

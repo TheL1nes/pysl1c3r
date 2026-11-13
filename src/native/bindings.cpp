@@ -16,6 +16,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("degenerate_faces", &STLDiagnostics::degenerate_faces)
         .def_readonly("disconnected", &STLDiagnostics::disconnected);
     m.def("inspect_stl", &inspect_stl, py::call_guard<py::gil_scoped_release>());
+    m.def("fits_prusa_build_volume", &fits_prusa_build_volume, py::call_guard<py::gil_scoped_release>());
     py::class_<GCodeMove>(m, "GCodeMove", py::module_local())
         .def_readonly("layer", &GCodeMove::layer)
         .def_readonly("tool", &GCodeMove::tool)
@@ -81,6 +82,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("read_gcode_moves");
     exports.push_back("STLDiagnostics");
     exports.push_back("inspect_stl");
+    exports.push_back("fits_prusa_build_volume");
 #else
     exports.push_back("PreviewObjectNotFoundError");
     exports.push_back("PreviewInstanceNotFoundError");

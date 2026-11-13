@@ -1,7 +1,7 @@
 import json
-from abc import ABC
+from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import ClassVar, Generic, TypeVar
+from typing import ClassVar, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, JsonValue
 
@@ -10,6 +10,9 @@ from slicer_engine.engines.base import BaseSlicer, IModelValidator
 from slicer_engine.engines.configuration import (
     merge_settings,
     native_transforms,
+)
+from slicer_engine.schemas.engines.build_volume_validation import (
+    BuildVolumeValidation,
 )
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
 from slicer_engine.schemas.engines.prusa_slicer.options import TransformOptions
@@ -20,6 +23,9 @@ from slicer_engine.schemas.engines.prusa_slicer.slicer_settings import (
     PSSlicerSettings,
 )
 from slicer_engine.schemas.engines.slice_result import SliceResult
+
+from .. import prusa
+from .errors import prusa_errors
 
 __all__ = ["PSCommonSlicer"]
 
@@ -39,6 +45,37 @@ class PSCommonSlicer(
     ABC,
 ):
     profile_directories: ClassVar[tuple[Path, Path, Path]]
+
+    @abstractmethod
+    def validate_build_volume(
+        self, file: Path, *, settings: SliceSettingsType | None = None
+    ) -> BuildVolumeValidation: ...
+
+    def check_build_volume(
+        self,
+        file: Path,
+        *,
+        settings: SliceSettingsType | None,
+        technology: Literal["fdm", "sla"],
+    ) -> BuildVolumeValidation:
+        self._model_validator.validate(file)
+        if self.selected_plate(settings):
+            raise ValueError(
+                "Build volume validation does not support plate selection"
+            )
+        if json.loads(self.transform_configuration(settings)):
+            raise ValueError(
+                "Build volume validation does not support transforms"
+            )
+        profiles, options = self.configuration(settings)
+        with prusa_errors():
+            fits = prusa.fits_prusa_build_volume(
+                str(file.resolve()),
+                options,
+                [str(p.resolve()) for p in profiles],
+                technology,
+            )
+        return BuildVolumeValidation(fits=fits)
 
     def selected_plate(self, settings: SliceSettingsType | None) -> int:
         if settings is not None and settings.plate_id is not None:
