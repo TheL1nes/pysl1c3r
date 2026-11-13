@@ -5,11 +5,13 @@ import struct
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 from threading import Event
 from zipfile import ZipFile
 
 import pytest
+from PIL import Image, ImageChops
 from pydantic import ValidationError
 
 from pysl1c3r import (
@@ -712,13 +714,31 @@ def test_supports_for_disconnected_resin_islands(tmp_path):
             pad_enable=False,
             layer_height=0.1,
             initial_layer_height=0.1,
-            display_pixels_x=128,
-            display_pixels_y=128,
+            sla_archive_format="SL1",
+            bed_shape=[(0, 0), (20, 0), (20, 20), (0, 20)],
+            display_width=20,
+            display_height=20,
+            display_pixels_x=400,
+            display_pixels_y=400,
+            support_object_elevation=5,
         ),
     )
     estimate = prusa.estimate(file, settings=settings)
     assert estimate.support_material_g > 0
-    sliced = prusa.slice(file, settings=settings).estimate
+    result = prusa.slice(file, settings=settings)
+    sliced = result.estimate
+    with ZipFile(result.output_path) as archive:
+        layers = sorted(
+            name for name in archive.namelist() if name.endswith(".png")
+        )
+        assert len(layers) == 70
+        support_layer = Image.open(BytesIO(archive.read(layers[49]))).convert(
+            "L"
+        )
+        model_layer = Image.open(BytesIO(archive.read(layers[50]))).convert("L")
+        contact = ImageChops.multiply(support_layer, model_layer)
+        assert contact.crop((0, 0, 200, 400)).getbbox() is not None
+        assert contact.crop((200, 0, 400, 400)).getbbox() is not None
     assert sliced.support_material_g == pytest.approx(
         estimate.support_material_g
     )
