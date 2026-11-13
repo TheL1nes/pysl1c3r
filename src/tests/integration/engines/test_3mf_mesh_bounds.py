@@ -361,11 +361,12 @@ def test_orca_preview_selects_one_of_multiple_instances(tmp_path: Path):
 
 
 @pytest.mark.native_slicer
-def test_orca_real_painted_multiplate_uses_all_filaments():
+def test_orca_real_painted_multiplate_uses_all_filaments(tmp_path: Path):
     project = FIXTURES / "kuwait-multiplate.3mf"
     engine = OrcaSlicer()
     for plate_id in (1, 2):
         settings = OrcaSlicerBBLSliceSettings(
+            outputdir=tmp_path,
             plate_id=plate_id,
             printer="Bambu Lab P1P 0.4 nozzle",
             process="0.20mm Standard @BBL P1P",
@@ -397,6 +398,18 @@ def test_orca_real_painted_multiplate_uses_all_filaments():
         ] == pytest.approx(
             [item.material_g for item in explicit.filaments], rel=1e-5
         )
+        result = engine.slice(project, settings=settings)
+        assert isinstance(result, OrcaPlateSliceResult)
+        assert result.plate_id == plate_id
+        footer = next(
+            line
+            for line in result.output_path.read_text().splitlines()
+            if line.startswith("; filament used [g] = ")
+        )
+        weights = [float(value) for value in footer.split("=", 1)[1].split(",")]
+        assert [
+            item.material_g for item in estimate.filaments
+        ] == pytest.approx(weights, abs=0.02)
 
 
 @pytest.mark.native_slicer

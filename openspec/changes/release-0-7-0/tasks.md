@@ -15,7 +15,7 @@
 ## 3. Materials and plates
 
 - [ ] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
-- [ ] 3.2 Implement Orca plate selection and per-plate and per-material results; test multi-plate and single-plate regressions.
+- [x] 3.2 Implement Orca plate selection and per-plate and per-material results; test multi-plate and single-plate regressions.
 - [x] 3.3 Implement Prusa plate selection within actual FDM and SLA capabilities; test supported paths and explicit unsupported errors.
 - [ ] 3.4 Document material and plate support and verify examples against the public API.
 
