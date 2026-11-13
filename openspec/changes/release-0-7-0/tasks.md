@@ -57,4 +57,5 @@
 ## 9. Release integration
 
 - [ ] 9.1 Run integrated real-model and project regressions across supported backends and platforms; record results and unresolved limitations.
+  - Initial Linux wheel and macOS native overlay results: `docs/integrated-native-test-0.7.0.md`; release artifacts and clean-environment testing remain outstanding.
 - [ ] 9.2 Verify release packages, licenses, migrations and per-platform artifacts before preparing version 0.7.0.
