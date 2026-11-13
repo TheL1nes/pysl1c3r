@@ -7,6 +7,7 @@ __all__ = ["GeometryCheck", "GeometryFinding", "GeometryValidationReport"]
 GeometryCheck = Literal[
     "open_edges",
     "non_manifold_edges",
+    "inconsistent_winding",
     "degenerate_faces",
     "disconnected_components",
     "orientation",
@@ -18,6 +19,7 @@ class GeometryFinding(BaseModel):
     code: Literal[
         "open_edges",
         "non_manifold_edges",
+        "inconsistent_winding",
         "degenerate_faces",
         "disconnected_components",
     ]

@@ -45,7 +45,7 @@ STLDiagnostics inspect_stl(const std::string& file)
     indexed_triangle_set mesh;
     stl_generate_shared_vertices(&stl, mesh);
     its_merge_vertices(mesh);
-    std::vector<std::pair<int, int>> edges;
+    std::vector<std::pair<std::pair<int, int>, bool>> edges;
     edges.reserve(mesh.indices.size() * 3);
     size_t degenerate_faces = stl.stats.degenerate_facets;
     for (const auto& face : mesh.indices) {
@@ -55,22 +55,23 @@ STLDiagnostics inspect_stl(const std::string& file)
         if ((b - a).cross(c - a).squaredNorm() == 0) ++degenerate_faces;
         for (int i = 0; i < 3; ++i) {
             const auto [first, second] = std::minmax(face[i], face[(i + 1) % 3]);
-            edges.emplace_back(first, second);
+            edges.emplace_back(std::make_pair(first, second), face[i] < face[(i + 1) % 3]);
         }
     }
     std::sort(edges.begin(), edges.end());
-    size_t open_edges = 0, non_manifold_edges = 0;
+    size_t open_edges = 0, non_manifold_edges = 0, inconsistent_winding_edges = 0;
     for (auto first = edges.begin(); first != edges.end();) {
         auto last = first + 1;
-        while (last != edges.end() && *last == *first) ++last;
+        while (last != edges.end() && last->first == first->first) ++last;
         const auto count = last - first;
         if (count == 1) ++open_edges;
+        else if (count == 2 && first->second == (first + 1)->second) ++inconsistent_winding_edges;
         else if (count > 2) ++non_manifold_edges;
         first = last;
     }
     std::optional<bool> disconnected;
     if (!non_manifold_edges) disconnected = its_is_splittable(mesh);
-    return {open_edges, non_manifold_edges, degenerate_faces, disconnected};
+    return {open_edges, non_manifold_edges, inconsistent_winding_edges, degenerate_faces, disconnected};
 }
 
 std::vector<GCodeMove> read_gcode_moves(const std::string& file, std::optional<unsigned int> layer)

@@ -34,6 +34,14 @@ def validate_stl_geometry(file: FilePath) -> GeometryValidationReport:
                 count=diagnostics.non_manifold_edges,
             )
         )
+    if diagnostics.inconsistent_winding_edges:
+        findings.append(
+            GeometryFinding(
+                code="inconsistent_winding",
+                severity="error",
+                count=diagnostics.inconsistent_winding_edges,
+            )
+        )
     if diagnostics.degenerate_faces:
         findings.append(
             GeometryFinding(
@@ -49,6 +57,7 @@ def validate_stl_geometry(file: FilePath) -> GeometryValidationReport:
     checked: list[GeometryCheck] = [
         "open_edges",
         "non_manifold_edges",
+        "inconsistent_winding",
         "degenerate_faces",
     ]
     skipped: list[GeometryCheck] = ["orientation", "self_intersections"]
