@@ -83,7 +83,11 @@ Metadata metadata(const std::string& runtime_config, const std::string& assembly
     float volume = 0;
     float recalculated = 0;
     unsigned char* raw_error = nullptr;
-    auto status = static_cast<Status>(open(file.c_str(), full ? 1 : 0, &out.layers, &out.seconds, &out.milliliters, &has_volume, &volume, &recalculated, &raw_error));
+    Status status;
+    {
+        pybind11::gil_scoped_release release;
+        status = static_cast<Status>(open(file.c_str(), full ? 1 : 0, &out.layers, &out.seconds, &out.milliliters, &has_volume, &volume, &recalculated, &raw_error));
+    }
     std::unique_ptr<unsigned char, Free> error(raw_error, free);
     raise_archive_error(status, file, raw_error);
     if (has_volume) {
@@ -104,7 +108,11 @@ pybind11::list preview_layers(const std::string& runtime_config, const std::stri
     unsigned char* raw = nullptr;
     int length = 0;
     unsigned char* raw_error = nullptr;
-    auto status = static_cast<Status>(preview(file.c_str(), first, end, &raw, &length, &raw_error));
+    Status status;
+    {
+        pybind11::gil_scoped_release release;
+        status = static_cast<Status>(preview(file.c_str(), first, end, &raw, &length, &raw_error));
+    }
     std::unique_ptr<unsigned char, Free> data(raw, free);
     std::unique_ptr<unsigned char, Free> error(raw_error, free);
     raise_archive_error(status, file, raw_error);

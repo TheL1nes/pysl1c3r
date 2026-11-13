@@ -1,6 +1,7 @@
 import argparse
 import struct
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -73,6 +74,30 @@ with TemporaryDirectory() as directory:
                     assert len(str(error)) > len("UVTools: ")
             else:
                 raise AssertionError(f"{operation} accepted {file}")
+assert uvtools_probe.metadata(*paths).layers == args.expected_layers
+with ThreadPoolExecutor(max_workers=4) as pool:
+    metadata_jobs = [
+        pool.submit(uvtools_probe.metadata, *paths, full=True) for _ in range(4)
+    ]
+    preview_jobs = [
+        pool.submit(uvtools_probe.preview_layers, *paths, 0, 2)
+        for _ in range(4)
+    ]
+    missing_job = pool.submit(
+        uvtools_probe.metadata, *paths[:3], paths[3] + ".missing"
+    )
+    for job in metadata_jobs:
+        result = job.result(timeout=60)
+        assert result.layers == full.layers
+        assert result.recalculated_material_ml == full.recalculated_material_ml
+    for job in preview_jobs:
+        assert job.result(timeout=60) == images
+    try:
+        missing_job.result(timeout=60)
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Concurrent missing archive was accepted")
 assert uvtools_probe.metadata(*paths).layers == args.expected_layers
 sys.stdout.write(
     f"layers={full.layers} seconds={full.seconds} partial_ml={partial.milliliters} full_ml={full.milliliters} image_volume_ml={full.image_volume_ml} recalculated_ml={full.recalculated_material_ml}\n"

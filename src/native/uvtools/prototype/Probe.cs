@@ -7,6 +7,7 @@ using UVtools.Core.FileFormats;
 public static class Probe
 {
     public enum Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive }
+    static readonly object Sync = new();
 
     static unsafe int ErrorStatus(Exception exception, byte** error)
     {
@@ -26,6 +27,12 @@ public static class Probe
 
     [UnmanagedCallersOnly(EntryPoint = "uv_open_metadata")]
     public static unsafe int OpenMetadata(byte* file, int full, uint* layers, float* seconds,
+        float* ml, int* hasVolume, float* volumeMl, float* recalculatedMl, byte** error)
+    {
+        lock (Sync) return ReadMetadata(file, full, layers, seconds, ml, hasVolume, volumeMl, recalculatedMl, error);
+    }
+
+    static unsafe int ReadMetadata(byte* file, int full, uint* layers, float* seconds,
         float* ml, int* hasVolume, float* volumeMl, float* recalculatedMl, byte** error)
     {
         if (error is not null) *error = null;
@@ -57,6 +64,11 @@ public static class Probe
 
     [UnmanagedCallersOnly(EntryPoint = "uv_preview_layers")]
     public static unsafe int PreviewLayers(byte* file, uint first, uint end, byte** output, int* length, byte** error)
+    {
+        lock (Sync) return ReadLayers(file, first, end, output, length, error);
+    }
+
+    static unsafe int ReadLayers(byte* file, uint first, uint end, byte** output, int* length, byte** error)
     {
         if (error is not null) *error = null;
         try
