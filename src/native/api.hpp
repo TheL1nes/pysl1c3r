@@ -111,7 +111,7 @@ std::vector<PreviewObject> list_preview_objects(const std::string& file, int pla
 void export_project(const std::vector<std::string>& files, const std::string& output_path);
 std::vector<GCodeMove> read_gcode_moves(const std::string& file, std::optional<unsigned int> layer);
 STLDiagnostics inspect_stl(const std::string& file, bool check_self_intersections);
-std::vector<ModelPartDiagnostics> inspect_3mf(const std::string& file, bool check_self_intersections);
+std::vector<ModelPartDiagnostics> inspect_model_geometry(const std::string& file, bool check_self_intersections);
 STLRepairStats repair_stl(const std::string& file, const std::string& output);
 std::vector<std::pair<std::string, size_t>> prusa_plate_objects(
     const std::string& file, const std::string& options_json,

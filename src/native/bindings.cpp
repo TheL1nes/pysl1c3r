@@ -21,7 +21,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("part_index", &ModelPartDiagnostics::part_index)
         .def_readonly("part_name", &ModelPartDiagnostics::part_name)
         .def_readonly("geometry", &ModelPartDiagnostics::geometry);
-    m.def("inspect_3mf", &inspect_3mf, py::arg("file"), py::arg("check_self_intersections") = true,
+    m.def("inspect_model_geometry", &inspect_model_geometry, py::arg("file"), py::arg("check_self_intersections") = true,
           py::call_guard<py::gil_scoped_release>());
 #endif
 #ifdef PRUSA
@@ -161,7 +161,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("check_prusa_profile_compatibility");
 #else
     exports.push_back("ModelPartDiagnostics");
-    exports.push_back("inspect_3mf");
+    exports.push_back("inspect_model_geometry");
     exports.push_back("GCodeTemplateError");
     exports.push_back("SlicingObjectsError");
     exports.push_back("OrcaConfigurationError");

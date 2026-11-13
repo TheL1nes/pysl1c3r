@@ -8,8 +8,8 @@ __all__ = [
     "GeometryCheck",
     "GeometryFinding",
     "GeometryValidationReport",
-    "Project3MFGeometryPart",
-    "Project3MFGeometryReport",
+    "ModelGeometryPart",
+    "ModelGeometryReport",
     "STLRepairChanges",
     "STLRepairReport",
 ]
@@ -45,7 +45,7 @@ class GeometryValidationReport(BaseModel):
     skipped: list[GeometryCheck]
 
 
-class Project3MFGeometryPart(BaseSlicerResult):
+class ModelGeometryPart(BaseSlicerResult):
     object_index: int = Field(ge=0)
     object_name: str
     part_index: int = Field(ge=0)
@@ -53,14 +53,16 @@ class Project3MFGeometryPart(BaseSlicerResult):
     geometry: GeometryValidationReport
 
 
-class Project3MFGeometryReport(BaseSlicerResult):
-    parts: list[Project3MFGeometryPart]
+class ModelGeometryReport(BaseSlicerResult):
+    source_format: Literal["3mf", "obj", "step"]
+    parts: list[ModelGeometryPart]
     skipped: list[
         Literal[
             "instance_transforms",
             "inter_part_intersections",
             "non_model_parts",
             "plate_selection",
+            "cad_topology",
         ]
     ]
 

@@ -9,7 +9,7 @@ from pysl1c3r import OrcaSlicer, PrusaSlicer
 from pysl1c3r.engines.prusa_slicer import prusa
 from pysl1c3r.utils.geometry_validation import (
     repair_stl_geometry,
-    validate_3mf_geometry,
+    validate_model_geometry,
     validate_stl_geometry,
 )
 from tests.fixtures.meshes import box_triangles
@@ -18,7 +18,7 @@ __all__: list[str] = []
 
 
 @pytest.mark.native_slicer
-def test_validate_3mf_geometry_reports_open_part(tmp_path: Path) -> None:
+def test_validate_model_geometry_reports_open_part(tmp_path: Path) -> None:
     model = tmp_path / "cube.stl"
     model.write_bytes(
         bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 8))
@@ -26,7 +26,7 @@ def test_validate_3mf_geometry_reports_open_part(tmp_path: Path) -> None:
     original = PrusaSlicer().export_project(
         model, output_file_path=tmp_path / "cube.3mf"
     )
-    valid = validate_3mf_geometry(original)
+    valid = validate_model_geometry(original)
     assert len(valid.parts) == 1
     assert valid.parts[0].geometry.findings == []
     assert "instance_transforms" in valid.skipped
@@ -42,7 +42,7 @@ def test_validate_3mf_geometry_reports_open_part(tmp_path: Path) -> None:
                 data = data.replace(b'lastid="11"', b'lastid="10"')
             destination.writestr(entry, data)
     before = damaged.read_bytes()
-    report = validate_3mf_geometry(damaged)
+    report = validate_model_geometry(damaged)
     assert damaged.read_bytes() == before
     assert any(
         finding.code == "open_edges"
@@ -61,7 +61,7 @@ def test_validate_3mf_geometry_reports_open_part(tmp_path: Path) -> None:
                 )
             destination.writestr(entry, data)
     with pytest.raises((ValueError, RuntimeError)):
-        validate_3mf_geometry(invalid)
+        validate_model_geometry(invalid)
 
 
 @pytest.mark.native_slicer
@@ -75,7 +75,7 @@ def test_validate_3mf_geometry_reports_open_part(tmp_path: Path) -> None:
 )
 def test_validate_real_3mf_model_parts(filename: str) -> None:
     file = Path(__file__).parents[2] / "test_data/models/three_mf" / filename
-    report = validate_3mf_geometry(file, check_self_intersections=False)
+    report = validate_model_geometry(file, check_self_intersections=False)
     objects = OrcaSlicer().list_preview_objects(file)
     expected = {
         (obj.object_index, part.part_index)
@@ -90,6 +90,29 @@ def test_validate_real_3mf_model_parts(filename: str) -> None:
     assert all(
         "self_intersections" in part.geometry.skipped for part in report.parts
     )
+
+
+@pytest.mark.native_slicer
+def test_validate_obj_and_step_geometry(tmp_path: Path) -> None:
+    obj = tmp_path / "open.obj"
+    obj.write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
+    report = validate_model_geometry(obj)
+    assert report.source_format == "obj"
+    assert any(
+        finding.code == "open_edges" and finding.count == 3
+        for finding in report.parts[0].geometry.findings
+    )
+
+    step = Path(__file__).parents[2] / "test_data/models/box.step"
+    report = validate_model_geometry(step)
+    assert report.source_format == "step"
+    assert report.parts
+    assert all(not part.geometry.findings for part in report.parts)
+    assert "cad_topology" in report.skipped
+
+    obj.write_text("v 0 0 0\nf 1 2 3\n")
+    with pytest.raises((ValueError, RuntimeError)):
+        validate_model_geometry(obj)
 
 
 @pytest.mark.native_slicer

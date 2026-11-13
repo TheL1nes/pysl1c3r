@@ -30,7 +30,7 @@ __all__ = [
     "fits_orca_build_volume",
     "info",
     "info_plate",
-    "inspect_3mf",
+    "inspect_model_geometry",
     "list_preview_objects",
     "prepare_mesh",
     "render_model_pixels",
@@ -123,7 +123,7 @@ def run(
     material_assignments: list[MaterialAssignment] = ...,
     /,
 ) -> Result: ...
-def inspect_3mf(
+def inspect_model_geometry(
     file: str, check_self_intersections: bool = True
 ) -> list[ModelPartDiagnostics]: ...
 def info(file: str, /) -> ModelInfo: ...

@@ -206,7 +206,7 @@ static Model load(const std::vector<std::string>& files, int plate_id = 0)
 }
 
 #ifndef PRUSA
-std::vector<ModelPartDiagnostics> inspect_3mf(const std::string& file, bool check_self_intersections)
+std::vector<ModelPartDiagnostics> inspect_model_geometry(const std::string& file, bool check_self_intersections)
 {
     std::lock_guard<std::mutex> guard(mutex);
     Model model = load({file});
@@ -216,12 +216,12 @@ std::vector<ModelPartDiagnostics> inspect_3mf(const std::string& file, bool chec
         for (size_t part_index = 0; part_index < object->volumes.size(); ++part_index) {
             const auto* part = object->volumes[part_index];
             if (!part->is_model_part()) continue;
-            if (part->mesh().its.indices.empty()) throw std::invalid_argument("3MF model part has no triangles");
+            if (part->mesh().its.indices.empty()) throw std::invalid_argument("Model part has no triangles");
             parts.push_back({object_index, object->name, part_index, part->name,
                 inspect_geometry(part->mesh().its, 0, check_self_intersections)});
         }
     }
-    if (parts.empty()) throw std::invalid_argument("3MF contains no model parts");
+    if (parts.empty()) throw std::invalid_argument("Model contains no model parts");
     return parts;
 }
 #endif

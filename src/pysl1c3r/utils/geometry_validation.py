@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Literal
 
 from pydantic import FilePath, validate_call
 
@@ -10,8 +11,8 @@ from pysl1c3r.schemas.engines.geometry_validation import (
     GeometryCheck,
     GeometryFinding,
     GeometryValidationReport,
-    Project3MFGeometryPart,
-    Project3MFGeometryReport,
+    ModelGeometryPart,
+    ModelGeometryReport,
     STLRepairChanges,
     STLRepairReport,
 )
@@ -19,7 +20,7 @@ from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 
 __all__ = [
     "repair_stl_geometry",
-    "validate_3mf_geometry",
+    "validate_model_geometry",
     "validate_stl_geometry",
 ]
 
@@ -119,16 +120,26 @@ def validate_stl_geometry(
 
 
 @validate_call
-def validate_3mf_geometry(
+def validate_model_geometry(
     file: FilePath, *, check_self_intersections: bool = True
-) -> Project3MFGeometryReport:
-    if file.suffix.lower() != THREE_MF_SUFFIX:
-        raise ValueError("Geometry validation requires a 3MF file")
-    inspect_3mf_structure(file)
-    parts = orca.inspect_3mf(str(file.resolve()), check_self_intersections)
-    return Project3MFGeometryReport(
+) -> ModelGeometryReport:
+    suffix = file.suffix.lower()
+    if suffix not in (THREE_MF_SUFFIX, ".obj", ".step", ".stp"):
+        raise ValueError("Geometry validation requires a 3MF, OBJ or STEP file")
+    if suffix == THREE_MF_SUFFIX:
+        source_format: Literal["3mf", "obj", "step"] = "3mf"
+        inspect_3mf_structure(file)
+    elif suffix == ".obj":
+        source_format = "obj"
+    else:
+        source_format = "step"
+    parts = orca.inspect_model_geometry(
+        str(file.resolve()), check_self_intersections
+    )
+    return ModelGeometryReport(
+        source_format=source_format,
         parts=[
-            Project3MFGeometryPart(
+            ModelGeometryPart(
                 object_index=part.object_index,
                 object_name=part.object_name,
                 part_index=part.part_index,
@@ -142,6 +153,7 @@ def validate_3mf_geometry(
             "inter_part_intersections",
             "non_model_parts",
             "plate_selection",
+            *(["cad_topology"] if suffix in (".step", ".stp") else []),
         ],
     )
 
