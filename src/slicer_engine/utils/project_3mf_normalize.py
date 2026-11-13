@@ -33,6 +33,7 @@ from slicer_engine.utils.project_3mf import (
     inspect_3mf_structure,
     transform_between_units,
 )
+from slicer_engine.utils.project_3mf_paint import reflect_paint
 from slicer_engine.utils.project_3mf_parts import iter_3mf_bambu_part_references
 from slicer_engine.utils.project_3mf_triangles import (
     CORE_NAMESPACE,
@@ -98,14 +99,8 @@ def format_paint_attributes(
         if source_name in attrs:
             value = attrs[source_name]
             validate_paint(value, max_state)
-            if (
-                reverse_winding
-                and len(value) > 1
-                and not (len(value) == 2 and value.endswith("C"))
-            ):
-                raise ValueError(
-                    "Subdivided paint on a reflected triangle cannot be preserved"
-                )
+            if reverse_winding:
+                value = reflect_paint(value)
             result += f" {target_name}={quoteattr(value)}"
     return result
 
