@@ -23,6 +23,7 @@ __all__ = [
     "Project3MFPartBoundsStatus",
     "Project3MFPartReference",
     "Project3MFPartReferenceStatus",
+    "Project3MFPartRole",
     "Project3MFPlacedObject",
     "Project3MFPlate",
     "Project3MFPlateInstance",
@@ -108,6 +109,14 @@ class Project3MFPartReferenceStatus(StrEnum):
     MISSING_ID = "missing-id"
     MISSING_COMPONENT = "missing-component"
     AMBIGUOUS = "ambiguous"
+
+
+class Project3MFPartRole(StrEnum):
+    MODEL = "model"
+    NEGATIVE = "negative"
+    MODIFIER = "modifier"
+    SUPPORT_ENFORCER = "support-enforcer"
+    SUPPORT_BLOCKER = "support-blocker"
 
 
 class Project3MFSettings(BaseModel):
@@ -218,6 +227,7 @@ class Project3MFPart(BaseSlicerResult):
     part_id: int | None = Field(default=None, ge=1)
     name: str | None = None
     kind: str | None = None
+    role: Project3MFPartRole | None = None
     declared_extruder: int | None = Field(default=None, ge=0)
     first_triangle: int | None = Field(default=None, ge=0)
     last_triangle: int | None = Field(default=None, ge=0)

@@ -9,6 +9,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFObjectType,
     Project3MFPart,
     Project3MFPartReferenceStatus,
+    Project3MFPartRole,
     Project3MFSource,
 )
 from slicer_engine.utils.project_3mf import inspect_3mf_structure
@@ -31,6 +32,8 @@ def test_bambu_part_ids_resolve_to_components():
         assert reference.component_index == reference.part_index
     assert references[0].part.kind == "normal_part"
     assert references[1].part.kind == "modifier_part"
+    assert references[0].part.role == Project3MFPartRole.MODEL
+    assert references[1].part.role == Project3MFPartRole.MODIFIER
     objects = {(obj.model_path, obj.object_id): obj for obj in project.objects}
     model_path = "3D/Objects/object_1.model"
     assert objects[(model_path, 1)].object_type == Project3MFObjectType.MODEL
@@ -78,6 +81,8 @@ def test_part_matrices_from_bambu_and_prusa_projects():
 
     prusa = inspect_3mf_structure(FIXTURES / "prusa-fdm-roundtrip.3mf")
     parts = prusa.objects[0].slicer_metadata[0].parts
+    assert parts[0].role == Project3MFPartRole.MODEL
+    assert parts[1].role == Project3MFPartRole.NEGATIVE
     assert parts[0].volume_matrix == (
         1,
         0,
@@ -99,6 +104,85 @@ def test_part_matrices_from_bambu_and_prusa_projects():
     assert parts[1].volume_matrix is not None
     assert parts[1].volume_matrix[3] == pytest.approx(-75.454380247035118)
     assert parts[1].volume_matrix[7] == pytest.approx(-102.37710513478453)
+
+
+def test_slicer_part_roles_keep_original_and_unknown_values(tmp_path: Path):
+    path = tmp_path / "roles.3mf"
+    bambu = [
+        "normal_part",
+        "negative_part",
+        "modifier_part",
+        "support_enforcer",
+        "support_blocker",
+        "future_type",
+    ]
+    prusa = [
+        "ModelPart",
+        "NegativeVolume",
+        "ParameterModifier",
+        "SupportEnforcer",
+        "SupportBlocker",
+        "future_type",
+        "0",
+        "1",
+    ]
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1"/></resources></model>',
+        )
+        archive.writestr(
+            "Metadata/model_settings.config",
+            '<config><object id="1">'
+            + "".join(
+                f'<part id="{index}" subtype="{kind}"/>'
+                for index, kind in enumerate(bambu, 1)
+            )
+            + '<part id="99"/></object></config>',
+        )
+        archive.writestr(
+            "Metadata/Slic3r_PE_model.config",
+            '<config><object id="1">'
+            + "".join(
+                f'<volume><metadata key="volume_type" value="{kind}"/></volume>'
+                for kind in prusa
+            )
+            + '<volume><metadata key="modifier" value="1"/></volume>'
+            '<volume><metadata key="volume_type" value="ModelPart"/>'
+            '<metadata key="modifier" value="1"/></volume>'
+            '<volume><metadata key="modifier" value="1"/>'
+            '<metadata key="volume_type" value="ModelPart"/></volume>'
+            '<volume><metadata key="modifier" value="0"/></volume>'
+            + "</object></config>",
+        )
+    metadata = inspect_3mf_structure(path).objects[0].slicer_metadata
+    expected = [
+        Project3MFPartRole.MODEL,
+        Project3MFPartRole.NEGATIVE,
+        Project3MFPartRole.MODIFIER,
+        Project3MFPartRole.SUPPORT_ENFORCER,
+        Project3MFPartRole.SUPPORT_BLOCKER,
+        None,
+    ]
+    assert [part.kind for part in metadata[0].parts] == [*bambu, None]
+    assert [part.role for part in metadata[0].parts] == [*expected, None]
+    assert [part.kind for part in metadata[1].parts] == [
+        *prusa,
+        None,
+        "ModelPart",
+        "ModelPart",
+        None,
+    ]
+    assert [part.role for part in metadata[1].parts] == [
+        *expected,
+        Project3MFPartRole.MODEL,
+        Project3MFPartRole.MODIFIER,
+        Project3MFPartRole.MODIFIER,
+        Project3MFPartRole.MODIFIER,
+        Project3MFPartRole.MODEL,
+        None,
+    ]
 
 
 @pytest.mark.parametrize("matrix", ["", "0 " * 15, "0 " * 17, "nan " * 16])
