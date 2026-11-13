@@ -48,6 +48,7 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
     "dragonfruit": ("src/native/dragonfruit", "rust-toolchain.toml"),
     "uvtools": (
         "src/native/uvtools",
+        ":(exclude)src/native/uvtools/prototype/aot_bindings.cpp",
         "scripts/uvtools/build_bundle.sh",
         "scripts/uvtools/build_prototype.sh",
         "scripts/uvtools/dotnet-version.txt",
