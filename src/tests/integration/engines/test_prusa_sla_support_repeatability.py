@@ -2,12 +2,12 @@ from pathlib import Path
 
 import pytest
 
-from slicer_engine import PrusaSlicerSLA
-from slicer_engine.schemas.engines.prusa_slicer import (
+from pysl1c3r import PrusaSlicerSLA
+from pysl1c3r.schemas.engines.prusa_slicer import (
     PSSLASlicerSettings,
     PSSLASliceSettings,
 )
-from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.prusa_slicer.input import PrintOptions
 
 __all__: list[str] = []
 
