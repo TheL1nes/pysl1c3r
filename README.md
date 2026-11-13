@@ -99,6 +99,8 @@ The script requires the built wheel and development dependencies. It emits JSON 
 
 Malformed or unreadable models raise `ModelReadError`. Failures during native estimation, slicing and preview raise `NativeSlicerError`; native project-export failures raise `Export3MFError`. These exceptions inherit `BaseSlicerError`, expose the native message in `detail`, and retain the original exception in `__cause__`. Import them from `slicer_engine.core`.
 
+Orca project export checks the generated archive and project structure before replacing the destination. If export or validation fails, an existing destination is preserved.
+
 Orca raises `GCodeTemplateError` for invalid G-code templates and `SlicingObjectsError` when its native backend reports errors for one or more objects. Both retain the detailed native messages.
 
 Input validation remains separate: `slice` and `estimate` raise `FileNotFoundError` for missing files, `ValueError` for unsupported formats or an empty file list, and `ModelToSmallError` for negligible model volume. Pydantic settings validation raises `ValidationError`; unsupported transforms raise `ValueError`. A native failure does not make the engine instance unusable.
