@@ -27,6 +27,7 @@ class GeometryFinding(BaseModel):
         "non_manifold_edges",
         "inconsistent_winding",
         "inward_orientation",
+        "self_intersections",
         "degenerate_faces",
         "disconnected_components",
     ]

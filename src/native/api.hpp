@@ -63,6 +63,7 @@ struct STLDiagnostics {
     size_t degenerate_faces;
     std::optional<bool> disconnected;
     std::optional<bool> outward_orientation;
+    std::optional<bool> self_intersections;
 };
 struct STLRepairStats {
     int edges_fixed, degenerate_facets, facets_removed, facets_reversed, backwards_edges;
@@ -80,7 +81,7 @@ std::string render_model_pixels(const std::string& file, int width, int height,
 std::vector<PreviewObject> list_preview_objects(const std::string& file, int plate_id);
 void export_project(const std::vector<std::string>& files, const std::string& output_path);
 std::vector<GCodeMove> read_gcode_moves(const std::string& file, std::optional<unsigned int> layer);
-STLDiagnostics inspect_stl(const std::string& file);
+STLDiagnostics inspect_stl(const std::string& file, bool check_self_intersections);
 STLRepairStats repair_stl(const std::string& file, const std::string& output);
 bool fits_prusa_build_volume(const std::string& file, const std::string& options_json,
                              const std::vector<std::string>& profiles, const std::string& technology);
