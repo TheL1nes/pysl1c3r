@@ -21,6 +21,7 @@ __all__ = [
     "Project3MFPlacedObject",
     "Project3MFPlate",
     "Project3MFPlateInstance",
+    "Project3MFPlateReferenceStatus",
     "Project3MFPreview",
     "Project3MFPreviewFormat",
     "Project3MFPreviewScope",
@@ -58,6 +59,12 @@ class Project3MFPreviewScope(StrEnum):
     PROJECT = "project"
     PLATE = "plate"
     OBJECT = "object"
+
+
+class Project3MFPlateReferenceStatus(StrEnum):
+    RESOLVED = "resolved"
+    MISSING = "missing"
+    AMBIGUOUS = "ambiguous"
 
 
 class Project3MFSettings(BaseModel):
@@ -210,6 +217,8 @@ class Project3MFInstance(BaseSlicerResult):
 class Project3MFPlateInstance(BaseSlicerResult):
     object_id: int = Field(ge=1)
     instance_id: int = Field(ge=0)
+    status: Project3MFPlateReferenceStatus
+    build_item_index: int | None = Field(default=None, ge=0)
 
 
 class Project3MFPlate(BaseSlicerResult):

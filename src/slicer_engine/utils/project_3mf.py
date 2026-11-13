@@ -16,6 +16,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPlacedObject,
     Project3MFPlate,
     Project3MFPlateInstance,
+    Project3MFPlateReferenceStatus,
     Project3MFPrinter,
     Project3MFSettings,
     Project3MFSource,
@@ -120,10 +121,17 @@ def transform_from_xml(value: str | None) -> Project3MFTransform:
     return Project3MFTransform.model_validate({"values": values})
 
 
-def read_plates(archive: ZipFile) -> list[Project3MFPlate] | None:
+def read_plates(
+    archive: ZipFile, build_items: list[Project3MFInstance]
+) -> list[Project3MFPlate] | None:
     if BAMBU_SETTINGS_PATH not in archive.namelist():
         return None
     root = read_xml(archive, BAMBU_SETTINGS_PATH)
+    indexed_items: dict[int, dict[str, list[int]]] = {}
+    for index, item in enumerate(build_items):
+        indexed_items.setdefault(item.object_id, {}).setdefault(
+            item.model_path, []
+        ).append(index)
     plates = []
     for plate in root.findall("plate"):
         metadata = {
@@ -136,7 +144,24 @@ def read_plates(archive: ZipFile) -> list[Project3MFPlate] | None:
                 item.get("key"): item.get("value")
                 for item in instance.findall("metadata")
             }
-            instances.append(Project3MFPlateInstance.model_validate(values))
+            reference = Project3MFPlateInstance.model_validate(
+                {
+                    "object_id": values.get("object_id"),
+                    "instance_id": values.get("instance_id"),
+                    "status": Project3MFPlateReferenceStatus.MISSING,
+                }
+            )
+            matching_paths = indexed_items.get(reference.object_id, {})
+            if len(matching_paths) > 1:
+                reference.status = Project3MFPlateReferenceStatus.AMBIGUOUS
+            elif matching_paths:
+                matching_indices = next(iter(matching_paths.values()))
+                if reference.instance_id < len(matching_indices):
+                    reference.status = Project3MFPlateReferenceStatus.RESOLVED
+                    reference.build_item_index = matching_indices[
+                        reference.instance_id
+                    ]
+            instances.append(reference)
         plates.append(
             Project3MFPlate.model_validate(
                 {
@@ -659,7 +684,7 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
         material_slots = None
         if bambu_slots is not None or prusa_slots is not None:
             material_slots = (bambu_slots or []) + (prusa_slots or [])
-        plates = read_plates(archive)
+        plates = read_plates(archive, instances)
         previews = read_previews(archive, objects, plates, relationships)
         return Project3MF(
             file_path=path,
