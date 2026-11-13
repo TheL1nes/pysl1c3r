@@ -1,8 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 using Emgu.CV;
+using Emgu.CV.CvEnum;
 using UVtools.Core.FileFormats;
 
 public static class Probe
@@ -83,12 +87,22 @@ public static class Probe
             {
                 var copy = Path.Combine(directory.FullName, Path.GetFileName(path));
                 File.Copy(path, copy);
-                var partialDecode = first == end || FileFormat.FindByExtensionOrFilePath(copy) is ChituboxFile;
+                var format = FileFormat.FindByExtensionOrFilePath(copy);
+                var partialDecode = first == end || format is ChituboxFile or SL1File;
                 using var archive = FileFormat.Open(copy, partialDecode ? FileFormat.FileDecodeType.Partial : FileFormat.FileDecodeType.Full);
                 if (archive is null) return (int)Status.UnsupportedFormat;
                 if (end > archive.LayerCount) return (int)Status.LayerOutOfRange;
                 if (first == end) return (int)Status.Success;
                 using var input = archive is ChituboxFile ? File.OpenRead(copy) : null;
+                using var zip = archive is SL1File ? ZipFile.OpenRead(copy) : null;
+                var entries = new Dictionary<uint, ZipArchiveEntry>();
+                if (zip is not null)
+                    foreach (var entry in zip.Entries)
+                    {
+                        var match = Regex.Match(entry.Name, @"([0-9]{5})[.]png$");
+                        if (match.Success && uint.TryParse(match.Groups[1].Value, out uint index) && index >= first && index < end)
+                            entries[index] = entry;
+                    }
                 using var stream = new MemoryStream();
                 using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
                 {
@@ -96,6 +110,8 @@ public static class Probe
                     {
                         using var image = archive is ChituboxFile ctb
                             ? DecodeChituboxLayer(ctb, input!, index)
+                            : archive is SL1File
+                            ? DecodeSl1Layer(archive, entries, index)
                             : archive.Layers[index].LayerMat;
                         var png = FileFormat.EncodeImage(FileFormat.DATATYPE_PNG, image);
                         writer.Write(png.Length);
@@ -120,6 +136,29 @@ public static class Probe
             }
             return ErrorStatus(exception, error);
         }
+    }
+
+    static Mat DecodeSl1Layer(FileFormat archive, Dictionary<uint, ZipArchiveEntry> entries, uint index)
+    {
+        if (!entries.TryGetValue(index, out var entry)) throw new InvalidDataException($"Layer {index} not found");
+        if (entry.Length > int.MaxValue) throw new InvalidDataException("Layer image is too large");
+        using var input = entry.Open();
+        using var data = new MemoryStream();
+        input.CopyTo(data);
+        var image = new Mat();
+        try
+        {
+            CvInvoke.Imdecode(data.ToArray(), ImreadModes.Grayscale, image);
+            if (image.IsEmpty || image.Width != archive.ResolutionX || image.Height != archive.ResolutionY)
+                throw new InvalidDataException("Invalid SL1 layer image");
+            return image;
+        }
+        catch (Emgu.CV.Util.CvException error)
+        {
+            image.Dispose();
+            throw new InvalidDataException("Invalid SL1 layer image", error);
+        }
+        catch { image.Dispose(); throw; }
     }
 
     static Mat DecodeChituboxLayer(ChituboxFile archive, FileStream input, uint index)
