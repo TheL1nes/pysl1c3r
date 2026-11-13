@@ -1,6 +1,6 @@
 # slicer-engine
 
-Synchronous Python wrappers for Prusa FDM/SLA and Orca FDM through pybind11, and DragonFruit SLA through PyO3. Operations run in the Python process without AppImages, CLI subprocesses or UVTools.
+Synchronous Python wrappers for Prusa FDM/SLA and Orca FDM through pybind11, and DragonFruit SLA through PyO3. Slicing and estimation run in the Python process without AppImages or CLI subprocesses. An optional in-process UVTools integration reads and modifies supported SLA archives.
 
 ```python
 from pathlib import Path
@@ -172,6 +172,21 @@ Prusa FDM, Prusa SLA and Orca expose `slicer.validate_configuration(settings=set
 Dragonfruit exposes the same methods using its native settings and build-plate checks. It does not generate supports or check the layer count during validation and has no maximum-height or manufacturer-profile compatibility check; the result lists those omissions.
 
 The default Orca printer is `Bambu Lab X1 0.4 nozzle`, while the default `Bambu PLA Basic @BBL X1C` profile does not list that printer as compatible. Select a compatible printer or filament profile before relying on the configuration.
+
+## SLA archives with UVTools
+
+Wheels built with the experimental UVTools bundle expose archive operations through `slicer_engine.engines.uvtools`:
+
+```python
+from pathlib import Path
+from slicer_engine.engines.uvtools import metadata, preview_layers
+
+archive = Path("print.sl1")
+info = metadata(archive)
+images = preview_layers(archive, first=0, end=2)
+```
+
+Layer ranges are zero-based and exclude `end`. Metadata distinguishes UVTools estimates from stored estimates where available; zero does not establish that a value is known. The module also exposes thumbnails, diagnostics, conversion and explicit empty-layer removal. Conversion and repair write a separate file. The bundle includes its .NET runtime and calls UVTools in process. See [build instructions and limitations](docs/uvtools-prototype.md) for supported platforms, format-specific behavior and dependencies.
 
 ## DragonFruit SLA
 
