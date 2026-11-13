@@ -124,7 +124,7 @@ report = validate_stl_geometry(Path("model.stl"))
 
 The report identifies open edges, edges shared by more than two faces, inconsistent winding between neighboring faces, degenerate faces and disconnected components without slicing or changing the file. It also lists the checks performed and skipped: globally inverted shells and self-intersections are not yet detected, and disconnected components are not checked when edges have more than two faces. Exact vertex matching is used; nearly coincident vertices are not merged.
 
-Prusa FDM and SLA can also check a centered model against the configured bed shape and maximum height without slicing: `slicer.validate_build_volume(model, settings=settings)`. The returned report identifies the checks performed and skips geometry, supports and material. This initial check rejects selected project plates and transform settings; it does not test multi-object arrangement.
+Prusa FDM, Prusa SLA and Orca can also check a centered model against the configured bed shape and maximum height without slicing: `slicer.validate_build_volume(model, settings=settings)`. Orca also checks excluded areas against the model's projection. The returned report identifies the checks performed and skips geometry, supports, material and arrangement. This initial check rejects selected project plates and transform settings.
 
 ## DragonFruit SLA
 

@@ -15,6 +15,9 @@ from slicer_engine.engines.configuration import (
     merge_settings,
     native_transforms,
 )
+from slicer_engine.schemas.engines.build_volume_validation import (
+    BuildVolumeValidation,
+)
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.model_info import ModelInfo
 from slicer_engine.schemas.engines.model_preview import (
@@ -86,6 +89,31 @@ class OrcaSlicerSlicer(
             object_index=settings.object_index,
             instance_index=settings.instance_index,
             data=output.getvalue(),
+        )
+
+    def validate_build_volume(
+        self, file: Path, *, settings: OrcaSlicerSliceSettingsType | None = None
+    ) -> BuildVolumeValidation:
+        self._model_validator.validate(file)
+        effective = self.resolve_settings(settings)
+        if effective.plate_id is not None:
+            raise ValueError(
+                "Build volume validation does not support plate selection"
+            )
+        if json.loads(native_transforms(effective.transform_options)):
+            raise ValueError(
+                "Build volume validation does not support transforms"
+            )
+        with generate_orca_slicer_slice_files(effective) as profiles:
+            with orca_errors():
+                fits = orca.fits_orca_build_volume(
+                    str(file.resolve()),
+                    self.options_configuration(settings),
+                    [str(profile.resolve()) for profile in profiles if profile],
+                )
+        return BuildVolumeValidation(
+            fits=fits,
+            checked=("bed_shape", "max_print_height", "excluded_areas"),
         )
 
     def prepare_mesh(

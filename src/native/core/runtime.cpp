@@ -1,9 +1,9 @@
 #include "print.hpp"
 #include "configuration.hpp"
 #include "libslic3r/Utils.hpp"
+#include "libslic3r/BuildVolume.hpp"
 #include <boost/algorithm/string/predicate.hpp>
 #ifdef PRUSA
-#include "libslic3r/BuildVolume.hpp"
 #include "libslic3r/FileReader.hpp"
 #include "libslic3r/GCode/GCodeProcessor.hpp"
 #include "libslic3r/Format/3mf.hpp"
@@ -150,6 +150,32 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
     return config;
 }
 
+#ifndef PRUSA
+static arrangement::ArrangePolygons bed_exclusions(const DynamicPrintConfig& config)
+{
+    arrangement::ArrangePolygons exclusions;
+    const auto* excluded = config.option<ConfigOptionPoints>("bed_exclude_area");
+    if (excluded) {
+        for (size_t i = 0; i + 3 < excluded->values.size(); i += 4) {
+            BoundingBoxf area;
+            for (size_t j = 0; j < 4; ++j) area.merge(excluded->values[i + j]);
+            arrangement::ArrangePolygon region;
+            region.poly.contour = Polygon({
+                {scaled(area.min.x()), scaled(area.min.y())},
+                {scaled(area.max.x()), scaled(area.min.y())},
+                {scaled(area.max.x()), scaled(area.max.y())},
+                {scaled(area.min.x()), scaled(area.max.y())},
+            });
+            region.bed_idx = 0;
+            region.is_virt_object = true;
+            region.height = 1;
+            exclusions.emplace_back(std::move(region));
+        }
+    }
+    return exclusions;
+}
+#endif
+
 #ifdef PRUSA
 bool fits_prusa_build_volume(const std::string& file, const std::string& options_json,
                              const std::vector<std::string>& profiles, const std::string& technology)
@@ -167,6 +193,31 @@ bool fits_prusa_build_volume(const std::string& file, const std::string& options
     for (auto* object : model.objects) object->ensure_on_bed();
     auto mesh = model.mesh();
     return volume.object_state(mesh.its, Transform3f::Identity(), false, false) == BuildVolume::ObjectState::Inside;
+}
+#else
+bool fits_orca_build_volume(const std::string& file, const std::string& options_json,
+                            const std::vector<std::string>& profiles)
+{
+    std::lock_guard<std::mutex> guard(mutex);
+    auto config = load_configuration("fdm", profiles, options_json);
+    const auto* bed = config.option<ConfigOptionPoints>("printable_area");
+    if (!bed || bed->values.empty()) throw std::invalid_argument("A build plate is required");
+    BuildVolume volume(bed->values, config.opt_float("printable_height"));
+    if (!volume.valid()) throw std::invalid_argument("Invalid build plate shape");
+    auto model = load({file});
+    model.add_default_instances();
+    model.center_instances_around_point(volume.bed_center());
+    for (auto* object : model.objects) object->ensure_on_bed();
+    auto mesh = model.mesh();
+    if (volume.object_state(mesh.its, Transform3f::Identity(), false, false) != BuildVolume::ObjectState::Inside)
+        return false;
+    const auto exclusions = bed_exclusions(config);
+    if (exclusions.empty()) return true;
+    const auto projection = mesh.horizontal_projection();
+    for (const auto& polygon : projection)
+        for (const auto& exclusion : exclusions)
+            if (!intersection_ex(polygon, exclusion.poly).empty()) return false;
+    return true;
 }
 #endif
 
@@ -314,25 +365,7 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                     // Orca treats -1 as unfit; candidates must start on physical bed 0.
                     for (auto& polygon : polygons) polygon.bed_idx = 0;
                     arrangement::update_selected_items_inflation(polygons, &config, params);
-                    arrangement::ArrangePolygons exclusions;
-                    const auto* excluded = config.option<ConfigOptionPoints>("bed_exclude_area");
-                    if (excluded) {
-                        for (size_t i = 0; i + 3 < excluded->values.size(); i += 4) {
-                            BoundingBoxf area;
-                            for (size_t j = 0; j < 4; ++j) area.merge(excluded->values[i + j]);
-                            arrangement::ArrangePolygon region;
-                            region.poly.contour = Polygon({
-                                {scaled(area.min.x()), scaled(area.min.y())},
-                                {scaled(area.max.x()), scaled(area.min.y())},
-                                {scaled(area.max.x()), scaled(area.max.y())},
-                                {scaled(area.min.x()), scaled(area.max.y())},
-                            });
-                            region.bed_idx = 0;
-                            region.is_virt_object = true;
-                            region.height = 1;
-                            exclusions.emplace_back(std::move(region));
-                        }
-                    }
+                    auto exclusions = bed_exclusions(config);
                     if (!exclusions.empty()) params.do_final_align = false;
                     arrangement::arrange(polygons, exclusions, get_bed_shape(config), params);
                     const Polygon printable(get_bed_shape(config));

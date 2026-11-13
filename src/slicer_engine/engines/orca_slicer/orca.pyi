@@ -12,6 +12,7 @@ __all__ = [
     "PreviewObjectNotFoundError",
     "Result",
     "export_project",
+    "fits_orca_build_volume",
     "info",
     "info_plate",
     "list_preview_objects",
@@ -48,6 +49,9 @@ def run(
 ) -> Result: ...
 def info(file: str, /) -> ModelInfo: ...
 def info_plate(file: str, plate_id: int, /) -> ModelInfo: ...
+def fits_orca_build_volume(
+    file: str, options_json: str, profiles: list[str], /
+) -> bool: ...
 def prepare_mesh(
     file: str, output_path: str, auto_orient: bool, rotate_z: float, /
 ) -> PreparedMesh: ...

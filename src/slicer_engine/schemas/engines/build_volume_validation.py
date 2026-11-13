@@ -7,7 +7,9 @@ __all__ = ["BuildVolumeValidation"]
 
 class BuildVolumeValidation(BaseModel):
     fits: bool
-    checked: tuple[Literal["bed_shape"], Literal["max_print_height"]] = (
+    checked: tuple[
+        Literal["bed_shape", "max_print_height", "excluded_areas"], ...
+    ] = (
         "bed_shape",
         "max_print_height",
     )
