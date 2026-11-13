@@ -51,6 +51,11 @@ def native_wheel(tmp_path: Path) -> Path:
             "pysl1c3r/licenses/prusa/heatshrink/LICENSE", b"heatshrink"
         )
         archive.writestr("pysl1c3r/licenses/prusa/glu-libtess/LICENSE", b"glu")
+        archive.writestr("pysl1c3r/licenses/prusa/admesh/COPYING", b"admesh")
+        archive.writestr("pysl1c3r/licenses/prusa/semver/LICENSE", b"semver")
+        archive.writestr(
+            "pysl1c3r/licenses/prusa/prusa-fdm-mixer/LICENSE", b"mixer"
+        )
         archive.writestr("pysl1c3r/licenses/prusa/qoi/LICENSE", b"qoi")
         archive.writestr(
             "pysl1c3r/licenses/prusa/unordered-dense/LICENSE", b"unordered"
@@ -205,6 +210,9 @@ def test_native_archive_contains_only_selected_backend(
     if backend == "prusa":
         expected["pysl1c3r/licenses/prusa/heatshrink/LICENSE"] = b"heatshrink"
         expected["pysl1c3r/licenses/prusa/glu-libtess/LICENSE"] = b"glu"
+        expected["pysl1c3r/licenses/prusa/admesh/COPYING"] = b"admesh"
+        expected["pysl1c3r/licenses/prusa/semver/LICENSE"] = b"semver"
+        expected["pysl1c3r/licenses/prusa/prusa-fdm-mixer/LICENSE"] = b"mixer"
         expected["pysl1c3r/licenses/prusa/qoi/LICENSE"] = b"qoi"
         expected["pysl1c3r/licenses/prusa/unordered-dense/LICENSE"] = (
             b"unordered"

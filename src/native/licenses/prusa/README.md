@@ -5,6 +5,9 @@ The PrusaSlicer 2.9.7 build links the following libraries statically:
 - heatshrink 0.4.1: `heatshrink/LICENSE` from the pinned dependency source.
 - LibBGCode revision `167c8e19a26e74de42bbb3622480ee04a9420394`: `libbgcode/LICENSE` from the pinned dependency source.
 - miniz: `miniz/LICENSE` from the bundled PrusaSlicer source.
+- ADMesh: `admesh/NOTICE` from the bundled `stl.h` and GPL version 2 in `admesh/COPYING`, copied from ADMesh revision `e1b296b575ba574cc91480587a9876a36bbe2c0d`. The bundled source refers to an `AUTHORS` file that is absent from the Prusa tree and this upstream revision.
+- prusa-fdm-mixer: `prusa-fdm-mixer/NOTICE` from the bundled header and `prusa-fdm-mixer/LICENSE` from upstream revision `812b153cfbffb56f24c0d6deba59fb4b4e056458`.
+- semver.c: `semver/NOTICE` from the bundled `semver.c` and MIT text in `semver/LICENSE`, copied from semver.c revision `bd1db234a68f305ed10268bd023df1ad672061d7`.
 - GLU tessellation: `glu-libtess/LICENSE` extracted from `bundled_deps/glu-libtess/src/mesh.c`.
 - QOI: `qoi/LICENSE` extracted from `bundled_deps/qoi/qoi.h`.
 - ankerl::unordered_dense: `unordered-dense/LICENSE` extracted from `bundled_deps/ankerl/ankerl/unordered_dense.h`.
