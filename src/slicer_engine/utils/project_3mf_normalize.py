@@ -455,18 +455,40 @@ def prusa_material_settings(
     return settings, losses
 
 
+def prusa_print_settings(project: Project3MF) -> list[str]:
+    options = project.print_settings
+    if options is None:
+        return []
+    fields = (
+        ("layer_height", options.layer_height_mm),
+        ("first_layer_height", options.first_layer_height_mm),
+        ("perimeters", options.perimeters),
+        ("top_solid_layers", options.top_solid_layers),
+        ("bottom_solid_layers", options.bottom_solid_layers),
+        ("top_solid_min_thickness", options.top_solid_min_thickness_mm),
+        ("bottom_solid_min_thickness", options.bottom_solid_min_thickness_mm),
+        ("perimeter_generator", options.perimeter_generator),
+    )
+    result = [
+        f"; {key} = {value}" for key, value in fields if value is not None
+    ]
+    if options.fill_density_percent is not None:
+        result.append(f"; fill_density = {options.fill_density_percent}%")
+    return result
+
+
 def write_prusa_settings(
     archive: ZipFile,
     bed_shape: list[tuple[float, float]] | None,
-    material_settings: list[str],
+    config_lines: list[str],
 ) -> None:
     if bed_shape:
         points = ",".join(f"{x}x{y}" for x, y in bed_shape)
-        material_settings.insert(0, f"; bed_shape = {points}")
-    if material_settings:
+        config_lines.insert(0, f"; bed_shape = {points}")
+    if config_lines:
         archive.writestr(
             "Metadata/Slic3r_PE.config",
-            "\n" + "\n".join(material_settings) + "\n",
+            "\n" + "\n".join(config_lines) + "\n",
         )
 
 
@@ -539,7 +561,8 @@ def normalize_3mf_for_prusa(
         else None
     )
     losses = normalization_losses(project, translations)
-    material_settings, material_losses = prusa_material_settings(project)
+    config_lines, material_losses = prusa_material_settings(project)
+    config_lines.extend(prusa_print_settings(project))
     losses.extend(material_losses)
     part_count = 0
     with TemporaryDirectory(dir=output_file_path.parent) as directory:
@@ -640,7 +663,7 @@ def normalize_3mf_for_prusa(
                     "Metadata/Slic3r_PE_model.config", "w"
                 ) as metadata:
                     copyfileobj(config, metadata)
-            write_prusa_settings(target, bed_shape, material_settings)
+            write_prusa_settings(target, bed_shape, config_lines)
         link(staged, output_file_path)
     return Project3MFNormalizationResult(
         output_file_path=output_file_path,

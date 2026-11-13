@@ -20,6 +20,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPlateInstance,
     Project3MFPlateReferenceStatus,
     Project3MFPrinter,
+    Project3MFPrintSettings,
     Project3MFSettings,
     Project3MFSource,
     Project3MFTransform,
@@ -217,14 +218,45 @@ def slot_value[T](values: list[T], index: int) -> T | None:
 
 def read_bambu_project_settings(
     archive: ZipFile,
-) -> tuple[Project3MFPrinter | None, list[Project3MFMaterialSlot] | None]:
+) -> tuple[
+    Project3MFPrinter | None,
+    list[Project3MFMaterialSlot] | None,
+    Project3MFPrintSettings | None,
+]:
     if BAMBU_PROJECT_SETTINGS_PATH not in archive.namelist():
-        return None, None
+        return None, None, None
     info = archive.getinfo(BAMBU_PROJECT_SETTINGS_PATH)
     if info.file_size > XML_SIZE_LIMIT:
         raise ValueError("3MF project settings exceed size limit")
     settings = Project3MFSettings.model_validate_json(archive.read(info))
-    return project_settings_result(settings, Project3MFSource.BAMBU_COMPATIBLE)
+    printer, slots = project_settings_result(
+        settings, Project3MFSource.BAMBU_COMPATIBLE
+    )
+    print_fields = {
+        "layer_height",
+        "initial_layer_print_height",
+        "wall_loops",
+        "top_shell_layers",
+        "bottom_shell_layers",
+        "top_shell_thickness",
+        "bottom_shell_thickness",
+        "sparse_infill_density",
+        "wall_generator",
+    }
+    if not settings.model_fields_set & print_fields:
+        return printer, slots, None
+    print_settings = Project3MFPrintSettings(
+        layer_height_mm=settings.layer_height,
+        first_layer_height_mm=settings.initial_layer_print_height,
+        perimeters=settings.wall_loops,
+        top_solid_layers=settings.top_shell_layers,
+        bottom_solid_layers=settings.bottom_shell_layers,
+        top_solid_min_thickness_mm=settings.top_shell_thickness,
+        bottom_solid_min_thickness_mm=settings.bottom_shell_thickness,
+        fill_density_percent=settings.sparse_infill_density,
+        perimeter_generator=settings.wall_generator,
+    )
+    return printer, slots, print_settings
 
 
 def project_settings_result(
@@ -772,7 +804,9 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             objects, instances, Project3MFUnit(root.get("unit", "millimeter"))
         )
         application = root.find("core:metadata[@name='Application']", namespace)
-        bambu_printer, bambu_slots = read_bambu_project_settings(archive)
+        bambu_printer, bambu_slots, bambu_print_settings = (
+            read_bambu_project_settings(archive)
+        )
         prusa_printer, prusa_slots, prusa_vendor = read_prusa_project_settings(
             archive
         )
@@ -792,6 +826,7 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             printers=printers,
             prusa_filament_vendor=prusa_vendor,
             material_slots=material_slots,
+            print_settings=bambu_print_settings,
             previews=previews,
             saved_estimates=read_saved_estimates(archive),
             base_material_groups=material_groups,

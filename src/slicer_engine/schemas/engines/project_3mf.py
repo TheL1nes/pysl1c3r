@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, FilePath, field_validator
 
@@ -33,6 +33,7 @@ __all__ = [
     "Project3MFPreview",
     "Project3MFPreviewFormat",
     "Project3MFPreviewScope",
+    "Project3MFPrintSettings",
     "Project3MFPrinter",
     "Project3MFPropertyKind",
     "Project3MFPropertyStatus",
@@ -134,6 +135,30 @@ class Project3MFSettings(BaseModel):
     nozzle_diameter: list[float | None] = Field(default_factory=list)
     printable_area: list[str] = Field(default_factory=list)
     bed_shape: str | None = None
+    layer_height: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    initial_layer_print_height: float | None = Field(
+        default=None, gt=0, allow_inf_nan=False
+    )
+    wall_loops: int | None = Field(default=None, ge=0, le=1000)
+    top_shell_layers: int | None = Field(default=None, ge=0, le=2147483647)
+    bottom_shell_layers: int | None = Field(default=None, ge=0, le=2147483647)
+    top_shell_thickness: float | None = Field(
+        default=None, ge=0, allow_inf_nan=False
+    )
+    bottom_shell_thickness: float | None = Field(
+        default=None, ge=0, allow_inf_nan=False
+    )
+    sparse_infill_density: float | None = Field(
+        default=None, ge=0, le=100, allow_inf_nan=False
+    )
+    wall_generator: Literal["classic", "arachne"] | None = None
+
+    @field_validator("sparse_infill_density", mode="before")
+    @classmethod
+    def parse_infill_percent(
+        cls, value: str | float | int | None
+    ) -> str | float | int | None:
+        return value.removesuffix("%") if isinstance(value, str) else value
 
     @field_validator(
         "filament_colour",
@@ -167,6 +192,21 @@ class Project3MFMaterialSlot(BaseSlicerResult):
     filament_id: str | None = None
     density_g_cm3: float | None = Field(default=None, gt=0)
     diameter_mm: float | None = Field(default=None, gt=0)
+
+
+class Project3MFPrintSettings(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    source: Project3MFSource = Project3MFSource.BAMBU_COMPATIBLE
+    layer_height_mm: float | None = Field(default=None, gt=0)
+    first_layer_height_mm: float | None = Field(default=None, gt=0)
+    perimeters: int | None = Field(default=None, ge=0, le=1000)
+    top_solid_layers: int | None = Field(default=None, ge=0, le=2147483647)
+    bottom_solid_layers: int | None = Field(default=None, ge=0, le=2147483647)
+    top_solid_min_thickness_mm: float | None = Field(default=None, ge=0)
+    bottom_solid_min_thickness_mm: float | None = Field(default=None, ge=0)
+    fill_density_percent: float | None = Field(default=None, ge=0, le=100)
+    perimeter_generator: Literal["classic", "arachne"] | None = None
 
 
 class Project3MFPrinter(BaseSlicerResult):
@@ -423,6 +463,7 @@ class Project3MF(BaseSlicerResult):
     printers: list[Project3MFPrinter] = Field(default_factory=list)
     prusa_filament_vendor: str | None = None
     material_slots: list[Project3MFMaterialSlot] | None = None
+    print_settings: Project3MFPrintSettings | None = None
     previews: list[Project3MFPreview] = Field(default_factory=list)
     saved_estimates: list[Project3MFSavedEstimate] | None = None
     base_material_groups: list[Project3MFBaseMaterialGroup] = Field(
