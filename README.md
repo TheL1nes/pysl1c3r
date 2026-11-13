@@ -125,6 +125,26 @@ Layers are zero-based. Extrusion colors distinguish tool indices; travel moves a
 
 `inspect_3mf_structure(Path("project.3mf"))` from `slicer_engine.utils.project_3mf` reads objects, instances, component transforms and available printer, material and preview metadata without slicing. For Bambu-compatible projects, plate references identify their corresponding build items when they can be resolved. Prusa projects do not currently expose plate assignments through this inspection API. `read_3mf_preview(project, preview)` from `slicer_engine.utils.project_3mf_preview` reads a reported embedded image.
 
+```python
+from pathlib import Path
+
+from slicer_engine.utils.project_3mf import inspect_3mf_structure
+from slicer_engine.utils.project_3mf_preview import read_3mf_preview
+
+project = inspect_3mf_structure(Path("project.3mf"))
+for printer in project.printers:
+    print(printer.source, printer.model, printer.profile)
+for slot in project.material_slots or []:
+    print(slot.source, slot.slot, slot.material, slot.color)
+for preview in project.previews:
+    image_bytes = read_3mf_preview(project, preview)
+    print(preview.scope, preview.format, len(image_bytes))
+for estimate in project.saved_estimates or []:
+    print(estimate.plate_id, estimate.estimated_print_time, estimate.material_g)
+```
+
+Material slots come from slicer project settings; their `source` identifies which slicer's metadata supplied them. Missing slot values remain `None`. Standard 3MF base materials and color groups describe visual properties and do not establish filament assignments. Declared extruders appear separately on object and part metadata. Saved estimates currently come from Bambu-compatible slice information and are stored values, not new calculations; `None` means that supported saved information was absent.
+
 For a Prusa project, `PrusaSlicer().plate_objects(Path("project.3mf"), plate_id=1)` uses Prusa's own plate selection to return the names and printable instance counts on a one-based plate without slicing. `PrusaSlicerSLA` provides the same method. Pass slice settings when the project needs a different printer profile or bed shape; the explicit `plate_id` selects the plate. Names are Prusa's loaded object names and are not 3MF resource identifiers.
 
 Inspection rejects unsafe archive paths, duplicate entries, DTDs and invalid model references. Referenced model XML is limited to 512 MiB total after decompression; retained model structure and component expansion have separate limits. Mesh vertices and triangles are streamed rather than retained by structure inspection. Inspection does not verify mesh printability; use geometry validation separately.
@@ -134,7 +154,7 @@ Inspection rejects unsafe archive paths, duplicate entries, DTDs and invalid mod
 
 The inspector rejects duplicate metadata keys within an object, part, plate or plate instance, as well as duplicate keys and non-standard numeric constants in Bambu project JSON.
 
-Across the root model and referenced model files, inspection permits at most 100,000 retained XML structure elements and 16 Mi characters of retained text. Mesh vertices and triangles are streamed rather than retained for structure inspection. Each referenced model is counted once, even when used by multiple components. These limits bound retained structure; they do not limit the total compressed or uncompressed mesh size, processing time, or files disconnected from the inspected graph.
+Across the root model and referenced model files, inspection permits at most 100,000 retained XML structure elements and 16 Mi characters of retained text. Mesh vertices and triangles are streamed rather than retained for structure inspection. Each referenced model is counted once, even when used by multiple components. These limits and the 512 MiB referenced model XML limit do not bound processing time or the size of files disconnected from the inspected graph.
 
 Each resolved `placed_object` carries `component_indices`: zero-based indices into each parent object's component list, from the build item to the placed object. The tuple is empty for a direct mesh. It distinguishes separate uses of the same mesh and can be matched to Bambu part references.
 

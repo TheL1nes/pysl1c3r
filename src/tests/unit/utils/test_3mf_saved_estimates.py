@@ -27,7 +27,7 @@ def test_saved_estimates_keep_plate_and_material_attribution(tmp_path):
         archive.writestr("3D/3dmodel.model", MODEL)
         archive.writestr(
             "Metadata/slice_info.config",
-            '<config><plate><metadata key="index" value="1"/>'
+            '<config><plate><metadata value="ignored"/><metadata key="index" value="1"/>'
             '<metadata key="prediction" value="3700"/>'
             '<metadata key="weight" value="32.5"/>'
             '<filament id="1" used_m="4.2" used_g="13.5"/>'
@@ -70,6 +70,10 @@ def test_saved_estimates_keep_plate_and_material_attribution(tmp_path):
         (
             '<config><plate><metadata key="index" value="1"/><metadata key="prediction" value="-1"/></plate></config>',
             "greater than or equal to 0",
+        ),
+        (
+            '<config><plate><metadata key="index" value="1"/><metadata key="weight" value="3"/><metadata key="weight" value="9"/></plate></config>',
+            "Duplicate 3MF slice metadata key: weight",
         ),
         ('<config><plate><filament id="1"/></plate></config>', "plate_id"),
     ],

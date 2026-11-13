@@ -27,10 +27,14 @@ def read_saved_estimates(
     estimates = []
     seen: set[int] = set()
     for plate in root.findall("plate"):
-        metadata = {
-            item.get("key"): item.get("value")
-            for item in plate.findall("metadata")
-        }
+        metadata: dict[str, str | None] = {}
+        for item in plate.findall("metadata"):
+            key = item.get("key")
+            if key is None:
+                continue
+            if key in metadata:
+                raise ValueError(f"Duplicate 3MF slice metadata key: {key}")
+            metadata[key] = item.get("value")
         materials = [
             Project3MFSavedMaterial.model_validate(
                 {
