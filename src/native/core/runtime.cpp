@@ -77,6 +77,20 @@ STLDiagnostics inspect_stl(const std::string& file)
     return {open_edges, non_manifold_edges, inconsistent_winding_edges, degenerate_faces, disconnected};
 }
 
+STLRepairStats repair_stl(const std::string& file, const std::string& output)
+{
+    std::lock_guard<std::mutex> guard(mutex);
+    if (std::filesystem::exists(std::filesystem::symlink_status(output)))
+        throw std::invalid_argument("Repair destination already exists");
+    TriangleMesh mesh;
+    if (!mesh.ReadSTLFile(file.c_str(), true) || mesh.empty())
+        throw std::invalid_argument("Could not repair STL file");
+    if (!mesh.write_binary(output.c_str())) throw std::runtime_error("Could not write repaired STL file");
+    const auto& stats = mesh.stats().repaired_errors;
+    return {stats.edges_fixed, stats.degenerate_facets, stats.facets_removed,
+            stats.facets_reversed, stats.backwards_edges};
+}
+
 std::vector<GCodeMove> read_gcode_moves(const std::string& file, std::optional<unsigned int> layer)
 {
     std::lock_guard<std::mutex> guard(mutex);

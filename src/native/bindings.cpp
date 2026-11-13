@@ -16,6 +16,13 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("degenerate_faces", &STLDiagnostics::degenerate_faces)
         .def_readonly("disconnected", &STLDiagnostics::disconnected);
     m.def("inspect_stl", &inspect_stl, py::call_guard<py::gil_scoped_release>());
+    py::class_<STLRepairStats>(m, "STLRepairStats", py::module_local())
+        .def_readonly("edges_fixed", &STLRepairStats::edges_fixed)
+        .def_readonly("degenerate_facets", &STLRepairStats::degenerate_facets)
+        .def_readonly("facets_removed", &STLRepairStats::facets_removed)
+        .def_readonly("facets_reversed", &STLRepairStats::facets_reversed)
+        .def_readonly("backwards_edges", &STLRepairStats::backwards_edges);
+    m.def("repair_stl", &repair_stl, py::call_guard<py::gil_scoped_release>());
     m.def("fits_prusa_build_volume", &fits_prusa_build_volume, py::call_guard<py::gil_scoped_release>());
     py::class_<GCodeMove>(m, "GCodeMove", py::module_local())
         .def_readonly("layer", &GCodeMove::layer)
@@ -100,6 +107,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("read_gcode_moves");
     exports.push_back("STLDiagnostics");
     exports.push_back("inspect_stl");
+    exports.push_back("STLRepairStats");
+    exports.push_back("repair_stl");
     exports.push_back("fits_prusa_build_volume");
 #else
     exports.push_back("PreviewObjectNotFoundError");
