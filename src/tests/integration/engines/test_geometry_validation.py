@@ -61,18 +61,47 @@ def test_validate_stl_geometry(tmp_path: Path):
         "inconsistent_winding",
         "degenerate_faces",
         "disconnected_components",
+        "orientation",
     ]
-    assert report.skipped == ["orientation", "self_intersections"]
+    assert report.skipped == ["self_intersections"]
     assert file.read_bytes() == original
+
+    inward = box_triangles((0, 0, 0), (8, 8, 8), inward=True)
+    file.write_bytes(bytes(80) + struct.pack("<I", 12) + inward)
+    report = validate_stl_geometry(file)
+    assert any(f.code == "inward_orientation" for f in report.findings)
+    assert "orientation" in report.checked
+    repaired = repair_stl_geometry(
+        file, output_path=tmp_path / "inward-fixed.stl"
+    )
+    assert any(f.code == "inward_orientation" for f in repaired.before.findings)
+    assert all(f.code != "inward_orientation" for f in repaired.after.findings)
+
+    far_away = box_triangles(
+        (1_000_000, 1_000_000, 1_000_000),
+        (1_000_008, 1_000_008, 1_000_008),
+        inward=True,
+    )
+    file.write_bytes(bytes(80) + struct.pack("<I", 12) + far_away)
+    assert any(
+        f.code == "inward_orientation"
+        for f in validate_stl_geometry(file).findings
+    )
+
+    flat = box_triangles((0, 0, 0), (8, 8, 0))
+    file.write_bytes(bytes(80) + struct.pack("<I", 4) + flat[:200])
+    assert "orientation" in validate_stl_geometry(file).skipped
 
     file.write_bytes(bytes(80) + struct.pack("<I", 11) + cube[:-50])
     report = validate_stl_geometry(file)
     assert any(f.code == "open_edges" and f.count == 3 for f in report.findings)
+    assert "orientation" in report.skipped
 
     other = box_triangles((20, 0, 0), (28, 8, 8))
     file.write_bytes(bytes(80) + struct.pack("<I", 24) + cube + other)
     report = validate_stl_geometry(file)
     assert any(f.code == "disconnected_components" for f in report.findings)
+    assert "orientation" in report.skipped
 
     degenerate = struct.pack("<12fH", *([0.0] * 12), 0)
     file.write_bytes(bytes(80) + struct.pack("<I", 13) + cube + degenerate)

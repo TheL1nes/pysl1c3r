@@ -60,17 +60,25 @@ def validate_stl_geometry(file: FilePath) -> GeometryValidationReport:
         findings.append(
             GeometryFinding(code="disconnected_components", severity="warning")
         )
+    if diagnostics.outward_orientation is False:
+        findings.append(
+            GeometryFinding(code="inward_orientation", severity="error")
+        )
     checked: list[GeometryCheck] = [
         "open_edges",
         "non_manifold_edges",
         "inconsistent_winding",
         "degenerate_faces",
     ]
-    skipped: list[GeometryCheck] = ["orientation", "self_intersections"]
+    skipped: list[GeometryCheck] = ["self_intersections"]
     if diagnostics.disconnected is None:
         skipped.append("disconnected_components")
     else:
         checked.append("disconnected_components")
+    if diagnostics.outward_orientation is None:
+        skipped.insert(0, "orientation")
+    else:
+        checked.append("orientation")
     return GeometryValidationReport(
         findings=findings, checked=checked, skipped=skipped
     )

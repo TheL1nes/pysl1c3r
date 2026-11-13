@@ -14,7 +14,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("non_manifold_edges", &STLDiagnostics::non_manifold_edges)
         .def_readonly("inconsistent_winding_edges", &STLDiagnostics::inconsistent_winding_edges)
         .def_readonly("degenerate_faces", &STLDiagnostics::degenerate_faces)
-        .def_readonly("disconnected", &STLDiagnostics::disconnected);
+        .def_readonly("disconnected", &STLDiagnostics::disconnected)
+        .def_readonly("outward_orientation", &STLDiagnostics::outward_orientation);
     m.def("inspect_stl", &inspect_stl, py::call_guard<py::gil_scoped_release>());
     py::class_<STLRepairStats>(m, "STLRepairStats", py::module_local())
         .def_readonly("edges_fixed", &STLRepairStats::edges_fixed)
