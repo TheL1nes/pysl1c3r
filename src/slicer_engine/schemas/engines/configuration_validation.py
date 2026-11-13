@@ -2,7 +2,18 @@ from typing import Literal
 
 from slicer_engine.core import BaseSlicerResult
 
-__all__ = ["ConfigurationError", "ConfigurationValidation"]
+__all__ = [
+    "ConfigurationError",
+    "ConfigurationSkippedCheck",
+    "ConfigurationValidation",
+]
+
+type ConfigurationSkippedCheck = Literal[
+    "model",
+    "geometry",
+    "profile_compatibility",
+    "profile_vendor",
+]
 
 
 class ConfigurationError(BaseSlicerResult):
@@ -13,9 +24,7 @@ class ConfigurationError(BaseSlicerResult):
 class ConfigurationValidation(BaseSlicerResult):
     valid: bool
     errors: list[ConfigurationError]
-    skipped: tuple[
-        Literal["model", "profile_compatibility", "profile_vendor"], ...
-    ] = (
+    skipped: tuple[ConfigurationSkippedCheck, ...] = (
         "model",
         "profile_compatibility",
     )

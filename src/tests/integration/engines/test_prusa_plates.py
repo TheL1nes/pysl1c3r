@@ -143,6 +143,11 @@ def test_prusa_selected_plate(
                 project, settings=volume_settings
             )
             settings = PSFDMSliceSettings(output=tmp_path, plate_id=plate_id)
+            assert (
+                PrusaSlicer()
+                .validate_model_configuration(project, settings=settings)
+                .valid
+            )
             estimate = PrusaSlicer().estimate(project, settings=settings)
             result = PrusaSlicer().slice(project, settings=settings)
         else:
@@ -157,6 +162,11 @@ def test_prusa_selected_plate(
             )
             settings_sla = PSSLASliceSettings(
                 output=tmp_path, plate_id=plate_id
+            )
+            assert (
+                PrusaSlicerSLA()
+                .validate_model_configuration(project, settings=settings_sla)
+                .valid
             )
             estimate = PrusaSlicerSLA().estimate(project, settings=settings_sla)
             result = PrusaSlicerSLA().slice(project, settings=settings_sla)

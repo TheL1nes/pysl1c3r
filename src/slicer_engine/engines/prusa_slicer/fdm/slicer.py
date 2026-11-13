@@ -43,6 +43,13 @@ class PSFDMSlicer(
     ) -> ConfigurationValidation:
         return self.check_configuration(settings=settings, technology="fdm")
 
+    def validate_model_configuration(
+        self, *files: Path, settings: PSFDMSliceSettings | None = None
+    ) -> ConfigurationValidation:
+        return self.check_model_configuration(
+            *files, settings=settings, technology="fdm"
+        )
+
     def validate_build_volume(
         self, file: Path, *, settings: PSFDMSliceSettings | None = None
     ) -> BuildVolumeValidation:

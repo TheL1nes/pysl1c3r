@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from pydantic import TypeAdapter
 
+from slicer_engine.core import BuildPlateExceededError
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 from slicer_engine.engines.base import BaseSlicer
 from slicer_engine.engines.configuration import (
@@ -18,6 +19,7 @@ from slicer_engine.schemas.engines.build_volume_validation import (
 )
 from slicer_engine.schemas.engines.configuration_validation import (
     ConfigurationError,
+    ConfigurationSkippedCheck,
     ConfigurationValidation,
 )
 from slicer_engine.schemas.engines.model_info import ModelInfo
@@ -57,6 +59,63 @@ class OrcaSlicerSlicer(
         OrcaSlicerModelValidator,
     ]
 ):
+    def validate_model_configuration(
+        self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
+    ) -> ConfigurationValidation:
+        files, settings = self._before_slice(*files, settings=settings)
+        effective = self.resolve_settings(settings)
+        if effective.plate_id is not None:
+            if len(files) != 1:
+                raise ValueError("Plate selection requires one 3MF project")
+            validate_orca_plate(files[0], effective.plate_id)
+        report = self.validate_configuration(settings=settings)
+        if not report.valid:
+            return report
+        errors = list(report.errors)
+        try:
+            with generate_orca_slicer_slice_files(effective) as profiles:
+                with orca_errors():
+                    result = orca.run(
+                        [str(file.resolve()) for file in files],
+                        self.options_configuration(settings),
+                        [
+                            str(profile.resolve())
+                            for profile in profiles
+                            if profile
+                        ],
+                        native_transforms(effective.transform_options),
+                        "fdm",
+                        "",
+                        "",
+                        self.slicer_settings.threads,
+                        self.slicer_settings.release_memory,
+                        effective.plate_id or 0,
+                        sum(profile is not None for profile in profiles[2:]),
+                        True,
+                    )
+        except BuildPlateExceededError as error:
+            errors.append(
+                ConfigurationError(
+                    setting="build_volume", message=error.detail or str(error)
+                )
+            )
+            return ConfigurationValidation(
+                valid=False, errors=errors, skipped=report.skipped
+            )
+        if result.validation_error:
+            errors.append(ConfigurationError(message=result.validation_error))
+        if not result.model_checked:
+            return ConfigurationValidation(
+                valid=not errors, errors=errors, skipped=report.skipped
+            )
+        skipped: tuple[ConfigurationSkippedCheck, ...] = (
+            *(check for check in report.skipped if check != "model"),
+            "geometry",
+        )
+        return ConfigurationValidation(
+            valid=not errors, errors=errors, skipped=skipped
+        )
+
     def validate_configuration(
         self, *, settings: OrcaSlicerSliceSettingsType | None = None
     ) -> ConfigurationValidation:

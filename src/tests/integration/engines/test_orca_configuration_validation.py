@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -66,7 +67,9 @@ def test_orca_profile_compatibility_reports_each_filament() -> None:
 
 
 @pytest.mark.native_slicer
-def test_orca_unevaluable_profile_condition_is_skipped(tmp_path: Path) -> None:
+def test_orca_unevaluable_profile_condition_is_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     profiles = [
         {"type": "machine", "name": "Printer"},
         {
@@ -86,6 +89,16 @@ def test_orca_unevaluable_profile_condition_is_skipped(tmp_path: Path) -> None:
     )
     assert not result.checked
     assert not result.errors
+    monkeypatch.setattr(
+        orca, "check_orca_profile_compatibility", Mock(return_value=result)
+    )
+    engine = OrcaSlicer(
+        slicer_settings=OrcaSlicerBBLSlicerSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle"
+        )
+    )
+    assert "profile_compatibility" in engine.validate_configuration().skipped
+    monkeypatch.undo()
 
     Path(paths[1]).write_text('{"type":"process","name":"Process"}')
     Path(paths[2]).write_text(

@@ -67,6 +67,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("estimate", &Result::estimate)
         .def_readonly("output_path", &Result::output_path)
         .def_readonly("settings_json", &Result::settings_json)
+        .def_readonly("validation_error", &Result::validation_error)
+        .def_readonly("model_checked", &Result::model_checked)
         .def_readonly("calculation_time", &Result::calculation_time);
     py::class_<ModelInfo>(m, "ModelInfo", py::module_local())
         .def_readonly("min_x", &ModelInfo::min_x).def_readonly("min_y", &ModelInfo::min_y).def_readonly("min_z", &ModelInfo::min_z)
@@ -76,7 +78,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     m.def("run", &run, py::arg("files"), py::arg("options_json"), py::arg("profiles"),
         py::arg("transforms_json"), py::arg("technology"), py::arg("output_path"),
         py::arg("resources"), py::arg("threads"), py::arg("release_memory"), py::arg("plate_id") = 0,
-        py::arg("filament_count") = 0,
+        py::arg("filament_count") = 0, py::arg("validate_only") = false,
         py::call_guard<py::gil_scoped_release>());
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
 #ifndef PRUSA

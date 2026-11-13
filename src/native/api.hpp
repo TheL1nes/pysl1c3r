@@ -31,6 +31,8 @@ struct Result {
     Estimate estimate;
     std::string output_path;
     std::string settings_json;
+    std::string validation_error;
+    bool model_checked = false;
     double calculation_time = 0;
 };
 struct ModelInfo {
@@ -69,7 +71,7 @@ struct ProfileCompatibility {
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
            const std::string& output_path, const std::string& resources, int threads, bool release_memory, int plate_id,
-           size_t filament_count);
+           size_t filament_count, bool validate_only);
 ModelInfo info(const std::string& file);
 ModelInfo info_plate(const std::string& file, int plate_id);
 PreparedMesh prepare_mesh(const std::string& file, const std::string& output_path, bool auto_orient, double rotate_z);

@@ -53,6 +53,7 @@ def run(
     release_memory: bool,
     plate_id: int = 0,
     filament_count: int = 0,
+    validate_only: bool = False,
     /,
 ) -> Result: ...
 def info(file: str, /) -> ModelInfo: ...

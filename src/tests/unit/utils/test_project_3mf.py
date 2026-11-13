@@ -323,6 +323,14 @@ def test_model_structure_limit_counts_attributes(tmp_path, monkeypatch):
     )
     with pytest.raises(ValueError, match="too much text"):
         inspect_3mf_structure(project)
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            f'<metadata name="Application">{"x" * 1000}</metadata></model>',
+        )
+    with pytest.raises(ValueError, match="too much text"):
+        inspect_3mf_structure(project)
 
 
 @pytest.mark.parametrize(
@@ -498,6 +506,15 @@ def test_component_placement_limit(tmp_path, monkeypatch):
     monkeypatch.setattr(
         "slicer_engine.utils.project_3mf.MODEL_PLACEMENT_LIMIT", 1
     )
+    with pytest.raises(ValueError, match="component placement limit"):
+        inspect_3mf_structure(project)
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1"/></resources><build>'
+            '<item objectid="1"/><item objectid="1"/></build></model>',
+        )
     with pytest.raises(ValueError, match="component placement limit"):
         inspect_3mf_structure(project)
 

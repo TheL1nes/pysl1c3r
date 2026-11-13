@@ -250,6 +250,47 @@ static arrangement::ArrangePolygons bed_exclusions(const DynamicPrintConfig& con
 }
 #endif
 
+static bool model_fits_build_volume(const Model& model, const DynamicPrintConfig& config)
+{
+    const auto* bed = config.option<ConfigOptionPoints>(
+#ifdef PRUSA
+        "bed_shape"
+#else
+        "printable_area"
+#endif
+    );
+    if (!bed || bed->values.empty()) throw std::invalid_argument("A build plate is required");
+    BuildVolume volume(bed->values, config.opt_float(
+#ifdef PRUSA
+        "max_print_height"
+#else
+        "printable_height"
+#endif
+    ));
+    if (!volume.valid()) throw std::invalid_argument("Invalid build plate shape");
+    TriangleMesh mesh;
+    for (const auto* object : model.objects) {
+        const auto raw = object->raw_mesh();
+        for (const auto* instance : object->instances) if (instance->printable) {
+            auto part = raw;
+            instance->transform_mesh(&part);
+            mesh.merge(part);
+        }
+    }
+    if (mesh.empty() || volume.object_state(mesh.its, Transform3f::Identity(), false, false) != BuildVolume::ObjectState::Inside)
+        return false;
+#ifndef PRUSA
+    const auto exclusions = bed_exclusions(config);
+    if (!exclusions.empty()) {
+        const auto projection = mesh.horizontal_projection();
+        for (const auto& polygon : projection)
+            for (const auto& exclusion : exclusions)
+                if (!intersection_ex(polygon, exclusion.poly).empty()) return false;
+    }
+#endif
+    return true;
+}
+
 static void check_profile_printer(const Preset& profile, const PresetWithVendorProfile& printer,
                                   const DynamicPrintConfig& extra, const std::string& setting,
                                   ProfileCompatibility& result)
@@ -414,17 +455,7 @@ bool fits_prusa_build_volume(const std::string& file, const std::string& options
         if (arrange && !dont_arrange) throw std::invalid_argument("Build volume validation does not support arrangement");
         if (plate_id == 0) model.center_instances_around_point(volume.bed_center());
         if (ensure_on_bed) for (auto* object : model.objects) object->ensure_on_bed();
-        TriangleMesh mesh;
-        if (plate_id == 0) mesh = model.mesh();
-        else for (const auto* object : model.objects) {
-            const auto raw = object->raw_mesh();
-            for (const auto* instance : object->instances) if (instance->printable) {
-                auto part = raw;
-                instance->transform_mesh(&part);
-                mesh.merge(part);
-            }
-        }
-        fits = !mesh.empty() && volume.object_state(mesh.its, Transform3f::Identity(), false, false) == BuildVolume::ObjectState::Inside;
+        fits = model_fits_build_volume(model, config);
     };
     if (plate_id > 0) with_prusa_plate(model, config, project_version, plate_id, technology, process);
     else process();
@@ -513,23 +544,14 @@ bool fits_orca_build_volume(const std::string& file, const std::string& options_
     }
     model.center_instances_around_point(volume.bed_center());
     if (ensure_on_bed) for (auto* object : model.objects) object->ensure_on_bed();
-    auto mesh = model.mesh();
-    if (volume.object_state(mesh.its, Transform3f::Identity(), false, false) != BuildVolume::ObjectState::Inside)
-        return false;
-    const auto exclusions = bed_exclusions(config);
-    if (exclusions.empty()) return true;
-    const auto projection = mesh.horizontal_projection();
-    for (const auto& polygon : projection)
-        for (const auto& exclusion : exclusions)
-            if (!intersection_ex(polygon, exclusion.poly).empty()) return false;
-    return true;
+    return model_fits_build_volume(model, config);
 }
 #endif
 
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
            const std::string& output_path, const std::string& resources, int threads, bool release_memory, int plate_id,
-           size_t filament_count)
+           size_t filament_count, bool validate_only)
 {
     if (threads < 1) throw std::invalid_argument("threads must be positive");
     if (plate_id < 0 || (plate_id > 0 && (files.size() != 1 || !boost::algorithm::iends_with(files.front(), ".3mf"))))
@@ -672,13 +694,20 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                     model.center_instances_around_point(box.defined ? box.center() : Vec2d(0, 0));
                 if (ensure_on_bed)
                     for (auto* object : model.objects) object->ensure_on_bed();
+                if (validate_only && !model_fits_build_volume(model, config)) {
+                    result.validation_error = "Model does not fit the configured build volume";
+                    return;
+                }
                 if (!output_path.empty() && !std::filesystem::is_directory(std::filesystem::path(output_path).parent_path()))
                     throw std::invalid_argument("Output directory does not exist");
 #ifdef PRUSA
-                result.estimate = technology == "sla" ? sla(model, config, result.output_path) : fdm(model, config, result.output_path);
+                result.estimate = technology == "sla"
+                    ? sla(model, config, result.output_path, validate_only ? &result : nullptr)
+                    : fdm(model, config, result.output_path, validate_only ? &result : nullptr);
 #else
-                result.estimate = fdm(model, config, result.output_path);
+                result.estimate = fdm(model, config, result.output_path, validate_only ? &result : nullptr);
 #endif
+                if (validate_only) return;
                 if (result.estimate.material_ml <= 0 || !std::isfinite(result.estimate.estimated_print_time))
                     throw std::runtime_error("Invalid print statistics");
                 if (result.estimate.material_g <= 0 || !std::isfinite(result.estimate.material_g))

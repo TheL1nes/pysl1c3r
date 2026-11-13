@@ -71,6 +71,13 @@ class OrcaSlicer(
     ) -> ConfigurationValidation:
         return self.slicer.validate_configuration(settings=settings)
 
+    def validate_model_configuration(
+        self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
+    ) -> ConfigurationValidation:
+        return self.slicer.validate_model_configuration(
+            *files, settings=settings
+        )
+
     def prepare_mesh(
         self,
         file: Path,
