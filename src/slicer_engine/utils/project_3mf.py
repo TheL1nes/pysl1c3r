@@ -53,6 +53,7 @@ BAMBU_PROJECT_SETTINGS_PATH = "Metadata/project_settings.config"
 PRUSA_SETTINGS_PATH = "Metadata/Slic3r_PE_model.config"
 PRUSA_PROJECT_SETTINGS_PATH = "Metadata/Slic3r_PE.config"
 XML_SIZE_LIMIT = 64 * 1024 * 1024
+MODEL_XML_TOTAL_SIZE_LIMIT = 512 * 1024 * 1024
 MODEL_STRUCTURE_ELEMENT_LIMIT = 100_000
 MODEL_STRUCTURE_TEXT_LIMIT = 16 * 1024 * 1024
 MODEL_PLACEMENT_LIMIT = 100_000
@@ -88,6 +89,7 @@ UNIT_IN_MM = {
 class ModelStructureBudget:
     element_count: int = 0
     text_length: int = 0
+    model_bytes: int = 0
 
 
 class ModelStructureBuilder:
@@ -143,12 +145,15 @@ def read_xml(
     info = archive.getinfo(path)
     if not model and info.file_size > XML_SIZE_LIMIT:
         raise ValueError(f"3MF XML entry exceeds size limit: {path}")
-    with archive.open(info) as stream:
-        if model:
-            parser = ElementTree.XMLParser(
-                target=ModelStructureBuilder(budget or ModelStructureBudget())
-            )
+    if model:
+        budget = budget or ModelStructureBudget()
+        budget.model_bytes += info.file_size
+        if budget.model_bytes > MODEL_XML_TOTAL_SIZE_LIMIT:
+            raise ValueError("3MF model XML exceeds total size limit")
+        with archive.open(info) as stream:
+            parser = ElementTree.XMLParser(target=ModelStructureBuilder(budget))
             return ElementTree.parse(stream, parser=parser).getroot()
+    with archive.open(info) as stream:
         parser = ElementTree.XMLParser(target=Safe3MFTreeBuilder())
         return ElementTree.parse(stream, parser=parser).getroot()
 

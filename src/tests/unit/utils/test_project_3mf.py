@@ -338,6 +338,7 @@ def test_model_structure_limit_counts_attributes(tmp_path, monkeypatch):
     [
         ("MODEL_STRUCTURE_ELEMENT_LIMIT", 9, "too many elements"),
         ("MODEL_STRUCTURE_TEXT_LIMIT", 550, "too much text"),
+        ("MODEL_XML_TOTAL_SIZE_LIMIT", 500, "model XML exceeds total size"),
     ],
 )
 def test_model_structure_limits_cover_all_referenced_models(
@@ -743,6 +744,11 @@ def test_shared_model_is_counted_once_toward_structure_limits(
         )
     monkeypatch.setattr(
         "slicer_engine.utils.project_3mf.MODEL_STRUCTURE_ELEMENT_LIMIT", 11
+    )
+    with ZipFile(project) as archive:
+        total = sum(info.file_size for info in archive.infolist())
+    monkeypatch.setattr(
+        "slicer_engine.utils.project_3mf.MODEL_XML_TOTAL_SIZE_LIMIT", total
     )
     result = inspect_3mf_structure(project)
     assert len(result.instances[0].placed_objects) == 2
