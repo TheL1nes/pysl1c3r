@@ -33,6 +33,7 @@
 
 - [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
   - Orca 2.5 estimates and model/support material matched official G-code for three single-filament models with supports enabled; totals and times also matched with supports disabled. See `docs/orca-2.5.0-estimate-comparison.md`. The Prusa SLA discrepancy in [issue #6](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/6) and other configurations remain open.
+  - PrusaSlicer 2.9.7 comparison: 11 of 12 cases passed the existing tolerances; investigate the supported `cap.stl` SLA discrepancy documented in `docs/prusa-2.9.7-estimate-comparison.md`.
 - [x] 5.2 Expose embedded thumbnails and generated model PNGs; test their provenance and image output.
 - [x] 5.3 Implement supported archive layer range previews; test range boundaries and output images.
 - [x] 5.4 Render G-code previews with available move and material distinctions; test representative layers and document the API.
