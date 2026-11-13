@@ -26,6 +26,8 @@ partial = uvtools_probe.metadata(*paths)
 full = uvtools_probe.metadata(*paths, full=True)
 assert partial.layers == full.layers == args.expected_layers
 assert partial.image_volume_ml is None
+assert partial.recalculated_material_ml is None
+assert (full.recalculated_material_ml is None) == (full.image_volume_ml is None)
 assert partial.seconds == full.seconds
 images = uvtools_probe.preview_layers(*paths, 0, 2)
 assert len(images) == 2
@@ -73,5 +75,5 @@ with TemporaryDirectory() as directory:
                 raise AssertionError(f"{operation} accepted {file}")
 assert uvtools_probe.metadata(*paths).layers == args.expected_layers
 sys.stdout.write(
-    f"layers={full.layers} seconds={full.seconds} partial_ml={partial.milliliters} full_ml={full.milliliters} image_volume_ml={full.image_volume_ml}\n"
+    f"layers={full.layers} seconds={full.seconds} partial_ml={partial.milliliters} full_ml={full.milliliters} image_volume_ml={full.image_volume_ml} recalculated_ml={full.recalculated_material_ml}\n"
 )

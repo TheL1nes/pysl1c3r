@@ -29,6 +29,7 @@ full = uvtools_probe.metadata(
     full=True,
 )
 print(full.image_volume_ml)
+print(full.recalculated_material_ml)
 images = uvtools_probe.preview_layers(
     "/absolute/path/to/Probe.runtimeconfig.json",
     "/absolute/path/to/Probe.dll",
@@ -57,10 +58,16 @@ The hostfxr bridge opened a Dragonfruit-generated Sappho CTB containing 463 laye
 
 For the Sappho CTB, partial decoding returned 0 ml, while full decoding returned approximately 0.452 ml. Full decoding also reported approximately 0.451442 ml from UVTools' `Volume` calculation; this uses raster pixels and the archive's display dimensions and layer heights. The two outputs use different UVTools calculations and rounding. `image_volume_ml` is unavailable when full decoding is not requested or required display dimensions, resolution or layer height are missing. Neither value independently verifies the actual printed material.
 
+`recalculated_material_ml` asks UVTools to sum its per-layer material values again after full decoding; it is unavailable under the same conditions as `image_volume_ml`. The original `milliliters` value remains separate. UVTools rounds per-layer material and its global sum, whereas `image_volume_ml` uses its geometric volume calculation, so these values can differ.
+
 The first UVTools PNG and Dragonfruit's first preview both had 128×128 pixels and 1,478 nonzero pixels in the same positions. Their nonzero grayscale values differed: UVTools returned 255 and Dragonfruit returned 254. The source of this difference has not been resolved; the images are not byte-for-byte or intensity-identical.
 
 On the warm macOS arm64 test process, partial metadata took 0.1341 s including runtime initialization, full metadata 0.0455 s, and a subsequent two-layer preview 0.0381 s. Peak process RSS after the preview was 116506624 bytes. These single-run numbers use the small 128×128 Sappho archive and do not predict large-printer workloads.
 
 An additional Linux x86_64 check used [a Prusa SL1 fixture](../src/tests/test_data/models/sla/prusa-native-estimate.sl1) (SHA-256 `bc70f0bd68529c678c375bf7c38bda9e508e756f2487dd4e22281bd51108808c`). The archive contains 45 layer PNGs; full UVTools decoding returned 45 layers and produced previews for layers 0 and 1. Its `config.ini` records `printTime = 750.000001` and `usedMaterial = 0.194062`. UVTools returned 1124 seconds, approximately 0.171 ml for `MaterialMilliliters`, and approximately 0.223086 ml for the pixel-derived volume. These are distinct values; this test does not establish why they differ or which better predicts a physical print. A production API must identify their source and calculation rather than silently treating them as interchangeable.
+
+In ten consecutive full reads of that SL1 on Linux, UVTools' initial `MaterialMilliliters` ranged from approximately 0.171 to 0.222 ml; `recalculated_material_ml` remained approximately 0.223 ml and `image_volume_ml` approximately 0.223086 ml in every read. UVTools decodes layers in parallel and each layer can update the shared material total, which is consistent with a race; this observation does not establish the cause for every format. The regression also checks repeated recalculation on an SL1 that triggers sanitization. These results do not establish physical accuracy or reliability for other archives.
+
+A separate 80-layer CTB (SHA-256 `3f757e31e022a01a6f1cd9b802bcf7b856c2b50616139c9c186e750bbb1f08f8`) returned approximately 21.156 ml initially, 21.424 ml after recalculation and 21.426565 ml from pixel-derived volume in each of five Linux reads. The sample was local to the experiment and is not included as a fixture.
 
 The same SL1 also failed during UVTools initialization through a NuGet `UVtools.Core` 7.1.2 Native AOT build on Linux. Rooting `BinarySerializer` and `UVtools.Core` preserved more reflection metadata but did not make dynamically constructed generic methods AOT-compatible. This is consistent with the earlier CTB experiment and does not exclude a future patched implementation.

@@ -26,13 +26,13 @@ public static class Probe
 
     [UnmanagedCallersOnly(EntryPoint = "uv_open_metadata")]
     public static unsafe int OpenMetadata(byte* file, int full, uint* layers, float* seconds,
-        float* ml, int* hasVolume, float* volumeMl, byte** error)
+        float* ml, int* hasVolume, float* volumeMl, float* recalculatedMl, byte** error)
     {
         if (error is not null) *error = null;
         try
         {
             var path = Marshal.PtrToStringUTF8((nint)file);
-            if (path is null || layers is null || seconds is null || ml is null || hasVolume is null || volumeMl is null || error is null) return (int)Status.InvalidArgument;
+            if (path is null || layers is null || seconds is null || ml is null || hasVolume is null || volumeMl is null || recalculatedMl is null || error is null) return (int)Status.InvalidArgument;
             var directory = Directory.CreateTempSubdirectory("slicer-uvtools-");
             try
             {
@@ -46,6 +46,8 @@ public static class Probe
                 *hasVolume = full != 0 && archive.DisplayWidth > 0 && archive.DisplayHeight > 0 &&
                     archive.ResolutionX > 0 && archive.ResolutionY > 0 && archive.LayerHeight > 0 ? 1 : 0;
                 *volumeMl = *hasVolume != 0 ? archive.Volume / 1000f : 0;
+                if (*hasVolume != 0) archive.MaterialMilliliters = -1;
+                *recalculatedMl = *hasVolume != 0 ? archive.MaterialMilliliters : 0;
                 return (int)Status.Success;
             }
             finally { directory.Delete(true); }

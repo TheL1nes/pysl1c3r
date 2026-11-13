@@ -33,6 +33,14 @@ with TemporaryDirectory() as directory:
     for full in (False, True):
         assert uvtools_probe.metadata(*paths, full=full).layers == 45
         assert source.read_bytes() == contents
+    values = {
+        uvtools_probe.metadata(*paths, full=True).recalculated_material_ml
+        for _ in range(10)
+    }
+    assert len(values) == 1 and all(
+        value is not None and value > 0 for value in values
+    )
+    assert source.read_bytes() == contents
     assert len(uvtools_probe.preview_layers(*paths, 0, 2)) == 2
     assert source.read_bytes() == contents
 sys.stdout.write("SL1 source preserved after metadata and layer previews\n")

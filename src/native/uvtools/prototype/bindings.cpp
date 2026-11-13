@@ -37,6 +37,7 @@ struct Metadata {
     float seconds;
     float milliliters;
     std::optional<float> image_volume_ml;
+    std::optional<float> recalculated_material_ml;
 };
 
 void* load_method(const std::string& runtime_config, const std::string& assembly,
@@ -73,18 +74,22 @@ void* load_method(const std::string& runtime_config, const std::string& assembly
 
 Metadata metadata(const std::string& runtime_config, const std::string& assembly,
                   const std::string& dotnet_root, const std::string& file, bool full) {
-    using Open = int (*)(const char*, int, std::uint32_t*, float*, float*, int*, float*, unsigned char**);
+    using Open = int (*)(const char*, int, std::uint32_t*, float*, float*, int*, float*, float*, unsigned char**);
     using Free = void (*)(unsigned char*);
     auto open = reinterpret_cast<Open>(load_method(runtime_config, assembly, dotnet_root, "OpenMetadata"));
     auto free = reinterpret_cast<Free>(load_method(runtime_config, assembly, dotnet_root, "Free"));
     Metadata out{};
     int has_volume = 0;
     float volume = 0;
+    float recalculated = 0;
     unsigned char* raw_error = nullptr;
-    auto status = static_cast<Status>(open(file.c_str(), full ? 1 : 0, &out.layers, &out.seconds, &out.milliliters, &has_volume, &volume, &raw_error));
+    auto status = static_cast<Status>(open(file.c_str(), full ? 1 : 0, &out.layers, &out.seconds, &out.milliliters, &has_volume, &volume, &recalculated, &raw_error));
     std::unique_ptr<unsigned char, Free> error(raw_error, free);
     raise_archive_error(status, file, raw_error);
-    if (has_volume) out.image_volume_ml = volume;
+    if (has_volume) {
+        out.image_volume_ml = volume;
+        out.recalculated_material_ml = recalculated;
+    }
     return out;
 }
 
@@ -127,7 +132,8 @@ PYBIND11_MODULE(uvtools_probe, m) {
       .def_readonly("layers", &Metadata::layers)
       .def_readonly("seconds", &Metadata::seconds)
       .def_readonly("milliliters", &Metadata::milliliters)
-      .def_readonly("image_volume_ml", &Metadata::image_volume_ml);
+      .def_readonly("image_volume_ml", &Metadata::image_volume_ml)
+      .def_readonly("recalculated_material_ml", &Metadata::recalculated_material_ml);
     m.def("metadata", &metadata, pybind11::arg("runtime_config"), pybind11::arg("assembly"),
           pybind11::arg("dotnet_root"), pybind11::arg("file"), pybind11::arg("full") = false);
     m.def("preview_layers", &preview_layers);
