@@ -58,6 +58,36 @@ FIXTURE = (
 )
 
 
+def test_normalization_rejects_unplaced_component_cycle(tmp_path: Path):
+    source = tmp_path / "cycle.3mf"
+    output = tmp_path / "normalized.3mf"
+    with ZipFile(FIXTURE) as original, ZipFile(source, "w") as target:
+        for name in original.namelist():
+            data = original.read(name)
+            if name == "3D/3dmodel.model":
+                root = ElementTree.fromstring(data)
+                resources = root.find(f"{{{CORE_NAMESPACE}}}resources")
+                assert resources is not None
+                obj = ElementTree.SubElement(
+                    resources, f"{{{CORE_NAMESPACE}}}object", id="999999"
+                )
+                components = ElementTree.SubElement(
+                    obj, f"{{{CORE_NAMESPACE}}}components"
+                )
+                ElementTree.SubElement(
+                    components,
+                    f"{{{CORE_NAMESPACE}}}component",
+                    objectid="999999",
+                )
+                data = ElementTree.tostring(root)
+            target.writestr(name, data)
+    before = source.read_bytes()
+    with pytest.raises(ValueError, match="Cyclic 3MF components"):
+        normalize_3mf_for_prusa(source, output_file_path=output)
+    assert source.read_bytes() == before
+    assert not output.exists()
+
+
 def test_normalize_bambu_preserves_printable_geometry_roles_and_extruders(
     tmp_path: Path,
 ):
