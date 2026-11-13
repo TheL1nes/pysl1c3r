@@ -52,6 +52,11 @@ def native_wheel(tmp_path: Path) -> Path:
         )
         archive.writestr("pysl1c3r/licenses/prusa/glu-libtess/LICENSE", b"glu")
         archive.writestr("pysl1c3r/licenses/prusa/admesh/COPYING", b"admesh")
+        archive.writestr(
+            "pysl1c3r/licenses/prusa/admesh/debian-copyright", b"debian"
+        )
+        archive.writestr("pysl1c3r/licenses/prusa/clipper/LICENSE", b"clipper")
+        archive.writestr("pysl1c3r/licenses/prusa/fast-float/LICENSE", b"float")
         archive.writestr("pysl1c3r/licenses/prusa/semver/LICENSE", b"semver")
         archive.writestr(
             "pysl1c3r/licenses/prusa/prusa-fdm-mixer/LICENSE", b"mixer"
@@ -211,6 +216,9 @@ def test_native_archive_contains_only_selected_backend(
         expected["pysl1c3r/licenses/prusa/heatshrink/LICENSE"] = b"heatshrink"
         expected["pysl1c3r/licenses/prusa/glu-libtess/LICENSE"] = b"glu"
         expected["pysl1c3r/licenses/prusa/admesh/COPYING"] = b"admesh"
+        expected["pysl1c3r/licenses/prusa/admesh/debian-copyright"] = b"debian"
+        expected["pysl1c3r/licenses/prusa/clipper/LICENSE"] = b"clipper"
+        expected["pysl1c3r/licenses/prusa/fast-float/LICENSE"] = b"float"
         expected["pysl1c3r/licenses/prusa/semver/LICENSE"] = b"semver"
         expected["pysl1c3r/licenses/prusa/prusa-fdm-mixer/LICENSE"] = b"mixer"
         expected["pysl1c3r/licenses/prusa/qoi/LICENSE"] = b"qoi"
