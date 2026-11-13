@@ -34,6 +34,7 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
         "src/native/fdm",
         "src/native/sla",
         "src/native/core",
+        "src/native/licenses/prusa",
         "scripts/linux_native_notices.py",
         "scripts/macos_native_notices.py",
         ":(exclude)src/native/core/orca*",

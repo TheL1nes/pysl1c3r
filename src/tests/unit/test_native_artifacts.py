@@ -47,6 +47,9 @@ def native_wheel(tmp_path: Path) -> Path:
                 backend.encode(),
             )
         archive.writestr("pysl1c3r/engines/lib/libexample.so.1", b"dependency")
+        archive.writestr(
+            "pysl1c3r/licenses/prusa/heatshrink/LICENSE", b"heatshrink"
+        )
         archive.writestr("pysl1c3r/licenses/orca/mcut/LICENSE.txt", b"mcut")
         for backend in ("prusa", "orca", "dragonfruit"):
             archive.writestr(
@@ -126,6 +129,7 @@ def native_repository(tmp_path: Path) -> Path:
         ("scripts/linux_native_notices.py", {"prusa", "orca", "dragonfruit"}),
         ("scripts/macos_native_notices.py", {"prusa", "orca", "dragonfruit"}),
         ("src/native/licenses/orca/mcut/LICENSE.txt", {"orca"}),
+        ("src/native/licenses/prusa/heatshrink/LICENSE", {"prusa"}),
         ("src/native/core/prusa-revision.txt", {"prusa", "orca"}),
         ("src/native/api.hpp", {"prusa", "orca"}),
         ("src/native/dragonfruit/bindings.rs", {"dragonfruit"}),
@@ -193,6 +197,8 @@ def test_native_archive_contains_only_selected_backend(
         ): backend.encode(),
         "pysl1c3r/engines/lib/libexample.so.1": b"dependency",
     }
+    if backend == "prusa":
+        expected["pysl1c3r/licenses/prusa/heatshrink/LICENSE"] = b"heatshrink"
     if backend == "orca":
         expected["pysl1c3r/licenses/orca/mcut/LICENSE.txt"] = b"mcut"
     expected[f"pysl1c3r/licenses/{backend}/system-linux/libtbb12/copyright"] = (
