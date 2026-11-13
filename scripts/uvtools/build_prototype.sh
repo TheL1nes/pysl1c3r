@@ -9,7 +9,7 @@ dotnet_root="$(cd "$DOTNET_ROOT" && pwd -P)"
 python="${PYTHON:-python3}"
 mode="${1:-hostfxr}"
 output="${UVTOOLS_PROTOTYPE_OUTPUT:-$project_directory/build/uvtools-prototype}"
-revision="c2d984c50a80409ec9ca11775e3687e9f3719caa"
+revision="$(cat "$project_directory/scripts/uvtools/source-revision.txt")"
 read -r sdk_version runtime_version < "$project_directory/scripts/uvtools/dotnet-version.txt"
 if [[ "$("$dotnet_root/dotnet" --version)" != "$sdk_version" ]] || \
    [[ ! -d "$dotnet_root/shared/Microsoft.NETCore.App/$runtime_version" ]]; then
@@ -18,6 +18,10 @@ if [[ "$("$dotnet_root/dotnet" --version)" != "$sdk_version" ]] || \
 fi
 if [[ "$(git -C "$uvtools_source" rev-parse HEAD)" != "$revision" ]]; then
     printf 'Expected UVtools revision %s\n' "$revision" >&2
+    exit 1
+fi
+if ! git -C "$uvtools_source" diff --quiet || ! git -C "$uvtools_source" diff --cached --quiet; then
+    printf 'UVtools source checkout has tracked modifications\n' >&2
     exit 1
 fi
 case "$(uname -s):$(uname -m)" in

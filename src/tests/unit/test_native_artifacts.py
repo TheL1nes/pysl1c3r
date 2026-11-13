@@ -108,6 +108,8 @@ def native_repository(tmp_path: Path) -> Path:
         ("rust-toolchain.toml", {"dragonfruit"}),
         ("src/native/uvtools/prototype/Probe.cs", {"uvtools"}),
         ("scripts/uvtools/dotnet-version.txt", {"uvtools"}),
+        ("scripts/uvtools/source-revision.txt", {"uvtools"}),
+        ("scripts/uvtools/build_native.sh", {"uvtools"}),
         ("src/module.py", set()),
         (".gitlab-ci.yml", set()),
     ],
