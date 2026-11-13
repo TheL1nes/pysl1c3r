@@ -18,6 +18,8 @@ __all__ = [
     "Project3MFObject",
     "Project3MFObjectMetadata",
     "Project3MFPart",
+    "Project3MFPartBounds",
+    "Project3MFPartBoundsStatus",
     "Project3MFPlacedObject",
     "Project3MFPlate",
     "Project3MFPlateInstance",
@@ -83,6 +85,11 @@ class Project3MFPropertyStatus(StrEnum):
     UNKNOWN_GROUP = "unknown-group"
     INVALID_INDEX = "invalid-index"
     INVALID_BASE_GRADIENT = "invalid-base-gradient"
+
+
+class Project3MFPartBoundsStatus(StrEnum):
+    MEASURED = "measured"
+    MISSING_RANGE = "missing-range"
 
 
 class Project3MFSettings(BaseModel):
@@ -298,6 +305,18 @@ class Project3MFMeshBounds(BaseSlicerResult):
     placed_index: int = Field(ge=0)
     triangle_count: int = Field(ge=0)
     bounds: Project3MFBoundingBox | None
+
+
+class Project3MFPartBounds(BaseSlicerResult):
+    model_path: str
+    object_id: int = Field(ge=1)
+    instance_index: int = Field(ge=0)
+    placed_index: int = Field(ge=0)
+    part_index: int = Field(ge=0)
+    part: Project3MFPart
+    status: Project3MFPartBoundsStatus
+    triangle_count: int | None = Field(default=None, ge=0)
+    bounds: Project3MFBoundingBox | None = None
 
 
 class Project3MFResolvedTriangleProperty(BaseSlicerResult):
