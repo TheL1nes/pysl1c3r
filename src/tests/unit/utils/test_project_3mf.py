@@ -1,6 +1,7 @@
 import json
 import tracemalloc
 from pathlib import Path
+from unittest.mock import Mock
 from zipfile import ZipFile
 
 import pytest
@@ -332,6 +333,22 @@ def test_model_structure_limits(tmp_path, monkeypatch, limit, value, error):
         inspect_3mf_structure(project)
 
 
+def test_model_structure_limit_counts_attributes(tmp_path, monkeypatch):
+    project = tmp_path / "attributes.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            f'<resources><object id="1" name="{"x" * 1000}"/></resources>'
+            '<build><item objectid="1"/></build></model>',
+        )
+    monkeypatch.setattr(
+        "slicer_engine.utils.project_3mf.MODEL_STRUCTURE_TEXT_LIMIT", 500
+    )
+    with pytest.raises(ValueError, match="too much text"):
+        inspect_3mf_structure(project)
+
+
 def test_object_names_remain_separate_when_sources_disagree(tmp_path):
     project = tmp_path / "conflicting-names.3mf"
     with ZipFile(project, "w") as archive:
@@ -468,6 +485,30 @@ def test_component_placement_limit(tmp_path, monkeypatch):
         )
     monkeypatch.setattr(
         "slicer_engine.utils.project_3mf.MODEL_PLACEMENT_LIMIT", 1
+    )
+    with pytest.raises(ValueError, match="component placement limit"):
+        inspect_3mf_structure(project)
+
+
+def test_component_queue_is_limited_before_expansion(tmp_path, monkeypatch):
+    project = tmp_path / "wide-components.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1"/><object id="2"><components>'
+            + '<component objectid="1"/>'
+            * 100
+            + '</components></object></resources><build><item objectid="2"/>'
+            "</build></model>",
+        )
+    monkeypatch.setattr(
+        "slicer_engine.utils.project_3mf.MODEL_PLACEMENT_LIMIT", 10
+    )
+
+    monkeypatch.setattr(
+        "slicer_engine.utils.project_3mf.compose_transforms",
+        Mock(side_effect=AssertionError("Component transforms were expanded")),
     )
     with pytest.raises(ValueError, match="component placement limit"):
         inspect_3mf_structure(project)

@@ -76,6 +76,11 @@ class ModelStructureBuilder:
         self.element_count += 1
         if self.element_count > MODEL_STRUCTURE_ELEMENT_LIMIT:
             raise ValueError("3MF model structure contains too many elements")
+        self.text_length += len(tag) + sum(
+            len(name) + len(value) for name, value in attrs.items()
+        )
+        if self.text_length > MODEL_STRUCTURE_TEXT_LIMIT:
+            raise ValueError("3MF model structure contains too much text")
         self.builder.start(tag, attrs)
 
     def end(self, tag: str) -> None:
@@ -633,6 +638,11 @@ def resolve_placements(
                     )
                 )
                 continue
+            if (
+                placement_count + len(pending) + len(obj.components)
+                > MODEL_PLACEMENT_LIMIT
+            ):
+                raise ValueError("3MF component placement limit exceeded")
             for component in reversed(obj.components):
                 target = index[(component.model_path, component.object_id)]
                 next_transform = compose_transforms(
