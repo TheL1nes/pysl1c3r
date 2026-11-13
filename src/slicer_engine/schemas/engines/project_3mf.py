@@ -438,7 +438,11 @@ class Project3MFNormalizationLoss(StrEnum):
     SOURCE_METADATA = "source metadata and slicer-specific settings"
     PLATES = "plate assignments"
     PLATE_NAMES = "plate names"
-    MATERIALS = "material profiles and colors"
+    MATERIALS = "material profiles and other material settings"
+    MATERIAL_COLORS = "material colors"
+    MATERIAL_TYPES = "material types"
+    MATERIAL_DENSITIES = "material densities"
+    MATERIAL_DIAMETERS = "material diameters"
     PREVIEWS = "previews"
     ESTIMATES = "saved estimates"
 
