@@ -2,6 +2,8 @@
 #include "configuration.hpp"
 #include "libslic3r/Utils.hpp"
 #include "libslic3r/BuildVolume.hpp"
+#include "libslic3r/Preset.hpp"
+#include "libslic3r/PlaceholderParser.hpp"
 #include <boost/algorithm/string/predicate.hpp>
 #ifdef PRUSA
 #include "libslic3r/FileReader.hpp"
@@ -10,8 +12,6 @@
 #include "libslic3r/Format/3mf.hpp"
 #include "libslic3r/Format/SLAArchiveFormatRegistry.hpp"
 #include "libslic3r/MultipleBeds.hpp"
-#include "libslic3r/Preset.hpp"
-#include "libslic3r/PlaceholderParser.hpp"
 #include <arrange-wrapper/ArrangeSettingsView.hpp>
 #include <arrange-wrapper/ModelArrange.hpp>
 #include <arrange-wrapper/SceneBuilder.hpp>
@@ -22,8 +22,6 @@
 #include "libslic3r/Format/bbs_3mf.hpp"
 #include "libslic3r/ModelArrange.hpp"
 #include "libslic3r/Orient.hpp"
-#include "libslic3r/Preset.hpp"
-#include "libslic3r/PlaceholderParser.hpp"
 #endif
 #include <tbb/task_arena.h>
 #include <tbb/scalable_allocator.h>
@@ -252,6 +250,34 @@ static arrangement::ArrangePolygons bed_exclusions(const DynamicPrintConfig& con
 }
 #endif
 
+static void check_profile_printer(const Preset& profile, const PresetWithVendorProfile& printer,
+                                  const DynamicPrintConfig& extra, const std::string& setting,
+                                  ProfileCompatibility& result)
+{
+    const auto* names = profile.config.option<ConfigOptionStrings>("compatible_printers");
+    const auto& condition = profile.compatible_printers_condition();
+    if ((!names || names->values.empty()) && !condition.empty()) {
+        try { PlaceholderParser::evaluate_boolean_expression(condition, printer.preset.config, &extra); }
+        catch (const std::runtime_error&) { result.checked = false; return; }
+    }
+    if (!is_compatible_with_printer(PresetWithVendorProfile(profile, nullptr), printer, &extra))
+        result.errors.emplace_back(setting, "Profile is incompatible with the selected printer");
+}
+
+static void check_profile_process(const Preset& profile, const PresetWithVendorProfile& process,
+                                  const PresetWithVendorProfile& printer, const std::string& setting,
+                                  const std::string& message, ProfileCompatibility& result)
+{
+    const auto* names = profile.config.option<ConfigOptionStrings>("compatible_prints");
+    const auto& condition = profile.compatible_prints_condition();
+    if ((!names || names->values.empty()) && !condition.empty()) {
+        try { PlaceholderParser::evaluate_boolean_expression(condition, process.preset.config); }
+        catch (const std::runtime_error&) { result.checked = false; return; }
+    }
+    if (!is_compatible_with_print(PresetWithVendorProfile(profile, nullptr), process, printer))
+        result.errors.emplace_back(setting, message);
+}
+
 static bool apply_geometry_transform(Model& model, const std::string& key, const std::string& value)
 {
     if (key == "scale") {
@@ -308,31 +334,13 @@ ProfileCompatibility check_prusa_profile_compatibility(const std::string& option
     if (const auto* nozzles = printer.config.option<ConfigOptionFloats>("nozzle_diameter"))
         extra.set_key_value("num_extruders", new ConfigOptionInt(static_cast<int>(nozzles->values.size())));
     ProfileCompatibility result;
-    auto check_printer = [&](ProfilePreset& profile, const std::string& path, const std::string& setting) {
-        if (printer_path.empty() || path.empty()) { result.checked = false; return; }
-        const auto* names = profile.config.option<ConfigOptionStrings>("compatible_printers");
-        const auto& condition = profile.compatible_printers_condition();
-        if ((!names || names->values.empty()) && !condition.empty()) {
-            try { PlaceholderParser::evaluate_boolean_expression(condition, printer.config, &extra); }
-            catch (const std::runtime_error&) { result.checked = false; return; }
-        }
-        if (!is_compatible_with_printer(PresetWithVendorProfile(profile, nullptr), active_printer, &extra))
-            result.errors.emplace_back(setting, "Profile is incompatible with the selected printer");
-    };
-    check_printer(print, print_path, "print_profile");
-    check_printer(material, material_path, "material_profile");
+    if (printer_path.empty() || print_path.empty()) result.checked = false;
+    else check_profile_printer(print, active_printer, extra, "print_profile", result);
+    if (printer_path.empty() || material_path.empty()) result.checked = false;
+    else check_profile_printer(material, active_printer, extra, "material_profile", result);
     if (print_path.empty() || material_path.empty()) result.checked = false;
-    else {
-        const auto* names = material.config.option<ConfigOptionStrings>("compatible_prints");
-        const auto& condition = material.compatible_prints_condition();
-        bool evaluable = true;
-        if ((!names || names->values.empty()) && !condition.empty()) {
-            try { PlaceholderParser::evaluate_boolean_expression(condition, active_print.config); }
-            catch (const std::runtime_error&) { evaluable = false; result.checked = false; }
-        }
-        if (evaluable && !is_compatible_with_print(PresetWithVendorProfile(material, nullptr), active_process, active_printer))
-            result.errors.emplace_back("material_profile", "Material is incompatible with the selected print profile");
-    }
+    else check_profile_process(material, active_process, active_printer, "material_profile",
+                               "Material is incompatible with the selected print profile", result);
     return result;
 }
 
@@ -457,30 +465,13 @@ ProfileCompatibility check_orca_profile_compatibility(const std::string& options
     if (const auto* nozzles = printer.config.option<ConfigOptionFloats>("nozzle_diameter"))
         extra.set_key_value("num_extruders", new ConfigOptionInt(static_cast<int>(nozzles->values.size())));
     ProfileCompatibility result;
-    auto check_printer = [&](OrcaProfilePreset& profile, const std::string& setting) {
-        const auto* names = profile.config.option<ConfigOptionStrings>("compatible_printers");
-        const auto& condition = profile.compatible_printers_condition();
-        if ((!names || names->values.empty()) && !condition.empty()) {
-            try { PlaceholderParser::evaluate_boolean_expression(condition, printer.config, &extra); }
-            catch (const std::runtime_error&) { result.checked = false; return; }
-        }
-        if (!is_compatible_with_printer(PresetWithVendorProfile(profile, nullptr), active_printer, &extra))
-            result.errors.emplace_back(setting, "Profile is incompatible with the selected printer");
-    };
-    check_printer(print, "process");
+    check_profile_printer(print, active_printer, extra, "process", result);
     for (size_t i = 0; i < filament_names.size(); ++i) {
         OrcaProfilePreset filament(Preset::TYPE_FILAMENT, filament_names[i], profiles[i + 2]);
         const std::string setting = "filaments[" + std::to_string(i) + "]";
-        check_printer(filament, setting);
-        const auto* names = filament.config.option<ConfigOptionStrings>("compatible_prints");
-        const auto& condition = filament.compatible_prints_condition();
-        bool evaluable = true;
-        if ((!names || names->values.empty()) && !condition.empty()) {
-            try { PlaceholderParser::evaluate_boolean_expression(condition, active_print.config); }
-            catch (const std::runtime_error&) { evaluable = false; result.checked = false; }
-        }
-        if (evaluable && !is_compatible_with_print(PresetWithVendorProfile(filament, nullptr), active_process, active_printer))
-            result.errors.emplace_back(setting, "Filament is incompatible with the selected process");
+        check_profile_printer(filament, active_printer, extra, setting, result);
+        check_profile_process(filament, active_process, active_printer, setting,
+                              "Filament is incompatible with the selected process", result);
     }
     return result;
 }
