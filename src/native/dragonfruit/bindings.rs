@@ -106,17 +106,26 @@ fn info(py: Python<'_>, file: PathBuf) -> PyResult<String> {
 #[pyfunction]
 fn repair_stl(py: Python<'_>, file: PathBuf, output: PathBuf) -> PyResult<usize> {
     py.detach(move || {
-        let flat = core_io::load_binary_stl(&file).map_err(ModelReadError::new_err)?;
+        let data = std::fs::read(&file).map_err(|error| ModelReadError::new_err(error.to_string()))?;
+        let flat = core_io::decode_binary_stl(&data).map_err(ModelReadError::new_err)?;
         if flat.is_empty() || flat.iter().any(|value| !value.is_finite()) {
             return Err(InvalidModelGeometryError::new_err("Invalid triangle coordinates"));
         }
-        let repaired: Vec<f32> = flat.chunks_exact(9)
-            .filter(|triangle| !supports::degenerate_triangle(triangle))
-            .flatten().copied().collect();
-        if repaired.is_empty() {
+        let mut repaired = data[..84].to_vec();
+        let mut kept = 0u32;
+        for (index, triangle) in flat.chunks_exact(9).enumerate() {
+            if !supports::degenerate_triangle(triangle) {
+                let offset = 84 + index * 50;
+                repaired.extend_from_slice(&data[offset..offset + 50]);
+                kept += 1;
+            }
+        }
+        if kept == 0 {
             return Err(InvalidModelGeometryError::new_err("Mesh has no non-degenerate triangles"));
         }
-        let removed = (flat.len() - repaired.len()) / 9;
+        let removed = flat.len() / 9 - kept as usize;
+        repaired[80..84].copy_from_slice(&kept.to_le_bytes());
+        repaired.extend_from_slice(&data[84 + (flat.len() / 9) * 50..]);
         core_io::write_new_binary_stl(&output, &repaired).map_err(ModelWriteError::new_err)?;
         Ok(removed)
     })

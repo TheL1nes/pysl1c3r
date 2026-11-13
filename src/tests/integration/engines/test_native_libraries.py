@@ -865,12 +865,11 @@ def test_dragonfruit_repair_preserves_original_and_reports_remaining_damage(
 ):
     file = tmp_path / "damaged.stl"
     output = tmp_path / "repaired.stl"
-    original = (
-        bytes(80)
-        + struct.pack("<I", 12)
-        + box_triangles((0, 0, 0), (1, 1, 1))[50:]
-        + bytes(50)
-    )
+    header = b"STL header with metadata".ljust(80, b"\x00")
+    faces = bytearray(box_triangles((0, 0, 0), (1, 1, 1))[50:])
+    faces[48:50] = b"\x34\x12"
+    trailer = b"additional-data"
+    original = header + struct.pack("<I", 12) + faces + bytes(50) + trailer
     file.write_bytes(original)
     engine = DragonfruitSlicer()
     result = engine.repair(file, output_file_path=output)
@@ -880,7 +879,9 @@ def test_dragonfruit_repair_preserves_original_and_reports_remaining_damage(
     assert result.remaining.counts.degenerate_triangles == 0
     assert result.remaining.counts.boundary_edges == 3
     assert result.remaining.findings[0].check == GeometryCheck.BOUNDARY_EDGES
-    assert struct.unpack_from("<I", output.read_bytes(), 80)[0] == 11
+    assert (
+        output.read_bytes() == header + struct.pack("<I", 11) + faces + trailer
+    )
 
     before = output.read_bytes()
     with pytest.raises(ModelWriteError):

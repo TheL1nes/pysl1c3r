@@ -14,6 +14,10 @@ pub struct BBox {
 
 pub fn load_binary_stl(path: &Path) -> Result<Vec<f32>, String> {
     let data = std::fs::read(path).map_err(|e| format!("Failed to read STL: {e}"))?;
+    decode_binary_stl(&data)
+}
+
+pub fn decode_binary_stl(data: &[u8]) -> Result<Vec<f32>, String> {
     if data.len() < 84 {
         return Err("STL file too small (< 84 bytes)".into());
     }
@@ -101,7 +105,7 @@ pub fn compute_bbox(triangles: &[Triangle]) -> BBox {
     bb
 }
 
-fn binary_stl_data(positions: &[f32]) -> Result<Vec<u8>, String> {
+pub fn write_binary_stl(path: &Path, positions: &[f32]) -> Result<(), String> {
     if positions.len() % 9 != 0 {
         return Err(format!(
             "Position count {} is not a multiple of 9",
@@ -154,20 +158,14 @@ fn binary_stl_data(positions: &[f32]) -> Result<Vec<u8>, String> {
         buf.extend_from_slice(&0u16.to_le_bytes());
     }
 
-    Ok(buf)
+    std::fs::write(path, &buf).map_err(|e| format!("Failed to write STL: {e}"))
 }
 
-pub fn write_binary_stl(path: &Path, positions: &[f32]) -> Result<(), String> {
-    let data = binary_stl_data(positions)?;
-    std::fs::write(path, data).map_err(|e| format!("Failed to write STL: {e}"))
-}
-
-pub fn write_new_binary_stl(path: &Path, positions: &[f32]) -> Result<(), String> {
+pub fn write_new_binary_stl(path: &Path, data: &[u8]) -> Result<(), String> {
     use std::io::Write;
-    let data = binary_stl_data(positions)?;
     let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(path)
         .map_err(|e| format!("Failed to create STL: {e}"))?;
-    file.write_all(&data).map_err(|e| format!("Failed to write STL: {e}"))
+    file.write_all(data).map_err(|e| format!("Failed to write STL: {e}"))
 }
 
 pub fn write_3mf(path: &Path, positions: &[f32]) -> Result<(), String> {
