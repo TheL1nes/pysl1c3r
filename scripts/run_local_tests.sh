@@ -17,6 +17,7 @@ tar -C "$project_directory/src" --exclude='tests/test_data/raw_data/*_stls' -cf 
 cp -R "$project_directory/src/native" "$suite_directory/src/native"
 cp -R "$project_directory/scripts/schema_generation" "$suite_directory/scripts/schema_generation"
 cp "$project_directory/scripts/native_artifacts.py" "$suite_directory/scripts/"
+cp "$project_directory/scripts/benchmark_runtime.py" "$suite_directory/scripts/"
 mkdir -p "$suite_directory/scripts/uvtools"
 cp "$project_directory/scripts/uvtools/check_wheel.py" "$suite_directory/scripts/uvtools/"
 cp "$project_directory/scripts/uvtools/copy_licenses.py" "$suite_directory/scripts/uvtools/"
