@@ -2,6 +2,7 @@ import argparse
 import struct
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import uvtools_probe
 
@@ -41,6 +42,36 @@ except IndexError:
     pass
 else:
     raise AssertionError("Out-of-range layer was accepted")
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    missing = root / "missing.sl1"
+    unsupported = root / "unsupported.unknown"
+    invalid = root / "invalid.sl1"
+    directory = root / "directory.sl1"
+    unsupported.write_bytes(b"unsupported")
+    invalid.write_bytes(b"invalid archive")
+    directory.mkdir()
+    for file, expected in (
+        (missing, FileNotFoundError),
+        (unsupported, uvtools_probe.UnsupportedArchiveError),
+        (invalid, uvtools_probe.InvalidArchiveError),
+        (directory, RuntimeError),
+    ):
+        error_paths = (*paths[:3], str(file))
+        for operation in ("metadata", "preview"):
+            try:
+                if operation == "metadata":
+                    uvtools_probe.metadata(*error_paths)
+                else:
+                    uvtools_probe.preview_layers(*error_paths, 0, 1)
+            except expected as error:
+                assert str(error)
+                if expected is RuntimeError:
+                    assert str(error).startswith("UVTools: ")
+                    assert len(str(error)) > len("UVTools: ")
+            else:
+                raise AssertionError(f"{operation} accepted {file}")
+assert uvtools_probe.metadata(*paths).layers == args.expected_layers
 sys.stdout.write(
     f"layers={full.layers} seconds={full.seconds} partial_ml={partial.milliliters} full_ml={full.milliliters} image_volume_ml={full.image_volume_ml}\n"
 )

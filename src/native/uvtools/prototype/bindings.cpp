@@ -12,6 +12,26 @@
 #include <string>
 #include <vector>
 
+enum class Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive };
+struct UnsupportedArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct InvalidArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
+
+void raise_archive_error(Status status, const std::string& file, const unsigned char* error) {
+    const std::string detail = error ? reinterpret_cast<const char*>(error) : "";
+    switch (status) {
+        case Status::InvalidArgument: throw pybind11::value_error("Invalid UVTools arguments");
+        case Status::UnsupportedFormat: throw UnsupportedArchiveError("Unsupported archive format: " + file);
+        case Status::LayerOutOfRange: throw pybind11::index_error("Layer range exceeds archive");
+        case Status::NotFound:
+            PyErr_SetString(PyExc_FileNotFoundError, detail.c_str());
+            throw pybind11::error_already_set();
+        case Status::InvalidArchive: throw InvalidArchiveError(detail);
+        case Status::Success: return;
+        case Status::Failure: throw std::runtime_error("UVTools: " + detail);
+    }
+    throw std::runtime_error("Unknown UVTools status");
+}
+
 struct Metadata {
     std::uint32_t layers;
     float seconds;
@@ -53,13 +73,17 @@ void* load_method(const std::string& runtime_config, const std::string& assembly
 
 Metadata metadata(const std::string& runtime_config, const std::string& assembly,
                   const std::string& dotnet_root, const std::string& file, bool full) {
-    using Open = int (*)(const char*, int, std::uint32_t*, float*, float*, int*, float*);
+    using Open = int (*)(const char*, int, std::uint32_t*, float*, float*, int*, float*, unsigned char**);
+    using Free = void (*)(unsigned char*);
     auto open = reinterpret_cast<Open>(load_method(runtime_config, assembly, dotnet_root, "OpenMetadata"));
+    auto free = reinterpret_cast<Free>(load_method(runtime_config, assembly, dotnet_root, "Free"));
     Metadata out{};
     int has_volume = 0;
     float volume = 0;
-    auto status = open(file.c_str(), full ? 1 : 0, &out.layers, &out.seconds, &out.milliliters, &has_volume, &volume);
-    if (status != 0) throw std::runtime_error("UVTools failed: " + std::to_string(status));
+    unsigned char* raw_error = nullptr;
+    auto status = static_cast<Status>(open(file.c_str(), full ? 1 : 0, &out.layers, &out.seconds, &out.milliliters, &has_volume, &volume, &raw_error));
+    std::unique_ptr<unsigned char, Free> error(raw_error, free);
+    raise_archive_error(status, file, raw_error);
     if (has_volume) out.image_volume_ml = volume;
     return out;
 }
@@ -68,16 +92,17 @@ pybind11::list preview_layers(const std::string& runtime_config, const std::stri
                               const std::string& dotnet_root, const std::string& file,
                               std::uint32_t first, std::uint32_t end) {
     if (first > end) throw pybind11::value_error("Invalid layer range");
-    using Preview = int (*)(const char*, std::uint32_t, std::uint32_t, unsigned char**, int*);
+    using Preview = int (*)(const char*, std::uint32_t, std::uint32_t, unsigned char**, int*, unsigned char**);
     using Free = void (*)(unsigned char*);
     auto preview = reinterpret_cast<Preview>(load_method(runtime_config, assembly, dotnet_root, "PreviewLayers"));
     auto free = reinterpret_cast<Free>(load_method(runtime_config, assembly, dotnet_root, "Free"));
     unsigned char* raw = nullptr;
     int length = 0;
-    int status = preview(file.c_str(), first, end, &raw, &length);
+    unsigned char* raw_error = nullptr;
+    auto status = static_cast<Status>(preview(file.c_str(), first, end, &raw, &length, &raw_error));
     std::unique_ptr<unsigned char, Free> data(raw, free);
-    if (status == 4) throw pybind11::index_error("Layer range exceeds archive");
-    if (status != 0) throw std::runtime_error("UVTools preview failed: " + std::to_string(status));
+    std::unique_ptr<unsigned char, Free> error(raw_error, free);
+    raise_archive_error(status, file, raw_error);
     if (length < 0 || (length > 0 && !raw)) throw std::runtime_error("Invalid preview data");
     std::size_t offset = 0;
     pybind11::list images;
@@ -96,6 +121,8 @@ pybind11::list preview_layers(const std::string& runtime_config, const std::stri
     return images;
 }
 PYBIND11_MODULE(uvtools_probe, m) {
+    pybind11::register_exception<UnsupportedArchiveError>(m, "UnsupportedArchiveError", PyExc_ValueError);
+    pybind11::register_exception<InvalidArchiveError>(m, "InvalidArchiveError", PyExc_ValueError);
     pybind11::class_<Metadata>(m, "Metadata")
       .def_readonly("layers", &Metadata::layers)
       .def_readonly("seconds", &Metadata::seconds)
@@ -104,5 +131,5 @@ PYBIND11_MODULE(uvtools_probe, m) {
     m.def("metadata", &metadata, pybind11::arg("runtime_config"), pybind11::arg("assembly"),
           pybind11::arg("dotnet_root"), pybind11::arg("file"), pybind11::arg("full") = false);
     m.def("preview_layers", &preview_layers);
-    m.attr("__all__") = pybind11::make_tuple("Metadata", "metadata", "preview_layers");
+    m.attr("__all__") = pybind11::make_tuple("InvalidArchiveError", "Metadata", "UnsupportedArchiveError", "metadata", "preview_layers");
 }

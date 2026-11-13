@@ -1,4 +1,13 @@
-__all__ = ["Metadata", "metadata", "preview_layers"]
+__all__ = [
+    "InvalidArchiveError",
+    "Metadata",
+    "UnsupportedArchiveError",
+    "metadata",
+    "preview_layers",
+]
+
+class InvalidArchiveError(ValueError): ...
+class UnsupportedArchiveError(ValueError): ...
 
 class Metadata:
     @property

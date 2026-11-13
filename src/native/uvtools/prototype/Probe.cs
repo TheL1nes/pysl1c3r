@@ -1,45 +1,66 @@
 using System;
 using System.Runtime.InteropServices;
 using System.IO;
+using System.Text;
 using UVtools.Core.FileFormats;
 
 public static class Probe
 {
+    public enum Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive }
+
+    static unsafe int ErrorStatus(Exception exception, byte** error)
+    {
+        if (error is not null)
+        {
+            var message = Encoding.UTF8.GetBytes(exception.Message + "\0");
+            *error = (byte*)Marshal.AllocHGlobal(message.Length);
+            Marshal.Copy(message, 0, (nint)(*error), message.Length);
+        }
+        return exception switch
+        {
+            FileNotFoundException or DirectoryNotFoundException => (int)Status.NotFound,
+            InvalidDataException or FileLoadException => (int)Status.InvalidArchive,
+            _ => (int)Status.Failure,
+        };
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "uv_open_metadata")]
     public static unsafe int OpenMetadata(byte* file, int full, uint* layers, float* seconds,
-        float* ml, int* hasVolume, float* volumeMl)
+        float* ml, int* hasVolume, float* volumeMl, byte** error)
     {
+        if (error is not null) *error = null;
         try
         {
             var path = Marshal.PtrToStringUTF8((nint)file);
-            if (path is null || layers is null || seconds is null || ml is null || hasVolume is null || volumeMl is null) return 1;
+            if (path is null || layers is null || seconds is null || ml is null || hasVolume is null || volumeMl is null || error is null) return (int)Status.InvalidArgument;
             var directory = Directory.CreateTempSubdirectory("slicer-uvtools-");
             try
             {
                 var copy = Path.Combine(directory.FullName, Path.GetFileName(path));
                 File.Copy(path, copy);
                 using var archive = FileFormat.Open(copy, full != 0 ? FileFormat.FileDecodeType.Full : FileFormat.FileDecodeType.Partial);
-                if (archive is null) return 2;
+                if (archive is null) return (int)Status.UnsupportedFormat;
                 *layers = archive.LayerCount;
                 *seconds = archive.PrintTime;
                 *ml = archive.MaterialMilliliters;
                 *hasVolume = full != 0 && archive.DisplayWidth > 0 && archive.DisplayHeight > 0 &&
                     archive.ResolutionX > 0 && archive.ResolutionY > 0 && archive.LayerHeight > 0 ? 1 : 0;
                 *volumeMl = *hasVolume != 0 ? archive.Volume / 1000f : 0;
-                return 0;
+                return (int)Status.Success;
             }
             finally { directory.Delete(true); }
         }
-        catch (Exception error) { Console.Error.WriteLine(error); return 3; }
+        catch (Exception exception) { return ErrorStatus(exception, error); }
     }
 
     [UnmanagedCallersOnly(EntryPoint = "uv_preview_layers")]
-    public static unsafe int PreviewLayers(byte* file, uint first, uint end, byte** output, int* length)
+    public static unsafe int PreviewLayers(byte* file, uint first, uint end, byte** output, int* length, byte** error)
     {
+        if (error is not null) *error = null;
         try
         {
             var path = Marshal.PtrToStringUTF8((nint)file);
-            if (path is null || output is null || length is null || first > end) return 1;
+            if (path is null || output is null || length is null || error is null || first > end) return (int)Status.InvalidArgument;
             *output = null;
             *length = 0;
             var directory = Directory.CreateTempSubdirectory("slicer-uvtools-");
@@ -48,8 +69,8 @@ public static class Probe
                 var copy = Path.Combine(directory.FullName, Path.GetFileName(path));
                 File.Copy(path, copy);
                 using var archive = FileFormat.Open(copy, FileFormat.FileDecodeType.Full);
-                if (archive is null) return 2;
-                if (end > archive.LayerCount) return 4;
+                if (archive is null) return (int)Status.UnsupportedFormat;
+                if (end > archive.LayerCount) return (int)Status.LayerOutOfRange;
                 using var stream = new MemoryStream();
                 using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
                 {
@@ -62,23 +83,22 @@ public static class Probe
                     }
                 }
                 var data = stream.ToArray();
-                if (data.Length == 0) return 0;
+                if (data.Length == 0) return (int)Status.Success;
                 *output = (byte*)Marshal.AllocHGlobal(data.Length);
                 Marshal.Copy(data, 0, (nint)(*output), data.Length);
                 *length = data.Length;
-                return 0;
+                return (int)Status.Success;
             }
             finally { directory.Delete(true); }
         }
-        catch (Exception error)
+        catch (Exception exception)
         {
             if (output is not null && *output is not null)
             {
                 Marshal.FreeHGlobal((nint)(*output));
                 *output = null;
             }
-            Console.Error.WriteLine(error);
-            return 3;
+            return ErrorStatus(exception, error);
         }
     }
 
