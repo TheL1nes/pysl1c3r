@@ -17,6 +17,7 @@ from slicer_engine.schemas.engines.prusa_slicer import (
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
 from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
     PrusaPlateEstimate,
+    PrusaPlateObject,
     PrusaPlateSliceResult,
 )
 from slicer_engine.schemas.engines.slice_result import SliceResult
@@ -37,6 +38,17 @@ class PSFDMSlicer(
         PATH_TO_PRUSA_SLICER_FDM_DATADIR / "print",
         PATH_TO_PRUSA_SLICER_FDM_DATADIR / "filament",
     )
+
+    def plate_objects(
+        self,
+        file: Path,
+        *,
+        plate_id: int,
+        settings: PSFDMSliceSettings | None = None,
+    ) -> list[PrusaPlateObject]:
+        return self.inspect_plate_objects(
+            file, plate_id=plate_id, settings=settings, technology="fdm"
+        )
 
     def validate_configuration(
         self, *, settings: PSFDMSliceSettings | None = None

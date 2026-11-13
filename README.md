@@ -125,6 +125,8 @@ Layers are zero-based. Extrusion colors distinguish tool indices; travel moves a
 
 `inspect_3mf_structure(Path("project.3mf"))` from `slicer_engine.utils.project_3mf` reads objects, instances, component transforms and available printer, material and preview metadata without slicing. For Bambu-compatible projects, plate references identify their corresponding build items when they can be resolved. Prusa projects do not currently expose plate assignments through this inspection API. `read_3mf_preview(project, preview)` from `slicer_engine.utils.project_3mf_preview` reads a reported embedded image.
 
+For a Prusa project, `PrusaSlicer().plate_objects(Path("project.3mf"), plate_id=1)` uses Prusa's own plate selection to return the names and printable instance counts on a one-based plate without slicing. `PrusaSlicerSLA` provides the same method. Pass slice settings when the project needs a different printer profile or bed shape; the explicit `plate_id` selects the plate. Names are Prusa's loaded object names and are not 3MF resource identifiers.
+
 Inspection rejects unsafe archive paths, duplicate entries, DTDs and invalid model references. Referenced model XML is limited to 512 MiB total after decompression; retained model structure and component expansion have separate limits. Mesh vertices and triangles are streamed rather than retained by structure inspection. Inspection does not verify mesh printability; use geometry validation separately.
 ## 3MF triangle properties
 

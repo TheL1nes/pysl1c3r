@@ -442,6 +442,32 @@ static void with_prusa_plate(Model& model, const DynamicPrintConfig& config,
     else MultipleBedsUtils::with_single_bed_model_fff(model, bed_index, process);
 }
 
+std::vector<std::pair<std::string, size_t>> prusa_plate_objects(
+    const std::string& file, const std::string& options_json,
+    const std::vector<std::string>& profiles, const std::string& technology, int plate_id)
+{
+    if (technology != "fdm" && technology != "sla") throw std::invalid_argument("Unsupported technology");
+    if (plate_id <= 0 || !boost::algorithm::iends_with(file, ".3mf"))
+        throw std::invalid_argument("Plate selection requires a 3MF project and a positive plate number");
+    std::lock_guard<std::mutex> guard(mutex);
+    auto config = load_configuration(technology, profiles, options_json);
+    boost::optional<Semver> project_version;
+    DynamicPrintConfig project_config;
+    ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Enable);
+    Model model = FileReader::load_model_with_config(file, &project_config, &substitutions,
+        project_version, FileReader::LoadAttribute::AddDefaultInstances);
+    model.add_default_instances();
+    std::vector<std::pair<std::string, size_t>> objects;
+    with_prusa_plate(model, config, project_version, plate_id, technology, [&] {
+        for (const auto* object : model.objects) {
+            const size_t count = std::count_if(object->instances.begin(), object->instances.end(),
+                [](const auto* instance) { return instance->printable; });
+            if (count) objects.emplace_back(object->name, count);
+        }
+    });
+    return objects;
+}
+
 bool fits_prusa_build_volume(const std::string& file, const std::string& options_json,
                              const std::vector<std::string>& profiles, const std::string& technology,
                              const std::string& transforms_json, int plate_id)

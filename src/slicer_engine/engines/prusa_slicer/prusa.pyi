@@ -24,6 +24,7 @@ __all__ = [
     "fits_prusa_build_volume",
     "info",
     "inspect_stl",
+    "prusa_plate_objects",
     "read_gcode_moves",
     "repair_stl",
     "run",
@@ -100,6 +101,14 @@ def inspect_stl(
     file: str, check_self_intersections: bool = True
 ) -> STLDiagnostics: ...
 def repair_stl(file: str, output: str, /) -> STLRepairStats: ...
+def prusa_plate_objects(
+    file: str,
+    options_json: str,
+    profiles: list[str],
+    technology: Literal["fdm", "sla"],
+    plate_id: int,
+    /,
+) -> list[tuple[str, int]]: ...
 def validate_prusa_configuration(
     options_json: str, profiles: list[str], technology: Literal["fdm", "sla"], /
 ) -> str: ...

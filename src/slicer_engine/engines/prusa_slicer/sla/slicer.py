@@ -17,6 +17,7 @@ from slicer_engine.schemas.engines.prusa_slicer import (
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
 from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
     PrusaPlateEstimate,
+    PrusaPlateObject,
     PrusaPlateSliceResult,
 )
 from slicer_engine.schemas.engines.slice_result import SliceResult
@@ -37,6 +38,17 @@ class PSSLASlicer(
         PATH_TO_PRUSA_SLICER_SLA_DATADIR / "sla_print",
         PATH_TO_PRUSA_SLICER_SLA_DATADIR / "sla_material",
     )
+
+    def plate_objects(
+        self,
+        file: Path,
+        *,
+        plate_id: int,
+        settings: PSSLASliceSettings | None = None,
+    ) -> list[PrusaPlateObject]:
+        return self.inspect_plate_objects(
+            file, plate_id=plate_id, settings=settings, technology="sla"
+        )
 
     def validate_configuration(
         self, *, settings: PSSLASliceSettings | None = None

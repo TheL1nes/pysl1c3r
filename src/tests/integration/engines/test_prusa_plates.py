@@ -2,10 +2,12 @@ import struct
 from math import hypot
 from pathlib import Path
 from typing import Literal
+from unittest.mock import Mock
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
 import pytest
+from pydantic import ValidationError
 
 from slicer_engine import PrusaSlicer, PrusaSlicerSLA
 from slicer_engine.core import (
@@ -15,6 +17,7 @@ from slicer_engine.core import (
 from slicer_engine.engines.prusa_slicer import (
     PlateArrangementUnsupportedError,
     PlateNotFoundError,
+    prusa,
 )
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
@@ -100,6 +103,83 @@ def place_on_prusa_plates(
                     root, encoding="utf-8", xml_declaration=True
                 )
             output.writestr(entry, data)
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("technology", ["fdm", "sla"])
+@pytest.mark.parametrize("legacy", [False, True])
+def test_prusa_plate_objects_without_slicing(
+    tmp_path: Path,
+    technology: Literal["fdm", "sla"],
+    legacy: bool,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    models = [tmp_path / "first.stl", tmp_path / "second.stl"]
+    for model in models:
+        model.write_bytes(
+            bytes(80)
+            + struct.pack("<I", 12)
+            + box_triangles((0, 0, 0), (8, 8, 5))
+        )
+    engine = PrusaSlicer() if technology == "fdm" else PrusaSlicerSLA()
+    printer_directory = (
+        PATH_TO_PRUSA_SLICER_FDM_DATADIR
+        if technology == "fdm"
+        else PATH_TO_PRUSA_SLICER_SLA_DATADIR
+    )
+    printer = (
+        printer_directory
+        / "printer"
+        / (
+            "Bambu Lab P1P.ini"
+            if technology == "fdm"
+            else "Anycubic M7 Max.ini"
+        )
+    )
+    source = engine.export_project(
+        *models, output_file_path=tmp_path / "source.3mf"
+    )
+    project = tmp_path / "plates.3mf"
+    place_on_prusa_plates(source, project, printer, legacy=legacy)
+    original = project.read_bytes()
+    monkeypatch.setattr(
+        prusa, "run", Mock(side_effect=AssertionError("Unexpected slice"))
+    )
+    for index, model in enumerate(models, 1):
+        objects = engine.plate_objects(project, plate_id=index)
+        assert len(objects) == 1
+        assert objects[0].name == model.name
+        assert objects[0].instance_count == 1
+    shared = tmp_path / "shared.3mf"
+    create_shared_project(project, shared)
+    for plate_id in (1, 2):
+        objects = engine.plate_objects(shared, plate_id=plate_id)
+        assert [(item.name, item.instance_count) for item in objects] == [
+            (models[0].name, 1)
+        ]
+    with pytest.raises(PlateNotFoundError):
+        engine.plate_objects(project, plate_id=3)
+    with pytest.raises(ValidationError):
+        engine.plate_objects(project, plate_id=0)
+    with pytest.raises(ValidationError):
+        engine.plate_objects(tmp_path / "missing.3mf", plate_id=1)
+    with pytest.raises(ValueError, match="3MF project"):
+        engine.plate_objects(models[0], plate_id=1)
+    small_bed = PrintOptions(bed_shape=[(0, 0), (4, 0), (4, 4), (0, 4)])
+    with pytest.raises(PlateNotFoundError):
+        if isinstance(engine, PrusaSlicer):
+            engine.plate_objects(
+                project,
+                plate_id=1,
+                settings=PSFDMSliceSettings(output=tmp_path, options=small_bed),
+            )
+        else:
+            engine.plate_objects(
+                project,
+                plate_id=1,
+                settings=PSSLASliceSettings(output=tmp_path, options=small_bed),
+            )
+    assert project.read_bytes() == original
 
 
 @pytest.mark.native_slicer

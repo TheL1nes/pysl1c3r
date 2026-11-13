@@ -22,6 +22,9 @@ from slicer_engine.schemas.engines.configuration_validation import (
 )
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
 from slicer_engine.schemas.engines.prusa_slicer.options import TransformOptions
+from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
+    PrusaPlateObject,
+)
 from slicer_engine.schemas.engines.prusa_slicer.slice_settings import (
     PSSliceSettings,
 )
@@ -38,6 +41,7 @@ __all__ = ["PSCommonSlicer"]
 SlicerSettingsType = TypeVar("SlicerSettingsType", bound=PSSlicerSettings)
 ModelValidatorType = TypeVar("ModelValidatorType", bound=IModelValidator)
 SliceSettingsType = TypeVar("SliceSettingsType", bound=PSSliceSettings)
+PROJECT_EXTENSION = ".3mf"
 
 
 class PSCommonSlicer(
@@ -66,6 +70,39 @@ class PSCommonSlicer(
     def validate_model_configuration(
         self, *files: Path, settings: SliceSettingsType | None = None
     ) -> ConfigurationValidation: ...
+
+    @abstractmethod
+    def plate_objects(
+        self,
+        file: Path,
+        *,
+        plate_id: int,
+        settings: SliceSettingsType | None = None,
+    ) -> list[PrusaPlateObject]: ...
+
+    def inspect_plate_objects(
+        self,
+        file: Path,
+        *,
+        plate_id: int,
+        settings: SliceSettingsType | None,
+        technology: Literal["fdm", "sla"],
+    ) -> list[PrusaPlateObject]:
+        if file.suffix.lower() != PROJECT_EXTENSION:
+            raise ValueError("Plate selection requires a 3MF project")
+        profiles, options = self.configuration(settings)
+        with prusa_errors():
+            objects = prusa.prusa_plate_objects(
+                str(file.resolve()),
+                options,
+                [str(profile.resolve()) for profile in profiles],
+                technology,
+                plate_id,
+            )
+        return [
+            PrusaPlateObject(name=name, instance_count=count)
+            for name, count in objects
+        ]
 
     def check_model_configuration(
         self,

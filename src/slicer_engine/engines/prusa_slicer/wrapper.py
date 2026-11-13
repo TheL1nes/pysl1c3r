@@ -1,6 +1,8 @@
 from abc import ABC
 from pathlib import Path
-from typing import Generic, TypeVar
+from typing import Annotated, Generic, TypeVar
+
+from pydantic import Field, FilePath, validate_call
 
 from slicer_engine.engines.base import (
     BaseFDMSlicerEngine,
@@ -24,6 +26,9 @@ from slicer_engine.schemas.engines.prusa_slicer import (
     PSSLASliceSettings,
 )
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
+    PrusaPlateObject,
+)
 from slicer_engine.schemas.engines.prusa_slicer.slice_settings import (
     PSSliceSettings,
 )
@@ -70,6 +75,18 @@ class BasePrusaSlicer(
 
     def info(self, *files: Path) -> list[PSModelInfomation]:
         return self.model_info.info(*files)
+
+    @validate_call
+    def plate_objects(
+        self,
+        file: FilePath,
+        *,
+        plate_id: Annotated[int, Field(ge=1)],
+        settings: SliceSettingsType | None = None,
+    ) -> list[PrusaPlateObject]:
+        return self.slicer.plate_objects(
+            file, plate_id=plate_id, settings=settings
+        )
 
     def validate_build_volume(
         self, file: Path, *, settings: SliceSettingsType | None = None

@@ -90,6 +90,9 @@ void export_project(const std::vector<std::string>& files, const std::string& ou
 std::vector<GCodeMove> read_gcode_moves(const std::string& file, std::optional<unsigned int> layer);
 STLDiagnostics inspect_stl(const std::string& file, bool check_self_intersections);
 STLRepairStats repair_stl(const std::string& file, const std::string& output);
+std::vector<std::pair<std::string, size_t>> prusa_plate_objects(
+    const std::string& file, const std::string& options_json,
+    const std::vector<std::string>& profiles, const std::string& technology, int plate_id);
 std::string validate_prusa_configuration(const std::string& options_json,
                                          const std::vector<std::string>& profiles,
                                          const std::string& technology);
