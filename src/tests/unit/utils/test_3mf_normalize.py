@@ -1255,9 +1255,7 @@ def test_reflected_component_matches_orca_and_keeps_paint(tmp_path: Path):
     assert source.read_bytes() == original_bytes
 
 
-def test_reflected_subdivided_paint_is_rejected_without_changing_source(
-    tmp_path: Path,
-):
+def test_reflected_subdivided_paint_survives_prusa_round_trip(tmp_path: Path):
     source = tmp_path / "reflected-paint.3mf"
     with (
         ZipFile(FIXTURE) as original,
@@ -1278,9 +1276,11 @@ def test_reflected_subdivided_paint_is_rejected_without_changing_source(
             target.writestr(item, data)
     before = source.read_bytes()
     output = tmp_path / "output.3mf"
-    with pytest.raises(
-        ValueError, match="Subdivided paint on a reflected triangle"
-    ):
-        normalize_3mf_for_prusa(source, output_file_path=output)
-    assert not output.exists()
+    normalize_3mf_for_prusa(source, output_file_path=output)
+    round_trip = tmp_path / "round-trip.3mf"
+    PrusaSlicer().export_project(output, output_file_path=round_trip)
+    project = inspect_3mf_structure(round_trip)
+    paint = list(iter_3mf_triangle_properties(project, project.root_model_path))
+    assert [item.prusa_mmu_segmentation for item in paint].count("489") == 1
+    assert [item.prusa_mmu_segmentation for item in paint].count("841") == 7
     assert source.read_bytes() == before
