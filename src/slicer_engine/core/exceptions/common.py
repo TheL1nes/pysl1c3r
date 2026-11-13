@@ -19,6 +19,7 @@ __all__ = [
     "SupportProjectionWorkerError",
     "SupportScanMissedComponentError",
     "SupportScanTooLargeError",
+    "UnsupportedLayerPreviewError",
 ]
 
 
@@ -59,6 +60,10 @@ class NativeSlicerError(BaseSlicerError):
 
 class LayerPreviewError(NativeSlicerError):
     """A layer preview could not be read from the archive."""
+
+
+class UnsupportedLayerPreviewError(LayerPreviewError):
+    """The archive format does not support layer previews."""
 
 
 class InvalidSlicerSettingsError(NativeSlicerError):

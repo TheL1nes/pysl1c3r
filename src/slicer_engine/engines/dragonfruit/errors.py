@@ -17,6 +17,7 @@ from slicer_engine.core import (
     SupportProjectionWorkerError,
     SupportScanMissedComponentError,
     SupportScanTooLargeError,
+    UnsupportedLayerPreviewError,
 )
 
 from . import bindings
@@ -38,6 +39,7 @@ DRAGONFRUIT_ERRORS: dict[type[Exception], type[BaseSlicerError]] = {
     bindings.SupportProjectionWorkerError: SupportProjectionWorkerError,
     bindings.SupportScanMissedComponentError: SupportScanMissedComponentError,
     bindings.SupportScanTooLargeError: SupportScanTooLargeError,
+    bindings.UnsupportedLayerPreviewError: UnsupportedLayerPreviewError,
 }
 
 
