@@ -33,6 +33,7 @@ from slicer_engine.utils.project_3mf import (
     parse_prusa_strings,
     read_part_settings,
 )
+from slicer_engine.utils.project_3mf_geometry import iter_3mf_prusa_part_bounds
 from slicer_engine.utils.project_3mf_normalize import (
     PrusaMeshWriter,
     normalization_losses,
@@ -56,6 +57,139 @@ FIXTURE = (
     Path(__file__).parents[2]
     / "test_data/models/three_mf/bambu-auto-pa-line-dual.3mf"
 )
+PRUSA_FIXTURE = FIXTURE.with_name("prusa-fdm-roundtrip.3mf")
+
+
+def make_range_project(
+    path: Path, ranges: list[tuple[int, int]] | None = None
+) -> None:
+    with (
+        ZipFile(PRUSA_FIXTURE) as original,
+        ZipFile(path, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            name = item.filename
+            if name == "Metadata/Slic3r_PE_model.config":
+                root = ElementTree.fromstring(data)
+                roles = {
+                    "ModelPart": "normal_part",
+                    "NegativeVolume": "negative_part",
+                    "ParameterModifier": "modifier_part",
+                }
+                for obj in root.findall("object"):
+                    for index, volume in enumerate(obj.findall("volume")):
+                        volume.tag = "part"
+                        role = next(
+                            node
+                            for node in volume.findall("metadata")
+                            if node.get("key") == "volume_type"
+                        )
+                        volume.set("subtype", roles[role.get("value", "")])
+                        volume.remove(role)
+                        if ranges is not None and obj.get("id") == "1":
+                            volume.set("firstid", str(ranges[index][0]))
+                            volume.set("lastid", str(ranges[index][1]))
+                data = ElementTree.tostring(root)
+                name = "Metadata/model_settings.config"
+            elif name == "3D/3dmodel.model":
+                data = re.sub(rb' slic3rpe:[^= ]+="[^"]*"', b"", data)
+            target.writestr(name, data)
+
+
+def test_normalize_legacy_mesh_ranges_preserves_parts(tmp_path: Path):
+    source = tmp_path / "ranges.3mf"
+    make_range_project(source)
+    original = source.read_bytes()
+    output = tmp_path / "normalized.3mf"
+    result = normalize_3mf_for_prusa(source, output_file_path=output)
+    before = PrusaSlicer().info(PRUSA_FIXTURE)[0]
+    after = PrusaSlicer().info(output)[0]
+    assert result.object_count == 2 and result.part_count == 6
+    assert after.number_of_facets == before.number_of_facets
+    assert after.volume == pytest.approx(before.volume)
+    project = inspect_3mf_structure(output)
+    original_project = inspect_3mf_structure(PRUSA_FIXTURE)
+    original_parts = list(
+        iter_3mf_prusa_part_bounds(
+            original_project, original_project.root_model_path
+        )
+    )
+    output_parts = list(
+        iter_3mf_prusa_part_bounds(project, project.root_model_path)
+    )
+    assert len(original_parts) == len(output_parts) == 6
+    for original_part, output_part in zip(
+        original_parts, output_parts, strict=True
+    ):
+        assert original_part.triangle_count == output_part.triangle_count
+        assert (
+            original_part.part.declared_extruder
+            == output_part.part.declared_extruder
+        )
+        assert (
+            original_part.bounds is not None and output_part.bounds is not None
+        )
+        assert output_part.bounds.min_mm == pytest.approx(
+            original_part.bounds.min_mm
+        )
+        assert output_part.bounds.max_mm == pytest.approx(
+            original_part.bounds.max_mm
+        )
+    assert [
+        [part.role for part in obj.slicer_metadata[0].parts]
+        for obj in project.objects
+    ] == [
+        [Project3MFPartRole.MODEL, Project3MFPartRole.NEGATIVE],
+        [
+            Project3MFPartRole.MODEL,
+            Project3MFPartRole.MODEL,
+            Project3MFPartRole.MODIFIER,
+            Project3MFPartRole.MODIFIER,
+        ],
+    ]
+    assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    "ranges",
+    [
+        [(0, 10), (12, 23)],
+        [(0, 12), (12, 23)],
+        [(0, 11), (12, 24)],
+        [(0, 11), (12, 22)],
+    ],
+)
+def test_normalize_rejects_invalid_mesh_ranges(
+    tmp_path: Path, ranges: list[tuple[int, int]]
+):
+    source = tmp_path / "ranges.3mf"
+    make_range_project(source, ranges)
+    original = source.read_bytes()
+    output = tmp_path / "normalized.3mf"
+    with pytest.raises(ValueError, match="3MF part triangle range"):
+        normalize_3mf_for_prusa(source, output_file_path=output)
+    assert not output.exists()
+    assert source.read_bytes() == original
+
+
+def test_normalize_rejects_missing_mesh_range(tmp_path: Path):
+    full = tmp_path / "full.3mf"
+    make_range_project(full)
+    source = tmp_path / "missing.3mf"
+    with (
+        ZipFile(full) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "Metadata/model_settings.config":
+                data = data.replace(b' lastid="11"', b"", 1)
+            target.writestr(item, data)
+    output = tmp_path / "normalized.3mf"
+    with pytest.raises(ValueError, match="Missing 3MF part triangle range"):
+        normalize_3mf_for_prusa(source, output_file_path=output)
+    assert not output.exists()
 
 
 def test_normalization_rejects_unplaced_component_cycle(tmp_path: Path):
