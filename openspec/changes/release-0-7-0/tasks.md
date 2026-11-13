@@ -49,7 +49,7 @@
 
 ## 8. Runtime and package migration
 
-- [ ] 8.1 Benchmark cold and warm timing, CPU, peak RSS and 30 consecutive runs on Linux and macOS; record workloads, errors and recovery behavior.
+- [x] 8.1 Benchmark cold and warm timing, CPU, peak RSS and 30 consecutive runs on Linux and macOS; record workloads, errors and recovery behavior.
 - [x] 8.2 Document and test supported thread, cancellation and timeout behavior without claiming unsafe native cancellation.
 - [ ] 8.3 Decide and document compatibility for existing imports, then rename the distribution and package to `pysl1c3r`; test installation, imports and native bindings.
 - [ ] 8.4 Update documentation and migration examples; verify the existing typed abstractions and FDM/SLA separation remain intact.
