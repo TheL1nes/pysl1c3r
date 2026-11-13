@@ -86,6 +86,7 @@ set(build_dragonfruit OFF)
 if("dragonfruit" IN_LIST SLICER_ENGINE_BACKENDS)
     set(build_dragonfruit ON)
     find_program(CARGO_EXECUTABLE cargo REQUIRED)
+    find_program(RUSTC_EXECUTABLE rustc REQUIRED)
     set(rust_target "${CMAKE_CURRENT_BINARY_DIR}/rust")
     set(rust_library "${rust_target}/release/libbindings${CMAKE_SHARED_LIBRARY_SUFFIX}")
     add_custom_target(dragonfruit ALL
@@ -133,6 +134,17 @@ else()
 endif()
 install(FILES LICENSE DESTINATION pysl1c3r/licenses COMPONENT python)
 if(build_dragonfruit)
+    install(CODE "
+        execute_process(COMMAND \"${Python_EXECUTABLE}\"
+            \"${CMAKE_CURRENT_SOURCE_DIR}/scripts/rust_native_notices.py\"
+            \"${CARGO_EXECUTABLE}\" \"${RUSTC_EXECUTABLE}\"
+            \"${CMAKE_CURRENT_SOURCE_DIR}/src/native/dragonfruit/Cargo.toml\"
+            \"${CMAKE_CURRENT_SOURCE_DIR}/src/native/dragonfruit/notices\"
+            \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/pysl1c3r/licenses/dragonfruit/crates\"
+            COMMAND_ERROR_IS_FATAL ANY)
+    " COMPONENT python)
+    install(FILES src/native/dragonfruit/notices/README.md
+        DESTINATION pysl1c3r/licenses/dragonfruit RENAME CRATE-NOTICES.md COMPONENT python)
     install(FILES src/native/dragonfruit/core/SOURCES.json
         DESTINATION pysl1c3r/licenses/dragonfruit COMPONENT python)
     install(DIRECTORY src/native/dragonfruit/plugins/
