@@ -28,6 +28,7 @@ __all__ = [
     "Project3MFSettings",
     "Project3MFSource",
     "Project3MFTransform",
+    "Project3MFTriangleProperty",
     "Project3MFUnit",
 ]
 
@@ -241,6 +242,16 @@ class Project3MFSavedEstimate(BaseSlicerResult):
     estimated_print_time: float | None = Field(default=None, ge=0)
     material_g: float | None = Field(default=None, ge=0)
     materials: list[Project3MFSavedMaterial] = Field(default_factory=list)
+
+
+class Project3MFTriangleProperty(BaseSlicerResult):
+    model_path: str
+    object_id: int = Field(ge=1)
+    triangle_index: int = Field(ge=0)
+    property_group_id: int | None = Field(default=None, ge=1)
+    first_property_index: int | None = Field(default=None, ge=0)
+    second_property_index: int | None = Field(default=None, ge=0)
+    third_property_index: int | None = Field(default=None, ge=0)
 
 
 class Project3MF(BaseSlicerResult):

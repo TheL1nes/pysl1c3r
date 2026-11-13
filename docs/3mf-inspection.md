@@ -31,3 +31,5 @@ The root model path comes from the package's 3D model relationship. For archives
 Standard 3MF base material groups retain their model path, group ID, names and `displaycolor`. Objects retain the property group and index declared in the model. `displaycolor` is a rendering color and is not treated as a physical filament assignment; triangle-level properties and material extensions are not yet read.
 
 Color groups from the 3MF Materials Extension are reported separately from base material display colors and saved filament-slot colors. Their colors represent model color properties; the reader does not infer a physical feeder mapping from them.
+
+`iter_3mf_triangle_properties(project, model_path)` streams explicitly declared standard 3MF triangle property indices. Triangles without overrides are omitted; omitted fields on returned triangles remain absent and can be interpreted alongside the object's declared properties. Slicer-specific face-paint encodings are not yet decoded.
