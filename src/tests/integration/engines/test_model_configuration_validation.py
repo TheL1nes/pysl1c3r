@@ -7,8 +7,19 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine import OrcaSlicer, PrusaSlicer, PrusaSlicerSLA
+from slicer_engine import (
+    DragonfruitSlicer,
+    OrcaSlicer,
+    PrusaSlicer,
+    PrusaSlicerSLA,
+)
+from slicer_engine.engines.dragonfruit import bindings
 from slicer_engine.engines.prusa_slicer import prusa
+from slicer_engine.schemas.engines.dragonfruit import (
+    DragonfruitSlicerSettings,
+    DragonfruitSliceSettings,
+    EstimateSettings,
+)
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerBBLSliceSettings,
@@ -249,3 +260,52 @@ def test_orca_validates_multiple_models_without_slicing(
     assert not report.valid
     assert any("matrix" in error.message.lower() for error in report.errors)
     assert "model" in report.skipped
+
+
+@pytest.mark.native_slicer
+def test_dragonfruit_validates_settings_and_models_without_slicing(
+    models: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        bindings,
+        "estimate",
+        Mock(side_effect=AssertionError("Unexpected estimate")),
+    )
+    monkeypatch.setattr(
+        bindings, "slice", Mock(side_effect=AssertionError("Unexpected slice"))
+    )
+    engine = DragonfruitSlicer()
+    assert engine.validate_configuration().valid
+    report = engine.validate_model_configuration(*models)
+    assert report.valid
+    assert {"geometry", "supports", "max_print_height", "layer_count"}.issubset(
+        report.skipped
+    )
+
+    settings = DragonfruitSliceSettings(
+        estimate=EstimateSettings(build_width_mm=9, build_depth_mm=9)
+    )
+    report = engine.validate_model_configuration(models[0], settings=settings)
+    assert not report.valid
+    assert report.errors[0].setting == "build_volume"
+    settings.estimate = EstimateSettings(
+        build_width_mm=9, build_depth_mm=9, auto_supports=False
+    )
+    assert engine.validate_model_configuration(
+        models[0], settings=settings
+    ).valid
+    settings.estimate = EstimateSettings(
+        build_width_mm=15, build_depth_mm=15, auto_supports=False
+    )
+    assert not engine.validate_model_configuration(
+        *models, settings=settings
+    ).valid
+
+    invalid = DragonfruitSlicer(
+        slicer_settings=DragonfruitSlicerSettings(bottom_layer_count=2**32)
+    )
+    report = invalid.validate_configuration()
+    assert not report.valid
+    assert report.errors
+    assert "model" in report.skipped
+    assert not invalid.validate_model_configuration(models[0]).valid

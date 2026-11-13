@@ -4,11 +4,15 @@ from uuid import uuid4
 
 from pydantic import JsonValue, TypeAdapter
 
-from slicer_engine.core import LayerPreviewError
+from slicer_engine.core import InvalidSlicerSettingsError, LayerPreviewError
 from slicer_engine.engines.base import BaseSlicer
 from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.schemas.engines.build_volume_validation import (
     BuildVolumeValidation,
+)
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationError,
+    ConfigurationValidation,
 )
 from slicer_engine.schemas.engines.dragonfruit.models import (
     Estimate,
@@ -36,6 +40,67 @@ class DragonfruitSlicerSlicer(
         DragonfruitModelValidator,
     ]
 ):
+    def validate_configuration(
+        self, *, settings: DragonfruitSliceSettings | None = None
+    ) -> ConfigurationValidation:
+        errors: list[ConfigurationError] = []
+        try:
+            with dragonfruit_errors():
+                bindings.validate_settings(
+                    self.configuration(settings).model_dump_json()
+                )
+        except InvalidSlicerSettingsError as error:
+            errors.append(
+                ConfigurationError(message=error.detail or str(error))
+            )
+        return ConfigurationValidation(
+            valid=not errors,
+            errors=errors,
+            skipped=(
+                "model",
+                "supports",
+                "max_print_height",
+                "layer_count",
+                "profile_compatibility",
+                "profile_vendor",
+            ),
+        )
+
+    def validate_model_configuration(
+        self, *files: Path, settings: DragonfruitSliceSettings | None = None
+    ) -> ConfigurationValidation:
+        files, settings = self._before_slice(*files, settings=settings)
+        report = self.validate_configuration(settings=settings)
+        if not report.valid:
+            return report
+        with dragonfruit_errors():
+            fits = bindings.fits_build_volume(
+                [file.resolve() for file in files],
+                self.configuration(settings).model_dump_json(),
+            )
+        errors = (
+            []
+            if fits
+            else [
+                ConfigurationError(
+                    setting="build_volume",
+                    message="Models do not fit the configured build plate",
+                )
+            ]
+        )
+        return ConfigurationValidation(
+            valid=not errors,
+            errors=errors,
+            skipped=(
+                "geometry",
+                "supports",
+                "max_print_height",
+                "layer_count",
+                "profile_compatibility",
+                "profile_vendor",
+            ),
+        )
+
     def validate_build_volume(
         self, file: Path, *, settings: DragonfruitSliceSettings | None = None
     ) -> BuildVolumeValidation:
