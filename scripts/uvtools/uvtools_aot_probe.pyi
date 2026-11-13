@@ -1,0 +1,3 @@
+__all__ = ["metadata"]
+
+def metadata(library: str, file: str) -> tuple[int, float, float]: ...
