@@ -12,19 +12,20 @@ import tomllib
 import urllib.error
 import urllib.request
 from importlib.machinery import EXTENSION_SUFFIXES
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Literal
 from zipfile import ZipFile
 
 __all__ = ["BACKENDS", "Backend", "main", "native_revision", "pack_native"]
 
 ROOT = Path(__file__).resolve().parents[1]
-type Backend = Literal["prusa", "orca", "dragonfruit"]
-BACKENDS: tuple[Backend, ...] = ("prusa", "orca", "dragonfruit")
+type Backend = Literal["prusa", "orca", "dragonfruit", "uvtools"]
+BACKENDS: tuple[Backend, ...] = ("prusa", "orca", "dragonfruit", "uvtools")
 BINDINGS: dict[Backend, str] = {
     "prusa": "prusa_slicer/prusa",
     "orca": "orca_slicer/orca",
     "dragonfruit": "dragonfruit/bindings",
+    "uvtools": "uvtools/uvtools_probe",
 }
 INPUTS: dict[Backend, tuple[str, ...]] = {
     "prusa": (
@@ -45,6 +46,12 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
         ":(exclude)src/native/core/prusa*.patch",
     ),
     "dragonfruit": ("src/native/dragonfruit", "rust-toolchain.toml"),
+    "uvtools": (
+        "src/native/uvtools",
+        "scripts/uvtools/build_bundle.sh",
+        "scripts/uvtools/build_prototype.sh",
+        "scripts/uvtools/dotnet-version.txt",
+    ),
 }
 
 
@@ -88,6 +95,20 @@ def native_revision(root: Path, backend: Backend) -> str:
 
 
 def is_native_file(name: str, backend: Backend) -> bool:
+    if backend == "uvtools":
+        path = PurePosixPath(name)
+        prefix = PurePosixPath("slicer_engine/engines/uvtools")
+        if ".." in path.parts or not path.is_relative_to(prefix):
+            return False
+        relative = path.relative_to(prefix)
+        if len(relative.parts) == 1:
+            return path.suffix in {".dll", ".so", ".dylib", ".json"}
+        return relative.parts[0] in {
+            "dotnet",
+            "runtimes",
+            "licenses",
+            ".dylibs",
+        }
     folder = BINDINGS[backend].split("/")[0]
     license_file = (
         name.startswith("slicer_engine/licenses/dragonfruit/")
@@ -100,6 +121,43 @@ def is_native_file(name: str, backend: Backend) -> bool:
         )
         and (".so" in Path(name).suffixes or name.endswith(".dylib"))
     )
+
+
+def validate_uvtools_files(names: list[str]) -> None:
+    prefix = "slicer_engine/engines/uvtools/"
+    required = (
+        "uvtools_probe.so",
+        "Probe.dll",
+        "Probe.deps.json",
+        "Probe.runtimeconfig.json",
+        "UVtools.Core.dll",
+        "Emgu.CV.dll",
+    )
+    if (
+        any(prefix + name not in names for name in required)
+        or not any(
+            name.startswith(prefix + "dotnet/host/fxr/")
+            and PurePosixPath(name).name
+            in {"libhostfxr.so", "libhostfxr.dylib"}
+            for name in names
+        )
+        or not any(
+            name.startswith(prefix + "dotnet/shared/Microsoft.NETCore.App/")
+            and name.endswith("/System.Private.CoreLib.dll")
+            for name in names
+        )
+        or not any(
+            name.startswith(prefix + "dotnet/shared/Microsoft.NETCore.App/")
+            and PurePosixPath(name).name
+            in {"libcoreclr.so", "libcoreclr.dylib"}
+            for name in names
+        )
+        or not any(
+            PurePosixPath(name).name in {"libcvextern.so", "libcvextern.dylib"}
+            for name in names
+        )
+    ):
+        raise ValueError("Artifact is missing UVTools runtime files")
 
 
 def pack_native(wheel: Path, output: Path, backend: Backend) -> None:
@@ -115,11 +173,15 @@ def pack_native(wheel: Path, output: Path, backend: Backend) -> None:
             for suffix in EXTENSION_SUFFIXES
         ):
             raise ValueError(f"Wheel is missing native binding: {binding}")
+        if backend == "uvtools":
+            validate_uvtools_files(names)
         with tarfile.open(output, "w:gz") as archive:
             for name in names:
                 member = tarfile.TarInfo(name)
                 member.size = source.getinfo(name).file_size
-                member.mode = 0o644
+                member.mode = (
+                    source.getinfo(name).external_attr >> 16
+                ) & 0o777 or 0o644
                 with source.open(name) as data:
                     archive.addfile(member, data)
 
@@ -127,6 +189,7 @@ def pack_native(wheel: Path, output: Path, backend: Backend) -> None:
 def download_native(
     request: urllib.request.Request, output: Path, backend: Backend
 ) -> None:
+    names: list[str] = []
     with urllib.request.urlopen(request, timeout=120) as response:
         with tarfile.open(fileobj=response, mode="r|gz") as archive:
             for member in archive:
@@ -136,6 +199,7 @@ def download_native(
                     raise ValueError(
                         f"Unexpected native artifact member: {member.name}"
                     )
+                names.append(member.name)
                 member = tarfile.data_filter(member, str(output))
                 if member is None:
                     continue
@@ -156,6 +220,8 @@ def download_native(
                             )
                 else:
                     archive.extract(member, output, filter="data")
+    if backend == "uvtools":
+        validate_uvtools_files(names)
 
 
 def artifact_request(

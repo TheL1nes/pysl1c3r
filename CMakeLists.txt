@@ -12,7 +12,7 @@ if(SLICER_ENGINE_UVTOOLS_BUNDLE)
         endif()
     endforeach()
     install(DIRECTORY "${SLICER_ENGINE_UVTOOLS_BUNDLE}/"
-        DESTINATION slicer_engine/engines/uvtools COMPONENT python)
+        DESTINATION slicer_engine/engines/uvtools COMPONENT python USE_SOURCE_PERMISSIONS)
 endif()
 set(SLICER_ENGINE_BACKENDS "prusa;orca;dragonfruit" CACHE STRING "Native backends to build")
 foreach(engine IN LISTS SLICER_ENGINE_BACKENDS)

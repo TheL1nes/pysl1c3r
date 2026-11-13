@@ -4,7 +4,7 @@ import urllib.request
 from importlib.machinery import EXTENSION_SUFFIXES
 from io import BytesIO
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 import pytest
 
@@ -22,11 +22,13 @@ BINARY_PATHS: dict[Backend, str] = {
     "prusa": f"slicer_engine/engines/prusa_slicer/prusa{EXTENSION_SUFFIXES[0]}",
     "orca": f"slicer_engine/engines/orca_slicer/orca{EXTENSION_SUFFIXES[0]}",
     "dragonfruit": "slicer_engine/engines/dragonfruit/bindings.so",
+    "uvtools": "slicer_engine/engines/uvtools/uvtools_probe.so",
 }
 LICENSE_PATHS: dict[Backend, str] = {
     "prusa": "slicer_engine/licenses/prusa-LICENSE",
     "orca": "slicer_engine/licenses/orca-LICENSE",
     "dragonfruit": "slicer_engine/licenses/dragonfruit/LICENSE",
+    "uvtools": "slicer_engine/engines/uvtools/licenses/UVtools-LICENSE",
 }
 
 
@@ -57,6 +59,31 @@ def native_wheel(tmp_path: Path) -> Path:
         archive.writestr(
             "slicer_engine/engines/prusa_slicer/prusa.pyi", "old types"
         )
+        for name in (
+            "Probe.dll",
+            "Probe.deps.json",
+            "Probe.runtimeconfig.json",
+            "UVtools.Core.dll",
+            "Emgu.CV.dll",
+            "dotnet/host/fxr/10.0.15/libhostfxr.so",
+            "dotnet/shared/Microsoft.NETCore.App/10.0.15/System.Private.CoreLib.dll",
+            "dotnet/shared/Microsoft.NETCore.App/10.0.15/libcoreclr.so",
+            "runtimes/linux-x64/native/libcvextern.so",
+        ):
+            archive.writestr(
+                "slicer_engine/engines/uvtools/" + name, b"runtime"
+            )
+        executable = ZipInfo(
+            "slicer_engine/engines/uvtools/dotnet/shared/Microsoft.NETCore.App/10.0.15/createdump"
+        )
+        executable.external_attr = 0o100755 << 16
+        archive.writestr(executable, b"executable")
+        archive.writestr(
+            "slicer_engine/engines/uvtools/__init__.py", b"old Python"
+        )
+        archive.writestr(
+            "slicer_engine/engines/uvtools/../../injected.so", b"invalid"
+        )
     return wheel
 
 
@@ -79,6 +106,8 @@ def native_repository(tmp_path: Path) -> Path:
         ("src/native/api.hpp", {"prusa", "orca"}),
         ("src/native/dragonfruit/bindings.rs", {"dragonfruit"}),
         ("rust-toolchain.toml", {"dragonfruit"}),
+        ("src/native/uvtools/prototype/Probe.cs", {"uvtools"}),
+        ("scripts/uvtools/dotnet-version.txt", {"uvtools"}),
         ("src/module.py", set()),
         (".gitlab-ci.yml", set()),
     ],
@@ -197,3 +226,66 @@ def test_native_archives_merge_shared_libraries_without_overwriting_conflicts(
     assert (
         destination / "slicer_engine/engines/lib/libexample.so.1"
     ).read_bytes() == b"dependency"
+
+
+def test_uvtools_artifact_contains_runtime_but_not_python_files(
+    native_wheel: Path, tmp_path: Path, monkeypatch
+):
+    output = tmp_path / "uvtools.tar.gz"
+    pack_native(native_wheel, output, "uvtools")
+    with tarfile.open(output) as archive:
+        names = archive.getnames()
+        assert BINARY_PATHS["uvtools"] in names
+        assert LICENSE_PATHS["uvtools"] in names
+        assert any(name.endswith("/libhostfxr.so") for name in names)
+        assert any(
+            name.endswith("/System.Private.CoreLib.dll") for name in names
+        )
+        assert (
+            next(
+                member
+                for member in archive
+                if member.name.endswith("/createdump")
+            ).mode
+            == 0o755
+        )
+        assert not any(name.endswith(".py") or ".." in name for name in names)
+        assert not any(
+            name.startswith("slicer_engine/engines/prusa_slicer/")
+            for name in names
+        )
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda request, timeout: BytesIO(output.read_bytes()),
+    )
+    destination = tmp_path / "combined"
+    destination.mkdir()
+    download_native(
+        urllib.request.Request("http://localhost/uvtools"),
+        destination,
+        "uvtools",
+    )
+    assert (destination / BINARY_PATHS["uvtools"]).read_bytes() == b"uvtools"
+    incomplete = tmp_path / "incomplete.whl"
+    with ZipFile(incomplete, "w") as wheel:
+        wheel.writestr(BINARY_PATHS["uvtools"], b"uvtools")
+    with pytest.raises(ValueError, match="missing UVTools runtime"):
+        pack_native(incomplete, tmp_path / "incomplete.tar.gz", "uvtools")
+    with tarfile.open(tmp_path / "incomplete.tar.gz", "w:gz") as archive:
+        member = tarfile.TarInfo(BINARY_PATHS["uvtools"])
+        member.size = 1
+        archive.addfile(member, BytesIO(b"x"))
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda request, timeout: BytesIO(
+            (tmp_path / "incomplete.tar.gz").read_bytes()
+        ),
+    )
+    with pytest.raises(ValueError, match="missing UVTools runtime"):
+        download_native(
+            urllib.request.Request("http://localhost/incomplete"),
+            tmp_path / "partial",
+            "uvtools",
+        )

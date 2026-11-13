@@ -10,6 +10,12 @@ python="${PYTHON:-python3}"
 mode="${1:-hostfxr}"
 output="${UVTOOLS_PROTOTYPE_OUTPUT:-$project_directory/build/uvtools-prototype}"
 revision="c2d984c50a80409ec9ca11775e3687e9f3719caa"
+read -r sdk_version runtime_version < "$project_directory/scripts/uvtools/dotnet-version.txt"
+if [[ "$("$dotnet_root/dotnet" --version)" != "$sdk_version" ]] || \
+   [[ ! -d "$dotnet_root/shared/Microsoft.NETCore.App/$runtime_version" ]]; then
+    printf 'Expected .NET SDK %s and runtime %s\n' "$sdk_version" "$runtime_version" >&2
+    exit 1
+fi
 if [[ "$(git -C "$uvtools_source" rev-parse HEAD)" != "$revision" ]]; then
     printf 'Expected UVtools revision %s\n' "$revision" >&2
     exit 1
@@ -26,7 +32,6 @@ case "$mode" in
     hostfxr)
         "$dotnet_root/dotnet" build "$project" -r "$rid" -c Release -o "$output" \
             --artifacts-path "$output/artifacts" -p:UvtoolsSource="$uvtools_source"
-        runtime_version="$("$dotnet_root/dotnet" --list-runtimes | awk '$1 == "Microsoft.NETCore.App" && $2 ~ /^10\./ {v=$2} END {print v}')"
         native="$dotnet_root/packs/Microsoft.NETCore.App.Host.$rid/$runtime_version/runtimes/$rid/native"
         read -r -a includes <<< "$("$python" -m pybind11 --includes)"
         linker=(-ldl)

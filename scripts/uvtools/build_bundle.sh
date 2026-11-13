@@ -18,11 +18,7 @@ case "$(uname -s):$(uname -m)" in
     Darwin:arm64) rid=osx-arm64 ;;
     *) printf 'Unsupported platform\n' >&2; exit 1 ;;
 esac
-runtime_version="$("$DOTNET_ROOT/dotnet" --list-runtimes | awk '$1 == "Microsoft.NETCore.App" && $2 ~ /^10\./ {v=$2} END {print v}')"
-if [[ -z "$runtime_version" ]]; then
-    printf 'A .NET 10 runtime is required\n' >&2
-    exit 1
-fi
+read -r sdk_version runtime_version < "$project_directory/scripts/uvtools/dotnet-version.txt"
 build="$(mktemp -d)"
 trap 'rm -rf -- "$build"' EXIT
 UVTOOLS_PROTOTYPE_OUTPUT="$build" bash "$project_directory/scripts/uvtools/build_prototype.sh" hostfxr
