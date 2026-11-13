@@ -63,9 +63,11 @@ class PSCommonSlicer(
             raise ValueError(
                 "Build volume validation does not support plate selection"
             )
-        if json.loads(self.transform_configuration(settings)):
+        transforms = self.transform_configuration(settings)
+        transform_values = TransformOptions.model_validate_json(transforms)
+        if transform_values.merge and not transform_values.dont_arrange:
             raise ValueError(
-                "Build volume validation does not support transforms"
+                "Build volume validation does not support arrangement"
             )
         profiles, options = self.configuration(settings)
         with prusa_errors():
@@ -74,6 +76,7 @@ class PSCommonSlicer(
                 options,
                 [str(p.resolve()) for p in profiles],
                 technology,
+                transforms,
             )
         return BuildVolumeValidation(fits=fits)
 

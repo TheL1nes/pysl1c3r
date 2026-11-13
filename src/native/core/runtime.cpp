@@ -248,9 +248,24 @@ static arrangement::ArrangePolygons bed_exclusions(const DynamicPrintConfig& con
 }
 #endif
 
+static bool apply_geometry_transform(Model& model, const std::string& key, const std::string& value)
+{
+    if (key == "scale") {
+        const double factor = std::stod(value);
+        if (!std::isfinite(factor) || factor <= 0) throw std::invalid_argument("Invalid scale");
+        for (auto* object : model.objects) object->scale(factor);
+    } else if (key == "rotate" || key == "rotate_x" || key == "rotate_y") {
+        const double radians = std::stod(value) * 3.14159265358979323846 / 180.;
+        if (!std::isfinite(radians)) throw std::invalid_argument("Invalid rotation");
+        for (auto* object : model.objects) object->rotate(radians, key == "rotate_x" ? X : key == "rotate_y" ? Y : Z);
+    } else return false;
+    return true;
+}
+
 #ifdef PRUSA
 bool fits_prusa_build_volume(const std::string& file, const std::string& options_json,
-                             const std::vector<std::string>& profiles, const std::string& technology)
+                             const std::vector<std::string>& profiles, const std::string& technology,
+                             const std::string& transforms_json)
 {
     if (technology != "fdm" && technology != "sla") throw std::invalid_argument("Unsupported technology");
     std::lock_guard<std::mutex> guard(mutex);
@@ -261,8 +276,19 @@ bool fits_prusa_build_volume(const std::string& file, const std::string& options
     if (!volume.valid()) throw std::invalid_argument("Invalid build plate shape");
     auto model = load({file});
     model.add_default_instances();
+    bool ensure_on_bed = true, arrange = false, dont_arrange = false;
+    const auto transforms = configuration::json::parse(transforms_json);
+    for (const auto& [key, item] : transforms.items()) {
+        const std::string value = configuration::scalar_text(item);
+        if (apply_geometry_transform(model, key, value)) continue;
+        if (key == "ensure_on_bed") ensure_on_bed = value != "0";
+        else if (key == "merge" || key == "arrange") arrange = value != "0";
+        else if (key == "dont_arrange") dont_arrange = value != "0";
+        else throw std::invalid_argument("Unsupported native transform: " + key);
+    }
+    if (arrange && !dont_arrange) throw std::invalid_argument("Build volume validation does not support arrangement");
     model.center_instances_around_point(volume.bed_center());
-    for (auto* object : model.objects) object->ensure_on_bed();
+    if (ensure_on_bed) for (auto* object : model.objects) object->ensure_on_bed();
     auto mesh = model.mesh();
     return volume.object_state(mesh.its, Transform3f::Identity(), false, false) == BuildVolume::ObjectState::Inside;
 }
@@ -368,18 +394,11 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
 #ifdef PRUSA
                         throw std::invalid_argument("Prusa auto-orientation is unavailable");
 #endif
-                    } else if (key == "scale") {
-                        const double factor = std::stod(value);
-                        if (!std::isfinite(factor) || factor <= 0) throw std::invalid_argument("Invalid scale");
-                        for (auto* object : model.objects) object->scale(factor);
-                    } else if (key == "rotate" || key == "rotate_x" || key == "rotate_y") {
-                        const double radians = std::stod(value) * 3.14159265358979323846 / 180.;
-                        if (!std::isfinite(radians)) throw std::invalid_argument("Invalid rotation");
-                        for (auto* object : model.objects) object->rotate(radians, key == "rotate_x" ? X : key == "rotate_y" ? Y : Z);
                     } else if (key == "ensure_on_bed") ensure_on_bed = value != "0";
                     else if (key == "arrange" || key == "merge") arrange = value != "0";
                     else if (key == "dont_arrange") dont_arrange = value != "0";
-                    else throw std::invalid_argument("Unsupported native transform: " + key);
+                    else if (!apply_geometry_transform(model, key, value))
+                        throw std::invalid_argument("Unsupported native transform: " + key);
                 }
 #ifdef PRUSA
                 if (plate_id > 0 && arrange && !dont_arrange)
