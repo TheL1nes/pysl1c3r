@@ -258,6 +258,7 @@ class Project3MFPlacedObject(BaseSlicerResult):
     model_path: str
     unit: Project3MFUnit
     transform: Project3MFTransform
+    component_indices: tuple[Annotated[int, Field(ge=0)], ...] = ()
 
 
 class Project3MFInstance(BaseSlicerResult):

@@ -35,6 +35,37 @@ def test_bambu_part_ids_resolve_to_components():
     model_path = "3D/Objects/object_1.model"
     assert objects[(model_path, 1)].object_type == Project3MFObjectType.MODEL
     assert objects[(model_path, 2)].object_type == Project3MFObjectType.OTHER
+    for instance in project.instances:
+        parts = [
+            reference
+            for reference in references
+            if reference.object_id == instance.object_id
+            and reference.model_path == instance.model_path
+        ]
+        assert [
+            placed.component_indices for placed in instance.placed_objects
+        ] == [(part.component_index,) for part in parts]
+
+
+def test_component_indices_distinguish_reused_nested_mesh(tmp_path: Path):
+    path = tmp_path / "nested.3mf"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1"><components>'
+            '<component objectid="2" transform="1 0 0 0 1 0 0 0 1 1 0 0"/>'
+            '<component objectid="2" transform="1 0 0 0 1 0 0 0 1 10 0 0"/>'
+            '</components></object><object id="2"><components>'
+            '<component objectid="3"/></components></object><object id="3"/>'
+            '</resources><build><item objectid="1"/><item objectid="3"/></build></model>',
+        )
+    project = inspect_3mf_structure(path)
+    placements = project.instances[0].placed_objects
+    assert [item.object_id for item in placements] == [3, 3]
+    assert [item.component_indices for item in placements] == [(0, 0), (1, 0)]
+    assert [item.transform.values[9] for item in placements] == [1, 10]
+    assert project.instances[1].placed_objects[0].component_indices == ()
 
 
 def test_3mf_object_types_and_default(tmp_path: Path):
