@@ -7,6 +7,9 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
     using namespace Slic3r;
     Estimate estimate;
     Print print;
+#ifndef PRUSA
+    print.set_plate_origin(Vec3d::Zero());
+#endif
     print.set_status_silent();
     for (auto* object : model.objects) print.auto_assign_extruders(object);
     print.apply(model, config);

@@ -14,6 +14,7 @@
 #include <arrange-wrapper/Items/ArrangeItem.hpp>
 #include <arrange-wrapper/Tasks/ArrangeTask.hpp>
 #else
+#include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/Format/bbs_3mf.hpp"
 #include "libslic3r/ModelArrange.hpp"
 #include "libslic3r/Orient.hpp"
@@ -208,9 +209,36 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                     // Orca treats -1 as unfit; candidates must start on physical bed 0.
                     for (auto& polygon : polygons) polygon.bed_idx = 0;
                     arrangement::update_selected_items_inflation(polygons, &config, params);
-                    arrangement::arrange(polygons, get_bed_shape(config), params);
-                    for (const auto& polygon : polygons)
+                    arrangement::ArrangePolygons exclusions;
+                    const auto* excluded = config.option<ConfigOptionPoints>("bed_exclude_area");
+                    if (excluded) {
+                        for (size_t i = 0; i + 3 < excluded->values.size(); i += 4) {
+                            BoundingBoxf area;
+                            for (size_t j = 0; j < 4; ++j) area.merge(excluded->values[i + j]);
+                            arrangement::ArrangePolygon region;
+                            region.poly.contour = Polygon({
+                                {scaled(area.min.x()), scaled(area.min.y())},
+                                {scaled(area.max.x()), scaled(area.min.y())},
+                                {scaled(area.max.x()), scaled(area.max.y())},
+                                {scaled(area.min.x()), scaled(area.max.y())},
+                            });
+                            region.bed_idx = 0;
+                            region.is_virt_object = true;
+                            region.height = 1;
+                            exclusions.emplace_back(std::move(region));
+                        }
+                    }
+                    if (!exclusions.empty()) params.do_final_align = false;
+                    arrangement::arrange(polygons, exclusions, get_bed_shape(config), params);
+                    const Polygon printable(get_bed_shape(config));
+                    for (const auto& polygon : polygons) {
                         if (polygon.bed_idx != 0) throw PlacementError("Objects could not fit on the configured bed");
+                        if (!diff_ex(polygon.transformed_poly(), printable).empty())
+                            throw PlacementError("Objects could not fit on the configured bed");
+                        for (const auto& exclusion : exclusions)
+                            if (!intersection_ex(polygon.transformed_poly(), exclusion.poly).empty())
+                                throw PlacementError("Objects overlap an excluded area of the configured bed");
+                    }
                     if (!apply_arrange_polys(polygons, instances, throw_if_out_of_bed))
                         throw PlacementError("Objects could not fit on the configured bed");
 #endif
