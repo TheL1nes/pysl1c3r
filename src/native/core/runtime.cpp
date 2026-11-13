@@ -19,6 +19,7 @@
 #include "libslic3r/Format/bbs_3mf.hpp"
 #include "libslic3r/ModelArrange.hpp"
 #include "libslic3r/Orient.hpp"
+#include "libslic3r/Preset.hpp"
 #endif
 #include <tbb/task_arena.h>
 #include <tbb/scalable_allocator.h>
@@ -125,14 +126,21 @@ static Model load(const std::vector<std::string>& files, int plate_id = 0)
 
 static DynamicPrintConfig load_configuration(const std::string& technology,
                                               const std::vector<std::string>& profiles,
-                                              const std::string& options_json)
+                                              const std::string& options_json,
+                                              size_t filament_count = 0)
 {
+    if (filament_count > profiles.size()) throw std::invalid_argument("Invalid filament profile count");
     DynamicPrintConfig config;
 #ifdef PRUSA
     if (technology == "sla") config.apply(SLAFullPrintConfig(), true);
     else
 #endif
         config.apply(FullPrintConfig(), true);
+    size_t index = 0;
+#ifndef PRUSA
+    std::vector<DynamicPrintConfig> filament_configs;
+    filament_configs.reserve(filament_count);
+#endif
     for (const auto& profile : profiles) {
         if (!std::filesystem::is_regular_file(profile)) throw std::invalid_argument("Profile does not exist: " + profile);
 #ifdef PRUSA
@@ -141,10 +149,32 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
         ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Disable);
         std::map<std::string, std::string> values;
         std::string reason;
-        if (config.load_from_json(profile, substitutions, true, values, reason) != 0)
+        DynamicPrintConfig filament;
+        DynamicPrintConfig& destination = filament_count > 1 && index >= profiles.size() - filament_count
+            ? filament : config;
+        if (destination.load_from_json(profile, substitutions, true, values, reason) != 0)
             throw std::invalid_argument("Invalid profile: " + reason);
+        if (&destination == &filament) filament_configs.emplace_back(std::move(filament));
 #endif
+        ++index;
     }
+#ifndef PRUSA
+    if (filament_count > 1) {
+        for (const auto& key : Preset::filament_options()) {
+            if (key == "compatible_prints" || key == "compatible_printers") continue;
+            auto* destination = config.option(key, false);
+            if (!destination) continue;
+            if (destination->is_scalar()) {
+                if (const auto* source = filament_configs.front().option(key)) destination->set(source);
+            } else {
+                auto* values = static_cast<ConfigOptionVectorBase*>(destination);
+                values->resize(filament_count);
+                for (size_t i = 0; i < filament_count; ++i)
+                    if (const auto* source = filament_configs[i].option(key)) values->set_at(source, i, 0);
+            }
+        }
+    }
+#endif
     configuration::apply_json(config, options_json);
     return config;
 }
@@ -195,10 +225,10 @@ bool fits_prusa_build_volume(const std::string& file, const std::string& options
 }
 #else
 bool fits_orca_build_volume(const std::string& file, const std::string& options_json,
-                            const std::vector<std::string>& profiles)
+                            const std::vector<std::string>& profiles, size_t filament_count)
 {
     std::lock_guard<std::mutex> guard(mutex);
-    auto config = load_configuration("fdm", profiles, options_json);
+    auto config = load_configuration("fdm", profiles, options_json, filament_count);
     const auto* bed = config.option<ConfigOptionPoints>("printable_area");
     if (!bed || bed->values.empty()) throw std::invalid_argument("A build plate is required");
     BuildVolume volume(bed->values, config.opt_float("printable_height"));
@@ -222,7 +252,8 @@ bool fits_orca_build_volume(const std::string& file, const std::string& options_
 
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
-           const std::string& output_path, const std::string& resources, int threads, bool release_memory, int plate_id)
+           const std::string& output_path, const std::string& resources, int threads, bool release_memory, int plate_id,
+           size_t filament_count)
 {
     if (threads < 1) throw std::invalid_argument("threads must be positive");
     if (plate_id < 0 || (plate_id > 0 && (files.size() != 1 || !boost::algorithm::iends_with(files.front(), ".3mf"))))
@@ -230,6 +261,8 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
     if (technology != "fdm" && technology != "sla") throw std::invalid_argument("Unsupported technology");
 #ifndef PRUSA
     if (technology == "sla") throw std::invalid_argument("Orca does not support SLA");
+#else
+    if (filament_count) throw std::invalid_argument("Filament profiles are unsupported by this Prusa call");
 #endif
     std::lock_guard<std::mutex> guard(mutex);
     const auto started = std::chrono::steady_clock::now();
@@ -239,7 +272,7 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
         arena.execute([&] {
             set_logging_level(0);
             if (!resources.empty()) set_resources_dir(resources);
-            DynamicPrintConfig config = load_configuration(technology, profiles, options_json);
+            DynamicPrintConfig config = load_configuration(technology, profiles, options_json, filament_count);
             result.output_path = output_path;
 #ifdef PRUSA
             if (technology == "sla" && !output_path.empty()) {

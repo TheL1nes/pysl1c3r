@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from slicer_engine import OrcaSlicer
+from slicer_engine.core.types import OrcaSlcierBBLFilamentProfileType
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
 from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
 from tests.fixtures.meshes import box_triangles
@@ -63,4 +64,65 @@ def test_orca_bambu_uses_two_filaments(tmp_path: Path):
     commands = set(result.output_path.read_text().splitlines())
     assert {"T0", "T1"} <= commands
     assert result.settings.filament_density == [1.24, 1.30]
+    assert result.estimate.support_material_g > 0
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    ("filaments", "densities", "types"),
+    [
+        (
+            ["Generic PLA @BBL P1P", "Bambu PLA Basic @BBL P1P"],
+            [1.24, 1.26],
+            ["PLA", "PLA"],
+        ),
+        (
+            ["Bambu PLA Basic @BBL P1P", "Generic PLA @BBL P1P"],
+            [1.26, 1.24],
+            ["PLA", "PLA"],
+        ),
+        (
+            ["Generic PLA @BBL P1P", "Generic PETG @BBL P1P"],
+            [1.24, 1.27],
+            ["PLA", "PETG"],
+        ),
+    ],
+)
+def test_orca_uses_each_filament_profile(
+    tmp_path: Path,
+    filaments: list[OrcaSlcierBBLFilamentProfileType],
+    densities: list[float],
+    types: list[str],
+):
+    model = tmp_path / "overhang.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((8, 8, 0), (12, 12, 5))
+        + box_triangles((0, 0, 5), (20, 20, 7))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=filaments,
+        options=PrintOptions(
+            enable_support=True,
+            support_filament=2,
+            support_interface_filament=2,
+            enable_prime_tower=True,
+            skirt_loops=0,
+            curr_bed_type="Textured PEI Plate",
+        ),
+    )
+    engine = OrcaSlicer()
+    assert engine.validate_build_volume(model, settings=settings).fits
+    estimate = engine.estimate(model, settings=settings)
+    result = engine.slice(model, settings=settings)
+    assert result.settings.filament_density == pytest.approx(densities)
+    assert result.settings.filament_type == types
+    assert {"T0", "T1"} <= set(result.output_path.read_text().splitlines())
+    assert result.estimate.material_g == pytest.approx(
+        estimate.material_g, rel=1e-5
+    )
     assert result.estimate.support_material_g > 0

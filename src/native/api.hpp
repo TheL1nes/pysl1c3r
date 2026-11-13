@@ -46,7 +46,8 @@ struct STLDiagnostics {
 };
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
-           const std::string& output_path, const std::string& resources, int threads, bool release_memory, int plate_id);
+           const std::string& output_path, const std::string& resources, int threads, bool release_memory, int plate_id,
+           size_t filament_count);
 ModelInfo info(const std::string& file);
 ModelInfo info_plate(const std::string& file, int plate_id);
 PreparedMesh prepare_mesh(const std::string& file, const std::string& output_path, bool auto_orient, double rotate_z);
@@ -56,5 +57,5 @@ STLDiagnostics inspect_stl(const std::string& file);
 bool fits_prusa_build_volume(const std::string& file, const std::string& options_json,
                              const std::vector<std::string>& profiles, const std::string& technology);
 bool fits_orca_build_volume(const std::string& file, const std::string& options_json,
-                            const std::vector<std::string>& profiles);
+                            const std::vector<std::string>& profiles, size_t filament_count);
 }

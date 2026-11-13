@@ -58,6 +58,7 @@ def run(
     threads: int,
     release_memory: bool,
     plate_id: int = 0,
+    filament_count: int = 0,
     /,
 ) -> Result: ...
 def info(file: str, /) -> ModelInfo: ...

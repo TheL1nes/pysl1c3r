@@ -31,12 +31,13 @@ def run(
     threads: int,
     release_memory: bool,
     plate_id: int = 0,
+    filament_count: int = 0,
     /,
 ) -> Result: ...
 def info(file: str, /) -> ModelInfo: ...
 def info_plate(file: str, plate_id: int, /) -> ModelInfo: ...
 def fits_orca_build_volume(
-    file: str, options_json: str, profiles: list[str], /
+    file: str, options_json: str, profiles: list[str], filament_count: int, /
 ) -> bool: ...
 def prepare_mesh(
     file: str, output_path: str, auto_orient: bool, rotate_z: float, /
