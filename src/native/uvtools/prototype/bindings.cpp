@@ -45,6 +45,12 @@ struct Metadata {
     std::optional<float> recalculated_material_ml;
 };
 
+struct Thumbnail {
+    std::uint32_t width;
+    std::uint32_t height;
+    std::string data;
+};
+
 void* load_method(const std::string& runtime_config, const std::string& assembly,
                   const std::string& dotnet_root, const char* method) {
     static std::mutex mutex;
@@ -102,6 +108,47 @@ Metadata metadata(const std::string& runtime_config, const std::string& assembly
     return out;
 }
 
+std::vector<Thumbnail> thumbnails(const std::string& runtime_config, const std::string& assembly,
+                                  const std::string& dotnet_root, const std::string& file) {
+    using Read = int (*)(const char*, unsigned char**, int*, unsigned char**);
+    using Free = void (*)(unsigned char*);
+    auto read = reinterpret_cast<Read>(load_method(runtime_config, assembly, dotnet_root, "Thumbnails"));
+    auto free = reinterpret_cast<Free>(load_method(runtime_config, assembly, dotnet_root, "Free"));
+    unsigned char* raw = nullptr;
+    unsigned char* raw_error = nullptr;
+    int length = 0;
+    Status status;
+    {
+        pybind11::gil_scoped_release release;
+        status = static_cast<Status>(read(file.c_str(), &raw, &length, &raw_error));
+    }
+    std::unique_ptr<unsigned char, Free> data(raw, free);
+    std::unique_ptr<unsigned char, Free> error(raw_error, free);
+    raise_archive_error(status, file, raw_error);
+    if (length < 4 || !raw) raise_runtime_error("Invalid thumbnail data");
+    size_t offset = 0;
+    auto next = [&]() -> std::uint32_t {
+        if (static_cast<size_t>(length) - offset < 4) raise_runtime_error("Truncated thumbnail data");
+        const auto value = static_cast<std::uint32_t>(raw[offset]) |
+            (static_cast<std::uint32_t>(raw[offset + 1]) << 8) |
+            (static_cast<std::uint32_t>(raw[offset + 2]) << 16) |
+            (static_cast<std::uint32_t>(raw[offset + 3]) << 24);
+        offset += 4;
+        return value;
+    };
+    const auto count = next();
+    std::vector<Thumbnail> result;
+    for (std::uint32_t index = 0; index < count; ++index) {
+        const auto width = next(), height = next(), size = next();
+        if (!width || !height || size > static_cast<size_t>(length) - offset)
+            raise_runtime_error("Invalid thumbnail image");
+        result.push_back({width, height, std::string(reinterpret_cast<const char*>(raw + offset), size)});
+        offset += size;
+    }
+    if (offset != static_cast<size_t>(length)) raise_runtime_error("Unexpected thumbnail data");
+    return result;
+}
+
 pybind11::list preview_layers(const std::string& runtime_config, const std::string& assembly,
                               const std::string& dotnet_root, const std::string& file,
                               std::uint32_t first, std::uint32_t end) {
@@ -147,8 +194,16 @@ PYBIND11_MODULE(uvtools_probe, m) {
       .def_readonly("milliliters", &Metadata::milliliters)
       .def_readonly("image_volume_ml", &Metadata::image_volume_ml)
       .def_readonly("recalculated_material_ml", &Metadata::recalculated_material_ml);
+    pybind11::class_<Thumbnail>(m, "Thumbnail")
+      .def_readonly("width", &Thumbnail::width)
+      .def_readonly("height", &Thumbnail::height)
+      .def_property_readonly("data", [](const Thumbnail& image) { return pybind11::bytes(image.data); })
+      .def_property_readonly("source", [](const Thumbnail&) { return "unknown"; })
+      .def_property_readonly("processing", [](const Thumbnail&) { return "uvtools"; })
+      .def_property_readonly("format", [](const Thumbnail&) { return "PNG"; });
     m.def("metadata", &metadata, pybind11::arg("runtime_config"), pybind11::arg("assembly"),
           pybind11::arg("dotnet_root"), pybind11::arg("file"), pybind11::arg("full") = false);
     m.def("preview_layers", &preview_layers);
-    m.attr("__all__") = pybind11::make_tuple("InvalidArchiveError", "Metadata", "UnsupportedArchiveError", "metadata", "preview_layers");
+    m.def("thumbnails", &thumbnails);
+    m.attr("__all__") = pybind11::make_tuple("InvalidArchiveError", "Metadata", "Thumbnail", "UnsupportedArchiveError", "metadata", "preview_layers", "thumbnails");
 }

@@ -48,6 +48,15 @@ for png in images:
     assert png.startswith(b"\x89PNG\r\n\x1a\n")
     width, height = struct.unpack_from(">II", png, 16)
     assert width > 0 and height > 0
+thumbnails = uvtools_probe.thumbnails(*paths)
+for thumbnail in thumbnails:
+    assert thumbnail.source == "unknown"
+    assert thumbnail.processing == "uvtools" and thumbnail.format == "PNG"
+    assert thumbnail.data.startswith(b"\x89PNG\r\n\x1a\n")
+    assert struct.unpack_from(">II", thumbnail.data, 16) == (
+        thumbnail.width,
+        thumbnail.height,
+    )
 assert uvtools_probe.preview_layers(*paths, 0, 0) == []
 try:
     uvtools_probe.preview_layers(
@@ -73,12 +82,14 @@ with TemporaryDirectory() as directory:
         (directory, RuntimeError),
     ):
         error_paths = (*paths[:3], str(file))
-        for operation in ("metadata", "preview"):
+        for operation in ("metadata", "preview", "thumbnails"):
             try:
                 if operation == "metadata":
                     uvtools_probe.metadata(*error_paths)
-                else:
+                elif operation == "preview":
                     uvtools_probe.preview_layers(*error_paths, 0, 1)
+                else:
+                    uvtools_probe.thumbnails(*error_paths)
             except expected as error:
                 assert str(error)
                 if expected is RuntimeError:
@@ -95,6 +106,9 @@ with ThreadPoolExecutor(max_workers=4) as pool:
         pool.submit(uvtools_probe.preview_layers, *paths, 0, 2)
         for _ in range(4)
     ]
+    thumbnail_jobs = [
+        pool.submit(uvtools_probe.thumbnails, *paths) for _ in range(2)
+    ]
     missing_job = pool.submit(
         uvtools_probe.metadata, *paths[:3], paths[3] + ".missing"
     )
@@ -104,6 +118,10 @@ with ThreadPoolExecutor(max_workers=4) as pool:
         assert result.recalculated_material_ml == full.recalculated_material_ml
     for job in preview_jobs:
         assert job.result(timeout=60) == images
+    for job in thumbnail_jobs:
+        assert [item.data for item in job.result(timeout=60)] == [
+            item.data for item in thumbnails
+        ]
     try:
         missing_job.result(timeout=60)
     except FileNotFoundError:

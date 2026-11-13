@@ -67,6 +67,60 @@ public static class Probe
         catch (Exception exception) { return ErrorStatus(exception, error); }
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "uv_thumbnails")]
+    public static unsafe int Thumbnails(byte* file, byte** output, int* length, byte** error)
+    {
+        lock (Sync) return ReadThumbnails(file, output, length, error);
+    }
+
+    static unsafe int ReadThumbnails(byte* file, byte** output, int* length, byte** error)
+    {
+        if (error is not null) *error = null;
+        try
+        {
+            var path = Marshal.PtrToStringUTF8((nint)file);
+            if (path is null || output is null || length is null || error is null) return (int)Status.InvalidArgument;
+            *output = null;
+            *length = 0;
+            var directory = Directory.CreateTempSubdirectory("slicer-uvtools-");
+            try
+            {
+                var copy = Path.Combine(directory.FullName, Path.GetFileName(path));
+                File.Copy(path, copy);
+                using var archive = FileFormat.Open(copy, FileFormat.FileDecodeType.Partial);
+                if (archive is null) return (int)Status.UnsupportedFormat;
+                using var stream = new MemoryStream();
+                using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+                {
+                    writer.Write(archive.ThumbnailsCount);
+                    foreach (var image in archive.Thumbnails)
+                    {
+                        var png = FileFormat.EncodeImage(FileFormat.DATATYPE_PNG, image);
+                        writer.Write(image.Width);
+                        writer.Write(image.Height);
+                        writer.Write(png.Length);
+                        writer.Write(png);
+                    }
+                }
+                var data = stream.ToArray();
+                *output = (byte*)Marshal.AllocHGlobal(data.Length);
+                Marshal.Copy(data, 0, (nint)(*output), data.Length);
+                *length = data.Length;
+                return (int)Status.Success;
+            }
+            finally { directory.Delete(true); }
+        }
+        catch (Exception exception)
+        {
+            if (output is not null && *output is not null)
+            {
+                Marshal.FreeHGlobal((nint)(*output));
+                *output = null;
+            }
+            return ErrorStatus(exception, error);
+        }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "uv_preview_layers")]
     public static unsafe int PreviewLayers(byte* file, uint first, uint end, byte** output, int* length, byte** error)
     {

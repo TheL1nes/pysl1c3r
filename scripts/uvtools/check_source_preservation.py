@@ -43,4 +43,6 @@ with TemporaryDirectory() as directory:
     assert source.read_bytes() == contents
     assert len(uvtools_probe.preview_layers(*paths, 0, 2)) == 2
     assert source.read_bytes() == contents
+    assert uvtools_probe.thumbnails(*paths)
+    assert source.read_bytes() == contents
 sys.stdout.write("SL1 source preserved after metadata and layer previews\n")

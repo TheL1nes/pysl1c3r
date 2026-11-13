@@ -1,13 +1,31 @@
+from typing import Literal
+
 __all__ = [
     "InvalidArchiveError",
     "Metadata",
+    "Thumbnail",
     "UnsupportedArchiveError",
     "metadata",
     "preview_layers",
+    "thumbnails",
 ]
 
 class InvalidArchiveError(ValueError): ...
 class UnsupportedArchiveError(ValueError): ...
+
+class Thumbnail:
+    @property
+    def width(self) -> int: ...
+    @property
+    def height(self) -> int: ...
+    @property
+    def data(self) -> bytes: ...
+    @property
+    def source(self) -> Literal["unknown"]: ...
+    @property
+    def processing(self) -> Literal["uvtools"]: ...
+    @property
+    def format(self) -> Literal["PNG"]: ...
 
 class Metadata:
     @property
@@ -36,3 +54,6 @@ def preview_layers(
     first: int,
     end: int,
 ) -> list[bytes]: ...
+def thumbnails(
+    runtime_config: str, assembly: str, dotnet_root: str, file: str
+) -> list[Thumbnail]: ...

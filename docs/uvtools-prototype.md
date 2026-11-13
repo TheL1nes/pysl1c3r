@@ -1,6 +1,6 @@
 # UVTools in-process prototype
 
-This is an experiment, not part of the installed package or its public API. It pins UVtools 7.1.2 source revision [`c2d984c50a80409ec9ca11775e3687e9f3719caa`](https://github.com/sn4k3/UVtools/tree/c2d984c50a80409ec9ca11775e3687e9f3719caa) and uses .NET 10.0.15. It reads metadata and layer PNGs; it does not implement diagnostics, conversion, repair or error reporting suitable for the library. A reported zero is the value returned by UVTools, not proof that material or time is known.
+This is an experiment, not part of the installed package or its public API. It pins UVtools 7.1.2 source revision [`c2d984c50a80409ec9ca11775e3687e9f3719caa`](https://github.com/sn4k3/UVtools/tree/c2d984c50a80409ec9ca11775e3687e9f3719caa) and uses .NET 10.0.15. It reads metadata, thumbnails and layer PNGs; it does not implement diagnostics, conversion, repair or error reporting suitable for the library. A reported zero is the value returned by UVTools, not proof that material or time is known.
 
 Build with a checkout at the pinned revision, a .NET 10 SDK, Python, pybind11, a C++ compiler and platform dependencies for Emgu CV:
 
@@ -38,7 +38,15 @@ images = uvtools_probe.preview_layers(
     0,
     2,
 )
+thumbnails = uvtools_probe.thumbnails(
+    "/absolute/path/to/Probe.runtimeconfig.json",
+    "/absolute/path/to/Probe.dll",
+    "/absolute/path/to/dotnet",
+    "/absolute/path/to/model.ctb",
+)
 ```
+
+Each returned thumbnail has PNG `data`, `width`, `height`, `processing="uvtools"` and `source="unknown"`. UVTools may resize, modify or generate thumbnails during partial decoding, so the prototype cannot claim that a returned image was embedded in the original archive.
 
 UVTools may sanitize and save an archive while opening it. Each prototype read therefore operates on a temporary copy and deletes that copy afterward. Returned values can reflect UVTools' sanitization rather than the original archive's raw metadata. This requires enough temporary disk space for the archive; the prototype has not been verified for formats requiring adjacent files.
 
@@ -50,7 +58,7 @@ Place the output directory on `PYTHONPATH`. On Linux the OpenCV runtime and its 
 
 The prototype raises `FileNotFoundError` for missing input, `UnsupportedArchiveError` for an unknown format, `InvalidArchiveError` for invalid archive data, and `IndexError` for a layer beyond the archive. Other UVTools errors raise `RuntimeError` with the managed error message. These are prototype exceptions and are not yet part of the installed package's error hierarchy.
 
-Metadata and preview calls release the Python GIL while executing UVTools. The managed bridge serializes these operations because UVTools' shared state has not been established as safe for parallel calls. `check_prototype.py` also runs metadata, previews and a failing request concurrently, then verifies that subsequent reads still work. This does not establish a safe way to cancel an active native call.
+Metadata, thumbnail and preview calls release the Python GIL while executing UVTools. The managed bridge serializes these operations because UVTools' shared state has not been established as safe for parallel calls. `check_prototype.py` also runs these reads and a failing request concurrently, then verifies that subsequent reads still work. This does not establish a safe way to cancel an active native call.
 
 The concurrent and error checks pass on Linux x86_64 and macOS arm64 with Python 3.12. On the tested macOS environment, a generic C++ `std::runtime_error` reached Python as an unknown exception; the bridge now sets Python's `RuntimeError` directly so its message is preserved. This check covers missing hostfxr, invalid archives and filesystem errors as well as successful reads.
 
