@@ -42,10 +42,11 @@
 ## 7. Native versions and UVTools
 
 - [ ] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
-  - OrcaSlicer 2.5.0 is pinned with regenerated settings and rebased patches. macOS STEP, painted supports and model validation have been tested; an independent upstream comparison and the full license audit remain open. See `docs/benchmarks/orca-2.5.0-macos.md`.
+  - OrcaSlicer 2.5.0 is pinned with regenerated settings and rebased patches. Schema generation produced identical Python models on Linux and macOS. STEP, painted supports and model validation have been tested; an independent upstream comparison and the full license audit remain open. See `docs/benchmarks/orca-2.5.0-macos.md`.
 - [ ] 7.2 Build and test backend-specific artifacts on Linux x86_64 and macOS arm64; document reproducible builds.
   - App-local ICU passed an initial clean Ubuntu test for [issue #7](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/7). A locally assembled macOS 27 wheel passed installation tests, but its license set is incomplete; verify the release artifacts and other supported environments.
   - A later locally assembled macOS 27 arm64 test wheel with Orca 2.5.0 passed 501 tests (two Linux-only tests skipped), with 100% Python coverage. It is not a release artifact or a substitute for the outstanding license audit.
+  - The corresponding Linux test wheel passed 503 tests with 100% Python coverage and pyright without errors. Nine selected tests also passed in a clean Ubuntu 24.04 container, covering UVTools, STEP and unsupported Orca GUI formats. The container used the wheel's installed Python environment and test fixtures mounted from the host.
 - [x] 7.3 Prototype UVTools Native AOT with C ABI and pybind11; test archive access on Linux and macOS and record package size, startup time and memory.
 - [x] 7.4 If Native AOT is infeasible, evaluate in-process hostfxr; document the selected approach and its runtime dependencies.
 - [x] 7.5 Implement typed archive metadata, time, layers, previews, diagnostics, conversion and explicit repair for supported formats; test originals remain unchanged and document limitations.
