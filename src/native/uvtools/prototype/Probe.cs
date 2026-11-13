@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using Emgu.CV;
@@ -152,20 +153,23 @@ public static class Probe
     }
 
     [UnmanagedCallersOnly(EntryPoint = "uv_remove_empty_layers")]
-    public static unsafe int RemoveEmptyLayers(byte* file, byte* output, uint* before, uint* after, float* heightBefore, float* heightAfter, float* secondsBefore, float* secondsAfter, byte** error)
+    public static unsafe int RemoveEmptyLayers(byte* file, byte* output, uint* before, uint* after, float* heightBefore, float* heightAfter, float* secondsBefore, float* secondsAfter, uint** removed, uint* removedCount, byte** error)
     {
-        lock (Sync) return RepairEmptyLayers(file, output, before, after, heightBefore, heightAfter, secondsBefore, secondsAfter, error);
+        lock (Sync) return RepairEmptyLayers(file, output, before, after, heightBefore, heightAfter, secondsBefore, secondsAfter, removed, removedCount, error);
     }
 
-    static unsafe int RepairEmptyLayers(byte* file, byte* output, uint* before, uint* after, float* heightBefore, float* heightAfter, float* secondsBefore, float* secondsAfter, byte** error)
+    static unsafe int RepairEmptyLayers(byte* file, byte* output, uint* before, uint* after, float* heightBefore, float* heightAfter, float* secondsBefore, float* secondsAfter, uint** removed, uint* removedCount, byte** error)
     {
         if (error is not null) *error = null;
+        if (removed is not null) *removed = null;
+        if (removedCount is not null) *removedCount = 0;
+        bool published = false;
         string destination = null;
         try
         {
             var path = Marshal.PtrToStringUTF8((nint)file);
             destination = Marshal.PtrToStringUTF8((nint)output);
-            if (path is null || destination is null || before is null || after is null || heightBefore is null || heightAfter is null || secondsBefore is null || secondsAfter is null || error is null) return (int)Status.InvalidArgument;
+            if (path is null || destination is null || before is null || after is null || heightBefore is null || heightAfter is null || secondsBefore is null || secondsAfter is null || removed is null || removedCount is null || error is null) return (int)Status.InvalidArgument;
             destination = Path.GetFullPath(destination);
             if (Path.Exists(destination)) return (int)Status.AlreadyExists;
             FileFormat.GetFileNameStripExtensions(path, out var sourceExtension);
@@ -183,6 +187,7 @@ public static class Probe
                 *before = archive.LayerCount;
                 *heightBefore = archive.PrintHeight;
                 *secondsBefore = archive.PrintTime;
+                var originalLayers = archive.Layers.ToArray();
                 var repair = new OperationRepairLayers(archive)
                 {
                     RepairIslands = false,
@@ -192,6 +197,16 @@ public static class Probe
                 };
                 if (!repair.Execute()) throw new InvalidOperationException("UVTools repair did not complete");
                 *after = archive.LayerCount;
+                var remaining = new HashSet<UVtools.Core.Layers.Layer>(archive.Layers, ReferenceEqualityComparer.Instance);
+                var indices = originalLayers.Select((layer, index) => (layer, index))
+                    .Where(item => !remaining.Contains(item.layer)).Select(item => (uint)item.index).ToArray();
+                if (indices.Length != *before - *after) throw new InvalidDataException("Could not identify removed layers");
+                *removedCount = (uint)indices.Length;
+                if (indices.Length > 0)
+                {
+                    *removed = (uint*)Marshal.AllocHGlobal(checked(indices.Length * sizeof(uint)));
+                    for (int index = 0; index < indices.Length; index++) (*removed)[index] = indices[index];
+                }
                 var outputDirectory = Path.Combine(parent, ".slicer-uvtools-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(outputDirectory);
                 try
@@ -205,6 +220,7 @@ public static class Probe
                         *secondsAfter = check.PrintTime;
                     }
                     File.Move(staged, destination, false);
+                    published = true;
                     return (int)Status.Success;
                 }
                 finally { Directory.Delete(outputDirectory, true); }
@@ -213,6 +229,14 @@ public static class Probe
         }
         catch (IOException) when (destination is not null && Path.Exists(destination)) { return (int)Status.AlreadyExists; }
         catch (Exception exception) { return ErrorStatus(exception, error); }
+        finally
+        {
+            if (!published && removed is not null && *removed is not null)
+            {
+                Marshal.FreeHGlobal((nint)(*removed));
+                *removed = null;
+            }
+        }
     }
 
     [UnmanagedCallersOnly(EntryPoint = "uv_diagnostics")]

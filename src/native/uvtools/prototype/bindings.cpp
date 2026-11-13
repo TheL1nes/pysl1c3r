@@ -10,6 +10,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 enum class Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive, AlreadyExists, UnsupportedOutputFormat, ConversionRejected };
@@ -80,6 +81,7 @@ struct RepairResult {
     std::string output;
     std::uint32_t layers_before, layers_after;
     float height_before_mm, height_after_mm, seconds_before, seconds_after;
+    std::vector<std::uint32_t> removed_layers;
 };
 
 void* load_method(const std::string& runtime_config, const std::string& assembly,
@@ -211,21 +213,33 @@ Diagnostics diagnostics(const std::string& runtime_config, const std::string& as
 RepairResult remove_empty_layers(const std::string& runtime_config, const std::string& assembly,
                                  const std::string& dotnet_root, const std::string& file,
                                  const std::string& output) {
-    using Repair = int (*)(const char*, const char*, std::uint32_t*, std::uint32_t*, float*, float*, float*, float*, unsigned char**);
+    using Repair = int (*)(const char*, const char*, std::uint32_t*, std::uint32_t*, float*, float*, float*, float*, std::uint32_t**, std::uint32_t*, unsigned char**);
     using Free = void (*)(unsigned char*);
     auto repair = reinterpret_cast<Repair>(load_method(runtime_config, assembly, dotnet_root, "RemoveEmptyLayers"));
     auto free = reinterpret_cast<Free>(load_method(runtime_config, assembly, dotnet_root, "Free"));
     std::uint32_t before = 0, after = 0;
     float height_before = 0, height_after = 0, seconds_before = 0, seconds_after = 0;
+    std::uint32_t* raw_removed = nullptr;
+    std::uint32_t removed_count = 0;
     unsigned char* raw_error = nullptr;
     Status status;
     {
         pybind11::gil_scoped_release release;
-        status = static_cast<Status>(repair(file.c_str(), output.c_str(), &before, &after, &height_before, &height_after, &seconds_before, &seconds_after, &raw_error));
+        status = static_cast<Status>(repair(file.c_str(), output.c_str(), &before, &after, &height_before, &height_after, &seconds_before, &seconds_after, &raw_removed, &removed_count, &raw_error));
     }
     std::unique_ptr<unsigned char, Free> error(raw_error, free);
+    std::unique_ptr<unsigned char, Free> removed_data(reinterpret_cast<unsigned char*>(raw_removed), free);
     raise_archive_error(status, status == Status::AlreadyExists || status == Status::UnsupportedOutputFormat ? output : file, raw_error);
-    return {output, before, after, height_before, height_after, seconds_before, seconds_after};
+    if (after > before || removed_count != before - after || (removed_count && !raw_removed))
+        raise_runtime_error("Invalid removed layer report");
+    std::vector<std::uint32_t> removed_layers;
+    for (std::uint32_t index = 0; index < removed_count; ++index) {
+        auto layer = raw_removed[index];
+        if (layer >= before || (!removed_layers.empty() && layer <= removed_layers.back()))
+            raise_runtime_error("Invalid removed layer index");
+        removed_layers.push_back(layer);
+    }
+    return {output, before, after, height_before, height_after, seconds_before, seconds_after, std::move(removed_layers)};
 }
 
 std::vector<Thumbnail> thumbnails(const std::string& runtime_config, const std::string& assembly,
@@ -329,7 +343,8 @@ PYBIND11_MODULE(uvtools_probe, m) {
       .def_readonly("height_before_mm", &RepairResult::height_before_mm)
       .def_readonly("height_after_mm", &RepairResult::height_after_mm)
       .def_readonly("seconds_before", &RepairResult::seconds_before)
-      .def_readonly("seconds_after", &RepairResult::seconds_after);
+      .def_readonly("seconds_after", &RepairResult::seconds_after)
+      .def_readonly("removed_layers", &RepairResult::removed_layers);
     pybind11::class_<Metadata>(m, "Metadata")
       .def_readonly("layers", &Metadata::layers)
       .def_readonly("seconds", &Metadata::seconds)

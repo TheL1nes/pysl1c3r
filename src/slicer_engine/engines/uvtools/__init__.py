@@ -113,6 +113,7 @@ def remove_empty_layers(
         output_file_path=Path(result.output),
         layers_before=result.layers_before,
         layers_after=result.layers_after,
+        removed_layers=result.removed_layers,
         height_before_mm=result.height_before_mm,
         height_after_mm=result.height_after_mm,
         seconds_before=result.seconds_before,

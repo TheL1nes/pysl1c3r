@@ -61,6 +61,7 @@ with TemporaryDirectory() as directory:
     )
     assert result.output == str(output)
     assert (result.layers_before, result.layers_after) == (45, 44)
+    assert result.removed_layers == [22]
     assert result.height_after_mm < result.height_before_mm
     assert result.seconds_before >= 0 and result.seconds_after >= 0
     assert damaged.read_bytes() == damaged_original
@@ -113,6 +114,7 @@ with TemporaryDirectory() as directory:
         *runtime, str(ctb), str(repaired_ctb)
     )
     assert (ctb_result.layers_before, ctb_result.layers_after) == (45, 44)
+    assert ctb_result.removed_layers == [22]
     assert ctb_result.height_after_mm < ctb_result.height_before_mm
     assert ctb.read_bytes() == ctb_original
     assert uvtools_probe.metadata(*runtime, str(repaired_ctb)).layers == 44
@@ -144,6 +146,7 @@ with TemporaryDirectory() as directory:
         45,
         45,
     )
+    assert unchanged_result.removed_layers == []
     unchanged_ctb = Path(directory) / "unchanged.ctb"
     unchanged_ctb_result = uvtools_probe.remove_empty_layers(
         *runtime, str(ctb_fixture), str(unchanged_ctb)

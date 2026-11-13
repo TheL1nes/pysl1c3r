@@ -1,6 +1,6 @@
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field
 
@@ -69,6 +69,7 @@ class ArchiveRepair(BaseSlicerResult):
     output_file_path: Path
     layers_before: int = Field(ge=0)
     layers_after: int = Field(ge=0)
+    removed_layers: list[Annotated[int, Field(ge=0)]]
     height_before_mm: float = Field(ge=0)
     height_after_mm: float = Field(ge=0)
     seconds_before: float = Field(ge=0)

@@ -144,6 +144,7 @@ with TemporaryDirectory() as directory:
         and repair.other_changes == "unknown"
     )
     assert (repair.layers_before, repair.layers_after) == (45, 44)
+    assert repair.removed_layers == [22]
     assert repair.height_after_mm < repair.height_before_mm
     assert repair.seconds_before >= 0 and repair.seconds_after >= 0
     assert damaged.read_bytes() == damaged_original
@@ -169,6 +170,7 @@ with TemporaryDirectory() as directory:
     repaired_ctb = Path(directory) / "repaired.ctb"
     ctb_repair = remove_empty_layers(damaged_ctb, output_file_path=repaired_ctb)
     assert (ctb_repair.layers_before, ctb_repair.layers_after) == (45, 44)
+    assert ctb_repair.removed_layers == [22]
     assert damaged_ctb.read_bytes() == damaged_ctb_original
     assert all(
         issue.type != ArchiveIssueType.EMPTY_LAYER
@@ -178,7 +180,26 @@ with TemporaryDirectory() as directory:
         args.archive, output_file_path=Path(directory) / "unchanged.sl1"
     )
     assert (unchanged.layers_before, unchanged.layers_after) == (45, 45)
+    assert unchanged.removed_layers == []
     assert args.archive.read_bytes() == original
+    empty = Path(directory) / "all-empty.sl1"
+    with ZipFile(damaged) as source, ZipFile(empty, "w") as target:
+        blank = source.read("native-estimate00022.png")
+        for entry in source.infolist():
+            data = (
+                blank
+                if entry.filename.startswith("native-estimate")
+                and entry.filename.endswith(".png")
+                else source.read(entry)
+            )
+            target.writestr(entry, data)
+    empty_original = empty.read_bytes()
+    all_empty = remove_empty_layers(
+        empty, output_file_path=Path(directory) / "all-empty-repaired.sl1"
+    )
+    assert (all_empty.layers_before, all_empty.layers_after) == (45, 1)
+    assert all_empty.removed_layers == list(range(1, 45))
+    assert empty.read_bytes() == empty_original
     invalid = Path(directory) / "invalid.sl1"
     invalid.write_bytes(b"invalid")
     try:
