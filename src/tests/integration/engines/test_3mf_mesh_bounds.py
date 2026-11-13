@@ -56,17 +56,7 @@ def replace_archive_entries(
             )
 
 
-@pytest.fixture
-def orca_plate_project(tmp_path: Path) -> Path:
-    files = []
-    for name, size in (("small", 5), ("large", 8)):
-        file = tmp_path / f"{name}.stl"
-        file.write_bytes(
-            bytes(80)
-            + struct.pack("<I", 12)
-            + box_triangles((0, 0, 0), (size, size, 5))
-        )
-        files.append(file)
+def create_orca_plate_project(tmp_path: Path, files: list[Path]) -> Path:
     source = OrcaSlicer().export_project(
         *files, output_file_path=tmp_path / "source.3mf"
     )
@@ -100,6 +90,20 @@ def orca_plate_project(tmp_path: Path) -> Path:
                 )
             output.writestr(info, data)
     return destination
+
+
+@pytest.fixture
+def orca_plate_project(tmp_path: Path) -> Path:
+    files = []
+    for name, size in (("small", 5), ("large", 8)):
+        file = tmp_path / f"{name}.stl"
+        file.write_bytes(
+            bytes(80)
+            + struct.pack("<I", 12)
+            + box_triangles((0, 0, 0), (size, size, 5))
+        )
+        files.append(file)
+    return create_orca_plate_project(tmp_path, files)
 
 
 @pytest.mark.native_slicer
@@ -353,6 +357,62 @@ def test_orca_preview_selects_one_of_multiple_instances(tmp_path: Path):
     )
     assert individual.data == engine.preview_model(file).data
     assert individual.data != engine.preview_model(project).data
+
+
+@pytest.mark.native_slicer
+def test_orca_multimaterial_estimates_for_each_plate(tmp_path: Path):
+    files = []
+    for name, height in (("first", 5), ("second", 7)):
+        model = tmp_path / f"{name}.stl"
+        model.write_bytes(
+            bytes(80)
+            + struct.pack("<I", 24)
+            + box_triangles((8, 8, 0), (12, 12, height))
+            + box_triangles((0, 0, height), (20, 20, height + 2))
+        )
+        files.append(model)
+    project = create_orca_plate_project(tmp_path, files)
+    original = project.read_bytes()
+    engine = OrcaSlicer()
+    for plate_id in (1, 2):
+        settings = OrcaSlicerBBLSliceSettings(
+            outputdir=tmp_path,
+            plate_id=plate_id,
+            printer="Bambu Lab P1P 0.4 nozzle",
+            process="0.20mm Standard @BBL P1P",
+            filaments=["Generic PLA @BBL P1P", "Generic PETG @BBL P1P"],
+            options=PrintOptions(
+                enable_support=True,
+                support_filament=2,
+                support_interface_filament=2,
+                enable_prime_tower=True,
+                skirt_loops=0,
+                curr_bed_type="Textured PEI Plate",
+            ),
+        )
+        estimate = engine.estimate(project, settings=settings)
+        result = engine.slice(project, settings=settings)
+        assert isinstance(estimate, OrcaPlateEstimate)
+        assert isinstance(result, OrcaPlateSliceResult)
+        assert estimate.plate_id == result.plate_id == plate_id
+        assert [filament.extruder for filament in estimate.filaments] == [0, 1]
+        assert estimate.filaments[0].model_material_g > 0
+        assert estimate.filaments[1].support_material_g > 0
+        assert sum(item.flush_material_g for item in estimate.filaments) > 0
+        assert (
+            sum(item.wipe_tower_material_g for item in estimate.filaments) > 0
+        )
+        footer = next(
+            line
+            for line in result.output_path.read_text().splitlines()
+            if line.startswith("; filament used [g] = ")
+        )
+        weights = [float(value) for value in footer.split("=", 1)[1].split(",")]
+        assert [
+            item.material_g for item in estimate.filaments
+        ] == pytest.approx(weights, abs=0.02)
+        assert result.estimate.material_g == pytest.approx(estimate.material_g)
+    assert project.read_bytes() == original
 
 
 @pytest.mark.native_slicer
