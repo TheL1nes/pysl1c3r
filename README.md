@@ -113,7 +113,7 @@ Layers are zero-based. Extrusion colors distinguish tool indices; travel moves a
 
 `inspect_3mf_structure(Path("project.3mf"))` from `slicer_engine.utils.project_3mf` reads objects, instances, component transforms and available printer, material and preview metadata without slicing. For Bambu-compatible projects, plate references identify their corresponding build items when they can be resolved. Prusa projects do not currently expose plate assignments through this inspection API. `read_3mf_preview(project, preview)` from `slicer_engine.utils.project_3mf_preview` reads a reported embedded image.
 
-Inspection rejects unsafe archive paths, duplicate entries, DTDs and invalid model references. Model structure and component expansion have limits, and mesh vertices and triangles are streamed rather than retained by structure inspection. These limits do not cap the total decompressed mesh size or parsing time. Inspection does not verify mesh printability; use geometry validation separately.
+Inspection rejects unsafe archive paths, duplicate entries, DTDs and invalid model references. The limits on retained model structure apply across all referenced model files; component expansion is also limited. Mesh vertices and triangles are streamed rather than retained by structure inspection. These limits do not cap the total decompressed mesh size or parsing time. Inspection does not verify mesh printability; use geometry validation separately.
 
 ## STL geometry validation
 
