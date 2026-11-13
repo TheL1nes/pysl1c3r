@@ -47,10 +47,16 @@ struct PreparedMesh {
     ModelInfo info;
     std::array<std::array<double, 4>, 4> transform;
 };
+struct PreviewPart {
+    size_t part_index;
+    std::string name;
+    std::string role;
+};
 struct PreviewObject {
     size_t object_index;
     std::string name;
     size_t instance_count;
+    std::vector<PreviewPart> parts;
 };
 struct MaterialAssignment {
     size_t object_index;

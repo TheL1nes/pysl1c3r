@@ -111,10 +111,15 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("checked", &ProfileCompatibility::checked);
     m.def("check_orca_profile_compatibility", &check_orca_profile_compatibility, py::call_guard<py::gil_scoped_release>());
     m.def("prepare_mesh", &prepare_mesh, py::call_guard<py::gil_scoped_release>());
+    py::class_<PreviewPart>(m, "PreviewPart", py::module_local())
+        .def_readonly("part_index", &PreviewPart::part_index)
+        .def_readonly("name", &PreviewPart::name)
+        .def_readonly("role", &PreviewPart::role);
     py::class_<PreviewObject>(m, "PreviewObject", py::module_local())
         .def_readonly("object_index", &PreviewObject::object_index)
         .def_readonly("name", &PreviewObject::name)
-        .def_readonly("instance_count", &PreviewObject::instance_count);
+        .def_readonly("instance_count", &PreviewObject::instance_count)
+        .def_readonly("parts", &PreviewObject::parts);
     m.def("list_preview_objects", &list_preview_objects, py::call_guard<py::gil_scoped_release>());
     m.def("render_model_pixels", [](const std::string& file, int width, int height,
                                     const std::string& view, const std::array<int, 4>& background, int plate_id,
@@ -160,6 +165,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("prepare_mesh");
     exports.push_back("render_model_pixels");
     exports.push_back("PreviewObject");
+    exports.push_back("PreviewPart");
     exports.push_back("list_preview_objects");
 #endif
     m.attr("__all__") = exports;

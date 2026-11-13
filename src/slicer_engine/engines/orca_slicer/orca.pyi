@@ -19,6 +19,7 @@ __all__ = [
     "PreviewInstanceNotFoundError",
     "PreviewObject",
     "PreviewObjectNotFoundError",
+    "PreviewPart",
     "ProfileCompatibility",
     "Result",
     "SlicingObjectsError",
@@ -57,10 +58,23 @@ class PreparedMesh:
     info: ModelInfo
     transform: list[list[float]]
 
+class PreviewPart:
+    part_index: int
+    name: str
+    role: Literal[
+        "model",
+        "negative",
+        "modifier",
+        "support_blocker",
+        "support_enforcer",
+        "unknown",
+    ]
+
 class PreviewObject:
     object_index: int
     name: str
     instance_count: int
+    parts: list[PreviewPart]
 
 def run(
     files: list[str],

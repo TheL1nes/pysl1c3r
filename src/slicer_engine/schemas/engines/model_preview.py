@@ -5,7 +5,12 @@ from pydantic import Field, model_validator
 from slicer_engine.core import BaseSlicerResult
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 
-__all__ = ["ModelPreview", "ModelPreviewObject", "ModelPreviewSettings"]
+__all__ = [
+    "ModelPreview",
+    "ModelPreviewObject",
+    "ModelPreviewPart",
+    "ModelPreviewSettings",
+]
 
 ColorChannel = Annotated[int, Field(ge=0, le=255)]
 
@@ -34,10 +39,24 @@ class ModelPreviewSettings(BaseSlicerSchema):
         return self
 
 
+class ModelPreviewPart(BaseSlicerResult):
+    part_index: int = Field(ge=0)
+    name: str
+    role: Literal[
+        "model",
+        "negative",
+        "modifier",
+        "support_blocker",
+        "support_enforcer",
+        "unknown",
+    ]
+
+
 class ModelPreviewObject(BaseSlicerResult):
     object_index: int = Field(ge=0)
     name: str
     instance_count: int = Field(ge=1)
+    parts: list[ModelPreviewPart] = Field(default_factory=list)
 
 
 class ModelPreview(BaseSlicerResult):

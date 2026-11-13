@@ -297,6 +297,9 @@ def test_orca_preview_selects_native_objects_and_instances(
     assert len(objects) == 2
     for obj in objects:
         assert obj.instance_count == 1
+        assert [(part.part_index, part.role) for part in obj.parts] == [
+            (0, "model")
+        ]
         expected = engine.preview_model(orca_plate_project.parent / obj.name)
         selected = engine.preview_model(
             orca_plate_project,
@@ -455,6 +458,10 @@ def test_orca_part_assignment_overrides_object_assignment():
         ],
     )
     engine = OrcaSlicer()
+    objects = engine.list_preview_objects(project, plate_id=1)
+    assert len(objects) == 1
+    assert [part.part_index for part in objects[0].parts] == list(range(9))
+    assert all(part.role == "model" for part in objects[0].parts)
     baseline = engine.estimate(project, settings=settings)
     assert 1 not in [item.extruder for item in baseline.filaments]
     settings.material_assignments = [
@@ -800,6 +807,11 @@ def test_orca_plate_info_matches_bambu_project():
     all_objects = engine.info(path)[0]
     assert plate.volume == pytest.approx(all_objects.volume)
     assert plate.number_of_parts == all_objects.number_of_parts == 8
+    objects = engine.list_preview_objects(path, plate_id=1)
+    assert [(part.part_index, part.role) for part in objects[0].parts] == [
+        (0, "model"),
+        (1, "modifier"),
+    ]
 
 
 @pytest.mark.parametrize(

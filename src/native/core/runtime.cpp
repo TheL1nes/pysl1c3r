@@ -905,8 +905,21 @@ std::vector<PreviewObject> list_preview_objects(const std::string& file, int pla
     Model model = load({file}, plate_id);
     model.add_default_instances();
     std::vector<PreviewObject> objects;
-    for (size_t index = 0; index < model.objects.size(); ++index)
-        objects.push_back({index, model.objects[index]->name, model.objects[index]->instances.size()});
+    for (size_t index = 0; index < model.objects.size(); ++index) {
+        const auto* object = model.objects[index];
+        PreviewObject result{index, object->name, object->instances.size(), {}};
+        for (size_t part = 0; part < object->volumes.size(); ++part) {
+            const auto* volume = object->volumes[part];
+            std::string role = "unknown";
+            if (volume->is_model_part()) role = "model";
+            else if (volume->is_negative_volume()) role = "negative";
+            else if (volume->is_modifier()) role = "modifier";
+            else if (volume->is_support_blocker()) role = "support_blocker";
+            else if (volume->is_support_enforcer()) role = "support_enforcer";
+            result.parts.push_back({part, volume->name, std::move(role)});
+        }
+        objects.push_back(std::move(result));
+    }
     return objects;
 }
 
