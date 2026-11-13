@@ -140,6 +140,47 @@ def test_prusa_preserves_bambu_paint_on_roundtrip(tmp_path: Path):
 
 
 @pytest.mark.native_slicer
+def test_real_multiplate_mesh_bounds_match_native_orca():
+    path = FIXTURES / "kuwait-multiplate.3mf"
+    project = inspect_3mf_structure(path)
+    assert project.plates is not None
+    assert [plate.plate_id for plate in project.plates] == [1, 2]
+    paths = {
+        placed.model_path
+        for instance in project.instances
+        for placed in instance.placed_objects
+    }
+    bounds = [
+        item
+        for model_path in paths
+        for item in iter_3mf_mesh_bounds(project, model_path)
+    ]
+    engine = OrcaSlicer()
+    for plate in project.plates:
+        indices = {item.build_item_index for item in plate.instances}
+        assert None not in indices
+        meshes = [
+            item.bounds
+            for item in bounds
+            if item.instance_index in indices and item.bounds is not None
+        ]
+        assert meshes
+        minimum = tuple(
+            min(item.min_mm[axis] for item in meshes) for axis in range(3)
+        )
+        maximum = tuple(
+            max(item.max_mm[axis] for item in meshes) for axis in range(3)
+        )
+        native = engine.info_plate(path, plate_id=plate.plate_id)
+        assert minimum == pytest.approx(
+            (native.min_x, native.min_y, native.min_z), abs=0.001
+        )
+        assert maximum == pytest.approx(
+            (native.max_x, native.max_y, native.max_z), abs=0.001
+        )
+
+
+@pytest.mark.native_slicer
 def test_bambu_printable_mesh_bounds_match_native_orca():
     path = FIXTURES / "bambu-auto-pa-line-dual.3mf"
     project = inspect_3mf_structure(path)
