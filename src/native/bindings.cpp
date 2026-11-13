@@ -9,6 +9,13 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 #ifdef PRUSA
     py::register_exception<PlateNotFoundError>(m, "PlateNotFoundError", PyExc_Exception);
     py::register_exception<PlateArrangementUnsupportedError>(m, "PlateArrangementUnsupportedError", PyExc_Exception);
+    py::class_<GCodeMove>(m, "GCodeMove", py::module_local())
+        .def_readonly("layer", &GCodeMove::layer)
+        .def_readonly("tool", &GCodeMove::tool)
+        .def_readonly("extrusion", &GCodeMove::extrusion)
+        .def_property_readonly("start", [](const GCodeMove& move) { return py::make_tuple(move.start[0], move.start[1], move.start[2]); })
+        .def_property_readonly("end", [](const GCodeMove& move) { return py::make_tuple(move.end[0], move.end[1], move.end[2]); });
+    m.def("read_gcode_moves", &read_gcode_moves, py::call_guard<py::gil_scoped_release>());
 #endif
     py::class_<Estimate>(m, "Estimate", py::module_local())
         .def_readonly("material_g", &Estimate::material_g)
@@ -46,6 +53,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 #ifdef PRUSA
     exports.push_back("PlateNotFoundError");
     exports.push_back("PlateArrangementUnsupportedError");
+    exports.push_back("GCodeMove");
+    exports.push_back("read_gcode_moves");
 #else
     exports.push_back("info_plate");
     exports.push_back("PreparedMesh");
