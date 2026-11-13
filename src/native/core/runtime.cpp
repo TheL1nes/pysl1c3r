@@ -238,13 +238,15 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                     if (!exclusions.empty()) params.do_final_align = false;
                     arrangement::arrange(polygons, exclusions, get_bed_shape(config), params);
                     const Polygon printable(get_bed_shape(config));
-                    for (const auto& polygon : polygons) {
-                        if (polygon.bed_idx != 0) throw PlacementError("Objects could not fit on the configured bed");
+                    for (size_t index = 0; index < polygons.size(); ++index) {
+                        const auto& polygon = polygons[index];
+                        const auto& name = instances[index]->get_object()->name;
+                        if (polygon.bed_idx != 0) throw PlacementError("Object " + name + " could not fit on the configured bed");
                         if (!diff_ex(polygon.transformed_poly(), printable).empty())
-                            throw PlacementError("Objects could not fit on the configured bed");
+                            throw PlacementError("Object " + name + " could not fit on the configured bed");
                         for (const auto& exclusion : exclusions)
                             if (!intersection_ex(polygon.transformed_poly(), exclusion.poly).empty())
-                                throw PlacementError("Objects overlap an excluded area of the configured bed");
+                                throw PlacementError("Object " + name + " overlaps an excluded area of the configured bed");
                     }
                     if (!apply_arrange_polys(polygons, instances, throw_if_out_of_bed))
                         throw PlacementError("Objects could not fit on the configured bed");
