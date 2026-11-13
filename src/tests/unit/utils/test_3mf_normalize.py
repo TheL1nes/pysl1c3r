@@ -18,9 +18,13 @@ from slicer_engine.utils.project_3mf_normalize import (
     PrusaMeshWriter,
     normalize_3mf_for_prusa,
     resolve_prusa_part,
+    validate_paint,
 )
 from slicer_engine.utils.project_3mf_parts import iter_3mf_bambu_part_references
-from slicer_engine.utils.project_3mf_triangles import CORE_NAMESPACE
+from slicer_engine.utils.project_3mf_triangles import (
+    CORE_NAMESPACE,
+    iter_3mf_triangle_properties,
+)
 
 __all__: list[str] = []
 
@@ -60,7 +64,7 @@ def test_normalize_bambu_preserves_printable_geometry_roles_and_extruders(
     assert FIXTURE.read_bytes() == source
 
 
-def test_normalization_rejects_painted_mesh_without_overwriting_source(
+def test_normalization_rejects_material_properties_without_overwriting_source(
     tmp_path: Path,
 ):
     source = tmp_path / "painted.3mf"
@@ -71,13 +75,11 @@ def test_normalization_rejects_painted_mesh_without_overwriting_source(
         for item in original.infolist():
             data = original.read(item.filename)
             if item.filename == "3D/Objects/object_1.model":
-                data = data.replace(
-                    b"<triangle ", b'<triangle paint_color="1" ', 1
-                )
+                data = data.replace(b"<triangle ", b'<triangle pid="1" ', 1)
             target.writestr(item, data)
     before = source.read_bytes()
     output = tmp_path / "result.3mf"
-    with pytest.raises(ValueError, match="Triangle properties and paint"):
+    with pytest.raises(ValueError, match="Unsupported 3MF triangle properties"):
         normalize_3mf_for_prusa(source, output_file_path=output)
     assert source.read_bytes() == before
     assert not output.exists()
@@ -279,3 +281,99 @@ def test_normalization_rejects_unusable_component_mesh(
         normalize_3mf_for_prusa(
             source, output_file_path=tmp_path / "output.3mf"
         )
+
+
+def test_bambu_paint_survives_prusa_round_trip(tmp_path: Path):
+    source = tmp_path / "painted.3mf"
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "3D/Objects/object_1.model":
+                data = data.replace(
+                    b"<triangle ",
+                    b'<triangle paint_color="441" paint_supports="4" paint_seam="8" ',
+                    1,
+                )
+            target.writestr(item, data)
+    source_bytes = source.read_bytes()
+    orca_round_trip = tmp_path / "orca-round-trip.3mf"
+    OrcaSlicer().export_project(source, output_file_path=orca_round_trip)
+    orca_project = inspect_3mf_structure(orca_round_trip)
+    orca_paint = list(
+        iter_3mf_triangle_properties(orca_project, orca_project.root_model_path)
+    )
+    assert [triangle.bambu_paint_color for triangle in orca_paint] == [
+        "441"
+    ] * 8
+    assert [triangle.bambu_paint_supports for triangle in orca_paint] == [
+        "4"
+    ] * 8
+    assert [triangle.bambu_paint_seam for triangle in orca_paint] == ["8"] * 8
+    normalized = tmp_path / "normalized.3mf"
+    normalize_3mf_for_prusa(source, output_file_path=normalized)
+    project = inspect_3mf_structure(normalized)
+    paint = list(iter_3mf_triangle_properties(project, project.root_model_path))
+    assert [triangle.bambu_paint_color for triangle in paint] == ["441"] * 8
+    assert [triangle.prusa_custom_supports for triangle in paint] == ["4"] * 8
+    assert [triangle.prusa_custom_seam for triangle in paint] == ["8"] * 8
+    round_trip = tmp_path / "round-trip.3mf"
+    PrusaSlicer().export_project(normalized, output_file_path=round_trip)
+    project = inspect_3mf_structure(round_trip)
+    paint = list(iter_3mf_triangle_properties(project, project.root_model_path))
+    assert [triangle.prusa_mmu_segmentation for triangle in paint] == [
+        "441"
+    ] * 8
+    assert [triangle.prusa_custom_supports for triangle in paint] == ["4"] * 8
+    assert [triangle.prusa_custom_seam for triangle in paint] == ["8"] * 8
+    assert source.read_bytes() == source_bytes
+
+
+@pytest.mark.parametrize(
+    ("value", "max_state", "error"),
+    [
+        ("", 15, None),
+        ("4", 2, None),
+        ("441", 15, None),
+        ("0C", 15, None),
+        ("G", 15, "Invalid 3MF paint encoding"),
+        ("1", 15, "Incomplete 3MF paint encoding"),
+        ("C", 15, "Incomplete 3MF paint encoding"),
+        ("F", 15, "Invalid 3MF paint subdivision"),
+        ("7", 15, "Invalid 3MF paint subdivision"),
+        ("0C", 2, "Unsupported 3MF paint state"),
+        ("44", 15, "Trailing 3MF paint encoding"),
+    ],
+)
+def test_paint_encoding_validation(
+    value: str, max_state: int, error: str | None
+):
+    if error is None:
+        validate_paint(value, max_state)
+    else:
+        with pytest.raises(ValueError, match=error):
+            validate_paint(value, max_state)
+
+
+@pytest.mark.parametrize("paint", [b'paint_color="G"', b'paint_supports="0C"'])
+def test_normalization_rejects_invalid_paint(tmp_path: Path, paint: bytes):
+    source = tmp_path / "input.3mf"
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "3D/Objects/object_1.model":
+                data = data.replace(
+                    b"<triangle ", b"<triangle " + paint + b" ", 1
+                )
+            target.writestr(item, data)
+    before = source.read_bytes()
+    output = tmp_path / "output.3mf"
+    with pytest.raises(ValueError, match="3MF paint"):
+        normalize_3mf_for_prusa(source, output_file_path=output)
+    assert not output.exists()
+    assert source.read_bytes() == before
