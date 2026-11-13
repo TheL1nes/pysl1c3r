@@ -25,6 +25,14 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_property_readonly("end", [](const GCodeMove& move) { return py::make_tuple(move.end[0], move.end[1], move.end[2]); });
     m.def("read_gcode_moves", &read_gcode_moves, py::call_guard<py::gil_scoped_release>());
 #endif
+    py::class_<FilamentUsage>(m, "FilamentUsage", py::module_local())
+        .def_readonly("extruder", &FilamentUsage::extruder)
+        .def_readonly("material_g", &FilamentUsage::material_g)
+        .def_readonly("material_ml", &FilamentUsage::material_ml)
+        .def_readonly("model_material_g", &FilamentUsage::model_material_g)
+        .def_readonly("model_material_ml", &FilamentUsage::model_material_ml)
+        .def_readonly("support_material_g", &FilamentUsage::support_material_g)
+        .def_readonly("support_material_ml", &FilamentUsage::support_material_ml);
     py::class_<Estimate>(m, "Estimate", py::module_local())
         .def_readonly("material_g", &Estimate::material_g)
         .def_readonly("material_ml", &Estimate::material_ml)
@@ -32,7 +40,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("model_material_g", &Estimate::model_material_g)
         .def_readonly("model_material_ml", &Estimate::model_material_ml)
         .def_readonly("support_material_g", &Estimate::support_material_g)
-        .def_readonly("support_material_ml", &Estimate::support_material_ml);
+        .def_readonly("support_material_ml", &Estimate::support_material_ml)
+        .def_readonly("filaments", &Estimate::filaments);
     py::class_<Result>(m, "Result", py::module_local())
         .def_readonly("estimate", &Result::estimate)
         .def_readonly("output_path", &Result::output_path)
@@ -58,7 +67,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     m.def("prepare_mesh", &prepare_mesh, py::call_guard<py::gil_scoped_release>());
 #endif
     m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());
-    std::vector<std::string> exports{"Estimate", "ModelInfo", "Result", "export_project", "info", "run"};
+    std::vector<std::string> exports{"Estimate", "FilamentUsage", "ModelInfo", "Result", "export_project", "info", "run"};
     exports.push_back("PlacementError");
 #ifdef PRUSA
     exports.push_back("PlateNotFoundError");

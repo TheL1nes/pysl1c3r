@@ -197,6 +197,8 @@ def test_orca_plate_estimate_and_slice(orca_plate_project: Path):
         assert result.plate_id == plate_id
         assert result.output_path.is_file()
         assert result.estimate.material_g == pytest.approx(estimate.material_g)
+        assert result.estimate.filaments
+        assert result.model_dump()["estimate"]["filaments"]
     assert orca_plate_project.read_bytes() == original
     default_plate = OrcaSlicer(
         slicer_settings=OrcaSlicerBBLSlicerSettings(plate_id=1)

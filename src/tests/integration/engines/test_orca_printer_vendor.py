@@ -126,3 +126,25 @@ def test_orca_uses_each_filament_profile(
         estimate.material_g, rel=1e-5
     )
     assert result.estimate.support_material_g > 0
+    assert [item.extruder for item in estimate.filaments] == [0, 1]
+    assert sum(item.material_g for item in estimate.filaments) == pytest.approx(
+        estimate.material_g
+    )
+    assert sum(
+        item.model_material_g for item in estimate.filaments
+    ) == pytest.approx(estimate.model_material_g)
+    assert sum(
+        item.support_material_g for item in estimate.filaments
+    ) == pytest.approx(estimate.support_material_g)
+    assert estimate.filaments[0].model_material_g > 0
+    assert estimate.filaments[1].support_material_g > 0
+    footer = next(
+        line
+        for line in result.output_path.read_text().splitlines()
+        if line.startswith("; filament used [g] = ")
+    )
+    actual = [float(value) for value in footer.split("=", 1)[1].split(",")]
+    assert [
+        item.material_g for item in result.estimate.filaments
+    ] == pytest.approx(actual, abs=0.02)
+    assert result.model_dump()["estimate"]["filaments"]

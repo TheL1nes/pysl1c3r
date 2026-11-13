@@ -1,9 +1,15 @@
 from typing import Literal
 
-from slicer_engine.schemas.engines.bindings import Estimate, ModelInfo, Result
+from slicer_engine.schemas.engines.bindings import (
+    Estimate,
+    FilamentUsage,
+    ModelInfo,
+    Result,
+)
 
 __all__ = [
     "Estimate",
+    "FilamentUsage",
     "GCodeMove",
     "ModelInfo",
     "PlacementError",
