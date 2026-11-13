@@ -322,6 +322,7 @@ class Project3MFPart(BaseSlicerResult):
 class Project3MFObjectMetadata(BaseSlicerResult):
     source: Project3MFSource
     name: str | None = None
+    settings: Project3MFPartSettings | None = None
     other_metadata_keys: list[str] = Field(default_factory=list)
     declared_extruder: int | None = Field(default=None, ge=0)
     parts: list[Project3MFPart]
