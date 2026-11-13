@@ -39,6 +39,10 @@ images = uvtools_probe.preview_layers(
 )
 ```
 
+UVTools may sanitize and save an archive while opening it. Each prototype read therefore operates on a temporary copy and deletes that copy afterward. Returned values can reflect UVTools' sanitization rather than the original archive's raw metadata. This requires enough temporary disk space for the archive; the prototype has not been verified for formats requiring adjacent files.
+
+`scripts/uvtools/check_source_preservation.py` creates a modified copy of the included SL1 fixture that triggers UVTools' automatic sanitization, then checks that partial metadata, full metadata and layer previews leave that input byte-for-byte unchanged. Pass the runtime configuration, managed assembly, .NET root and fixture path as for `check_prototype.py`.
+
 Place the output directory on `PYTHONPATH`. On Linux the OpenCV runtime and its system libraries must also be available to the dynamic loader. The tested UVtools build includes Emgu CV, image codecs, compression and many other dependencies. The prototype relies on a compatible .NET runtime and has not been integrated into wheel builds. Its exception handling, concurrency, runtime lifetime, supported formats, licensing and deployment need further work before production use.
 
 `scripts/uvtools/check_prototype.py` exercises partial and full metadata, two PNG layers, an empty range and an out-of-range request against a supplied archive. Pass the runtime configuration, managed assembly, .NET root, archive path and expected layer count; place the built module on `PYTHONPATH`.
