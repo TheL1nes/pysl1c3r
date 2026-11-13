@@ -637,6 +637,9 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                 bool arrange = false;
                 bool dont_arrange = false;
                 bool ensure_on_bed = true;
+#ifndef PRUSA
+                bool allow_rotations = false;
+#endif
                 for (const auto& [key, item] : transforms.items()) {
                     const std::string value = configuration::scalar_text(item);
                     if (key == "orient") {
@@ -646,6 +649,9 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                     } else if (key == "ensure_on_bed") ensure_on_bed = value != "0";
                     else if (key == "arrange" || key == "merge") arrange = value != "0";
                     else if (key == "dont_arrange") dont_arrange = value != "0";
+#ifndef PRUSA
+                    else if (key == "allow_rotations") allow_rotations = value != "0";
+#endif
                     else if (!apply_geometry_transform(model, key, value))
                         throw std::invalid_argument("Unsupported native transform: " + key);
                 }
@@ -676,7 +682,14 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                     auto arrangement_result = task->process_native(arr2::DummyCtl{});
                     // apply_on skips unarranged items and accepts virtual beds.
                     for (const auto& item : task->printable.selected)
-                        if (arr2::get_bed_index(item) != 0) throw PlacementError("Objects could not fit on the configured bed");
+                        if (arr2::get_bed_index(item) != 0) {
+                            if (const auto id = arr2::retrieve_id(item))
+                                for (const auto* object : model.objects)
+                                    for (const auto* instance : object->instances)
+                                        if (instance->id() == *id)
+                                            throw PlacementError("Object " + object->name + " could not fit on the configured bed");
+                            throw PlacementError("Objects could not fit on the configured bed");
+                        }
                     if (!arrangement_result->apply_on(scene.model())) throw PlacementError("Objects could not fit on the configured bed");
                     BuildVolume volume(bed->values, config.opt_float("max_print_height"));
                     s_multiple_beds.update_shown_beds(model, volume);
@@ -685,9 +698,10 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                         for (const auto* instance : object->instances)
                             if (instance->printable && (assignments.find(instance->id()) == assignments.end()
                                 || assignments.at(instance->id()) != 0 || instance->print_volume_state != ModelInstancePVS_Inside))
-                                throw PlacementError("Objects could not fit on the configured bed");
+                                throw PlacementError("Object " + object->name + " could not fit within the configured build volume");
 #else
                     ArrangeParams params(scaled(min_object_distance(config)));
+                    params.allow_rotations = allow_rotations;
                     params.progressind = [](unsigned, std::string) {};
                     ModelInstancePtrs instances;
                     auto polygons = get_arrange_polys(model, instances);
@@ -698,13 +712,15 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                     if (!exclusions.empty()) params.do_final_align = false;
                     arrangement::arrange(polygons, exclusions, get_bed_shape(config), params);
                     const Polygon printable(get_bed_shape(config));
-                    for (const auto& polygon : polygons) {
-                        if (polygon.bed_idx != 0) throw PlacementError("Objects could not fit on the configured bed");
+                    for (size_t index = 0; index < polygons.size(); ++index) {
+                        const auto& polygon = polygons[index];
+                        const auto& name = instances[index]->get_object()->name;
+                        if (polygon.bed_idx != 0) throw PlacementError("Object " + name + " could not fit on the configured bed");
                         if (!diff_ex(polygon.transformed_poly(), printable).empty())
-                            throw PlacementError("Objects could not fit on the configured bed");
+                            throw PlacementError("Object " + name + " could not fit on the configured bed");
                         for (const auto& exclusion : exclusions)
                             if (!intersection_ex(polygon.transformed_poly(), exclusion.poly).empty())
-                                throw PlacementError("Objects overlap an excluded area of the configured bed");
+                                throw PlacementError("Object " + name + " overlaps an excluded area of the configured bed");
                     }
                     if (!apply_arrange_polys(polygons, instances, throw_if_out_of_bed))
                         throw PlacementError("Objects could not fit on the configured bed");
@@ -722,6 +738,18 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                     result.validation_error = "Model does not fit the configured build volume";
                     return;
                 }
+#ifndef PRUSA
+                if (arrange && !dont_arrange) {
+                    const double height = config.opt_float("printable_height");
+                    for (const auto* object : model.objects)
+                        for (const auto* instance : object->instances) {
+                            if (!instance->printable) continue;
+                            const auto bounds = object->instance_bounding_box(*instance);
+                            if (bounds.defined && bounds.max.z() > height + EPSILON)
+                                throw PlacementError("Object " + object->name + " exceeds the configured build height");
+                        }
+                }
+#endif
                 if (!output_path.empty() && !std::filesystem::is_directory(std::filesystem::path(output_path).parent_path()))
                     throw std::invalid_argument("Output directory does not exist");
 #ifdef PRUSA
@@ -758,12 +786,36 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
     return result;
 }
 
+static double model_volume(const Model& model, TriangleMesh& mesh)
+{
+    bool reflected = false;
+    for (const auto* object : model.objects)
+        for (const auto* volume : object->volumes)
+            if (volume->is_model_part())
+                for (const auto* instance : object->instances)
+                    if (volume->get_matrix().linear().determinant() * instance->get_matrix().linear().determinant() < 0.)
+                        reflected = true;
+    if (!reflected) return mesh.volume();
+
+    double total = 0.;
+    for (const auto* object : model.objects)
+        for (const auto* volume : object->volumes)
+            if (volume->is_model_part()) {
+                const auto& part = volume->mesh();
+                const double raw_volume = part.stats().volume == -1.f ? its_volume(part.its) : part.stats().volume;
+                const double volume_scale = std::abs(volume->get_matrix().linear().determinant());
+                for (const auto* instance : object->instances)
+                    total += raw_volume * volume_scale * std::abs(instance->get_matrix().linear().determinant());
+            }
+    return total;
+}
+
 static ModelInfo model_info(const Model& model)
 {
     TriangleMesh mesh = model.mesh();
     const auto box = mesh.bounding_box();
     return {box.min.x(), box.min.y(), box.min.z(), box.max.x(), box.max.y(), box.max.z(),
-            mesh.volume(), mesh.facets_count(), mesh.stats().number_of_parts, mesh.stats().manifold()};
+            model_volume(model, mesh), mesh.facets_count(), mesh.stats().number_of_parts, mesh.stats().manifold()};
 }
 
 ModelInfo info(const std::string& file)
@@ -773,6 +825,111 @@ ModelInfo info(const std::string& file)
 }
 
 #ifndef PRUSA
+std::vector<PreviewObject> list_preview_objects(const std::string& file, int plate_id)
+{
+    if (plate_id < 0 || (plate_id > 0 && !boost::algorithm::iends_with(file, ".3mf")))
+        throw std::invalid_argument("Plate selection requires a 3MF project");
+    std::lock_guard<std::mutex> guard(mutex);
+    Model model = load({file}, plate_id);
+    model.add_default_instances();
+    std::vector<PreviewObject> objects;
+    for (size_t index = 0; index < model.objects.size(); ++index)
+        objects.push_back({index, model.objects[index]->name, model.objects[index]->instances.size()});
+    return objects;
+}
+
+std::string render_model_pixels(const std::string& file, int width, int height,
+                                const std::string& view, const std::array<int, 4>& background, int plate_id,
+                                std::optional<size_t> object_index, std::optional<size_t> instance_index)
+{
+    if (width < 32 || width > 4096 || height < 32 || height > 4096)
+        throw std::invalid_argument("Invalid preview dimensions");
+    if (view != "top" && view != "isometric") throw std::invalid_argument("Invalid preview view");
+    if (plate_id < 0 || (plate_id > 0 && !boost::algorithm::iends_with(file, ".3mf")))
+        throw std::invalid_argument("Plate selection requires a 3MF project");
+    for (int channel : background)
+        if (channel < 0 || channel > 255) throw std::invalid_argument("Invalid preview background");
+    std::lock_guard<std::mutex> guard(mutex);
+    Model model = load({file}, plate_id);
+    model.add_default_instances();
+    if (instance_index && !object_index) throw std::invalid_argument("Instance selection requires an object");
+    TriangleMesh mesh;
+    if (object_index) {
+        if (*object_index >= model.objects.size()) throw PreviewObjectNotFoundError("Preview object not found");
+        const auto* object = model.objects[*object_index];
+        if (instance_index) {
+            if (*instance_index >= object->instances.size()) throw PreviewInstanceNotFoundError("Preview instance not found");
+            mesh = object->raw_mesh();
+            object->instances[*instance_index]->transform_mesh(&mesh);
+        } else mesh = object->mesh();
+    } else mesh = model.mesh();
+    if (mesh.its.vertices.empty() || mesh.its.indices.empty()) throw std::invalid_argument("Empty model geometry");
+    std::vector<Vec3d> projected;
+    projected.reserve(mesh.its.vertices.size());
+    Vec2d low = Vec2d::Constant(std::numeric_limits<double>::infinity());
+    Vec2d high = Vec2d::Constant(-std::numeric_limits<double>::infinity());
+    const double root2 = std::sqrt(2.0), root3 = std::sqrt(3.0), root6 = std::sqrt(6.0);
+    for (const auto& vertex : mesh.its.vertices) {
+        const double x = vertex.x(), y = vertex.y(), z = vertex.z();
+        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+            throw std::invalid_argument("Non-finite model geometry");
+        Vec3d point = view == "top" ? Vec3d(x, -y, z)
+            : Vec3d((x - y) / root2, (x + y - 2 * z) / root6, (x + y + z) / root3);
+        low = low.cwiseMin(point.head<2>());
+        high = high.cwiseMax(point.head<2>());
+        projected.push_back(point);
+    }
+    const Vec2d extent = high - low;
+    if (extent.x() <= 0 || extent.y() <= 0) throw std::invalid_argument("Model has no visible area");
+    const double scale = std::min((width * 0.9) / extent.x(), (height * 0.9) / extent.y());
+    const Vec2d center = (low + high) / 2;
+    for (auto& point : projected) {
+        point.x() = width / 2.0 + (point.x() - center.x()) * scale;
+        point.y() = height / 2.0 + (point.y() - center.y()) * scale;
+    }
+    const size_t pixels_count = size_t(width) * size_t(height);
+    std::string pixels(pixels_count * 4, '\0');
+    for (size_t i = 0; i < pixels_count; ++i)
+        for (size_t channel = 0; channel < 4; ++channel)
+            pixels[i * 4 + channel] = char(background[channel]);
+    std::vector<double> depth(pixels_count, -std::numeric_limits<double>::infinity());
+    const auto edge = [](const Vec3d& a, const Vec3d& b, double x, double y) {
+        return (x - a.x()) * (b.y() - a.y()) - (y - a.y()) * (b.x() - a.x());
+    };
+    constexpr double barycentric_tolerance = 1e-12;
+    const Vec3d light = view == "top" ? Vec3d(0, 0, 1) : Vec3d(1 / root3, 1 / root3, 1 / root3);
+    for (const auto& face : mesh.its.indices) {
+        const Vec3d& a = projected[face[0]];
+        const Vec3d& b = projected[face[1]];
+        const Vec3d& c = projected[face[2]];
+        const double area = edge(a, b, c.x(), c.y());
+        if (std::abs(area) < 1e-12) continue;
+        Vec3d normal = (mesh.its.vertices[face[1]] - mesh.its.vertices[face[0]]).cast<double>().cross(
+            (mesh.its.vertices[face[2]] - mesh.its.vertices[face[0]]).cast<double>());
+        if (normal.squaredNorm() == 0) continue;
+        const int shade = int(105 + 120 * std::abs(normal.normalized().dot(light)));
+        const int left = std::max(0, int(std::floor(std::min({a.x(), b.x(), c.x()}))));
+        const int right = std::min(width - 1, int(std::ceil(std::max({a.x(), b.x(), c.x()}))));
+        const int top = std::max(0, int(std::floor(std::min({a.y(), b.y(), c.y()}))));
+        const int bottom = std::min(height - 1, int(std::ceil(std::max({a.y(), b.y(), c.y()}))));
+        for (int y = top; y <= bottom; ++y) for (int x = left; x <= right; ++x) {
+            const double w0 = edge(b, c, x + 0.5, y + 0.5) / area;
+            const double w1 = edge(c, a, x + 0.5, y + 0.5) / area;
+            const double w2 = 1 - w0 - w1;
+            if (w0 < -barycentric_tolerance || w1 < -barycentric_tolerance || w2 < -barycentric_tolerance) continue;
+            const size_t i = size_t(y) * size_t(width) + size_t(x);
+            const double z = w0 * a.z() + w1 * b.z() + w2 * c.z();
+            if (z <= depth[i]) continue;
+            depth[i] = z;
+            pixels[i * 4] = char(shade);
+            pixels[i * 4 + 1] = char(shade);
+            pixels[i * 4 + 2] = char(shade);
+            pixels[i * 4 + 3] = char(255);
+        }
+    }
+    return pixels;
+}
+
 ModelInfo info_plate(const std::string& file, int plate_id)
 {
     if (plate_id <= 0) throw std::invalid_argument("Plate number must be positive");

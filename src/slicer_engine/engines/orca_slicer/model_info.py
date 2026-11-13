@@ -9,6 +9,7 @@ from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.schemas.engines.model_info import (
     ModelInfo as NativeModelInfo,
 )
+from slicer_engine.schemas.engines.model_preview import ModelPreviewObject
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerModelInfomation,
     OrcaSlicerPlateModelInformation,
@@ -34,6 +35,24 @@ __all__ = [
 class OrcaSlicerModelInfo(
     BaseModelInfo[OrcaSlicerSlicerSettingsType, OrcaSlicerModelInfomation]
 ):
+    @validate_call
+    def list_preview_objects(
+        self,
+        file: FilePath,
+        *,
+        plate_id: Annotated[int, Field(ge=1, le=2147483647)] | None = None,
+    ) -> list[ModelPreviewObject]:
+        if plate_id is not None:
+            validate_orca_plate(file, plate_id)
+        with native_errors(ModelReadError):
+            objects = orca.list_preview_objects(
+                str(file.resolve()), plate_id or 0
+            )
+        return [
+            ModelPreviewObject.model_validate(item, from_attributes=True)
+            for item in objects
+        ]
+
     @validate_call
     def info_plate(
         self,

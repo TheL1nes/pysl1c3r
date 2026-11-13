@@ -145,3 +145,81 @@ def test_prusa_arrangement_rejects_excessive_height(
                     transform_options=PrusaTransforms(merge=True),
                 ),
             )
+
+
+@pytest.mark.native_slicer
+def test_orca_arrangement_rejects_excessive_height(tmp_path: Path):
+    model = tmp_path / "tall.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 20))
+    )
+    original = model.read_bytes()
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        options=OrcaOptions(
+            printable_area=[(0, 0), (40, 0), (40, 40), (0, 40)],
+            printable_height=10,
+            bed_exclude_area=[],
+            skirt_loops=0,
+        ),
+        transform_options=OrcaTransforms(arrange=1),
+    )
+    engine = OrcaSlicer()
+    with pytest.raises(BuildPlateExceededError, match=r"tall\.stl"):
+        engine.estimate(model, settings=settings)
+    with pytest.raises(BuildPlateExceededError):
+        engine.slice(model, settings=settings)
+    assert model.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [model]
+    assert settings.options is not None
+    settings.options.printable_height = 30
+    assert engine.estimate(model, settings=settings).model_material_g > 0
+
+
+@pytest.mark.native_slicer
+def test_orca_arrangement_rotates_only_when_enabled(tmp_path: Path):
+    model = tmp_path / "rectangle.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (30, 8, 2))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        options=OrcaOptions(
+            printable_area=[(0, 0), (20, 0), (20, 40), (0, 40)],
+            bed_exclude_area=[],
+            skirt_loops=0,
+        ),
+        transform_options=OrcaTransforms(arrange=1),
+    )
+    engine = OrcaSlicer()
+    with pytest.raises(BuildPlateExceededError):
+        engine.estimate(model, settings=settings)
+    assert settings.transform_options is not None
+    settings.transform_options.allow_rotations = True
+    estimate = engine.estimate(model, settings=settings)
+    assert estimate.model_material_g > 0
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    "engine_type", [PrusaSlicer, PrusaSlicerSLA, OrcaSlicer]
+)
+def test_arrangement_names_object_that_does_not_fit(
+    engine_type: type[Slicer], tmp_path: Path
+):
+    small = tmp_path / "small.stl"
+    oversized = tmp_path / "oversized.stl"
+    for path, width in ((small, 8), (oversized, 50)):
+        path.write_bytes(
+            bytes(80)
+            + struct.pack("<I", 12)
+            + box_triangles((0, 0, 0), (width, 8, 2))
+        )
+    originals = [path.read_bytes() for path in (small, oversized)]
+    with pytest.raises(BuildPlateExceededError, match=r"oversized\.stl"):
+        run_on_bed(engine_type(), (small, oversized), 40, tmp_path)
+    assert [path.read_bytes() for path in (small, oversized)] == originals
+    assert sorted(path.name for path in tmp_path.iterdir()) == [
+        "oversized.stl",
+        "small.stl",
+    ]

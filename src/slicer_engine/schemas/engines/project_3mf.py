@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, FilePath, field_validator
 
@@ -15,13 +15,19 @@ __all__ = [
     "Project3MFInstance",
     "Project3MFMaterialSlot",
     "Project3MFMeshBounds",
+    "Project3MFMetadataLoss",
+    "Project3MFNormalizationLoss",
+    "Project3MFNormalizationResult",
     "Project3MFObject",
     "Project3MFObjectMetadata",
+    "Project3MFObjectType",
     "Project3MFPart",
     "Project3MFPartBounds",
     "Project3MFPartBoundsStatus",
     "Project3MFPartReference",
     "Project3MFPartReferenceStatus",
+    "Project3MFPartRole",
+    "Project3MFPartSettings",
     "Project3MFPlacedObject",
     "Project3MFPlate",
     "Project3MFPlateInstance",
@@ -29,6 +35,7 @@ __all__ = [
     "Project3MFPreview",
     "Project3MFPreviewFormat",
     "Project3MFPreviewScope",
+    "Project3MFPrintSettings",
     "Project3MFPrinter",
     "Project3MFPropertyKind",
     "Project3MFPropertyStatus",
@@ -55,6 +62,14 @@ class Project3MFUnit(StrEnum):
 class Project3MFSource(StrEnum):
     BAMBU_COMPATIBLE = "bambu-compatible"
     PRUSA = "prusa"
+
+
+class Project3MFObjectType(StrEnum):
+    MODEL = "model"
+    SOLID_SUPPORT = "solidsupport"
+    SUPPORT = "support"
+    SURFACE = "surface"
+    OTHER = "other"
 
 
 class Project3MFPreviewFormat(StrEnum):
@@ -101,6 +116,14 @@ class Project3MFPartReferenceStatus(StrEnum):
     AMBIGUOUS = "ambiguous"
 
 
+class Project3MFPartRole(StrEnum):
+    MODEL = "model"
+    NEGATIVE = "negative"
+    MODIFIER = "modifier"
+    SUPPORT_ENFORCER = "support-enforcer"
+    SUPPORT_BLOCKER = "support-blocker"
+
+
 class Project3MFSettings(BaseModel):
     filament_colour: list[str | None] = Field(default_factory=list)
     filament_type: list[str | None] = Field(default_factory=list)
@@ -112,6 +135,32 @@ class Project3MFSettings(BaseModel):
     printer_model: str | None = None
     printer_settings_id: str | None = None
     nozzle_diameter: list[float | None] = Field(default_factory=list)
+    printable_area: list[str] = Field(default_factory=list)
+    bed_shape: str | None = None
+    layer_height: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    initial_layer_print_height: float | None = Field(
+        default=None, gt=0, allow_inf_nan=False
+    )
+    wall_loops: int | None = Field(default=None, ge=0, le=1000)
+    top_shell_layers: int | None = Field(default=None, ge=0, le=2147483647)
+    bottom_shell_layers: int | None = Field(default=None, ge=0, le=2147483647)
+    top_shell_thickness: float | None = Field(
+        default=None, ge=0, allow_inf_nan=False
+    )
+    bottom_shell_thickness: float | None = Field(
+        default=None, ge=0, allow_inf_nan=False
+    )
+    sparse_infill_density: float | None = Field(
+        default=None, ge=0, le=100, allow_inf_nan=False
+    )
+    wall_generator: Literal["classic", "arachne"] | None = None
+
+    @field_validator("sparse_infill_density", mode="before")
+    @classmethod
+    def parse_infill_percent(
+        cls, value: str | float | int | None
+    ) -> str | float | int | None:
+        return value.removesuffix("%") if isinstance(value, str) else value
 
     @field_validator(
         "filament_colour",
@@ -147,6 +196,21 @@ class Project3MFMaterialSlot(BaseSlicerResult):
     diameter_mm: float | None = Field(default=None, gt=0)
 
 
+class Project3MFPrintSettings(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    source: Project3MFSource = Project3MFSource.BAMBU_COMPATIBLE
+    layer_height_mm: float | None = Field(default=None, gt=0)
+    first_layer_height_mm: float | None = Field(default=None, gt=0)
+    perimeters: int | None = Field(default=None, ge=0, le=1000)
+    top_solid_layers: int | None = Field(default=None, ge=0, le=2147483647)
+    bottom_solid_layers: int | None = Field(default=None, ge=0, le=2147483647)
+    top_solid_min_thickness_mm: float | None = Field(default=None, ge=0)
+    bottom_solid_min_thickness_mm: float | None = Field(default=None, ge=0)
+    fill_density_percent: float | None = Field(default=None, ge=0, le=100)
+    perimeter_generator: Literal["classic", "arachne"] | None = None
+
+
 class Project3MFPrinter(BaseSlicerResult):
     model_config = ConfigDict(allow_inf_nan=False)
 
@@ -156,6 +220,7 @@ class Project3MFPrinter(BaseSlicerResult):
     nozzle_diameters_mm: list[Annotated[float, Field(gt=0)] | None] = Field(
         default_factory=list
     )
+    bed_shape_mm: list[tuple[float, float]] | None = None
 
 
 class Project3MFBaseMaterial(BaseSlicerResult):
@@ -203,18 +268,62 @@ class Project3MFComponent(BaseSlicerResult):
     transform: Project3MFTransform = Field(default_factory=Project3MFTransform)
 
 
+Project3MFPercent = Annotated[
+    str, Field(pattern=r"^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?%$")
+]
+Project3MFSpeed = Annotated[float, Field(ge=0)] | Project3MFPercent
+
+
+class Project3MFPartSettings(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    perimeter_speed: float | None = Field(default=None, ge=0)
+    external_perimeter_speed: Project3MFSpeed | None = None
+    infill_speed: float | None = Field(default=None, ge=0)
+    solid_infill_speed: Project3MFSpeed | None = None
+    top_solid_infill_speed: Project3MFSpeed | None = None
+
+
 class Project3MFPart(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     part_id: int | None = Field(default=None, ge=1)
     name: str | None = None
     kind: str | None = None
+    role: Project3MFPartRole | None = None
+    settings: Project3MFPartSettings | None = None
+    other_metadata_keys: list[str] = Field(default_factory=list)
     declared_extruder: int | None = Field(default=None, ge=0)
     first_triangle: int | None = Field(default=None, ge=0)
     last_triangle: int | None = Field(default=None, ge=0)
+    volume_matrix: (
+        tuple[
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+        ]
+        | None
+    ) = None
 
 
 class Project3MFObjectMetadata(BaseSlicerResult):
     source: Project3MFSource
     name: str | None = None
+    settings: Project3MFPartSettings | None = None
+    other_metadata_keys: list[str] = Field(default_factory=list)
     declared_extruder: int | None = Field(default=None, ge=0)
     parts: list[Project3MFPart]
 
@@ -234,6 +343,7 @@ class Project3MFObject(BaseSlicerResult):
     name: str | None = None
     model_path: str
     unit: Project3MFUnit
+    object_type: Project3MFObjectType = Project3MFObjectType.MODEL
     thumbnail_path: str | None = None
     property_group_id: int | None = Field(default=None, ge=1)
     property_index: int | None = Field(default=None, ge=0)
@@ -248,6 +358,7 @@ class Project3MFPlacedObject(BaseSlicerResult):
     model_path: str
     unit: Project3MFUnit
     transform: Project3MFTransform
+    component_indices: tuple[Annotated[int, Field(ge=0)], ...] = ()
 
 
 class Project3MFInstance(BaseSlicerResult):
@@ -307,6 +418,13 @@ class Project3MFTriangleProperty(BaseSlicerResult):
     first_property_index: int | None = Field(default=None, ge=0)
     second_property_index: int | None = Field(default=None, ge=0)
     third_property_index: int | None = Field(default=None, ge=0)
+    bambu_paint_color: str | None = None
+    bambu_paint_supports: str | None = None
+    bambu_paint_seam: str | None = None
+    prusa_mmu_segmentation: str | None = None
+    prusa_custom_supports: str | None = None
+    prusa_custom_seam: str | None = None
+    prusa_fuzzy_skin: str | None = None
 
 
 class Project3MFBoundingBox(BaseSlicerResult):
@@ -367,6 +485,8 @@ class Project3MF(BaseSlicerResult):
     printers: list[Project3MFPrinter] = Field(default_factory=list)
     prusa_filament_vendor: str | None = None
     material_slots: list[Project3MFMaterialSlot] | None = None
+    print_settings: Project3MFPrintSettings | None = None
+    project_setting_keys: list[str] | None = None
     previews: list[Project3MFPreview] = Field(default_factory=list)
     saved_estimates: list[Project3MFSavedEstimate] | None = None
     base_material_groups: list[Project3MFBaseMaterialGroup] = Field(
@@ -376,3 +496,39 @@ class Project3MF(BaseSlicerResult):
     objects: list[Project3MFObject]
     instances: list[Project3MFInstance]
     plates: list[Project3MFPlate] | None = None
+
+
+class Project3MFNormalizationLoss(StrEnum):
+    SOURCE_METADATA = "source metadata and slicer-specific settings"
+    PROJECT_SETTINGS = "project settings"
+    PLATES = "plate assignments"
+    PLATE_NAMES = "plate names"
+    OBJECT_METADATA = "object metadata"
+    UNREFERENCED_OBJECTS = "unreferenced 3MF objects"
+    PART_METADATA = "part metadata"
+    MATERIALS = "material profiles and other material settings"
+    MATERIAL_COLORS = "material colors"
+    MATERIAL_TYPES = "material types"
+    MATERIAL_DENSITIES = "material densities"
+    MATERIAL_DIAMETERS = "material diameters"
+    PREVIEWS = "previews"
+    ESTIMATES = "saved estimates"
+
+
+class Project3MFMetadataLoss(BaseSlicerResult):
+    model_path: str
+    object_id: int = Field(ge=1)
+    part_index: int | None = Field(default=None, ge=0)
+    part_id: int | None = Field(default=None, ge=1)
+    keys: list[str] = Field(min_length=1)
+
+
+class Project3MFNormalizationResult(BaseSlicerResult):
+    output_file_path: FilePath
+    object_count: int = Field(ge=0)
+    part_count: int = Field(ge=0)
+    bed_shape_mm: list[tuple[float, float]] | None = None
+    losses: list[Project3MFNormalizationLoss]
+    metadata_losses: list[Project3MFMetadataLoss] = Field(default_factory=list)
+    omitted_objects: list[Project3MFObject] = Field(default_factory=list)
+    project_setting_losses: list[str] = Field(default_factory=list)

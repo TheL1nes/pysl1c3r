@@ -13,6 +13,50 @@ __all__: list[str] = []
 
 CORE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
 MODEL_PATH = "3D/3dmodel.model"
+PRUSA = "http://schemas.slic3r.org/3mf/2017/06"
+
+
+def test_triangle_paint_keeps_source_encodings(tmp_path: Path):
+    path = tmp_path / "paint.3mf"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            MODEL_PATH,
+            f'<model xmlns="{CORE}" xmlns:paint="{PRUSA}"><resources>'
+            '<object id="1"><mesh><triangles>'
+            '<triangle v1="0" v2="1" v3="2"/>'
+            '<triangle v1="0" v2="1" v3="2" paint_color="4" '
+            'paint_supports="8" paint_seam="C" '
+            'paint:mmu_segmentation="12" paint:custom_supports="3" '
+            'paint:custom_seam="7" paint:fuzzy_skin="2"/>'
+            "</triangles></mesh></object></resources>"
+            '<build><item objectid="1"/></build></model>',
+        )
+    project = inspect_3mf_structure(path)
+    triangles = list(iter_3mf_triangle_properties(project, MODEL_PATH))
+    assert len(triangles) == 1
+    triangle = triangles[0]
+    assert triangle.triangle_index == 1
+    assert (
+        triangle.bambu_paint_color,
+        triangle.bambu_paint_supports,
+        triangle.bambu_paint_seam,
+    ) == ("4", "8", "C")
+    assert (
+        triangle.prusa_mmu_segmentation,
+        triangle.prusa_custom_supports,
+        triangle.prusa_custom_seam,
+        triangle.prusa_fuzzy_skin,
+    ) == ("12", "3", "7", "2")
+    assert (
+        len(
+            list(
+                iter_3mf_triangle_properties(
+                    project, MODEL_PATH, include_unassigned=True
+                )
+            )
+        )
+        == 2
+    )
 
 
 def test_triangle_properties_retain_explicit_indices(tmp_path: Path):

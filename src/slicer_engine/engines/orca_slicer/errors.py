@@ -6,6 +6,8 @@ from slicer_engine.core import (
     GCodeTemplateError,
     InvalidSlicerSettingsError,
     NativeSlicerError,
+    PreviewInstanceNotFoundError,
+    PreviewObjectNotFoundError,
     SlicingObjectsError,
 )
 from slicer_engine.engines.common.native_errors import native_errors
@@ -28,3 +30,7 @@ def orca_errors() -> Iterator[None]:
         raise SlicingObjectsError(None, str(error), [], {}) from error
     except orca.OrcaConfigurationError as error:
         raise InvalidSlicerSettingsError(None, str(error), [], {}) from error
+    except orca.PreviewObjectNotFoundError as error:
+        raise PreviewObjectNotFoundError(None, str(error), [], {}) from error
+    except orca.PreviewInstanceNotFoundError as error:
+        raise PreviewInstanceNotFoundError(None, str(error), [], {}) from error

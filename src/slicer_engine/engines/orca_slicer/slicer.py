@@ -1,11 +1,13 @@
 import json
 import math
 import os
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory, gettempdir
 from uuid import uuid4
 
-from pydantic import TypeAdapter
+from PIL import Image
+from pydantic import FilePath, TypeAdapter, validate_call
 
 from slicer_engine.core import BuildPlateExceededError
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
@@ -23,6 +25,10 @@ from slicer_engine.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
 from slicer_engine.schemas.engines.model_info import ModelInfo
+from slicer_engine.schemas.engines.model_preview import (
+    ModelPreview,
+    ModelPreviewSettings,
+)
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaPreparedMesh,
     OrcaSlicerSlicerSettingsType,
@@ -163,6 +169,40 @@ class OrcaSlicerSlicer(
             valid=not errors,
             errors=errors,
             skipped=("model", "profile_compatibility", "profile_vendor"),
+        )
+
+    @validate_call
+    def preview_model(
+        self, file: FilePath, *, settings: ModelPreviewSettings | None = None
+    ) -> ModelPreview:
+        self._model_validator.model_info.info(file)
+        settings = settings or ModelPreviewSettings()
+        if settings.plate_id is not None:
+            validate_orca_plate(file, settings.plate_id)
+        with orca_errors():
+            pixels = orca.render_model_pixels(
+                str(file.resolve()),
+                settings.width,
+                settings.height,
+                settings.view,
+                settings.background,
+                settings.plate_id or 0,
+                settings.object_index,
+                settings.instance_index,
+            )
+        image = Image.frombytes(
+            "RGBA", (settings.width, settings.height), pixels
+        )
+        output = BytesIO()
+        image.save(output, format="PNG")
+        return ModelPreview(
+            width=settings.width,
+            height=settings.height,
+            view=settings.view,
+            plate_id=settings.plate_id,
+            object_index=settings.object_index,
+            instance_index=settings.instance_index,
+            data=output.getvalue(),
         )
 
     def validate_build_volume(

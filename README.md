@@ -14,6 +14,8 @@ result = slicer.slice(model)
 project = slicer.export_project(model, output_file_path=Path("project.3mf"))
 ```
 
+Project export rejects an output that refers to an input file, including through links. A different existing output file can still be replaced.
+
 Wrappers delegate to `slicer`, `model_info` and `project_exporter`. They retain the shared base classes, generic settings/result types and validation through `BaseSlicer.slice → _before_slice → _slice`. Prusa keeps separate `common`, `fdm` and `sla` components.
 
 Settings retain the existing profiles and grouped overrides. Their optional `options` field accepts the explicit `PrintOptions` model from `slicer_engine.schemas.engines.prusa_slicer.input` or `orca_slicer.input`. These models describe the native configuration registry; they contain no CLI commands. `slice()` returns a typed `SliceResult` containing the output path, estimate and resolved native settings.
@@ -30,7 +32,9 @@ Volumes use ml (= cm³); geometry coordinates use mm. Weights use the configured
 
 STL, OBJ, 3MF and STEP are supported. Prusa's `merge` and Orca's `arrange` use upstream placement functions. Other supported transforms include scaling, rotations and placement on the bed; unsupported transforms raise an error. Native calculations release the GIL. Prusa and Orca use `threads` for their TBB task arena; `release_memory` releases reusable allocator buffers after a successful job. Dragonfruit uses `threads` for support generation and its slicing pool, but archive encoders may create additional workers, so it is not a process-wide thread limit.
 
-Automatic arrangement must fit on the configured physical bed. If it requires a virtual bed or cannot arrange a printable object, estimation and slicing raise `BuildPlateExceededError` before writing output. Arrangement for an explicitly selected Prusa project plate is not supported.
+Automatic arrangement must fit within the configured physical build volume. If it requires a virtual bed or cannot arrange a printable object, estimation and slicing raise `BuildPlateExceededError` before writing output. Individual placement and height errors include the object name when available. Arrangement for an explicitly selected Prusa project plate is not supported.
+
+Orca arrangement keeps the current object rotation by default. Set `TransformOptions(arrange=1, allow_rotations=True)` to let Orca rotate objects on the bed while arranging them. This is separate from automatic orientation.
 
 Orca's `TransformOptions(orient=1, rotate=45)` uses its native automatic orientation, then rotates 45° around Z and centers the result on the bed when arrangement is disabled. The upstream orientation itself places each oriented object on the bed, even if `ensure_on_bed` is disabled.
 
@@ -42,6 +46,10 @@ estimate = DragonfruitSlicer().estimate(prepared.output_path)
 ```
 
 The output is a new binary STL, centered at XY zero and placed on Z zero. `prepared.geometry` gives its bounds in millimeters and `prepared.transform` is a row-major homogeneous 4×4 matrix mapping source coordinates to the output. Existing output files are not overwritten. Preparation currently accepts one object with one volume and one instance; source colors and materials are not represented in STL.
+
+`OrcaSlicer().preview_model(model, settings=ModelPreviewSettings(...))` renders model geometry as PNG without slicing. Import `ModelPreviewSettings` from `slicer_engine.schemas.engines.model_preview` to choose image size, an isometric or top view and an RGBA background. For supported multi-plate 3MF projects, `plate_id` selects a one-based plate. `list_preview_objects(model, plate_id=...)` lists Orca's loaded objects and instance counts; use their zero-based `object_index` and an optional zero-based `instance_index` in preview settings. These indices refer to Orca's loaded model for the same file and plate, not to 3MF resource IDs. The result records the selection, identifies the image as generated and reports that material colors are not rendered. STL, OBJ, 3MF and STEP are supported. Project colors and paint are not reproduced.
+
+Previewing checks that the model can be read, but does not require the minimum volume used by slicing validation. An image of an open or very small mesh does not indicate that it is printable.
 
 ## Structure
 
@@ -101,6 +109,8 @@ Input validation remains separate: `slice` and `estimate` raise `FileNotFoundErr
 
 ## G-code layer previews
 
+`read_gcode_thumbnails(path)` from `slicer_engine.utils.gcode_thumbnail` reads embedded Prusa and Orca G-code thumbnails without slicing. Each `GCodeThumbnail` contains the original image bytes, dimensions, format (`PNG`, `JPEG` or `QOI`) and `source="embedded"`. No thumbnail returns an empty list. Unsupported thumbnail formats and malformed blocks raise `ValueError`; each encoded image is limited to 16 MiB and the combined encoded images to 64 MiB. These images are stored previews and are not verified against the current model or toolpaths.
+
 ```python
 from pathlib import Path
 from slicer_engine.utils.gcode import render_gcode_layer
@@ -116,6 +126,27 @@ Layers are zero-based. Extrusion colors distinguish tool indices; travel moves a
 `inspect_3mf_structure(Path("project.3mf"))` from `slicer_engine.utils.project_3mf` reads objects, instances, component transforms and available printer, material and preview metadata without slicing. For Bambu-compatible projects, plate references identify their corresponding build items when they can be resolved. Prusa projects do not currently expose plate assignments through this inspection API. `read_3mf_preview(project, preview)` from `slicer_engine.utils.project_3mf_preview` reads a reported embedded image.
 
 Inspection rejects unsafe archive paths, duplicate entries, DTDs and invalid model references. The limits on retained model structure apply across all referenced model files; component expansion is also limited. Mesh vertices and triangles are streamed rather than retained by structure inspection. These limits do not cap the total decompressed mesh size or parsing time. Inspection does not verify mesh printability; use geometry validation separately.
+## 3MF triangle properties
+
+`inspect_3mf_structure(path)` in `slicer_engine.utils.project_3mf` reads the project structure, including each object's 3MF type. The default is `model`; `other` must not be assumed to be printable geometry. Slicer-specific part metadata separately identifies roles such as modifiers. `iter_3mf_triangle_properties(project, model_path)` in `slicer_engine.utils.project_3mf_triangles` streams explicit triangle properties, including Bambu color, support and seam paint and Prusa multimaterial, support, seam and fuzzy-skin paint. Paint values are the source's serialized strings; they are not decoded into colors or material assignments. Both variants are retained if a triangle contains both. Pass `include_unassigned=True` to include triangles without these properties.
+
+The inspector rejects duplicate metadata keys within an object, part, plate or plate instance, as well as duplicate keys and non-standard numeric constants in Bambu project JSON.
+
+Across the root model and referenced model files, inspection permits at most 100,000 retained XML structure elements and 16 Mi characters of retained text. Mesh vertices and triangles are streamed rather than retained for structure inspection. Each referenced model is counted once, even when used by multiple components. These limits bound retained structure; they do not limit the total compressed or uncompressed mesh size, processing time, or files disconnected from the inspected graph.
+
+Each resolved `placed_object` carries `component_indices`: zero-based indices into each parent object's component list, from the build item to the placed object. The tuple is empty for a direct mesh. It distinguishes separate uses of the same mesh and can be matched to Bambu part references.
+
+`Project3MFPart.volume_matrix` preserves the optional 4×4 row-major matrix stored in Prusa or Bambu part metadata. It is distinct from the 3MF component and build transforms; consumers should not apply it a second time to geometry that is already positioned in the model.
+
+`Project3MFPart.kind` retains the original subtype or volume type; `role` identifies known model, negative, modifier, support-enforcer and support-blocker roles across Prusa and Bambu, including Prusa's legacy modifier flag. Unknown or absent roles remain `None` instead of being treated as printable parts.
+
+## 3MF normalization
+
+`normalize_3mf_for_prusa(source, output_file_path=...)` in `slicer_engine.utils.project_3mf_normalize` converts Bambu projects with part metadata into a separate Prusa project. It retains component geometry, placement transforms, part roles and declared extruders. For up to nine fully mapped plates with a known bed shape, it converts their positions to Prusa's plate layout and returns `bed_shape_mm`. Use this bed shape in Prusa's print settings when selecting a plate. The result reports omitted source metadata and settings, unsupported plate assignments or plate names, material profiles and colors, previews and saved estimates when present. The destination must not already exist.
+
+`result.project_setting_losses` lists keys omitted from the Bambu project settings. `result.metadata_losses` identifies source objects and parts whose keyed metadata was omitted, including the source volume matrix. These records list field names; values remain in the original file. `result.omitted_objects` lists resources in the inspected model graph that are not referenced by any build item. The inspector does not scan disconnected model files in the archive.
+
+The converter preserves Bambu color, support and seam paint using Prusa-compatible triangle annotations. Complete material color, type, density and diameter vectors are written to the Prusa configuration. Project-wide layer heights, perimeter count and generator, solid shell counts and minimum thicknesses, and infill density are also converted when present. Object-level and per-part inner and outer wall, sparse and solid infill, and top-surface speed overrides are preserved. If a vector has missing values, or includes a color with an alpha channel, that vector is omitted and reported as a loss. It currently rejects material-assigned triangles, mesh part ranges, unresolved or unknown part roles, singular component transforms, reflected triangles with subdivided paint and non-printable build items. Material profiles are not converted, so verify the resulting project and apply the correct printer and material settings before slicing. Normalization is not a lossless round trip.
 
 ## STL geometry validation
 

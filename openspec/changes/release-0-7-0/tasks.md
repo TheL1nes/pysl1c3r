@@ -22,7 +22,7 @@
 ## 4. Profiles, orientation and supports
 
 - [ ] 4.1 Verify manufacturer sources and implement explicit CORE One+, Prusament PLA, Photon Mono M7 Max and Sonic Mega 8K V2 profiles; test values and provenance.
-- [ ] 4.2 Expose auto-orientation, Z rotation and centering in the requested order; test transforms and bounds.
+- [x] 4.2 Expose auto-orientation, Z rotation and centering in the requested order; test transforms and bounds.
 - [ ] 4.3 Implement plate arrangement and explicit placement failures; test multiple objects and insufficient volume.
 - [ ] 4.4 Validate FDM and SLA support settings, painted regions, islands and collisions; add real-model regressions including Sappho.
 - [ ] 4.5 Compare estimated supports with exported geometry and document known limitations.
@@ -30,7 +30,7 @@
 ## 5. Estimates and previews
 
 - [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
-- [ ] 5.2 Expose embedded thumbnails and generated model PNGs; test their provenance and image output.
+- [x] 5.2 Expose embedded thumbnails and generated model PNGs; test their provenance and image output.
 - [x] 5.3 Implement supported archive layer range previews; test range boundaries and output images.
 - [x] 5.4 Render G-code previews with available move and material distinctions; test representative layers and document the API.
 

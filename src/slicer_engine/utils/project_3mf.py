@@ -1,5 +1,8 @@
+import json
+import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import NoReturn
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -14,11 +17,14 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFObject,
     Project3MFObjectMetadata,
     Project3MFPart,
+    Project3MFPartRole,
+    Project3MFPartSettings,
     Project3MFPlacedObject,
     Project3MFPlate,
     Project3MFPlateInstance,
     Project3MFPlateReferenceStatus,
     Project3MFPrinter,
+    Project3MFPrintSettings,
     Project3MFSettings,
     Project3MFSource,
     Project3MFTransform,
@@ -50,6 +56,24 @@ XML_SIZE_LIMIT = 64 * 1024 * 1024
 MODEL_STRUCTURE_ELEMENT_LIMIT = 100_000
 MODEL_STRUCTURE_TEXT_LIMIT = 16 * 1024 * 1024
 MODEL_PLACEMENT_LIMIT = 100_000
+PART_ROLES = {
+    Project3MFSource.BAMBU_COMPATIBLE: {
+        "normal_part": Project3MFPartRole.MODEL,
+        "negative_part": Project3MFPartRole.NEGATIVE,
+        "modifier_part": Project3MFPartRole.MODIFIER,
+        "support_enforcer": Project3MFPartRole.SUPPORT_ENFORCER,
+        "support_blocker": Project3MFPartRole.SUPPORT_BLOCKER,
+    },
+    Project3MFSource.PRUSA: {
+        "ModelPart": Project3MFPartRole.MODEL,
+        "NegativeVolume": Project3MFPartRole.NEGATIVE,
+        "ParameterModifier": Project3MFPartRole.MODIFIER,
+        "SupportEnforcer": Project3MFPartRole.SUPPORT_ENFORCER,
+        "SupportBlocker": Project3MFPartRole.SUPPORT_BLOCKER,
+        "0": Project3MFPartRole.MODEL,
+        "1": Project3MFPartRole.MODIFIER,
+    },
+}
 UNIT_IN_MM = {
     Project3MFUnit.MICRON: 0.001,
     Project3MFUnit.MILLIMETER: 1.0,
@@ -138,6 +162,31 @@ def transform_from_xml(value: str | None) -> Project3MFTransform:
     return Project3MFTransform.model_validate({"values": values})
 
 
+def metadata_values(element: ElementTree.Element) -> dict[str, str | None]:
+    result: dict[str, str | None] = {}
+    for entry in element.findall("metadata"):
+        key = entry.get("key")
+        if key is None:
+            continue
+        if key in result:
+            raise ValueError(f"Duplicate 3MF metadata key: {key}")
+        result[key] = entry.get("value")
+    return result
+
+
+def unique_json_object[T](pairs: list[tuple[str, T]]) -> dict[str, T]:
+    result: dict[str, T] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate 3MF JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def reject_json_constant(value: str) -> NoReturn:
+    raise ValueError(f"Invalid 3MF JSON constant: {value}")
+
+
 def read_plates(
     archive: ZipFile, build_items: list[Project3MFInstance]
 ) -> list[Project3MFPlate] | None:
@@ -151,16 +200,10 @@ def read_plates(
         ).append(index)
     plates = []
     for plate in root.findall("plate"):
-        metadata = {
-            item.get("key"): item.get("value")
-            for item in plate.findall("metadata")
-        }
+        metadata = metadata_values(plate)
         instances = []
         for instance in plate.findall("model_instance"):
-            values = {
-                item.get("key"): item.get("value")
-                for item in instance.findall("metadata")
-            }
+            values = metadata_values(instance)
             reference = Project3MFPlateInstance.model_validate(
                 {
                     "object_id": values.get("object_id"),
@@ -198,30 +241,79 @@ def slot_value[T](values: list[T], index: int) -> T | None:
 
 def read_bambu_project_settings(
     archive: ZipFile,
-) -> tuple[Project3MFPrinter | None, list[Project3MFMaterialSlot] | None]:
+) -> tuple[
+    Project3MFPrinter | None,
+    list[Project3MFMaterialSlot] | None,
+    Project3MFPrintSettings | None,
+    list[str] | None,
+]:
     if BAMBU_PROJECT_SETTINGS_PATH not in archive.namelist():
-        return None, None
+        return None, None, None, None
     info = archive.getinfo(BAMBU_PROJECT_SETTINGS_PATH)
     if info.file_size > XML_SIZE_LIMIT:
         raise ValueError("3MF project settings exceed size limit")
-    settings = Project3MFSettings.model_validate_json(archive.read(info))
-    return project_settings_result(settings, Project3MFSource.BAMBU_COMPATIBLE)
+    data = json.loads(
+        archive.read(info),
+        object_pairs_hook=unique_json_object,
+        parse_constant=reject_json_constant,
+    )
+    settings = Project3MFSettings.model_validate(data)
+    keys = sorted(data)
+    del data
+    printer, slots = project_settings_result(
+        settings, Project3MFSource.BAMBU_COMPATIBLE
+    )
+    print_fields = {
+        "layer_height",
+        "initial_layer_print_height",
+        "wall_loops",
+        "top_shell_layers",
+        "bottom_shell_layers",
+        "top_shell_thickness",
+        "bottom_shell_thickness",
+        "sparse_infill_density",
+        "wall_generator",
+    }
+    if not settings.model_fields_set & print_fields:
+        return printer, slots, None, keys
+    print_settings = Project3MFPrintSettings(
+        layer_height_mm=settings.layer_height,
+        first_layer_height_mm=settings.initial_layer_print_height,
+        perimeters=settings.wall_loops,
+        top_solid_layers=settings.top_shell_layers,
+        bottom_solid_layers=settings.bottom_shell_layers,
+        top_solid_min_thickness_mm=settings.top_shell_thickness,
+        bottom_solid_min_thickness_mm=settings.bottom_shell_thickness,
+        fill_density_percent=settings.sparse_infill_density,
+        perimeter_generator=settings.wall_generator,
+    )
+    return printer, slots, print_settings, keys
 
 
 def project_settings_result(
     settings: Project3MFSettings, source: Project3MFSource
 ) -> tuple[Project3MFPrinter | None, list[Project3MFMaterialSlot] | None]:
     printer = None
+    bed_points = settings.printable_area or (
+        settings.bed_shape.split(",") if settings.bed_shape else []
+    )
     if (
         settings.printer_model
         or settings.printer_settings_id
         or settings.nozzle_diameter
+        or bed_points
     ):
         printer = Project3MFPrinter(
             source=source,
             model=settings.printer_model or None,
             profile=settings.printer_settings_id or None,
             nozzle_diameters_mm=settings.nozzle_diameter,
+            bed_shape_mm=[
+                (float(x), float(y))
+                for x, y in (point.split("x") for point in bed_points)
+            ]
+            if bed_points
+            else None,
         )
     slot_fields = {
         "filament_colour",
@@ -326,7 +418,12 @@ def read_prusa_project_settings(
     info = archive.getinfo(PRUSA_PROJECT_SETTINGS_PATH)
     if info.file_size > XML_SIZE_LIMIT:
         raise ValueError("3MF project settings exceed size limit")
-    scalar_fields = {"printer_model", "printer_settings_id", "filament_vendor"}
+    scalar_fields = {
+        "printer_model",
+        "printer_settings_id",
+        "filament_vendor",
+        "bed_shape",
+    }
     vector_fields = {"filament_colour", "filament_type", "filament_settings_id"}
     numeric_fields = {
         "filament_density",
@@ -359,6 +456,58 @@ def read_prusa_project_settings(
     return printer, slots, vendor or None
 
 
+def prusa_part_role(
+    part: ElementTree.Element, default: Project3MFPartRole | None
+) -> Project3MFPartRole | None:
+    role = default
+    for entry in part.findall("metadata"):
+        key, value = entry.get("key"), entry.get("value")
+        if key == "volume_type":
+            role = (
+                PART_ROLES[Project3MFSource.PRUSA].get(value) if value else None
+            )
+        elif key == "modifier" and value == "1":
+            role = Project3MFPartRole.MODIFIER
+    return role
+
+
+BAMBU_PART_SPEEDS = {
+    "inner_wall_speed": "perimeter_speed",
+    "outer_wall_speed": "external_perimeter_speed",
+    "sparse_infill_speed": "infill_speed",
+    "internal_solid_infill_speed": "solid_infill_speed",
+    "top_surface_speed": "top_solid_infill_speed",
+}
+PRUSA_PART_SPEEDS = {name: name for name in BAMBU_PART_SPEEDS.values()}
+BAMBU_FLOAT_PREFIX = re.compile(
+    r"^\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)(?=,|%|\s*$)"
+)
+
+
+def read_part_settings(
+    values: dict[str, str | None], source: Project3MFSource
+) -> Project3MFPartSettings | None:
+    keys = (
+        BAMBU_PART_SPEEDS
+        if source == Project3MFSource.BAMBU_COMPATIBLE
+        else PRUSA_PART_SPEEDS
+    )
+    settings: dict[str, str] = {}
+    for original, target in keys.items():
+        if original not in values:
+            continue
+        value = values[original]
+        if value is None:
+            raise ValueError(f"Missing 3MF part setting: {original}")
+        if source == Project3MFSource.BAMBU_COMPATIBLE:
+            match = BAMBU_FLOAT_PREFIX.match(value)
+            if match is None:
+                raise ValueError(f"Invalid 3MF part setting: {original}")
+            value = match.group(1)
+        settings[target] = value
+    return Project3MFPartSettings.model_validate(settings) if settings else None
+
+
 def read_object_metadata(
     archive: ZipFile, objects: list[Project3MFObject], root_model_path: str
 ) -> None:
@@ -383,28 +532,46 @@ def read_object_metadata(
             seen.add(object_id)
             if object_id not in model_objects:
                 raise ValueError(f"Missing 3MF metadata object: {object_id}")
-            metadata = {
-                entry.get("key"): entry.get("value")
-                for entry in item.findall("metadata")
-            }
+            metadata = metadata_values(item)
             parts = []
+            known_part_keys = {"name", "extruder", "matrix"}
+            if source == Project3MFSource.PRUSA:
+                known_part_keys.update(
+                    {"volume_type", "modifier", *PRUSA_PART_SPEEDS}
+                )
+            else:
+                known_part_keys.update(BAMBU_PART_SPEEDS)
             for part in list(item.findall("part")) + list(
                 item.findall("volume")
             ):
-                values = {
-                    entry.get("key"): entry.get("value")
-                    for entry in part.findall("metadata")
-                }
+                values = metadata_values(part)
+                matrix = values.get("matrix")
+                kind = part.get("subtype") or values.get("volume_type")
+                role = (
+                    PART_ROLES[source].get(kind) if kind is not None else None
+                )
+                if source == Project3MFSource.PRUSA:
+                    role = prusa_part_role(part, role)
                 parts.append(
                     Project3MFPart.model_validate(
                         {
                             "part_id": part.get("id"),
                             "name": values.get("name"),
                             "declared_extruder": values.get("extruder") or None,
-                            "kind": part.get("subtype")
-                            or values.get("volume_type"),
+                            "kind": kind,
+                            "role": role,
+                            "settings": read_part_settings(values, source),
+                            "other_metadata_keys": sorted(
+                                key
+                                for key in values
+                                if key is not None
+                                and key not in known_part_keys
+                            ),
                             "first_triangle": part.get("firstid"),
                             "last_triangle": part.get("lastid"),
+                            "volume_matrix": matrix.split()
+                            if matrix is not None
+                            else None,
                         }
                     )
                 )
@@ -413,6 +580,19 @@ def read_object_metadata(
                     {
                         "source": source,
                         "name": metadata.get("name"),
+                        "settings": read_part_settings(metadata, source),
+                        "other_metadata_keys": sorted(
+                            key
+                            for key in metadata
+                            if key is not None
+                            and key not in {"name", "extruder"}
+                            and key
+                            not in (
+                                BAMBU_PART_SPEEDS
+                                if source == Project3MFSource.BAMBU_COMPATIBLE
+                                else PRUSA_PART_SPEEDS
+                            )
+                        ),
                         "declared_extruder": metadata.get("extruder") or None,
                         "parts": parts,
                     }
@@ -546,6 +726,7 @@ def read_models(
                         "name": item.get("name"),
                         "model_path": model_path,
                         "unit": model.get("unit", "millimeter"),
+                        "object_type": item.get("type", "model"),
                         "thumbnail_path": item.get("thumbnail"),
                         "property_group_id": item.get("pid"),
                         "property_index": item.get("pindex"),
@@ -580,6 +761,33 @@ def validate_model_references(
             if (component.model_path, component.object_id) not in object_ids:
                 raise ValueError(
                     f"Missing 3MF component object: {component.object_id}"
+                )
+    validate_component_cycles(objects)
+
+
+def validate_component_cycles(objects: list[Project3MFObject]) -> None:
+    index = {(item.model_path, item.object_id): item for item in objects}
+    visited: set[tuple[str, int]] = set()
+    active: set[tuple[str, int]] = set()
+    for start in index:
+        if start in visited:
+            continue
+        pending = [(start, False)]
+        while pending:
+            key, leaving = pending.pop()
+            if leaving:
+                active.remove(key)
+                visited.add(key)
+            elif key in visited:
+                continue
+            elif key in active:
+                raise ValueError(f"Cyclic 3MF components: {key[1]}")
+            else:
+                active.add(key)
+                pending.append((key, True))
+                pending.extend(
+                    ((component.model_path, component.object_id), False)
+                    for component in index[key].components
                 )
 
 
@@ -621,7 +829,12 @@ def resolve_placements(
     placement_count = 0
     for instance in instances:
         pending: list[
-            tuple[str, int, Project3MFTransform, frozenset[tuple[str, int]]]
+            tuple[
+                str,
+                int,
+                Project3MFTransform,
+                tuple[int, ...],
+            ]
         ] = [
             (
                 instance.model_path,
@@ -631,17 +844,15 @@ def resolve_placements(
                     index[(instance.model_path, instance.object_id)].unit,
                     root_unit,
                 ),
-                frozenset(),
+                (),
             )
         ]
         while pending:
             placement_count += 1
             if placement_count > MODEL_PLACEMENT_LIMIT:
                 raise ValueError("3MF component placement limit exceeded")
-            path, object_id, transform, ancestors = pending.pop()
+            path, object_id, transform, component_indices = pending.pop()
             key = (path, object_id)
-            if key in ancestors:
-                raise ValueError(f"Cyclic 3MF components: {object_id}")
             obj = index[key]
             if not obj.components:
                 instance.placed_objects.append(
@@ -650,6 +861,7 @@ def resolve_placements(
                         model_path=path,
                         unit=obj.unit,
                         transform=transform,
+                        component_indices=component_indices,
                     )
                 )
                 continue
@@ -658,7 +870,8 @@ def resolve_placements(
                 > MODEL_PLACEMENT_LIMIT
             ):
                 raise ValueError("3MF component placement limit exceeded")
-            for component in reversed(obj.components):
+            for component_index in range(len(obj.components) - 1, -1, -1):
+                component = obj.components[component_index]
                 target = index[(component.model_path, component.object_id)]
                 next_transform = compose_transforms(
                     transform_between_units(
@@ -671,7 +884,7 @@ def resolve_placements(
                         component.model_path,
                         component.object_id,
                         next_transform,
-                        ancestors | {key},
+                        (*component_indices, component_index),
                     )
                 )
 
@@ -700,7 +913,9 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             objects, instances, Project3MFUnit(root.get("unit", "millimeter"))
         )
         application = root.find("core:metadata[@name='Application']", namespace)
-        bambu_printer, bambu_slots = read_bambu_project_settings(archive)
+        bambu_printer, bambu_slots, bambu_print_settings, bambu_setting_keys = (
+            read_bambu_project_settings(archive)
+        )
         prusa_printer, prusa_slots, prusa_vendor = read_prusa_project_settings(
             archive
         )
@@ -720,6 +935,8 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             printers=printers,
             prusa_filament_vendor=prusa_vendor,
             material_slots=material_slots,
+            print_settings=bambu_print_settings,
+            project_setting_keys=bambu_setting_keys,
             previews=previews,
             saved_estimates=read_saved_estimates(archive),
             base_material_groups=material_groups,

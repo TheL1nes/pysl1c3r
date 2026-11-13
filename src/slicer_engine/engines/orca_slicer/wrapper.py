@@ -7,6 +7,11 @@ from slicer_engine.schemas.engines.build_volume_validation import (
 from slicer_engine.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
+from slicer_engine.schemas.engines.model_preview import (
+    ModelPreview,
+    ModelPreviewObject,
+    ModelPreviewSettings,
+)
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaPreparedMesh,
     OrcaSlicerBBLSlicerSettings,
@@ -60,6 +65,16 @@ class OrcaSlicer(
 
     def info(self, *files: Path) -> list[OrcaSlicerModelInfomation]:
         return self.model_info.info(*files)
+
+    def preview_model(
+        self, file: Path, *, settings: ModelPreviewSettings | None = None
+    ) -> ModelPreview:
+        return self.slicer.preview_model(file, settings=settings)
+
+    def list_preview_objects(
+        self, file: Path, *, plate_id: int | None = None
+    ) -> list[ModelPreviewObject]:
+        return self.model_info.list_preview_objects(file, plate_id=plate_id)
 
     def validate_build_volume(
         self, file: Path, *, settings: OrcaSlicerSliceSettingsType | None = None

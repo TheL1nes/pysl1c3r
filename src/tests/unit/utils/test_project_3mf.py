@@ -720,3 +720,29 @@ def test_invalid_declared_extruder_is_rejected(tmp_path):
         )
     with pytest.raises(ValueError, match="greater than or equal to 0"):
         inspect_3mf_structure(project)
+
+
+def test_shared_model_is_counted_once_toward_structure_limits(
+    tmp_path, monkeypatch
+):
+    project = tmp_path / "shared-model.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '
+            'xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06">'
+            '<resources><object id="1"><components>'
+            '<component objectid="2" p:path="/3D/part.model"/>'
+            '<component objectid="2" p:path="/3D/part.model"/>'
+            '</components></object></resources><build><item objectid="1"/></build></model>',
+        )
+        archive.writestr(
+            "3D/part.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="2"/></resources></model>',
+        )
+    monkeypatch.setattr(
+        "slicer_engine.utils.project_3mf.MODEL_STRUCTURE_ELEMENT_LIMIT", 11
+    )
+    result = inspect_3mf_structure(project)
+    assert len(result.instances[0].placed_objects) == 2

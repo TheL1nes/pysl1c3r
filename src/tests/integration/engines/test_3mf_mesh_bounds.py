@@ -8,11 +8,16 @@ import pytest
 from pydantic import ValidationError
 
 from slicer_engine import OrcaSlicer, PrusaSlicer
+from slicer_engine.core import (
+    PreviewInstanceNotFoundError,
+    PreviewObjectNotFoundError,
+)
 from slicer_engine.engines.orca_slicer.model_info import (
     OrcaPlateEmptyError,
     OrcaPlateNotFoundError,
     OrcaPlateReferenceError,
 )
+from slicer_engine.schemas.engines.model_preview import ModelPreviewSettings
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerBBLSliceSettings,
@@ -27,6 +32,9 @@ from slicer_engine.utils.project_3mf import inspect_3mf_structure
 from slicer_engine.utils.project_3mf_geometry import (
     iter_3mf_mesh_bounds,
     iter_3mf_prusa_part_bounds,
+)
+from slicer_engine.utils.project_3mf_triangles import (
+    iter_3mf_triangle_properties,
 )
 from tests.fixtures.meshes import box_triangles
 
@@ -92,6 +100,35 @@ def orca_plate_project(tmp_path: Path) -> Path:
                 )
             output.writestr(info, data)
     return destination
+
+
+@pytest.mark.native_slicer
+def test_prusa_preserves_bambu_paint_on_roundtrip(tmp_path: Path):
+    fixture = FIXTURES / "prusa-fdm-roundtrip.3mf"
+    source = tmp_path / "painted.3mf"
+    with ZipFile(fixture) as archive:
+        model = archive.read(MODEL_PATH)
+    assert b"<triangle " in model
+    replace_archive_entries(
+        fixture,
+        source,
+        {
+            MODEL_PATH: model.replace(
+                b"<triangle ", b'<triangle paint_color="4" ', 1
+            )
+        },
+    )
+    before = inspect_3mf_structure(source)
+    painted = next(iter_3mf_triangle_properties(before, MODEL_PATH))
+    assert painted.bambu_paint_color == "4"
+    original = source.read_bytes()
+    output = PrusaSlicer().export_project(
+        source, output_file_path=tmp_path / "export.3mf"
+    )
+    after = inspect_3mf_structure(output)
+    converted = next(iter_3mf_triangle_properties(after, MODEL_PATH))
+    assert converted.prusa_mmu_segmentation == painted.bambu_paint_color
+    assert source.read_bytes() == original
 
 
 @pytest.mark.native_slicer
@@ -214,6 +251,108 @@ def test_orca_plate_info_selects_only_requested_objects(
     assert orca_plate_project.read_bytes() == original
     with pytest.raises(OrcaPlateNotFoundError):
         engine.info_plate(orca_plate_project, plate_id=3)
+
+
+@pytest.mark.native_slicer
+def test_orca_model_preview_selects_requested_plate(orca_plate_project: Path):
+    engine = OrcaSlicer()
+    original = orca_plate_project.read_bytes()
+    for plate_id, name in ((1, "small"), (2, "large")):
+        result = engine.preview_model(
+            orca_plate_project, settings=ModelPreviewSettings(plate_id=plate_id)
+        )
+        expected = engine.preview_model(
+            orca_plate_project.parent / f"{name}.stl"
+        )
+        assert result.plate_id == plate_id
+        assert result.data == expected.data
+    with pytest.raises(OrcaPlateNotFoundError):
+        engine.preview_model(
+            orca_plate_project, settings=ModelPreviewSettings(plate_id=3)
+        )
+    with pytest.raises(ValidationError):
+        ModelPreviewSettings(plate_id=0)
+    with pytest.raises(ValueError, match="3MF"):
+        engine.preview_model(
+            orca_plate_project.parent / "small.stl",
+            settings=ModelPreviewSettings(plate_id=1),
+        )
+    assert orca_plate_project.read_bytes() == original
+
+
+@pytest.mark.native_slicer
+def test_orca_preview_selects_native_objects_and_instances(
+    orca_plate_project: Path,
+):
+    engine = OrcaSlicer()
+    objects = engine.list_preview_objects(orca_plate_project)
+    assert len(objects) == 2
+    for obj in objects:
+        assert obj.instance_count == 1
+        expected = engine.preview_model(orca_plate_project.parent / obj.name)
+        selected = engine.preview_model(
+            orca_plate_project,
+            settings=ModelPreviewSettings(
+                object_index=obj.object_index, instance_index=0
+            ),
+        )
+        assert (selected.object_index, selected.instance_index) == (
+            obj.object_index,
+            0,
+        )
+        assert selected.data == expected.data
+    for plate_id in (1, 2):
+        selected = engine.list_preview_objects(
+            orca_plate_project, plate_id=plate_id
+        )
+        assert len(selected) == 1
+        assert selected[0].object_index == 0
+    with pytest.raises(ValidationError, match="Instance selection"):
+        ModelPreviewSettings(instance_index=0)
+    with pytest.raises(
+        PreviewObjectNotFoundError, match="Preview object not found"
+    ):
+        engine.preview_model(
+            orca_plate_project, settings=ModelPreviewSettings(object_index=99)
+        )
+    with pytest.raises(
+        PreviewInstanceNotFoundError, match="Preview instance not found"
+    ):
+        engine.preview_model(
+            orca_plate_project,
+            settings=ModelPreviewSettings(object_index=0, instance_index=99),
+        )
+
+
+@pytest.mark.native_slicer
+def test_orca_preview_selects_one_of_multiple_instances(tmp_path: Path):
+    file = tmp_path / "box.stl"
+    file.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 5))
+    )
+    engine = OrcaSlicer()
+    source = engine.export_project(
+        file, output_file_path=tmp_path / "source.3mf"
+    )
+    project = tmp_path / "instances.3mf"
+    with ZipFile(source) as archive:
+        model = ElementTree.fromstring(archive.read(MODEL_PATH))
+    build = model.find(f"{{{CORE}}}build")
+    assert build is not None
+    duplicate = copy.deepcopy(build[0])
+    duplicate.set("transform", "1 0 0 0 1 0 0 0 1 30 0 0")
+    build.append(duplicate)
+    ElementTree.register_namespace("", CORE)
+    replace_archive_entries(
+        source, project, {MODEL_PATH: ElementTree.tostring(model)}
+    )
+    objects = engine.list_preview_objects(project)
+    assert len(objects) == 1 and objects[0].instance_count == 2
+    individual = engine.preview_model(
+        project, settings=ModelPreviewSettings(object_index=0, instance_index=1)
+    )
+    assert individual.data == engine.preview_model(file).data
+    assert individual.data != engine.preview_model(project).data
 
 
 @pytest.mark.native_slicer

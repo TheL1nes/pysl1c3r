@@ -85,6 +85,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     py::register_local_exception<GCodeTemplateError>(m, "GCodeTemplateError", PyExc_Exception);
     py::register_local_exception<SlicingObjectsError>(m, "SlicingObjectsError", PyExc_Exception);
     py::register_local_exception<OrcaConfigurationError>(m, "OrcaConfigurationError", PyExc_Exception);
+    py::register_local_exception<PreviewObjectNotFoundError>(m, "PreviewObjectNotFoundError", PyExc_Exception);
+    py::register_local_exception<PreviewInstanceNotFoundError>(m, "PreviewInstanceNotFoundError", PyExc_Exception);
     py::class_<PreparedMesh>(m, "PreparedMesh", py::module_local())
         .def_readonly("info", &PreparedMesh::info)
         .def_readonly("transform", &PreparedMesh::transform);
@@ -98,6 +100,21 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("checked", &ProfileCompatibility::checked);
     m.def("check_orca_profile_compatibility", &check_orca_profile_compatibility, py::call_guard<py::gil_scoped_release>());
     m.def("prepare_mesh", &prepare_mesh, py::call_guard<py::gil_scoped_release>());
+    py::class_<PreviewObject>(m, "PreviewObject", py::module_local())
+        .def_readonly("object_index", &PreviewObject::object_index)
+        .def_readonly("name", &PreviewObject::name)
+        .def_readonly("instance_count", &PreviewObject::instance_count);
+    m.def("list_preview_objects", &list_preview_objects, py::call_guard<py::gil_scoped_release>());
+    m.def("render_model_pixels", [](const std::string& file, int width, int height,
+                                    const std::string& view, const std::array<int, 4>& background, int plate_id,
+                                    std::optional<size_t> object_index, std::optional<size_t> instance_index) {
+        std::string pixels;
+        {
+            py::gil_scoped_release release;
+            pixels = render_model_pixels(file, width, height, view, background, plate_id, object_index, instance_index);
+        }
+        return py::bytes(pixels);
+    });
 #endif
     m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());
     std::vector<std::string> exports{"Estimate", "FilamentUsage", "ModelInfo", "Result", "export_project", "info", "run"};
@@ -119,6 +136,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("GCodeTemplateError");
     exports.push_back("SlicingObjectsError");
     exports.push_back("OrcaConfigurationError");
+    exports.push_back("PreviewObjectNotFoundError");
+    exports.push_back("PreviewInstanceNotFoundError");
     exports.push_back("info_plate");
     exports.push_back("fits_orca_build_volume");
     exports.push_back("validate_orca_configuration");
@@ -126,6 +145,9 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("check_orca_profile_compatibility");
     exports.push_back("PreparedMesh");
     exports.push_back("prepare_mesh");
+    exports.push_back("render_model_pixels");
+    exports.push_back("PreviewObject");
+    exports.push_back("list_preview_objects");
 #endif
     m.attr("__all__") = exports;
 }
