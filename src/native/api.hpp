@@ -5,6 +5,7 @@
 #include <vector>
 
 namespace slicer_engine {
+struct PlacementError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct PlateNotFoundError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct PlateArrangementUnsupportedError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct Estimate {

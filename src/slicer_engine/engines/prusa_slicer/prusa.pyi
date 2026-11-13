@@ -3,6 +3,7 @@ from slicer_engine.schemas.engines.bindings import Estimate, ModelInfo, Result
 __all__ = [
     "Estimate",
     "ModelInfo",
+    "PlacementError",
     "PlateArrangementUnsupportedError",
     "PlateNotFoundError",
     "Result",
@@ -11,6 +12,7 @@ __all__ = [
     "run",
 ]
 
+class PlacementError(Exception): ...
 class PlateNotFoundError(Exception): ...
 class PlateArrangementUnsupportedError(Exception): ...
 
