@@ -26,6 +26,7 @@ __all__ = [
     "Project3MFPartReference",
     "Project3MFPartReferenceStatus",
     "Project3MFPartRole",
+    "Project3MFPartSettings",
     "Project3MFPlacedObject",
     "Project3MFPlate",
     "Project3MFPlateInstance",
@@ -266,6 +267,22 @@ class Project3MFComponent(BaseSlicerResult):
     transform: Project3MFTransform = Field(default_factory=Project3MFTransform)
 
 
+Project3MFPercent = Annotated[
+    str, Field(pattern=r"^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?%$")
+]
+Project3MFSpeed = Annotated[float, Field(ge=0)] | Project3MFPercent
+
+
+class Project3MFPartSettings(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    perimeter_speed: float | None = Field(default=None, ge=0)
+    external_perimeter_speed: Project3MFSpeed | None = None
+    infill_speed: float | None = Field(default=None, ge=0)
+    solid_infill_speed: Project3MFSpeed | None = None
+    top_solid_infill_speed: Project3MFSpeed | None = None
+
+
 class Project3MFPart(BaseSlicerResult):
     model_config = ConfigDict(allow_inf_nan=False)
 
@@ -273,6 +290,7 @@ class Project3MFPart(BaseSlicerResult):
     name: str | None = None
     kind: str | None = None
     role: Project3MFPartRole | None = None
+    settings: Project3MFPartSettings | None = None
     declared_extruder: int | None = Field(default=None, ge=0)
     first_triangle: int | None = Field(default=None, ge=0)
     last_triangle: int | None = Field(default=None, ge=0)

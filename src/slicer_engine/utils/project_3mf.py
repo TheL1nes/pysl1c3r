@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
@@ -15,6 +16,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFObjectMetadata,
     Project3MFPart,
     Project3MFPartRole,
+    Project3MFPartSettings,
     Project3MFPlacedObject,
     Project3MFPlate,
     Project3MFPlateInstance,
@@ -440,6 +442,43 @@ def prusa_part_role(
     return role
 
 
+BAMBU_PART_SPEEDS = {
+    "inner_wall_speed": "perimeter_speed",
+    "outer_wall_speed": "external_perimeter_speed",
+    "sparse_infill_speed": "infill_speed",
+    "internal_solid_infill_speed": "solid_infill_speed",
+    "top_surface_speed": "top_solid_infill_speed",
+}
+PRUSA_PART_SPEEDS = {name: name for name in BAMBU_PART_SPEEDS.values()}
+BAMBU_FLOAT_PREFIX = re.compile(
+    r"^\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)(?=,|%|\s*$)"
+)
+
+
+def read_part_settings(
+    values: dict[str | None, str | None], source: Project3MFSource
+) -> Project3MFPartSettings | None:
+    keys = (
+        BAMBU_PART_SPEEDS
+        if source == Project3MFSource.BAMBU_COMPATIBLE
+        else PRUSA_PART_SPEEDS
+    )
+    settings: dict[str, str] = {}
+    for original, target in keys.items():
+        if original not in values:
+            continue
+        value = values[original]
+        if value is None:
+            raise ValueError(f"Missing 3MF part setting: {original}")
+        if source == Project3MFSource.BAMBU_COMPATIBLE:
+            match = BAMBU_FLOAT_PREFIX.match(value)
+            if match is None:
+                raise ValueError(f"Invalid 3MF part setting: {original}")
+            value = match.group(1)
+        settings[target] = value
+    return Project3MFPartSettings.model_validate(settings) if settings else None
+
+
 def read_object_metadata(
     archive: ZipFile, objects: list[Project3MFObject], root_model_path: str
 ) -> None:
@@ -491,6 +530,7 @@ def read_object_metadata(
                             "declared_extruder": values.get("extruder") or None,
                             "kind": kind,
                             "role": role,
+                            "settings": read_part_settings(values, source),
                             "first_triangle": part.get("firstid"),
                             "last_triangle": part.get("lastid"),
                             "volume_matrix": matrix.split()
