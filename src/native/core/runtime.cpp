@@ -29,6 +29,7 @@
 #include <filesystem>
 #include <limits>
 #include <map>
+#include <limits>
 #include <mutex>
 #ifdef __GLIBC__
 #include <malloc.h>
@@ -74,7 +75,27 @@ STLDiagnostics inspect_stl(const std::string& file)
     }
     std::optional<bool> disconnected;
     if (!non_manifold_edges) disconnected = its_is_splittable(mesh);
-    return {open_edges, non_manifold_edges, inconsistent_winding_edges, degenerate_faces, disconnected};
+    std::optional<bool> outward_orientation;
+    if (!mesh.indices.empty() && !open_edges && !non_manifold_edges &&
+        !inconsistent_winding_edges && !degenerate_faces && disconnected == false) {
+        const Vec3d origin = mesh.vertices.front().cast<double>();
+        double sum = 0, compensation = 0, magnitude = 0;
+        for (const auto& face : mesh.indices) {
+            const Vec3d a = mesh.vertices[face[0]].cast<double>() - origin;
+            const Vec3d b = mesh.vertices[face[1]].cast<double>() - origin;
+            const Vec3d c = mesh.vertices[face[2]].cast<double>() - origin;
+            const double term = a.dot(b.cross(c));
+            magnitude += std::abs(term);
+            const double adjusted = term - compensation;
+            const double next = sum + adjusted;
+            compensation = (next - sum) - adjusted;
+            sum = next;
+        }
+        if (std::isfinite(sum) && std::isfinite(magnitude) &&
+            std::abs(sum) > magnitude * std::numeric_limits<double>::epsilon() * 64)
+            outward_orientation = sum > 0;
+    }
+    return {open_edges, non_manifold_edges, inconsistent_winding_edges, degenerate_faces, disconnected, outward_orientation};
 }
 
 STLRepairStats repair_stl(const std::string& file, const std::string& output)

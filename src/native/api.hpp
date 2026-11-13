@@ -62,6 +62,7 @@ struct STLDiagnostics {
     size_t inconsistent_winding_edges;
     size_t degenerate_faces;
     std::optional<bool> disconnected;
+    std::optional<bool> outward_orientation;
 };
 struct STLRepairStats {
     int edges_fixed, degenerate_facets, facets_removed, facets_reversed, backwards_edges;

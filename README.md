@@ -126,7 +126,7 @@ from slicer_engine.utils.geometry_validation import validate_stl_geometry
 report = validate_stl_geometry(Path("model.stl"))
 ```
 
-The report identifies open edges, edges shared by more than two faces, inconsistent winding between neighboring faces, degenerate faces and disconnected components without slicing or changing the file. It also lists the checks performed and skipped: globally inverted shells and self-intersections are not yet detected, and disconnected components are not checked when edges have more than two faces. Exact vertex matching is used; nearly coincident vertices are not merged.
+The report identifies open edges, edges shared by more than two faces, inconsistent winding between neighboring faces, degenerate faces and disconnected components without slicing or changing the file. It checks global orientation only for a single closed, consistently oriented, nondegenerate manifold component with a numerically distinguishable signed volume. Self-intersections are not checked and can affect the interpretation of orientation. Disconnected components are not checked when edges have more than two faces. Exact vertex matching is used; nearly coincident vertices are not merged.
 
 `repair_stl_geometry(Path("model.stl"), output_path=Path("repaired.stl"))` explicitly applies Prusa's STL import repair and returns its repair counts together with validation reports from before and after repair. It creates a separate binary STL and refuses to overwrite an existing destination. Prusa may merge nearby edges, remove degenerate or unconnected facets and reverse faces; it does not fill holes. Check the returned findings and skipped checks before using the result.
 
