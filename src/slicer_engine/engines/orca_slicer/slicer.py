@@ -62,9 +62,10 @@ class OrcaSlicerSlicer(
             raise ValueError(
                 "Build volume validation does not support plate selection"
             )
-        if json.loads(native_transforms(effective.transform_options)):
+        transforms = native_transforms(effective.transform_options)
+        if effective.transform_options and effective.transform_options.arrange:
             raise ValueError(
-                "Build volume validation does not support transforms"
+                "Build volume validation does not support arrangement"
             )
         with generate_orca_slicer_slice_files(effective) as profiles:
             with orca_errors():
@@ -73,6 +74,7 @@ class OrcaSlicerSlicer(
                     self.options_configuration(settings),
                     [str(profile.resolve()) for profile in profiles if profile],
                     sum(profile is not None for profile in profiles[2:]),
+                    transforms,
                 )
         return BuildVolumeValidation(
             fits=fits,

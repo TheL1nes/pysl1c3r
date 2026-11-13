@@ -49,7 +49,12 @@ def run(
 def info(file: str, /) -> ModelInfo: ...
 def info_plate(file: str, plate_id: int, /) -> ModelInfo: ...
 def fits_orca_build_volume(
-    file: str, options_json: str, profiles: list[str], filament_count: int, /
+    file: str,
+    options_json: str,
+    profiles: list[str],
+    filament_count: int,
+    transforms_json: str = "{}",
+    /,
 ) -> bool: ...
 def prepare_mesh(
     file: str, output_path: str, auto_orient: bool, rotate_z: float, /

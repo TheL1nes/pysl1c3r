@@ -262,6 +262,17 @@ static bool apply_geometry_transform(Model& model, const std::string& key, const
     return true;
 }
 
+#ifndef PRUSA
+static void apply_orientation(Model& model, const configuration::json& transforms)
+{
+    if (auto orient = transforms.find("orient"); orient != transforms.end()) {
+        const std::string value = configuration::scalar_text(*orient);
+        if (value != "0" && value != "1") throw std::invalid_argument("Invalid orientation setting");
+        if (value == "1") for (auto* object : model.objects) orientation::orient(object);
+    }
+}
+#endif
+
 #ifdef PRUSA
 bool fits_prusa_build_volume(const std::string& file, const std::string& options_json,
                              const std::vector<std::string>& profiles, const std::string& technology,
@@ -294,7 +305,8 @@ bool fits_prusa_build_volume(const std::string& file, const std::string& options
 }
 #else
 bool fits_orca_build_volume(const std::string& file, const std::string& options_json,
-                            const std::vector<std::string>& profiles, size_t filament_count)
+                            const std::vector<std::string>& profiles, size_t filament_count,
+                            const std::string& transforms_json)
 {
     std::lock_guard<std::mutex> guard(mutex);
     auto config = load_configuration("fdm", profiles, options_json, filament_count);
@@ -304,8 +316,20 @@ bool fits_orca_build_volume(const std::string& file, const std::string& options_
     if (!volume.valid()) throw std::invalid_argument("Invalid build plate shape");
     auto model = load({file});
     model.add_default_instances();
+    const auto transforms = configuration::json::parse(transforms_json);
+    apply_orientation(model, transforms);
+    bool ensure_on_bed = true;
+    for (const auto& [key, item] : transforms.items()) {
+        const std::string value = configuration::scalar_text(item);
+        if (key == "orient") continue;
+        if (apply_geometry_transform(model, key, value)) continue;
+        if (key == "ensure_on_bed") ensure_on_bed = value != "0";
+        else if (key == "arrange" && value == "0") continue;
+        else if (key == "arrange") throw std::invalid_argument("Build volume validation does not support arrangement");
+        else throw std::invalid_argument("Unsupported native transform: " + key);
+    }
     model.center_instances_around_point(volume.bed_center());
-    for (auto* object : model.objects) object->ensure_on_bed();
+    if (ensure_on_bed) for (auto* object : model.objects) object->ensure_on_bed();
     auto mesh = model.mesh();
     if (volume.object_state(mesh.its, Transform3f::Identity(), false, false) != BuildVolume::ObjectState::Inside)
         return false;
@@ -379,11 +403,7 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
             auto process = [&] {
                 const auto transforms = configuration::json::parse(transforms_json);
 #ifndef PRUSA
-                if (auto orient = transforms.find("orient"); orient != transforms.end()) {
-                    const std::string value = configuration::scalar_text(*orient);
-                    if (value != "0" && value != "1") throw std::invalid_argument("Invalid orientation setting");
-                    if (value == "1") for (auto* object : model.objects) orientation::orient(object);
-                }
+                apply_orientation(model, transforms);
 #endif
                 bool arrange = false;
                 bool dont_arrange = false;
