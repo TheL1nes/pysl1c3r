@@ -632,6 +632,13 @@ def read_color_groups(
     ]
 
 
+def validate_structure_totals(element_count: int, text_length: int) -> None:
+    if element_count > MODEL_STRUCTURE_ELEMENT_LIMIT:
+        raise ValueError("3MF model structures contain too many elements")
+    if text_length > MODEL_STRUCTURE_TEXT_LIMIT:
+        raise ValueError("3MF model structures contain too much text")
+
+
 def read_models(
     archive: ZipFile, root: ElementTree.Element, root_model_path: str
 ) -> tuple[
@@ -648,6 +655,8 @@ def read_models(
     color_groups: list[Project3MFColorGroup] = []
     pending = [root_model_path]
     visited: set[str] = set()
+    element_count = 0
+    text_length = 0
     for item in root.findall("core:build/core:item", namespace):
         target = item.get(f"{{{PRODUCTION_NAMESPACE}}}path")
         target = archive_path(target) if target else root_model_path
@@ -676,6 +685,9 @@ def read_models(
         )
         if model.tag != f"{{{CORE_NAMESPACE}}}model":
             raise ValueError("Invalid 3MF model namespace")
+        element_count += sum(1 for _ in model.iter())
+        text_length += sum(len(text) for text in model.itertext())
+        validate_structure_totals(element_count, text_length)
         material_groups.extend(read_base_materials(model, model_path))
         color_groups.extend(read_color_groups(model, model_path))
         for item in model.findall("core:resources/core:object", namespace):
