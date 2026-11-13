@@ -86,6 +86,10 @@ struct ModelPartDiagnostics {
     std::string part_name;
     STLDiagnostics geometry;
 };
+struct ModelGeometryDiagnostics {
+    std::vector<ModelPartDiagnostics> parts;
+    std::optional<bool> placed_surface_intersections;
+};
 struct STLRepairStats {
     int edges_fixed, degenerate_facets, facets_removed, facets_reversed, backwards_edges;
 };
@@ -111,7 +115,7 @@ std::vector<PreviewObject> list_preview_objects(const std::string& file, int pla
 void export_project(const std::vector<std::string>& files, const std::string& output_path);
 std::vector<GCodeMove> read_gcode_moves(const std::string& file, std::optional<unsigned int> layer);
 STLDiagnostics inspect_stl(const std::string& file, bool check_self_intersections);
-std::vector<ModelPartDiagnostics> inspect_model_geometry(const std::string& file, bool check_self_intersections);
+ModelGeometryDiagnostics inspect_model_geometry(const std::string& file, bool check_self_intersections, bool check_placed_surfaces);
 STLRepairStats repair_stl(const std::string& file, const std::string& output);
 std::vector<std::pair<std::string, size_t>> prusa_plate_objects(
     const std::string& file, const std::string& options_json,

@@ -206,23 +206,52 @@ static Model load(const std::vector<std::string>& files, int plate_id = 0)
 }
 
 #ifndef PRUSA
-std::vector<ModelPartDiagnostics> inspect_model_geometry(const std::string& file, bool check_self_intersections)
+ModelGeometryDiagnostics inspect_model_geometry(const std::string& file, bool check_self_intersections, bool check_placed_surfaces)
 {
     std::lock_guard<std::mutex> guard(mutex);
     Model model = load({file});
-    std::vector<ModelPartDiagnostics> parts;
+    ModelGeometryDiagnostics result;
+    indexed_triangle_set placed_mesh;
+    bool placement_checkable = true;
     for (size_t object_index = 0; object_index < model.objects.size(); ++object_index) {
         const auto* object = model.objects[object_index];
         for (size_t part_index = 0; part_index < object->volumes.size(); ++part_index) {
             const auto* part = object->volumes[part_index];
             if (!part->is_model_part()) continue;
             if (part->mesh().its.indices.empty()) throw std::invalid_argument("Model part has no triangles");
-            parts.push_back({object_index, object->name, part_index, part->name,
-                inspect_geometry(part->mesh().its, 0, check_self_intersections)});
+            auto diagnostics = inspect_geometry(part->mesh().its, 0, check_self_intersections || check_placed_surfaces);
+            if (check_placed_surfaces) {
+                if (diagnostics.self_intersections != false) placement_checkable = false;
+                if (object->instances.empty()) placement_checkable = false;
+                for (const auto* instance : object->instances) {
+                    const Transform3d transform = instance->get_matrix() * part->get_matrix();
+                    if (!transform.matrix().allFinite() || !std::isfinite(transform.linear().determinant()) ||
+                        transform.linear().determinant() == 0.) {
+                        placement_checkable = false;
+                        continue;
+                    }
+                    TriangleMesh transformed(part->mesh().its);
+                    transformed.transform(transform, true);
+                    if (std::any_of(transformed.its.vertices.begin(), transformed.its.vertices.end(),
+                                    [](const auto& vertex) { return !vertex.allFinite(); }) ||
+                        inspect_geometry(transformed.its, 0, true).self_intersections != false) {
+                        placement_checkable = false;
+                        continue;
+                    }
+                    its_merge(placed_mesh, transformed.its);
+                }
+            }
+            if (!check_self_intersections) diagnostics.self_intersections.reset();
+            result.parts.push_back({object_index, object->name, part_index, part->name, diagnostics});
         }
     }
-    if (parts.empty()) throw std::invalid_argument("Model contains no model parts");
-    return parts;
+    if (result.parts.empty()) throw std::invalid_argument("Model contains no model parts");
+    if (check_placed_surfaces && placement_checkable && !placed_mesh.indices.empty()) {
+        auto converted = MeshBoolean::cgal::triangle_mesh_to_cgal(placed_mesh);
+        if (MeshBoolean::cgal::cgal_to_indexed_triangle_set(*converted).indices.size() == placed_mesh.indices.size())
+            result.placed_surface_intersections = MeshBoolean::cgal::does_self_intersect(*converted);
+    }
+    return result;
 }
 #endif
 

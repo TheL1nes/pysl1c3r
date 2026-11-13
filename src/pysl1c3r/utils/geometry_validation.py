@@ -121,7 +121,10 @@ def validate_stl_geometry(
 
 @validate_call
 def validate_model_geometry(
-    file: FilePath, *, check_self_intersections: bool = True
+    file: FilePath,
+    *,
+    check_self_intersections: bool = True,
+    check_placed_surfaces: bool = False,
 ) -> ModelGeometryReport:
     suffix = file.suffix.lower()
     if suffix == STL_SUFFIX:
@@ -138,7 +141,8 @@ def validate_model_geometry(
                     ),
                 )
             ],
-            skipped=[],
+            placed_surface_intersections=None,
+            skipped=["placed_surface_intersections"],
         )
     if suffix not in (THREE_MF_SUFFIX, ".obj", ".step", ".stp"):
         raise ValueError(
@@ -151,8 +155,8 @@ def validate_model_geometry(
         source_format = "obj"
     else:
         source_format = "step"
-    parts = orca.inspect_model_geometry(
-        str(file.resolve()), check_self_intersections
+    diagnostics = orca.inspect_model_geometry(
+        str(file.resolve()), check_self_intersections, check_placed_surfaces
     )
     return ModelGeometryReport(
         source_format=source_format,
@@ -164,8 +168,9 @@ def validate_model_geometry(
                 part_name=part.part_name,
                 geometry=geometry_report(part.geometry),
             )
-            for part in parts
+            for part in diagnostics.parts
         ],
+        placed_surface_intersections=diagnostics.placed_surface_intersections,
         skipped=[
             "instance_transforms",
             "inter_part_intersections",
@@ -173,6 +178,11 @@ def validate_model_geometry(
             "plate_selection",
             *(["cad_topology"] if suffix in (".step", ".stp") else []),
             *(["unloaded_resources"] if suffix == THREE_MF_SUFFIX else []),
+            *(
+                ["placed_surface_intersections"]
+                if diagnostics.placed_surface_intersections is None
+                else []
+            ),
         ],
     )
 

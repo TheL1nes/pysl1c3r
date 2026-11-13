@@ -31,6 +31,8 @@ def test_validate_model_geometry_reports_open_part(tmp_path: Path) -> None:
     assert valid.parts[0].geometry.findings == []
     assert "instance_transforms" in valid.skipped
     assert "unloaded_resources" in valid.skipped
+    assert valid.placed_surface_intersections is None
+    assert "placed_surface_intersections" in valid.skipped
     damaged = tmp_path / "open.3mf"
     with ZipFile(original) as source, ZipFile(damaged, "w") as destination:
         for entry in source.infolist():
@@ -94,6 +96,48 @@ def test_validate_real_3mf_model_parts(filename: str) -> None:
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    ("transform", "intersects"),
+    [
+        ("1 0 0 0 1 0 0 0 1 20 0 0", False),
+        ("1 0 0 0 1 0 0 0 1 4 2 2", True),
+        ("-1 0 0 0 1 0 0 0 1 14 2 2", True),
+        ("0.5 0 0 0 0.5 0 0 0 0.5 2 2 2", False),
+    ],
+)
+def test_placed_surface_intersections(
+    tmp_path: Path, transform: str, intersects: bool
+) -> None:
+    model = tmp_path / "cube.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 8))
+    )
+    source = PrusaSlicer().export_project(
+        model, output_file_path=tmp_path / "source.3mf"
+    )
+    project = tmp_path / "instances.3mf"
+    with ZipFile(source) as archive, ZipFile(project, "w") as output:
+        for entry in archive.infolist():
+            data = archive.read(entry)
+            if entry.filename == "3D/3dmodel.model":
+                item = f'<item objectid="1" transform="{transform}" printable="1"/>'.encode()
+                data = data.replace(b"</build>", item + b"</build>")
+            output.writestr(entry, data)
+
+    report = validate_model_geometry(project, check_placed_surfaces=True)
+    assert report.placed_surface_intersections is intersects
+    assert "placed_surface_intersections" not in report.skipped
+    assert "inter_part_intersections" in report.skipped
+    report = validate_model_geometry(
+        project, check_self_intersections=False, check_placed_surfaces=True
+    )
+    assert report.placed_surface_intersections is intersects
+    assert all(
+        "self_intersections" in part.geometry.skipped for part in report.parts
+    )
+
+
+@pytest.mark.native_slicer
 def test_validate_obj_and_step_geometry(tmp_path: Path) -> None:
     stl = tmp_path / "cube.stl"
     stl.write_bytes(
@@ -125,6 +169,13 @@ def test_validate_obj_and_step_geometry(tmp_path: Path) -> None:
     obj.write_text("v 0 0 0\nf 1 2 3\n")
     with pytest.raises((ValueError, RuntimeError)):
         validate_model_geometry(obj)
+    obj.write_text("v nan 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
+    with pytest.raises(ValueError, match="non-finite"):
+        validate_model_geometry(obj)
+    obj.write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 1 2\n")
+    report = validate_model_geometry(obj, check_placed_surfaces=True)
+    assert report.placed_surface_intersections is None
+    assert "placed_surface_intersections" in report.skipped
 
 
 @pytest.mark.native_slicer

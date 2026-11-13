@@ -56,6 +56,7 @@ class ModelGeometryPart(BaseSlicerResult):
 class ModelGeometryReport(BaseSlicerResult):
     source_format: Literal["stl", "3mf", "obj", "step"]
     parts: list[ModelGeometryPart]
+    placed_surface_intersections: bool | None
     skipped: list[
         Literal[
             "instance_transforms",
@@ -64,6 +65,7 @@ class ModelGeometryReport(BaseSlicerResult):
             "plate_selection",
             "cad_topology",
             "unloaded_resources",
+            "placed_surface_intersections",
         ]
     ]
 

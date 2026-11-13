@@ -12,6 +12,7 @@ __all__ = [
     "FilamentUsage",
     "GCodeTemplateError",
     "MaterialAssignment",
+    "ModelGeometryDiagnostics",
     "ModelInfo",
     "ModelPartDiagnostics",
     "OrcaConfigurationError",
@@ -79,6 +80,12 @@ class ModelPartDiagnostics:
     @property
     def geometry(self) -> STLDiagnostics: ...
 
+class ModelGeometryDiagnostics:
+    @property
+    def parts(self) -> list[ModelPartDiagnostics]: ...
+    @property
+    def placed_surface_intersections(self) -> bool | None: ...
+
 class ProfileCompatibility:
     @property
     def checked(self) -> bool: ...
@@ -124,8 +131,10 @@ def run(
     /,
 ) -> Result: ...
 def inspect_model_geometry(
-    file: str, check_self_intersections: bool = True
-) -> list[ModelPartDiagnostics]: ...
+    file: str,
+    check_self_intersections: bool = True,
+    check_placed_surfaces: bool = False,
+) -> ModelGeometryDiagnostics: ...
 def info(file: str, /) -> ModelInfo: ...
 def info_plate(file: str, plate_id: int, /) -> ModelInfo: ...
 def validate_orca_configuration(
