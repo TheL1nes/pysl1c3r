@@ -92,7 +92,7 @@ def test_prusa_build_volume_without_slicing(
         options,
         TransformOptions(merge=True, dont_arrange=True, scale=0.4),
     ).fits
-    with pytest.raises(ValueError, match="plate selection"):
+    with pytest.raises(ValueError, match="Plate selection"):
         validate_volume(engine, file, options, plate_id=1)
     options.max_print_height = 30
     engine.slicer_settings.transform_options = TransformOptions(scale=2)

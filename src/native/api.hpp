@@ -74,7 +74,7 @@ STLDiagnostics inspect_stl(const std::string& file, bool check_self_intersection
 STLRepairStats repair_stl(const std::string& file, const std::string& output);
 bool fits_prusa_build_volume(const std::string& file, const std::string& options_json,
                              const std::vector<std::string>& profiles, const std::string& technology,
-                             const std::string& transforms_json);
+                             const std::string& transforms_json, int plate_id);
 bool fits_orca_build_volume(const std::string& file, const std::string& options_json,
                             const std::vector<std::string>& profiles, size_t filament_count,
                             const std::string& transforms_json, int plate_id);
