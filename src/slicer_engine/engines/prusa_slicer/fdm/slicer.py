@@ -6,6 +6,9 @@ from slicer_engine.core import PATH_TO_PRUSA_SLICER_FDM_DATADIR
 from slicer_engine.schemas.engines.build_volume_validation import (
     BuildVolumeValidation,
 )
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
@@ -34,6 +37,11 @@ class PSFDMSlicer(
         PATH_TO_PRUSA_SLICER_FDM_DATADIR / "print",
         PATH_TO_PRUSA_SLICER_FDM_DATADIR / "filament",
     )
+
+    def validate_configuration(
+        self, *, settings: PSFDMSliceSettings | None = None
+    ) -> ConfigurationValidation:
+        return self.check_configuration(settings=settings, technology="fdm")
 
     def validate_build_volume(
         self, file: Path, *, settings: PSFDMSliceSettings | None = None

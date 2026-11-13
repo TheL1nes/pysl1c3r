@@ -6,6 +6,9 @@ from slicer_engine.core import PATH_TO_PRUSA_SLICER_SLA_DATADIR
 from slicer_engine.schemas.engines.build_volume_validation import (
     BuildVolumeValidation,
 )
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSSLASlicerSettings,
@@ -34,6 +37,11 @@ class PSSLASlicer(
         PATH_TO_PRUSA_SLICER_SLA_DATADIR / "sla_print",
         PATH_TO_PRUSA_SLICER_SLA_DATADIR / "sla_material",
     )
+
+    def validate_configuration(
+        self, *, settings: PSSLASliceSettings | None = None
+    ) -> ConfigurationValidation:
+        return self.check_configuration(settings=settings, technology="sla")
 
     def validate_build_volume(
         self, file: Path, *, settings: PSSLASliceSettings | None = None

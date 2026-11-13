@@ -275,6 +275,18 @@ static void apply_orientation(Model& model, const configuration::json& transform
 #endif
 
 #ifdef PRUSA
+std::string validate_prusa_configuration(const std::string& options_json,
+                                         const std::vector<std::string>& profiles,
+                                         const std::string& technology)
+{
+    if (technology != "fdm" && technology != "sla") throw std::invalid_argument("Unsupported technology");
+    std::lock_guard<std::mutex> guard(mutex);
+    auto config = load_configuration(technology, profiles, options_json);
+    if (technology == "sla") return validate_sla_configuration(config);
+    config.normalize_fdm();
+    return config.validate();
+}
+
 static void with_prusa_plate(Model& model, const DynamicPrintConfig& config,
                              const boost::optional<Semver>& project_version, int plate_id,
                              const std::string& technology, const std::function<void()>& process)

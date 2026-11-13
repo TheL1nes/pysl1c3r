@@ -26,6 +26,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("facets_reversed", &STLRepairStats::facets_reversed)
         .def_readonly("backwards_edges", &STLRepairStats::backwards_edges);
     m.def("repair_stl", &repair_stl, py::call_guard<py::gil_scoped_release>());
+    m.def("validate_prusa_configuration", &validate_prusa_configuration, py::call_guard<py::gil_scoped_release>());
     m.def("fits_prusa_build_volume", &fits_prusa_build_volume, py::arg("file"), py::arg("options_json"),
           py::arg("profiles"), py::arg("technology"), py::arg("transforms_json") = "{}", py::arg("plate_id") = 0,
           py::pos_only(), py::call_guard<py::gil_scoped_release>());
@@ -100,6 +101,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("STLRepairStats");
     exports.push_back("repair_stl");
     exports.push_back("fits_prusa_build_volume");
+    exports.push_back("validate_prusa_configuration");
 #else
     exports.push_back("GCodeTemplateError");
     exports.push_back("SlicingObjectsError");
