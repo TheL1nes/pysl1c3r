@@ -27,7 +27,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("backwards_edges", &STLRepairStats::backwards_edges);
     m.def("repair_stl", &repair_stl, py::call_guard<py::gil_scoped_release>());
     m.def("fits_prusa_build_volume", &fits_prusa_build_volume, py::arg("file"), py::arg("options_json"),
-          py::arg("profiles"), py::arg("technology"), py::arg("transforms_json") = "{}",
+          py::arg("profiles"), py::arg("technology"), py::arg("transforms_json") = "{}", py::arg("plate_id") = 0,
           py::pos_only(), py::call_guard<py::gil_scoped_release>());
     py::class_<GCodeMove>(m, "GCodeMove", py::module_local())
         .def_readonly("layer", &GCodeMove::layer)

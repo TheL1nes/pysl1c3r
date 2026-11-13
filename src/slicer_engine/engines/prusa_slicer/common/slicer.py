@@ -59,10 +59,9 @@ class PSCommonSlicer(
         technology: Literal["fdm", "sla"],
     ) -> BuildVolumeValidation:
         self._model_validator.validate(file)
-        if self.selected_plate(settings):
-            raise ValueError(
-                "Build volume validation does not support plate selection"
-            )
+        plate_id = self.selected_plate(settings)
+        if plate_id and file.suffix.lower() != ".3mf":
+            raise ValueError("Plate selection requires a 3MF project")
         transforms = self.transform_configuration(settings)
         transform_values = TransformOptions.model_validate_json(transforms)
         if transform_values.merge and not transform_values.dont_arrange:
@@ -77,6 +76,7 @@ class PSCommonSlicer(
                 [str(p.resolve()) for p in profiles],
                 technology,
                 transforms,
+                plate_id,
             )
         return BuildVolumeValidation(fits=fits)
 

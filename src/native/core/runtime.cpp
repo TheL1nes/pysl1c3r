@@ -28,7 +28,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
-#include <limits>
+#include <functional>
 #include <map>
 #include <limits>
 #include <mutex>
@@ -275,34 +275,79 @@ static void apply_orientation(Model& model, const configuration::json& transform
 #endif
 
 #ifdef PRUSA
+static void with_prusa_plate(Model& model, const DynamicPrintConfig& config,
+                             const boost::optional<Semver>& project_version, int plate_id,
+                             const std::string& technology, const std::function<void()>& process)
+{
+    if (plate_id > MultipleBeds::get_max_beds()) throw PlateNotFoundError("Plate number exceeds PrusaSlicer limit");
+    const auto* shape = config.option<ConfigOptionPoints>("bed_shape");
+    if (!shape || shape->values.empty()) throw std::invalid_argument("Plate selection requires a configured bed shape");
+    const auto previous_beds = s_multiple_beds;
+    ScopeGuard restore_beds([&] { s_multiple_beds = previous_beds; });
+    s_multiple_beds.update_build_volume(BoundingBoxf(shape->values));
+    BuildVolume volume(shape->values, config.opt_float("max_print_height"));
+    if (project_version && *project_version < Semver("2.9.0-alpha1"))
+        s_multiple_beds.rearrange_after_load(model, volume);
+    s_multiple_beds.update_shown_beds(model, volume);
+    const int bed_index = plate_id - 1;
+    if (bed_index >= s_multiple_beds.get_number_of_beds() || !s_multiple_beds.is_bed_occupied(bed_index))
+        throw PlateNotFoundError("Requested plate is empty or missing");
+    if (technology == "sla") MultipleBedsUtils::with_single_bed_model_sla(model, bed_index, process);
+    else MultipleBedsUtils::with_single_bed_model_fff(model, bed_index, process);
+}
+
 bool fits_prusa_build_volume(const std::string& file, const std::string& options_json,
                              const std::vector<std::string>& profiles, const std::string& technology,
-                             const std::string& transforms_json)
+                             const std::string& transforms_json, int plate_id)
 {
     if (technology != "fdm" && technology != "sla") throw std::invalid_argument("Unsupported technology");
+    if (plate_id < 0 || (plate_id > 0 && !boost::algorithm::iends_with(file, ".3mf")))
+        throw std::invalid_argument("Plate selection requires a 3MF project");
     std::lock_guard<std::mutex> guard(mutex);
     auto config = load_configuration(technology, profiles, options_json);
     const auto* bed = config.option<ConfigOptionPoints>("bed_shape");
     if (!bed || bed->values.empty()) throw std::invalid_argument("A build plate is required");
     BuildVolume volume(bed->values, config.opt_float("max_print_height"));
     if (!volume.valid()) throw std::invalid_argument("Invalid build plate shape");
-    auto model = load({file});
+    boost::optional<Semver> project_version;
+    Model model;
+    if (plate_id > 0) {
+        DynamicPrintConfig project_config;
+        ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Enable);
+        model = FileReader::load_model_with_config(file, &project_config, &substitutions,
+            project_version, FileReader::LoadAttribute::AddDefaultInstances);
+    } else model = load({file});
     model.add_default_instances();
-    bool ensure_on_bed = true, arrange = false, dont_arrange = false;
-    const auto transforms = configuration::json::parse(transforms_json);
-    for (const auto& [key, item] : transforms.items()) {
-        const std::string value = configuration::scalar_text(item);
-        if (apply_geometry_transform(model, key, value)) continue;
-        if (key == "ensure_on_bed") ensure_on_bed = value != "0";
-        else if (key == "merge" || key == "arrange") arrange = value != "0";
-        else if (key == "dont_arrange") dont_arrange = value != "0";
-        else throw std::invalid_argument("Unsupported native transform: " + key);
-    }
-    if (arrange && !dont_arrange) throw std::invalid_argument("Build volume validation does not support arrangement");
-    model.center_instances_around_point(volume.bed_center());
-    if (ensure_on_bed) for (auto* object : model.objects) object->ensure_on_bed();
-    auto mesh = model.mesh();
-    return volume.object_state(mesh.its, Transform3f::Identity(), false, false) == BuildVolume::ObjectState::Inside;
+    bool fits = false;
+    auto process = [&] {
+        bool ensure_on_bed = true, arrange = false, dont_arrange = false;
+        const auto transforms = configuration::json::parse(transforms_json);
+        for (const auto& [key, item] : transforms.items()) {
+            const std::string value = configuration::scalar_text(item);
+            if (apply_geometry_transform(model, key, value)) continue;
+            if (key == "ensure_on_bed") ensure_on_bed = value != "0";
+            else if (key == "merge" || key == "arrange") arrange = value != "0";
+            else if (key == "dont_arrange") dont_arrange = value != "0";
+            else throw std::invalid_argument("Unsupported native transform: " + key);
+        }
+        if (arrange && !dont_arrange) throw std::invalid_argument("Build volume validation does not support arrangement");
+        if (plate_id == 0) model.center_instances_around_point(volume.bed_center());
+        if (ensure_on_bed) for (auto* object : model.objects) object->ensure_on_bed();
+        TriangleMesh mesh;
+        if (plate_id == 0) mesh = model.mesh();
+        else for (const auto* object : model.objects) {
+            const auto raw = object->raw_mesh();
+            for (const auto* instance : object->instances) if (instance->printable) {
+                auto part = raw;
+                instance->transform_mesh(&part);
+                mesh.merge(part);
+            }
+        }
+        fits = !mesh.empty() && volume.object_state(mesh.its, Transform3f::Identity(), false, false) == BuildVolume::ObjectState::Inside;
+    };
+    if (plate_id > 0) with_prusa_plate(model, config, project_version, plate_id, technology, process);
+    else process();
+    return fits;
 }
 #else
 bool fits_orca_build_volume(const std::string& file, const std::string& options_json,
@@ -537,23 +582,8 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                 result.settings_json = snapshot.dump();
             };
 #ifdef PRUSA
-            if (plate_id > 0) {
-                if (plate_id > MultipleBeds::get_max_beds()) throw PlateNotFoundError("Plate number exceeds PrusaSlicer limit");
-                const auto* shape = config.option<ConfigOptionPoints>("bed_shape");
-                if (!shape || shape->values.empty()) throw std::invalid_argument("Plate selection requires a configured bed shape");
-                const auto previous_beds = s_multiple_beds;
-                ScopeGuard restore_beds([&] { s_multiple_beds = previous_beds; });
-                s_multiple_beds.update_build_volume(BoundingBoxf(shape->values));
-                BuildVolume volume(shape->values, config.opt_float("max_print_height"));
-                if (project_version && *project_version < Semver("2.9.0-alpha1"))
-                    s_multiple_beds.rearrange_after_load(model, volume);
-                s_multiple_beds.update_shown_beds(model, volume);
-                const int bed_index = plate_id - 1;
-                if (bed_index >= s_multiple_beds.get_number_of_beds() || !s_multiple_beds.is_bed_occupied(bed_index))
-                    throw PlateNotFoundError("Requested plate is empty or missing");
-                if (technology == "sla") MultipleBedsUtils::with_single_bed_model_sla(model, bed_index, process);
-                else MultipleBedsUtils::with_single_bed_model_fff(model, bed_index, process);
-            } else
+            if (plate_id > 0) with_prusa_plate(model, config, project_version, plate_id, technology, process);
+            else
 #endif
                 process();
         });

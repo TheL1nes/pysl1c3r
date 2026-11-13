@@ -133,15 +133,34 @@ def test_prusa_selected_plate(
     original = project.read_bytes()
     for plate_id, model in ((1, small), (2, large)):
         if technology == "fdm":
+            volume_settings = PSFDMSliceSettings(
+                output=tmp_path,
+                plate_id=plate_id,
+                options=PrintOptions(max_print_height=150),
+                transform_options=TransformOptions(scale=25, rotate_x=90),
+            )
+            fits = PrusaSlicer().validate_build_volume(
+                project, settings=volume_settings
+            )
             settings = PSFDMSliceSettings(output=tmp_path, plate_id=plate_id)
             estimate = PrusaSlicer().estimate(project, settings=settings)
             result = PrusaSlicer().slice(project, settings=settings)
         else:
+            volume_settings_sla = PSSLASliceSettings(
+                output=tmp_path,
+                plate_id=plate_id,
+                options=PrintOptions(max_print_height=150),
+                transform_options=TransformOptions(scale=25, rotate_x=90),
+            )
+            fits = PrusaSlicerSLA().validate_build_volume(
+                project, settings=volume_settings_sla
+            )
             settings_sla = PSSLASliceSettings(
                 output=tmp_path, plate_id=plate_id
             )
             estimate = PrusaSlicerSLA().estimate(project, settings=settings_sla)
             result = PrusaSlicerSLA().slice(project, settings=settings_sla)
+        assert fits.fits is (plate_id == 1)
         expected = engine.estimate(model)
         assert isinstance(estimate, PrusaPlateEstimate)
         assert estimate.plate_id == plate_id
@@ -160,11 +179,31 @@ def test_prusa_selected_plate(
     expected = engine.estimate(small)
     for plate_id in (1, 2):
         if technology == "fdm":
+            assert (
+                PrusaSlicer()
+                .validate_build_volume(
+                    shared,
+                    settings=PSFDMSliceSettings(
+                        output=tmp_path, plate_id=plate_id
+                    ),
+                )
+                .fits
+            )
             selected = PrusaSlicer().estimate(
                 shared,
                 settings=PSFDMSliceSettings(output=tmp_path, plate_id=plate_id),
             )
         else:
+            assert (
+                PrusaSlicerSLA()
+                .validate_build_volume(
+                    shared,
+                    settings=PSSLASliceSettings(
+                        output=tmp_path, plate_id=plate_id
+                    ),
+                )
+                .fits
+            )
             selected = PrusaSlicerSLA().estimate(
                 shared,
                 settings=PSSLASliceSettings(output=tmp_path, plate_id=plate_id),
@@ -190,12 +229,22 @@ def test_prusa_selected_plate(
                 project,
                 settings=PSFDMSliceSettings(output=tmp_path, plate_id=3),
             )
+        with pytest.raises(PlateNotFoundError):
+            PrusaSlicer().validate_build_volume(
+                project,
+                settings=PSFDMSliceSettings(output=tmp_path, plate_id=3),
+            )
     else:
         default_estimate = PrusaSlicerSLA(
             slicer_settings=PSSLASlicerSettings(plate_id=1)
         ).estimate(project)
         with pytest.raises(PlateNotFoundError):
             PrusaSlicerSLA().estimate(
+                project,
+                settings=PSSLASliceSettings(output=tmp_path, plate_id=3),
+            )
+        with pytest.raises(PlateNotFoundError):
+            PrusaSlicerSLA().validate_build_volume(
                 project,
                 settings=PSSLASliceSettings(output=tmp_path, plate_id=3),
             )
