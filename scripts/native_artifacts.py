@@ -35,6 +35,7 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
         "src/native/sla",
         "src/native/core",
         "scripts/linux_native_notices.py",
+        "scripts/macos_native_notices.py",
         ":(exclude)src/native/core/orca*",
         ":(exclude)src/native/core/nanosvg.cpp",
     ),
@@ -46,12 +47,14 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
         "src/native/deps",
         "src/native/licenses/orca",
         "scripts/linux_native_notices.py",
+        "scripts/macos_native_notices.py",
         ":(exclude)src/native/core/prusa*.patch",
     ),
     "dragonfruit": (
         "src/native/dragonfruit",
         "rust-toolchain.toml",
         "scripts/linux_native_notices.py",
+        "scripts/macos_native_notices.py",
     ),
     "uvtools": (
         "src/native/uvtools",
