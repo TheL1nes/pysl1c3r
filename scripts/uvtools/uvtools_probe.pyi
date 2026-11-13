@@ -8,6 +8,7 @@ __all__ = [
     "Issue",
     "IssueType",
     "Metadata",
+    "RepairResult",
     "Thumbnail",
     "UnsupportedArchiveError",
     "UnsupportedConversionError",
@@ -15,6 +16,7 @@ __all__ = [
     "diagnostics",
     "metadata",
     "preview_layers",
+    "remove_empty_layers",
     "thumbnails",
 ]
 
@@ -55,6 +57,22 @@ class Diagnostics:
     def print_height_checked(self) -> bool: ...
     @property
     def issues(self) -> list[Issue]: ...
+
+class RepairResult:
+    @property
+    def output(self) -> str: ...
+    @property
+    def layers_before(self) -> int: ...
+    @property
+    def layers_after(self) -> int: ...
+    @property
+    def height_before_mm(self) -> float: ...
+    @property
+    def height_after_mm(self) -> float: ...
+    @property
+    def seconds_before(self) -> float: ...
+    @property
+    def seconds_after(self) -> float: ...
 
 class ConversionResult:
     @property
@@ -120,3 +138,6 @@ def convert(
 def diagnostics(
     runtime_config: str, assembly: str, dotnet_root: str, file: str
 ) -> Diagnostics: ...
+def remove_empty_layers(
+    runtime_config: str, assembly: str, dotnet_root: str, file: str, output: str
+) -> RepairResult: ...

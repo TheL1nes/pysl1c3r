@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 using Emgu.CV;
 using Emgu.CV.CvEnum;
 using UVtools.Core.FileFormats;
+using UVtools.Core.Operations;
 
 public static class Probe
 {
@@ -147,6 +148,70 @@ public static class Probe
         {
             return (int)Status.AlreadyExists;
         }
+        catch (Exception exception) { return ErrorStatus(exception, error); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "uv_remove_empty_layers")]
+    public static unsafe int RemoveEmptyLayers(byte* file, byte* output, uint* before, uint* after, float* heightBefore, float* heightAfter, float* secondsBefore, float* secondsAfter, byte** error)
+    {
+        lock (Sync) return RepairEmptyLayers(file, output, before, after, heightBefore, heightAfter, secondsBefore, secondsAfter, error);
+    }
+
+    static unsafe int RepairEmptyLayers(byte* file, byte* output, uint* before, uint* after, float* heightBefore, float* heightAfter, float* secondsBefore, float* secondsAfter, byte** error)
+    {
+        if (error is not null) *error = null;
+        string destination = null;
+        try
+        {
+            var path = Marshal.PtrToStringUTF8((nint)file);
+            destination = Marshal.PtrToStringUTF8((nint)output);
+            if (path is null || destination is null || before is null || after is null || heightBefore is null || heightAfter is null || secondsBefore is null || secondsAfter is null || error is null) return (int)Status.InvalidArgument;
+            destination = Path.GetFullPath(destination);
+            if (Path.Exists(destination)) return (int)Status.AlreadyExists;
+            FileFormat.GetFileNameStripExtensions(path, out var sourceExtension);
+            FileFormat.GetFileNameStripExtensions(destination, out var outputExtension);
+            if (!string.Equals(sourceExtension, outputExtension, StringComparison.OrdinalIgnoreCase)) return (int)Status.UnsupportedOutputFormat;
+            var parent = Path.GetDirectoryName(destination) ?? throw new DirectoryNotFoundException();
+            if (!Directory.Exists(parent)) throw new DirectoryNotFoundException(parent);
+            var sourceDirectory = Directory.CreateTempSubdirectory("slicer-uvtools-");
+            try
+            {
+                var copy = Path.Combine(sourceDirectory.FullName, Path.GetFileName(path));
+                File.Copy(path, copy);
+                using var archive = FileFormat.Open(copy, FileFormat.FileDecodeType.Full);
+                if (archive is null) return (int)Status.UnsupportedFormat;
+                *before = archive.LayerCount;
+                *heightBefore = archive.PrintHeight;
+                *secondsBefore = archive.PrintTime;
+                var repair = new OperationRepairLayers(archive)
+                {
+                    RepairIslands = false,
+                    RepairResinTraps = false,
+                    RepairSuctionCups = false,
+                    RemoveEmptyLayers = true,
+                };
+                if (!repair.Execute()) throw new InvalidOperationException("UVTools repair did not complete");
+                *after = archive.LayerCount;
+                var outputDirectory = Path.Combine(parent, ".slicer-uvtools-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(outputDirectory);
+                try
+                {
+                    var staged = Path.Combine(outputDirectory, Path.GetFileName(destination));
+                    archive.SaveAs(staged);
+                    using (var check = FileFormat.Open(staged, FileFormat.FileDecodeType.Full))
+                    {
+                        if (check is null || check.LayerCount != *after) throw new InvalidDataException("Repaired archive has an unexpected layer count");
+                        *heightAfter = check.PrintHeight;
+                        *secondsAfter = check.PrintTime;
+                    }
+                    File.Move(staged, destination, false);
+                    return (int)Status.Success;
+                }
+                finally { Directory.Delete(outputDirectory, true); }
+            }
+            finally { sourceDirectory.Delete(true); }
+        }
+        catch (IOException) when (destination is not null && Path.Exists(destination)) { return (int)Status.AlreadyExists; }
         catch (Exception exception) { return ErrorStatus(exception, error); }
     }
 

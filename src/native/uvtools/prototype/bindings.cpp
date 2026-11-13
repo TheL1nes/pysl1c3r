@@ -76,6 +76,11 @@ struct Diagnostics {
     bool print_height_checked;
     std::vector<Issue> issues;
 };
+struct RepairResult {
+    std::string output;
+    std::uint32_t layers_before, layers_after;
+    float height_before_mm, height_after_mm, seconds_before, seconds_after;
+};
 
 void* load_method(const std::string& runtime_config, const std::string& assembly,
                   const std::string& dotnet_root, const char* method) {
@@ -203,6 +208,26 @@ Diagnostics diagnostics(const std::string& runtime_config, const std::string& as
     return result;
 }
 
+RepairResult remove_empty_layers(const std::string& runtime_config, const std::string& assembly,
+                                 const std::string& dotnet_root, const std::string& file,
+                                 const std::string& output) {
+    using Repair = int (*)(const char*, const char*, std::uint32_t*, std::uint32_t*, float*, float*, float*, float*, unsigned char**);
+    using Free = void (*)(unsigned char*);
+    auto repair = reinterpret_cast<Repair>(load_method(runtime_config, assembly, dotnet_root, "RemoveEmptyLayers"));
+    auto free = reinterpret_cast<Free>(load_method(runtime_config, assembly, dotnet_root, "Free"));
+    std::uint32_t before = 0, after = 0;
+    float height_before = 0, height_after = 0, seconds_before = 0, seconds_after = 0;
+    unsigned char* raw_error = nullptr;
+    Status status;
+    {
+        pybind11::gil_scoped_release release;
+        status = static_cast<Status>(repair(file.c_str(), output.c_str(), &before, &after, &height_before, &height_after, &seconds_before, &seconds_after, &raw_error));
+    }
+    std::unique_ptr<unsigned char, Free> error(raw_error, free);
+    raise_archive_error(status, status == Status::AlreadyExists || status == Status::UnsupportedOutputFormat ? output : file, raw_error);
+    return {output, before, after, height_before, height_after, seconds_before, seconds_after};
+}
+
 std::vector<Thumbnail> thumbnails(const std::string& runtime_config, const std::string& assembly,
                                   const std::string& dotnet_root, const std::string& file) {
     using Read = int (*)(const char*, unsigned char**, int*, unsigned char**);
@@ -297,6 +322,14 @@ PYBIND11_MODULE(uvtools_probe, m) {
     pybind11::class_<Diagnostics>(m, "Diagnostics")
       .def_readonly("print_height_checked", &Diagnostics::print_height_checked)
       .def_readonly("issues", &Diagnostics::issues);
+    pybind11::class_<RepairResult>(m, "RepairResult")
+      .def_readonly("output", &RepairResult::output)
+      .def_readonly("layers_before", &RepairResult::layers_before)
+      .def_readonly("layers_after", &RepairResult::layers_after)
+      .def_readonly("height_before_mm", &RepairResult::height_before_mm)
+      .def_readonly("height_after_mm", &RepairResult::height_after_mm)
+      .def_readonly("seconds_before", &RepairResult::seconds_before)
+      .def_readonly("seconds_after", &RepairResult::seconds_after);
     pybind11::class_<Metadata>(m, "Metadata")
       .def_readonly("layers", &Metadata::layers)
       .def_readonly("seconds", &Metadata::seconds)
@@ -323,5 +356,6 @@ PYBIND11_MODULE(uvtools_probe, m) {
     m.def("thumbnails", &thumbnails);
     m.def("convert", &convert);
     m.def("diagnostics", &diagnostics);
-    m.attr("__all__") = pybind11::make_tuple("ConversionResult", "Diagnostics", "Issue", "IssueType", "InvalidArchiveError", "Metadata", "Thumbnail", "UnsupportedArchiveError", "UnsupportedConversionError", "convert", "diagnostics", "metadata", "preview_layers", "thumbnails");
+    m.def("remove_empty_layers", &remove_empty_layers);
+    m.attr("__all__") = pybind11::make_tuple("ConversionResult", "Diagnostics", "Issue", "IssueType", "InvalidArchiveError", "Metadata", "RepairResult", "Thumbnail", "UnsupportedArchiveError", "UnsupportedConversionError", "convert", "diagnostics", "metadata", "preview_layers", "remove_empty_layers", "thumbnails");
 }
