@@ -20,6 +20,8 @@ __all__ = [
     "Project3MFPart",
     "Project3MFPartBounds",
     "Project3MFPartBoundsStatus",
+    "Project3MFPartReference",
+    "Project3MFPartReferenceStatus",
     "Project3MFPlacedObject",
     "Project3MFPlate",
     "Project3MFPlateInstance",
@@ -90,6 +92,13 @@ class Project3MFPropertyStatus(StrEnum):
 class Project3MFPartBoundsStatus(StrEnum):
     MEASURED = "measured"
     MISSING_RANGE = "missing-range"
+
+
+class Project3MFPartReferenceStatus(StrEnum):
+    RESOLVED = "resolved"
+    MISSING_ID = "missing-id"
+    MISSING_COMPONENT = "missing-component"
+    AMBIGUOUS = "ambiguous"
 
 
 class Project3MFSettings(BaseModel):
@@ -208,6 +217,16 @@ class Project3MFObjectMetadata(BaseSlicerResult):
     name: str | None = None
     declared_extruder: int | None = Field(default=None, ge=0)
     parts: list[Project3MFPart]
+
+
+class Project3MFPartReference(BaseSlicerResult):
+    model_path: str
+    object_id: int = Field(ge=1)
+    part_index: int = Field(ge=0)
+    part: Project3MFPart
+    status: Project3MFPartReferenceStatus
+    component_index: int | None = Field(default=None, ge=0)
+    component: Project3MFComponent | None = None
 
 
 class Project3MFObject(BaseSlicerResult):
