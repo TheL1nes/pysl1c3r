@@ -1,7 +1,9 @@
 import struct
+from io import BytesIO
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from slicer_engine import OrcaSlicer
 from slicer_engine.core import (
@@ -12,6 +14,7 @@ from slicer_engine.core import (
 from slicer_engine.core.types import OrcaSlcierBBLFilamentProfileType
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
 from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
+from slicer_engine.utils.gcode import read_gcode_moves, render_gcode_layer
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
@@ -130,6 +133,23 @@ def test_orca_bambu_uses_two_filaments(tmp_path: Path):
     assert {"T0", "T1"} <= commands
     assert result.settings.filament_density == [1.24, 1.30]
     assert result.estimate.support_material_g > 0
+    moves = read_gcode_moves(result.output_path, layer=0)
+    assert {move.tool for move in moves if move.kind == "extrusion"} == {0, 1}
+    image = Image.open(BytesIO(render_gcode_layer(result.output_path, layer=0)))
+    colors = image.getcolors()
+    assert colors is not None
+    palette = {color for _, color in colors}
+    assert (190, 190, 190) in palette
+    assert (
+        len(
+            {
+                color
+                for color in palette
+                if isinstance(color, tuple) and len(set(color)) > 1
+            }
+        )
+        >= 2
+    )
 
 
 @pytest.mark.native_slicer
