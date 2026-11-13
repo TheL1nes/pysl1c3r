@@ -213,12 +213,35 @@ class Project3MFComponent(BaseSlicerResult):
 
 
 class Project3MFPart(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     part_id: int | None = Field(default=None, ge=1)
     name: str | None = None
     kind: str | None = None
     declared_extruder: int | None = Field(default=None, ge=0)
     first_triangle: int | None = Field(default=None, ge=0)
     last_triangle: int | None = Field(default=None, ge=0)
+    volume_matrix: (
+        tuple[
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+        ]
+        | None
+    ) = None
 
 
 class Project3MFObjectMetadata(BaseSlicerResult):

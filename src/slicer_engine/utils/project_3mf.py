@@ -395,6 +395,7 @@ def read_object_metadata(
                     entry.get("key"): entry.get("value")
                     for entry in part.findall("metadata")
                 }
+                matrix = values.get("matrix")
                 parts.append(
                     Project3MFPart.model_validate(
                         {
@@ -405,6 +406,9 @@ def read_object_metadata(
                             or values.get("volume_type"),
                             "first_triangle": part.get("firstid"),
                             "last_triangle": part.get("lastid"),
+                            "volume_matrix": matrix.split()
+                            if matrix is not None
+                            else None,
                         }
                     )
                 )
