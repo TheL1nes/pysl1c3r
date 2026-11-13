@@ -5,6 +5,7 @@
 #ifdef PRUSA
 #include "libslic3r/BuildVolume.hpp"
 #include "libslic3r/FileReader.hpp"
+#include "libslic3r/GCode/GCodeProcessor.hpp"
 #include "libslic3r/Format/3mf.hpp"
 #include "libslic3r/Format/SLAArchiveFormatRegistry.hpp"
 #include "libslic3r/MultipleBeds.hpp"
@@ -32,6 +33,27 @@
 namespace slicer_engine {
 using namespace Slic3r;
 static std::mutex mutex;
+
+#ifdef PRUSA
+std::vector<GCodeMove> read_gcode_moves(const std::string& file, std::optional<unsigned int> layer)
+{
+    std::lock_guard<std::mutex> guard(mutex);
+    GCodeProcessor processor;
+    processor.process_file(file);
+    const auto& moves = processor.get_result().moves;
+    std::vector<GCodeMove> result;
+    for (size_t i = 1; i < moves.size(); ++i) {
+        const auto& move = moves[i];
+        if (layer && move.layer_id != *layer) continue;
+        if (move.type != EMoveType::Travel && move.type != EMoveType::Extrude) continue;
+        const auto& start = moves[i - 1].position;
+        const auto& end = move.position;
+        result.push_back({move.layer_id, move.extruder_id, move.type == EMoveType::Extrude,
+                          {start.x(), start.y(), start.z()}, {end.x(), end.y(), end.z()}});
+    }
+    return result;
+}
+#endif
 
 static Model load(const std::vector<std::string>& files, int plate_id = 0)
 {

@@ -2,6 +2,7 @@ from slicer_engine.schemas.engines.bindings import Estimate, ModelInfo, Result
 
 __all__ = [
     "Estimate",
+    "GCodeMove",
     "ModelInfo",
     "PlacementError",
     "PlateArrangementUnsupportedError",
@@ -9,12 +10,25 @@ __all__ = [
     "Result",
     "export_project",
     "info",
+    "read_gcode_moves",
     "run",
 ]
 
 class PlacementError(Exception): ...
 class PlateNotFoundError(Exception): ...
 class PlateArrangementUnsupportedError(Exception): ...
+
+class GCodeMove:
+    @property
+    def layer(self) -> int: ...
+    @property
+    def tool(self) -> int: ...
+    @property
+    def extrusion(self) -> bool: ...
+    @property
+    def start(self) -> tuple[float, float, float]: ...
+    @property
+    def end(self) -> tuple[float, float, float]: ...
 
 def run(
     files: list[str],
@@ -30,4 +44,5 @@ def run(
     /,
 ) -> Result: ...
 def info(file: str, /) -> ModelInfo: ...
+def read_gcode_moves(file: str, layer: int | None, /) -> list[GCodeMove]: ...
 def export_project(files: list[str], output_path: str, /) -> None: ...
