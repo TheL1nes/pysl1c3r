@@ -17,10 +17,15 @@ from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerSliceSettingsType,
 )
 from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.orca_slicer.plate_result import (
+    OrcaPlateEstimate,
+    OrcaPlateSliceResult,
+)
 from slicer_engine.schemas.engines.slice_result import SliceResult
 
 from . import orca
 from .model_validator import OrcaSlicerModelValidator
+from .plate import validate_orca_plate
 from .slice_files import generate_orca_slicer_slice_files
 
 __all__ = ["OrcaSlicerSlicer"]
@@ -53,6 +58,10 @@ class OrcaSlicerSlicer(
     ) -> PrintEstimate:
         files, settings = self._before_slice(*files, settings=settings)
         effective = self.resolve_settings(settings)
+        if effective.plate_id is not None:
+            if len(files) != 1:
+                raise ValueError("Plate selection requires one 3MF project")
+            validate_orca_plate(files[0], effective.plate_id)
         transforms_json = native_transforms(effective.transform_options)
         with generate_orca_slicer_slice_files(effective) as profiles:
             with native_errors(NativeSlicerError):
@@ -66,7 +75,15 @@ class OrcaSlicerSlicer(
                     "",
                     self.slicer_settings.threads,
                     self.slicer_settings.release_memory,
+                    effective.plate_id or 0,
                 )
+        if effective.plate_id is not None:
+            estimate = PrintEstimate.model_validate(
+                result.estimate, from_attributes=True
+            )
+            return OrcaPlateEstimate(
+                **estimate.model_dump(), plate_id=effective.plate_id
+            )
         return PrintEstimate.model_validate(
             result.estimate, from_attributes=True
         )
@@ -77,6 +94,10 @@ class OrcaSlicerSlicer(
         settings: OrcaSlicerSliceSettingsType | None = None,
     ) -> SliceResult[PrintOptions]:
         effective = self.resolve_settings(settings)
+        if effective.plate_id is not None:
+            if len(files) != 1:
+                raise ValueError("Plate selection requires one 3MF project")
+            validate_orca_plate(files[0], effective.plate_id)
         directory = effective.outputdir or Path(gettempdir())
         output = (directory / f"{uuid4().hex}.gcode").resolve()
         transforms_json = native_transforms(effective.transform_options)
@@ -92,8 +113,9 @@ class OrcaSlicerSlicer(
                     "",
                     self.slicer_settings.threads,
                     self.slicer_settings.release_memory,
+                    effective.plate_id or 0,
                 )
-        return SliceResult[PrintOptions](
+        result_data = SliceResult[PrintOptions](
             estimate=PrintEstimate.model_validate(
                 result.estimate, from_attributes=True
             ),
@@ -101,6 +123,11 @@ class OrcaSlicerSlicer(
             settings=PrintOptions.model_validate_json(result.settings_json),
             calculation_time=result.calculation_time,
         )
+        if effective.plate_id is not None:
+            return OrcaPlateSliceResult(
+                **result_data.model_dump(), plate_id=effective.plate_id
+            )
+        return result_data
 
     def options_configuration(
         self, settings: OrcaSlicerSliceSettingsType | None

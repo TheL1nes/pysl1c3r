@@ -57,9 +57,11 @@ static Model load(const std::vector<std::string>& files, int plate_id = 0)
 
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
-           const std::string& output_path, const std::string& resources, int threads, bool release_memory)
+           const std::string& output_path, const std::string& resources, int threads, bool release_memory, int plate_id)
 {
     if (threads < 1) throw std::invalid_argument("threads must be positive");
+    if (plate_id < 0 || (plate_id > 0 && (files.size() != 1 || !boost::algorithm::iends_with(files.front(), ".3mf"))))
+        throw std::invalid_argument("Plate selection requires one 3MF project");
     if (technology != "fdm" && technology != "sla") throw std::invalid_argument("Unsupported technology");
 #ifndef PRUSA
     if (technology == "sla") throw std::invalid_argument("Orca does not support SLA");
@@ -112,7 +114,7 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
             }
 #endif
             if (technology == "fdm") config.normalize_fdm();
-            Model model = load(files);
+            Model model = load(files, plate_id);
             model.add_default_instances();
             const auto transforms = configuration::json::parse(transforms_json);
             bool arrange = false;

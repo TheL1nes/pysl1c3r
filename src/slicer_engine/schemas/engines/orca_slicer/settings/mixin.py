@@ -32,6 +32,7 @@ class BaseOrcaSlicerSettings(
     process: ProcessType | None = None
 
     outputdir: DirectoryPath | None = None
+    plate_id: int | None = Field(default=None, ge=1, le=2147483647)
 
     transform_options: TransformOptions = Field(
         default_factory=TransformOptions

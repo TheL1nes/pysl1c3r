@@ -13,6 +13,14 @@ from slicer_engine.engines.orca_slicer.model_info import (
     OrcaPlateNotFoundError,
     OrcaPlateReferenceError,
 )
+from slicer_engine.schemas.engines.orca_slicer import (
+    OrcaSlicerBBLSlicerSettings,
+    OrcaSlicerBBLSliceSettings,
+)
+from slicer_engine.schemas.engines.orca_slicer.plate_result import (
+    OrcaPlateEstimate,
+    OrcaPlateSliceResult,
+)
 from slicer_engine.utils.project_3mf import inspect_3mf_structure
 from slicer_engine.utils.project_3mf_geometry import (
     iter_3mf_mesh_bounds,
@@ -173,6 +181,45 @@ def test_orca_plate_info_selects_only_requested_objects(
 
 
 @pytest.mark.native_slicer
+def test_orca_plate_estimate_and_slice(orca_plate_project: Path):
+    engine = OrcaSlicer()
+    original = orca_plate_project.read_bytes()
+    for plate_id, name in ((1, "small"), (2, "large")):
+        settings = OrcaSlicerBBLSliceSettings(plate_id=plate_id)
+        estimate = engine.estimate(orca_plate_project, settings=settings)
+        expected = engine.estimate(orca_plate_project.parent / f"{name}.stl")
+        assert isinstance(estimate, OrcaPlateEstimate)
+        assert estimate.plate_id == plate_id
+        assert estimate.material_g == pytest.approx(expected.material_g)
+
+        result = engine.slice(orca_plate_project, settings=settings)
+        assert isinstance(result, OrcaPlateSliceResult)
+        assert result.plate_id == plate_id
+        assert result.output_path.is_file()
+        assert result.estimate.material_g == pytest.approx(estimate.material_g)
+    assert orca_plate_project.read_bytes() == original
+    default_plate = OrcaSlicer(
+        slicer_settings=OrcaSlicerBBLSlicerSettings(plate_id=1)
+    ).estimate(orca_plate_project)
+    assert isinstance(default_plate, OrcaPlateEstimate)
+    assert default_plate.plate_id == 1
+
+    missing = OrcaSlicerBBLSliceSettings(plate_id=3)
+    with pytest.raises(OrcaPlateNotFoundError):
+        engine.estimate(orca_plate_project, settings=missing)
+    with pytest.raises(OrcaPlateNotFoundError):
+        engine.slice(orca_plate_project, settings=missing)
+
+    selected = OrcaSlicerBBLSliceSettings(plate_id=1)
+    with pytest.raises(ValueError, match="one 3MF"):
+        engine.estimate(
+            orca_plate_project, orca_plate_project, settings=selected
+        )
+    with pytest.raises(ValueError, match="one 3MF"):
+        engine.slice(orca_plate_project, orca_plate_project, settings=selected)
+
+
+@pytest.mark.native_slicer
 def test_orca_plate_info_selects_individual_copies(
     orca_plate_project: Path, tmp_path: Path
 ):
@@ -220,6 +267,12 @@ def test_orca_plate_info_selects_individual_copies(
     assert (second.volume, second.min_x, second.max_x) == pytest.approx(
         (125, 20, 25)
     )
+    expected = engine.estimate(orca_plate_project.parent / "small.stl")
+    for plate_id in (1, 2):
+        estimate = engine.estimate(
+            output, settings=OrcaSlicerBBLSliceSettings(plate_id=plate_id)
+        )
+        assert estimate.material_g == pytest.approx(expected.material_g)
     combined = tmp_path / "same-plate.3mf"
     with ZipFile(output) as archive:
         settings = ElementTree.fromstring(archive.read(SETTINGS_PATH))

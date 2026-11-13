@@ -23,7 +23,10 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("max_x", &ModelInfo::max_x).def_readonly("max_y", &ModelInfo::max_y).def_readonly("max_z", &ModelInfo::max_z)
         .def_readonly("volume", &ModelInfo::volume).def_readonly("number_of_facets", &ModelInfo::number_of_facets)
         .def_readonly("number_of_parts", &ModelInfo::number_of_parts).def_readonly("manifold", &ModelInfo::manifold);
-    m.def("run", &run, py::call_guard<py::gil_scoped_release>());
+    m.def("run", &run, py::arg("files"), py::arg("options_json"), py::arg("profiles"),
+        py::arg("transforms_json"), py::arg("technology"), py::arg("output_path"),
+        py::arg("resources"), py::arg("threads"), py::arg("release_memory"), py::arg("plate_id") = 0,
+        py::call_guard<py::gil_scoped_release>());
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
 #ifndef PRUSA
     m.def("info_plate", &info_plate, py::call_guard<py::gil_scoped_release>());
