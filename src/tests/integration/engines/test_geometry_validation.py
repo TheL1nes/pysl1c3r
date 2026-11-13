@@ -166,6 +166,11 @@ def test_validate_obj_and_step_geometry(tmp_path: Path) -> None:
     assert all(not part.geometry.findings for part in report.parts)
     assert "cad_topology" in report.skipped
 
+    unsupported = tmp_path / "model.ply"
+    unsupported.touch()
+    with pytest.raises(ValueError, match="STL, 3MF, OBJ or STEP"):
+        validate_model_geometry(unsupported)
+
     obj.write_text("v 0 0 0\nf 1 2 3\n")
     with pytest.raises((ValueError, RuntimeError)):
         validate_model_geometry(obj)
