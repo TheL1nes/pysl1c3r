@@ -54,4 +54,8 @@ The `routing_to_model()` step processes 164 of the 452 support points in the dia
 
 These are a few local samples, not a general performance or memory bound. The two strategies can generate different valid support trees; agreement with a single-threaded run does not establish physical print quality.
 
+The change only affects Prusa's `default` support tree. In a Linux process, three consecutive estimates of `75mm_frances (1).stl` with `support_tree_type=branching`, one thread, supports and pad enabled produced 1.626963533970600, 1.615827622197421 and 1.614785834022666 ml of supports. The model volume and estimated print time matched. The branching implementation samples random points on the mesh and bed through libigl, which is a possible source of variability; the experiment does not isolate the cause. Branching-tree repeatability is not addressed by this change.
+
+After applying the default-tree change, three Linux SLA models with supports and pad enabled and the same three with both disabled were compared to full SL1 exports from a diagnostic Prusa 2.9.7 CLI with the same sequential routing. All six passed the existing 0.00001 ml and 0.00001 s tolerances; the largest absolute volume delta was 0.000000464 ml. The comparison CLI is a patched build, not an independent official release.
+
 Reproduce a case with `scripts/compare_upstream.py` and an independently built reference executable, as described in the 0.6.1 report. This executable is used only for comparison and is not a runtime dependency of the package. OrcaSlicer 2.4.2 and DragonFruit comparisons against independent references remain outstanding.
