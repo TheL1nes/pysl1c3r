@@ -7,6 +7,7 @@ from xml.parsers import expat
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
+from pydantic import ValidationError
 
 from slicer_engine import OrcaSlicer, PrusaSlicer
 from slicer_engine.engines.prusa_slicer import prusa
@@ -642,6 +643,23 @@ def test_material_settings_round_trip_through_prusa(tmp_path: Path):
         0,
     )
     actual = json.loads(native.settings_json)
+    assert source.print_settings is not None
+    expected_print = source.print_settings
+    assert actual["layer_height"] == expected_print.layer_height_mm
+    assert actual["first_layer_height"] == expected_print.first_layer_height_mm
+    assert actual["perimeters"] == expected_print.perimeters
+    assert actual["top_solid_layers"] == expected_print.top_solid_layers
+    assert actual["bottom_solid_layers"] == expected_print.bottom_solid_layers
+    assert (
+        actual["top_solid_min_thickness"]
+        == expected_print.top_solid_min_thickness_mm
+    )
+    assert (
+        actual["bottom_solid_min_thickness"]
+        == expected_print.bottom_solid_min_thickness_mm
+    )
+    assert actual["fill_density"] == expected_print.fill_density_percent
+    assert actual["perimeter_generator"] == expected_print.perimeter_generator
     assert actual["filament_colour"] == [
         slot.color for slot in source.material_slots
     ]
@@ -733,3 +751,70 @@ def test_partial_materials_are_reported_in_normalized_project(tmp_path: Path):
         for slot in project.material_slots
     )
     assert source.read_bytes() == before
+
+
+@pytest.mark.parametrize("include_layer", [True, False])
+def test_incomplete_print_settings_do_not_create_defaults(
+    tmp_path: Path, include_layer: bool
+):
+    source = tmp_path / "partial-settings.3mf"
+    removed = (
+        "initial_layer_print_height",
+        "wall_loops",
+        "top_shell_layers",
+        "bottom_shell_layers",
+        "top_shell_thickness",
+        "bottom_shell_thickness",
+        "sparse_infill_density",
+        "wall_generator",
+    )
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "Metadata/project_settings.config":
+                settings = json.loads(data)
+                for field in removed:
+                    settings.pop(field, None)
+                if not include_layer:
+                    settings.pop("layer_height", None)
+                data = json.dumps(settings).encode()
+            target.writestr(item, data)
+    output = tmp_path / "output.3mf"
+    normalize_3mf_for_prusa(source, output_file_path=output)
+    project = inspect_3mf_structure(source)
+    with ZipFile(output) as archive:
+        config = archive.read("Metadata/Slic3r_PE.config").decode()
+    if include_layer:
+        assert project.print_settings is not None
+        assert project.print_settings.layer_height_mm == 0.2
+        assert project.print_settings.perimeters is None
+        assert "; layer_height = 0.2" in config
+    else:
+        assert project.print_settings is None
+        assert "; layer_height = " not in config
+    assert "; perimeters = " not in config
+    assert "; fill_density = " not in config
+    assert "; first_layer_height = " not in config
+
+
+@pytest.mark.parametrize("value", ["101%", "-1%", "nan%"])
+def test_invalid_infill_density_is_rejected(tmp_path: Path, value: str):
+    source = tmp_path / "invalid-settings.3mf"
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "Metadata/project_settings.config":
+                settings = json.loads(data)
+                settings["sparse_infill_density"] = value
+                data = json.dumps(settings).encode()
+            target.writestr(item, data)
+    output = tmp_path / "output.3mf"
+    with pytest.raises(ValidationError):
+        normalize_3mf_for_prusa(source, output_file_path=output)
+    assert not output.exists()
