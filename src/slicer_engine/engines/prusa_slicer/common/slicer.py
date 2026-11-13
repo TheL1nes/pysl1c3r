@@ -15,6 +15,7 @@ from slicer_engine.schemas.engines.build_volume_validation import (
     BuildVolumeValidation,
 )
 from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationError,
     ConfigurationValidation,
 )
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
@@ -72,7 +73,8 @@ class PSCommonSlicer(
                 [str(profile.resolve()) for profile in profiles],
                 technology,
             )
-        return ConfigurationValidation(valid=not error, error=error or None)
+        errors = [ConfigurationError(message=error)] if error else []
+        return ConfigurationValidation(valid=not errors, errors=errors)
 
     def check_build_volume(
         self,

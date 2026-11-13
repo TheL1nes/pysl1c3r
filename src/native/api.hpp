@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <map>
 #include <optional>
 #include <string>
 #include <stdexcept>
@@ -75,6 +76,8 @@ STLRepairStats repair_stl(const std::string& file, const std::string& output);
 std::string validate_prusa_configuration(const std::string& options_json,
                                          const std::vector<std::string>& profiles,
                                          const std::string& technology);
+std::map<std::string, std::string> validate_orca_configuration(
+    const std::string& options_json, const std::vector<std::string>& profiles, size_t filament_count);
 bool fits_prusa_build_volume(const std::string& file, const std::string& options_json,
                              const std::vector<std::string>& profiles, const std::string& technology,
                              const std::string& transforms_json, int plate_id);

@@ -16,6 +16,10 @@ from slicer_engine.engines.configuration import (
 from slicer_engine.schemas.engines.build_volume_validation import (
     BuildVolumeValidation,
 )
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationError,
+    ConfigurationValidation,
+)
 from slicer_engine.schemas.engines.model_info import ModelInfo
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaPreparedMesh,
@@ -53,6 +57,23 @@ class OrcaSlicerSlicer(
         OrcaSlicerModelValidator,
     ]
 ):
+    def validate_configuration(
+        self, *, settings: OrcaSlicerSliceSettingsType | None = None
+    ) -> ConfigurationValidation:
+        effective = self.resolve_settings(settings)
+        with generate_orca_slicer_slice_files(effective) as profiles:
+            with orca_errors():
+                native_errors = orca.validate_orca_configuration(
+                    self.options_configuration(settings),
+                    [str(profile.resolve()) for profile in profiles if profile],
+                    sum(profile is not None for profile in profiles[2:]),
+                )
+        errors = [
+            ConfigurationError(setting=setting, message=message)
+            for setting, message in native_errors.items()
+        ]
+        return ConfigurationValidation(valid=not errors, errors=errors)
+
     def validate_build_volume(
         self, file: Path, *, settings: OrcaSlicerSliceSettingsType | None = None
     ) -> BuildVolumeValidation:
