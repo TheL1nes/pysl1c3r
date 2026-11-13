@@ -7,10 +7,8 @@ from uuid import uuid4
 
 from pydantic import TypeAdapter
 
-from slicer_engine.core.exceptions.common import NativeSlicerError
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 from slicer_engine.engines.base import BaseSlicer
-from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.engines.configuration import (
     merge_settings,
     native_transforms,
@@ -31,6 +29,7 @@ from slicer_engine.schemas.engines.orca_slicer.plate_result import (
 from slicer_engine.schemas.engines.slice_result import SliceResult
 
 from . import orca
+from .errors import orca_errors
 from .model_validator import OrcaSlicerModelValidator
 from .plate import validate_orca_plate
 from .slice_files import generate_orca_slicer_slice_files
@@ -74,7 +73,7 @@ class OrcaSlicerSlicer(
             raise FileExistsError(output)
         with TemporaryDirectory(dir=output.parent) as directory:
             temporary = Path(directory) / f"mesh{STL_EXTENSION}"
-            with native_errors(NativeSlicerError):
+            with orca_errors():
                 native = orca.prepare_mesh(
                     str(files[0].resolve()),
                     str(temporary),
@@ -117,7 +116,7 @@ class OrcaSlicerSlicer(
             validate_orca_plate(files[0], effective.plate_id)
         transforms_json = native_transforms(effective.transform_options)
         with generate_orca_slicer_slice_files(effective) as profiles:
-            with native_errors(NativeSlicerError):
+            with orca_errors():
                 result = orca.run(
                     [str(file.resolve()) for file in files],
                     self.options_configuration(settings),
@@ -155,7 +154,7 @@ class OrcaSlicerSlicer(
         output = (directory / f"{uuid4().hex}.gcode").resolve()
         transforms_json = native_transforms(effective.transform_options)
         with generate_orca_slicer_slice_files(effective) as profiles:
-            with native_errors(NativeSlicerError):
+            with orca_errors():
                 result = orca.run(
                     [str(file.resolve()) for file in files],
                     self.options_configuration(settings),

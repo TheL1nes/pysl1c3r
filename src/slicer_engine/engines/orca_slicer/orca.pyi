@@ -3,6 +3,7 @@ from slicer_engine.schemas.engines.bindings import Estimate, ModelInfo, Result
 __all__ = [
     "Estimate",
     "ModelInfo",
+    "PlacementError",
     "PreparedMesh",
     "Result",
     "export_project",
@@ -11,6 +12,8 @@ __all__ = [
     "prepare_mesh",
     "run",
 ]
+
+class PlacementError(Exception): ...
 
 class PreparedMesh:
     info: ModelInfo

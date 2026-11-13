@@ -5,6 +5,7 @@ namespace py = pybind11;
 using namespace slicer_engine;
 PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 {
+    py::register_local_exception<PlacementError>(m, "PlacementError", PyExc_Exception);
 #ifdef PRUSA
     py::register_exception<PlateNotFoundError>(m, "PlateNotFoundError", PyExc_Exception);
     py::register_exception<PlateArrangementUnsupportedError>(m, "PlateArrangementUnsupportedError", PyExc_Exception);
@@ -41,6 +42,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 #endif
     m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());
     std::vector<std::string> exports{"Estimate", "ModelInfo", "Result", "export_project", "info", "run"};
+    exports.push_back("PlacementError");
 #ifdef PRUSA
     exports.push_back("PlateNotFoundError");
     exports.push_back("PlateArrangementUnsupportedError");

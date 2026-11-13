@@ -10,6 +10,9 @@
 #include "libslic3r/MultipleBeds.hpp"
 #include <arrange-wrapper/ArrangeSettingsView.hpp>
 #include <arrange-wrapper/ModelArrange.hpp>
+#include <arrange-wrapper/SceneBuilder.hpp>
+#include <arrange-wrapper/Items/ArrangeItem.hpp>
+#include <arrange-wrapper/Tasks/ArrangeTask.hpp>
 #else
 #include "libslic3r/Format/bbs_3mf.hpp"
 #include "libslic3r/ModelArrange.hpp"
@@ -175,11 +178,28 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                 if (bed) for (const auto& point : bed->values) box.merge(point);
                 if (arrange && !dont_arrange) {
 #ifdef PRUSA
+                    if (!bed || bed->values.empty()) throw PlacementError("A build plate is required for arrangement");
+                    const auto previous_beds = s_multiple_beds;
+                    ScopeGuard restore_beds([&] { s_multiple_beds = previous_beds; });
+                    s_multiple_beds.update_build_volume(box);
                     arr2::ArrangeSettings params;
                     params.set_distance_from_objects(min_object_distance(config));
-                    const auto bed = arr2::to_arrange_bed(get_bed_shape(config), s_multiple_beds.get_bed_gap());
-                    if (!arrange_objects(model, bed, params))
-                        throw std::runtime_error("Objects could not fit on the configured bed");
+                    const auto arrange_bed = arr2::to_arrange_bed(get_bed_shape(config), s_multiple_beds.get_bed_gap());
+                    arr2::Scene scene{arr2::SceneBuilder{}.set_bed(arrange_bed).set_arrange_settings(params).set_model(model)};
+                    auto task = arr2::ArrangeTask<arr2::ArrangeItem>::create(scene);
+                    auto arrangement_result = task->process_native(arr2::DummyCtl{});
+                    // apply_on skips unarranged items and accepts virtual beds.
+                    for (const auto& item : task->printable.selected)
+                        if (arr2::get_bed_index(item) != 0) throw PlacementError("Objects could not fit on the configured bed");
+                    if (!arrangement_result->apply_on(scene.model())) throw PlacementError("Objects could not fit on the configured bed");
+                    BuildVolume volume(bed->values, config.opt_float("max_print_height"));
+                    s_multiple_beds.update_shown_beds(model, volume);
+                    const auto& assignments = s_multiple_beds.get_inst_map();
+                    for (const auto* object : model.objects)
+                        for (const auto* instance : object->instances)
+                            if (instance->printable && (assignments.find(instance->id()) == assignments.end()
+                                || assignments.at(instance->id()) != 0 || instance->print_volume_state != ModelInstancePVS_Inside))
+                                throw PlacementError("Objects could not fit on the configured bed");
 #else
                     ArrangeParams params(scaled(min_object_distance(config)));
                     params.progressind = [](unsigned, std::string) {};
@@ -189,8 +209,10 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                     for (auto& polygon : polygons) polygon.bed_idx = 0;
                     arrangement::update_selected_items_inflation(polygons, &config, params);
                     arrangement::arrange(polygons, get_bed_shape(config), params);
+                    for (const auto& polygon : polygons)
+                        if (polygon.bed_idx != 0) throw PlacementError("Objects could not fit on the configured bed");
                     if (!apply_arrange_polys(polygons, instances, throw_if_out_of_bed))
-                        throw std::runtime_error("Objects could not fit on the configured bed");
+                        throw PlacementError("Objects could not fit on the configured bed");
 #endif
                 }
 #ifdef PRUSA
