@@ -25,6 +25,7 @@ def test_support_estimates_repeat_with_multiple_threads(tmp_path: Path) -> None:
             display_pixels_x=256,
             display_pixels_y=256,
             supports_enable=True,
+            support_tree_type="default",
             pad_enable=True,
         ),
     )
