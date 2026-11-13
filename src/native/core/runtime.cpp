@@ -29,6 +29,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <limits>
@@ -45,6 +46,25 @@ static std::mutex mutex;
 STLDiagnostics inspect_stl(const std::string& file, bool check_self_intersections)
 {
     std::lock_guard<std::mutex> guard(mutex);
+    std::ifstream input(file, std::ios::binary);
+    if (!input) throw std::invalid_argument("Could not read STL file");
+    constexpr size_t header_size = 84;
+    constexpr size_t facet_size = 50;
+    constexpr size_t count_offset = header_size - sizeof(std::uint32_t);
+    std::array<unsigned char, 512> sample{};
+    input.read(reinterpret_cast<char*>(sample.data()), sample.size());
+    const auto sampled = input.gcount();
+    if (sampled >= header_size) {
+        const bool has_binary_control = std::any_of(sample.begin(), sample.begin() + sampled, [](unsigned char c) {
+            return c < 32 && c != '\t' && c != '\n' && c != '\r' && c != '\f';
+        });
+        if (has_binary_control) {
+            const std::uint64_t facets = std::uint64_t(sample[count_offset]) | (std::uint64_t(sample[count_offset + 1]) << 8)
+                | (std::uint64_t(sample[count_offset + 2]) << 16) | (std::uint64_t(sample[count_offset + 3]) << 24);
+            if (std::filesystem::file_size(file) != header_size + facets * facet_size)
+                throw std::invalid_argument("Binary STL facet count does not match file size");
+        }
+    }
     stl_file stl;
     if (!stl_open(&stl, file.c_str())) throw std::invalid_argument("Could not read STL file");
     stl_check_facets_exact(&stl);

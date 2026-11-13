@@ -160,3 +160,27 @@ def test_validate_stl_geometry(tmp_path: Path):
     file.write_text("not a mesh")
     with pytest.raises(ValueError, match="Could not read STL"):
         validate_stl_geometry(file)
+
+
+@pytest.mark.native_slicer
+def test_validate_rejects_mismatched_binary_stl(tmp_path: Path):
+    file = tmp_path / "truncated.stl"
+    cube = box_triangles((0, 0, 0), (8, 8, 8))
+    for header in (bytes(80), b"solid model".ljust(80, b" ")):
+        for count in (11, 13, 2**32 - 1):
+            file.write_bytes(header + struct.pack("<I", count) + cube)
+            with pytest.raises(ValueError, match="facet count does not match"):
+                validate_stl_geometry(file)
+            with pytest.raises(ValueError, match="facet count does not match"):
+                prusa.inspect_stl(str(file), True)
+
+    lines = ["solid cube"]
+    for offset in range(0, len(cube), 50):
+        vertices = struct.unpack_from("<9f", cube, offset + 12)
+        lines.extend(("facet normal 0 0 0", "outer loop"))
+        for index in range(0, 9, 3):
+            x, y, z = vertices[index : index + 3]
+            lines.append(f"vertex {x} {y} {z}")
+        lines.extend(("endloop", "endfacet"))
+    file.write_text("\n".join([*lines, "endsolid cube", ""]))
+    assert validate_stl_geometry(file).findings == []
