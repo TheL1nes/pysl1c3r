@@ -6,7 +6,9 @@ from pathlib import Path
 import pytest
 
 from slicer_engine import OrcaSlicer
+from slicer_engine.core import BuildPlateExceededError
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
 from slicer_engine.schemas.engines.orca_slicer.options import TransformOptions
 from tests.fixtures.meshes import box_triangles
 
@@ -128,3 +130,30 @@ def test_orca_auto_orientation_with_project_and_step(model: Path):
     )
     assert estimate.material_g > 0
     assert model.read_bytes() == original
+
+
+@pytest.mark.native_slicer
+def test_orca_arranges_around_excluded_areas(tmp_path: Path):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 2))
+    )
+    bed: list[tuple[float, float]] = [(0, 0), (40, 0), (40, 40), (0, 40)]
+    exclusions: list[tuple[float, float]] = [(0, 0), (20, 0), (20, 40), (0, 40)]
+    engine = OrcaSlicer()
+    options = PrintOptions(
+        printable_area=bed, bed_exclude_area=exclusions, skirt_loops=0
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        options=options,
+        transform_options=TransformOptions(arrange=1),
+    )
+    result = engine.slice(model, settings=settings)
+    points = first_outer_wall(result.output_path.read_text())
+    assert points
+    assert all(20 < x < 40 for x, _ in points)
+
+    options.bed_exclude_area = bed
+    with pytest.raises(BuildPlateExceededError):
+        engine.estimate(model, settings=settings)
