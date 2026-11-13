@@ -63,6 +63,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         py::call_guard<py::gil_scoped_release>());
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
 #ifndef PRUSA
+    py::register_local_exception<GCodeTemplateError>(m, "GCodeTemplateError", PyExc_Exception);
+    py::register_local_exception<SlicingObjectsError>(m, "SlicingObjectsError", PyExc_Exception);
     py::class_<PreparedMesh>(m, "PreparedMesh", py::module_local())
         .def_readonly("info", &PreparedMesh::info)
         .def_readonly("transform", &PreparedMesh::transform);
@@ -82,6 +84,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("inspect_stl");
     exports.push_back("fits_prusa_build_volume");
 #else
+    exports.push_back("GCodeTemplateError");
+    exports.push_back("SlicingObjectsError");
     exports.push_back("info_plate");
     exports.push_back("fits_orca_build_volume");
     exports.push_back("PreparedMesh");

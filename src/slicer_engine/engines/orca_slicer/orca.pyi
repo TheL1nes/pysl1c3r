@@ -8,10 +8,12 @@ from slicer_engine.schemas.engines.bindings import (
 __all__ = [
     "Estimate",
     "FilamentUsage",
+    "GCodeTemplateError",
     "ModelInfo",
     "PlacementError",
     "PreparedMesh",
     "Result",
+    "SlicingObjectsError",
     "export_project",
     "fits_orca_build_volume",
     "info",
@@ -21,6 +23,8 @@ __all__ = [
 ]
 
 class PlacementError(Exception): ...
+class GCodeTemplateError(Exception): ...
+class SlicingObjectsError(Exception): ...
 
 class PreparedMesh:
     info: ModelInfo

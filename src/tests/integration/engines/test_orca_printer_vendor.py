@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from slicer_engine import OrcaSlicer
+from slicer_engine.core import GCodeTemplateError, SlicingObjectsError
 from slicer_engine.core.types import OrcaSlcierBBLFilamentProfileType
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
 from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
@@ -65,6 +66,55 @@ def test_orca_bambu_uses_two_filaments(tmp_path: Path):
     assert {"T0", "T1"} <= commands
     assert result.settings.filament_density == [1.24, 1.30]
     assert result.estimate.support_material_g > 0
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("export", [False, True])
+def test_orca_reports_gcode_template_errors(tmp_path: Path, export: bool):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 2))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        options=PrintOptions(machine_start_gcode="{missing_slicer_variable}"),
+    )
+    engine = OrcaSlicer()
+    with pytest.raises(GCodeTemplateError) as error:
+        if export:
+            engine.slice(model, settings=settings)
+        else:
+            engine.estimate(model, settings=settings)
+    assert error.value.detail is not None
+    assert "missing_slicer_variable" in error.value.detail
+    assert error.value.__cause__ is not None
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("export", [False, True])
+def test_orca_reports_unprintable_object(tmp_path: Path, export: bool):
+    model = tmp_path / "box.stl"
+    thin = tmp_path / "thin.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 5))
+    )
+    thin.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (0.1, 10, 10))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path, options=PrintOptions(detect_thin_wall=False)
+    )
+    engine = OrcaSlicer()
+    with pytest.raises(SlicingObjectsError) as error:
+        if export:
+            engine.slice(model, thin, settings=settings)
+        else:
+            engine.estimate(model, thin, settings=settings)
+    assert error.value.detail is not None
+    assert "empty initial layer" in error.value.detail
+    assert error.value.__cause__ is not None
 
 
 @pytest.mark.native_slicer

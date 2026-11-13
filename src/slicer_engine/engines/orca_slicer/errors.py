@@ -1,7 +1,12 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from slicer_engine.core import BuildPlateExceededError, NativeSlicerError
+from slicer_engine.core import (
+    BuildPlateExceededError,
+    GCodeTemplateError,
+    NativeSlicerError,
+    SlicingObjectsError,
+)
 from slicer_engine.engines.common.native_errors import native_errors
 
 from . import orca
@@ -16,3 +21,7 @@ def orca_errors() -> Iterator[None]:
             yield
     except orca.PlacementError as error:
         raise BuildPlateExceededError(None, str(error), [], {}) from error
+    except orca.GCodeTemplateError as error:
+        raise GCodeTemplateError(None, str(error), [], {}) from error
+    except orca.SlicingObjectsError as error:
+        raise SlicingObjectsError(None, str(error), [], {}) from error

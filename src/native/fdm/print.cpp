@@ -1,6 +1,9 @@
 #include "../core/print.hpp"
 #include "libslic3r/GCode.hpp"
 #include "libslic3r/Print.hpp"
+#ifndef PRUSA
+#include "libslic3r/Exception.hpp"
+#endif
 namespace slicer_engine {
 Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std::string& output)
 {
@@ -25,8 +28,11 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
 #endif
     if (!error.empty()) throw std::runtime_error(error);
     if (print.empty()) throw std::runtime_error("Empty print");
-    print.process();
     GCodeProcessorResult result;
+#ifndef PRUSA
+    try {
+#endif
+    print.process();
     if (output.empty()) {
 #ifdef PRUSA
         GCodeGenerator generator(&print);
@@ -35,6 +41,18 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
 #endif
         generator.estimate(&print, result);
     } else print.export_gcode(output, &result);
+#ifndef PRUSA
+    } catch (const PlaceholderParserError& error) {
+        throw GCodeTemplateError(error.what());
+    } catch (const SlicingErrors& errors) {
+        std::string message;
+        for (const auto& error : errors.errors_) {
+            if (!message.empty()) message += "\n";
+            message += error.what();
+        }
+        throw SlicingObjectsError(message.empty() ? errors.what() : message);
+    }
+#endif
 #ifdef PRUSA
     const auto& stats = print.print_statistics();
     estimate.material_ml = stats.total_extruded_volume / 1000.;

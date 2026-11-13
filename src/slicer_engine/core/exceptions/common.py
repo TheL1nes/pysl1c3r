@@ -6,6 +6,7 @@ __all__ = [
     "BuildPlateExceededError",
     "EstimateSerializationError",
     "Export3MFError",
+    "GCodeTemplateError",
     "InvalidModelGeometryError",
     "InvalidSlicerSettingsError",
     "LayerPreviewError",
@@ -14,6 +15,7 @@ __all__ = [
     "NativeSlicerError",
     "NoSupportContactsError",
     "SliceArchiveError",
+    "SlicingObjectsError",
     "SupportCollisionError",
     "SupportLimitExceededError",
     "SupportProjectionWorkerError",
@@ -63,6 +65,14 @@ class LayerPreviewError(NativeSlicerError):
 
 class InvalidSlicerSettingsError(NativeSlicerError):
     """The native slicer rejected its configuration."""
+
+
+class GCodeTemplateError(NativeSlicerError):
+    """One or more G-code templates could not be expanded."""
+
+
+class SlicingObjectsError(NativeSlicerError):
+    """One or more objects could not be sliced."""
 
 
 class InvalidModelGeometryError(NativeSlicerError):
