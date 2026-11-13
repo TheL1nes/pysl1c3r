@@ -22,6 +22,7 @@
 ## 4. Profiles, orientation and supports
 
 - [ ] 4.1 Verify manufacturer sources and implement explicit CORE One+, Prusament PLA, Photon Mono M7 Max and Sonic Mega 8K V2 profiles; test values and provenance.
+  - Pinned Prusa and Orca profile sources are recorded in `docs/planning/0.7.0/printer-profile-sources.md`; equivalence and unavailable resin parameters still need verification.
 - [x] 4.2 Expose auto-orientation, Z rotation and centering in the requested order; test transforms and bounds.
 - [x] 4.3 Implement plate arrangement and explicit placement failures; test multiple objects and insufficient volume.
 - [ ] 4.4 Validate FDM and SLA support settings, painted regions, islands and collisions; add real-model regressions including Sappho.
