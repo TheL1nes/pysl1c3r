@@ -14,6 +14,8 @@ result = slicer.slice(model)
 project = slicer.export_project(model, output_file_path=Path("project.3mf"))
 ```
 
+Project export rejects an output that refers to an input file, including through links. A different existing output file can still be replaced.
+
 Wrappers delegate to `slicer`, `model_info` and `project_exporter`. They retain the shared base classes, generic settings/result types and validation through `BaseSlicer.slice → _before_slice → _slice`. Prusa keeps separate `common`, `fdm` and `sla` components.
 
 Settings retain the existing profiles and grouped overrides. Their optional `options` field accepts the explicit `PrintOptions` model from `slicer_engine.schemas.engines.prusa_slicer.input` or `orca_slicer.input`. These models describe the native configuration registry; they contain no CLI commands. `slice()` returns a typed `SliceResult` containing the output path, estimate and resolved native settings.
