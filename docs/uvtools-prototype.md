@@ -1,6 +1,6 @@
 # UVTools in-process prototype
 
-This is an experiment, not part of the installed package or its public API. It pins UVtools 7.1.2 source revision [`c2d984c50a80409ec9ca11775e3687e9f3719caa`](https://github.com/sn4k3/UVtools/tree/c2d984c50a80409ec9ca11775e3687e9f3719caa) and uses .NET 10.0.15. It only reads raw archive metadata in partial decode mode; it does not implement layer access, diagnostics, conversion, repair or error reporting suitable for the library. A reported zero is the value returned by UVTools, not proof that material or time is known.
+This is an experiment, not part of the installed package or its public API. It pins UVtools 7.1.2 source revision [`c2d984c50a80409ec9ca11775e3687e9f3719caa`](https://github.com/sn4k3/UVtools/tree/c2d984c50a80409ec9ca11775e3687e9f3719caa) and uses .NET 10.0.15. It reads metadata and layer PNGs; it does not implement diagnostics, conversion, repair or error reporting suitable for the library. A reported zero is the value returned by UVTools, not proof that material or time is known.
 
 Build with a checkout at the pinned revision, a .NET 10 SDK, Python, pybind11, a C++ compiler and platform dependencies for Emgu CV:
 
@@ -21,10 +21,36 @@ metadata = uvtools_probe.metadata(
     "/absolute/path/to/model.ctb",
 )
 print(metadata.layers, metadata.seconds, metadata.milliliters)
+full = uvtools_probe.metadata(
+    "/absolute/path/to/Probe.runtimeconfig.json",
+    "/absolute/path/to/Probe.dll",
+    "/absolute/path/to/dotnet",
+    "/absolute/path/to/model.ctb",
+    full=True,
+)
+print(full.image_volume_ml)
+images = uvtools_probe.preview_layers(
+    "/absolute/path/to/Probe.runtimeconfig.json",
+    "/absolute/path/to/Probe.dll",
+    "/absolute/path/to/dotnet",
+    "/absolute/path/to/model.ctb",
+    0,
+    2,
+)
 ```
 
 Place the output directory on `PYTHONPATH`. On Linux the OpenCV runtime and its system libraries must also be available to the dynamic loader. The tested UVtools build includes Emgu CV, image codecs, compression and many other dependencies. The prototype relies on a compatible .NET runtime and has not been integrated into wheel builds. Its exception handling, concurrency, runtime lifetime, supported formats, licensing and deployment need further work before production use.
 
+`scripts/uvtools/check_prototype.py` exercises partial and full metadata, two PNG layers, an empty range and an out-of-range request against a supplied archive. Pass the runtime configuration, managed assembly, .NET root, archive path and expected layer count; place the built module on `PYTHONPATH`.
+
 Passing `aot` instead builds the same bridge with Native AOT. AOT was tested on Linux x86_64 and macOS arm64: both builds produced shared libraries (approximately 16 MiB and 15 MiB), but opening a CTB failed during UVTools format initialization because trimming removed types used by `BinarySerializer`. Setting `UVTOOLS_PRESERVE_DYNAMIC_TYPES=true` roots all of `BinarySerializer` and `UVtools.Core`; this produced a roughly 54 MiB Linux library but still failed when dynamically constructing generic methods. The compiler also emitted AOT and trimming warnings for other formats. These results do not prove that every possible patched AOT implementation is impossible; they rule out the unmodified builds tested here. [Microsoft documents the Native AOT restrictions on dynamic code and reflection.](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/)
 
-The hostfxr bridge opened a Dragonfruit-generated Sappho CTB containing 463 layers on both Ubuntu 24.04 x86_64 and macOS arm64, returning 463 layers and 9321.35 seconds. Both returned zero material; the prototype does not establish whether that is a saved zero or unavailable data. Single process measurements on warm machines were 0.37 s and 119604 KiB peak RSS on Linux, and 0.14 s and 104497152 bytes peak RSS on macOS. These are exploratory measurements, not cross-platform benchmarks. The unoptimized Linux build output occupied 138 MiB plus a 79 MiB shared .NET runtime; the macOS output occupied 112 MiB plus an 83 MiB runtime. These directories include build artifacts and native libraries for other platforms and are not release package sizes.
+The hostfxr bridge opened a Dragonfruit-generated Sappho CTB containing 463 layers on both Ubuntu 24.04 x86_64 and macOS arm64, returning 463 layers and 9321.35 seconds. Both returned zero material in partial mode; full decoding yields the different values described below. Single process measurements on warm machines were 0.37 s and 119604 KiB peak RSS on Linux, and 0.14 s and 104497152 bytes peak RSS on macOS. These are exploratory measurements, not cross-platform benchmarks. The unoptimized Linux build output occupied 138 MiB plus a 79 MiB shared .NET runtime; the macOS output occupied 112 MiB plus an 83 MiB runtime. These directories include build artifacts and native libraries for other platforms and are not release package sizes.
+
+`preview_layers` takes a zero-based half-open range and returns PNG bytes. Each call fully decodes the archive once, even for an empty range; memory and time can grow with the entire archive. This is an experimental convention and differs from Dragonfruit's existing one-based preview API. The bridge has no production resource limits.
+
+For the Sappho CTB, partial decoding returned 0 ml, while full decoding returned approximately 0.452 ml. Full decoding also reported approximately 0.451442 ml from UVTools' `Volume` calculation; this uses raster pixels and the archive's display dimensions and layer heights. The two outputs use different UVTools calculations and rounding. `image_volume_ml` is unavailable when full decoding is not requested or required display dimensions, resolution or layer height are missing. Neither value independently verifies the actual printed material.
+
+The first UVTools PNG and Dragonfruit's first preview both had 128×128 pixels and 1,478 nonzero pixels in the same positions. Their nonzero grayscale values differed: UVTools returned 255 and Dragonfruit returned 254. The source of this difference has not been resolved; the images are not byte-for-byte or intensity-identical.
+
+On the warm macOS arm64 test process, partial metadata took 0.1341 s including runtime initialization, full metadata 0.0455 s, and a subsequent two-layer preview 0.0381 s. Peak process RSS after the preview was 116506624 bytes. These single-run numbers use the small 128×128 Sappho archive and do not predict large-printer workloads.
