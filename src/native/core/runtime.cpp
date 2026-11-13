@@ -282,23 +282,15 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
 static arrangement::ArrangePolygons bed_exclusions(const DynamicPrintConfig& config)
 {
     arrangement::ArrangePolygons exclusions;
-    const auto* excluded = config.option<ConfigOptionPoints>("bed_exclude_area");
-    if (excluded) {
-        for (size_t i = 0; i + 3 < excluded->values.size(); i += 4) {
-            BoundingBoxf area;
-            for (size_t j = 0; j < 4; ++j) area.merge(excluded->values[i + j]);
-            arrangement::ArrangePolygon region;
-            region.poly.contour = Polygon({
-                {scaled(area.min.x()), scaled(area.min.y())},
-                {scaled(area.max.x()), scaled(area.min.y())},
-                {scaled(area.max.x()), scaled(area.max.y())},
-                {scaled(area.min.x()), scaled(area.max.y())},
-            });
-            region.bed_idx = 0;
-            region.is_virt_object = true;
-            region.height = 1;
-            exclusions.emplace_back(std::move(region));
-        }
+    for (const auto& excluded : get_bed_excluded_regions(config)) {
+        if (excluded.z_max <= EPSILON)
+            continue;
+        arrangement::ArrangePolygon region;
+        region.poly.contour = excluded.polygon;
+        region.bed_idx = 0;
+        region.is_virt_object = true;
+        region.height = 1;
+        exclusions.emplace_back(std::move(region));
     }
     return exclusions;
 }

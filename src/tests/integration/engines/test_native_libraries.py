@@ -582,6 +582,16 @@ def test_timeout_does_not_cancel_started_estimate(case, model, monkeypatch):
         assert future.result(timeout=30).material_g > 0
 
 
+@pytest.mark.parametrize("suffix", [".glb", ".gltf", ".fbx"])
+def test_orca_headless_rejects_gui_texture_formats(
+    tmp_path: Path, suffix: str
+) -> None:
+    model = tmp_path / f"model{suffix}"
+    model.write_bytes(b"not a model")
+    with pytest.raises(ModelReadError, match="requires the OrcaSlicer GUI"):
+        OrcaSlicer().info(model)
+
+
 @pytest.mark.parametrize(
     "case", ["prusa-fdm", "prusa-sla", "orca-fdm"], indirect=True
 )

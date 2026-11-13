@@ -112,9 +112,9 @@ if [[ "$backend" != dragonfruit ]]; then
                 -DSLICER_ENGINE_DEPS_PREFIX="$orca_deps_prefix" \
                 -DCMAKE_BUILD_TYPE=Release \
                 "${platform_settings[@]}"
-            orca_dependency_targets=(dep_Eigen dep_Draco)
+            orca_dependency_targets=(dep_Eigen dep_Draco dep_CGAL)
             if [[ "$platform" == Darwin ]]; then
-                orca_dependency_targets+=(dep_libnoise dep_GLFW dep_FREETYPE)
+                orca_dependency_targets+=(dep_libnoise dep_GLFW)
             fi
             cmake --build "$build_directory/orca-extra-deps" \
                 --target "${orca_dependency_targets[@]}" --parallel 1

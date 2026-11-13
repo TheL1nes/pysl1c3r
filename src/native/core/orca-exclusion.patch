@@ -1,29 +1,28 @@
 diff --git a/src/libslic3r/PrintConfig.cpp b/src/libslic3r/PrintConfig.cpp
-index 982953a..1042ee9 100644
+index e79e936..075ccc9 100644
 --- a/src/libslic3r/PrintConfig.cpp
 +++ b/src/libslic3r/PrintConfig.cpp
-@@ -11545,17 +11545,14 @@ Points get_bed_shape(const SLAPrinterConfig &cfg) { return to_points(make_counte
- 
- Polygons get_bed_excluded_area(const PrintConfig& cfg)
+@@ -13946,17 +13946,12 @@ static void append_legacy_bed_exclude_regions(
+     const Pointfs &legacy_points,
+     const double printable_height)
  {
--    const Pointfs exclude_area_points = cfg.bed_exclude_area.values;
+-    if (legacy_points.size() < 3)
+-        return;
 -
--    Polygon exclude_poly;
--    for (int i = 0; i < exclude_area_points.size(); i++) {
--        auto pt = exclude_area_points[i];
--        exclude_poly.points.emplace_back(scale_(pt.x()), scale_(pt.y()));
-+    const Pointfs& points = cfg.bed_exclude_area.values;
-+    Polygons exclusions;
-+    for (size_t i = 0; i + 3 < points.size(); i += 4) {
+-    Polygon polygon;
+-    polygon.points.reserve(legacy_points.size());
+-    for (const Vec2d &pt : legacy_points)
+-        polygon.points.emplace_back(scale_(pt.x()), scale_(pt.y()));
+-    polygon.make_counter_clockwise();
+-
+-    out.push_back({ std::move(polygon), 0.0, printable_height,
+-                    BedExcludeRegion::Purpose::MaterialKeepout, false });
++    for (size_t i = 0; i + 3 < legacy_points.size(); i += 4) {
 +        BoundingBoxf area;
-+        for (size_t j = 0; j < 4; ++j) area.merge(points[i + j]);
-+        exclusions.emplace_back(scaled(area).polygon());
-     }
--
--    exclude_poly.make_counter_clockwise();
--
--    return {exclude_poly};
-+    return exclusions;
++        for (size_t j = 0; j < 4; ++j) area.merge(legacy_points[i + j]);
++        out.push_back({ scaled(area).polygon(), 0.0, printable_height,
++                        BedExcludeRegion::Purpose::MaterialKeepout, false });
++    }
  }
  
- Polygon get_bed_shape_with_excluded_area(const PrintConfig& cfg, bool use_share)
+ static void append_bed_exclusion_volume_regions(

@@ -44,6 +44,8 @@ settings = OrcaSlicerBBLSliceSettings(
     options=PrintOptions(
         filament_colour=["#FFFFFF", "#000000"],
         enable_prime_tower=True,
+        wipe_tower_x=[15.0],
+        wipe_tower_y=[150.0],
         flush_volumes_matrix=[0, 280, 280, 0],
     ),
     material_assignments=[
@@ -56,7 +58,7 @@ estimate = OrcaSlicer().estimate(Path("project.3mf"), settings=settings)
 
 Object and part indices are zero-based in Orca's loaded model after plate selection; filament slots are one-based in `filaments`. `list_preview_objects` exposes object indices and each object's part indices, names and roles for the same file and plate. Object assignments apply to all parts; explicit part assignments override them. Painted material regions remain governed by the project's paint. The input file is unchanged. Invalid or duplicate assignments raise `InvalidSlicerSettingsError`.
 
-The purge matrix is row-major, with one row and column per filament slot; the example volumes are illustrative and must be chosen for the materials and printer. These settings configure slicing slots and tool changes. Physical AMS slot mapping and printer connections are not configured by this API.
+The purge matrix is row-major, with one row and column per filament slot; the example volumes are illustrative and must be chosen for the materials and printer. Choose a tower position that fits the plate and avoids the model; Orca 2.5 checks the tower footprint. These settings configure slicing slots and tool changes. Physical AMS slot mapping and printer connections are not configured by this API.
 
 For a multi-plate 3MF, set the one-based `plate_id` in Orca or Prusa FDM/SLA slice settings to estimate or slice one plate; the returned result carries that ID. Run one call per plate for individual results. Orca requires a project with resolvable plate references. Prusa uses its native virtual-bed layout and the configured bed shape. Plate selection requires a single 3MF input, and arranging a selected Prusa plate is unsupported.
 
@@ -104,7 +106,7 @@ bash scripts/run_local_tests.sh dist/*.whl
 
 `CMAKE_BUILD_PARALLEL_LEVEL` defaults to one compiler job. Existing source checkouts and Prusa dependency installations can be selected with `SLICER_ENGINE_PRUSA_SOURCE`, `SLICER_ENGINE_ORCA_SOURCE` and `SLICER_ENGINE_PRUSA_DEPS_PREFIX`.
 
-The Orca backend uses OrcaSlicer 2.4.2. It builds Eigen 5 and Draco in a separate prefix so that they do not replace Prusa's dependencies; set `SLICER_ENGINE_ORCA_DEPS_PREFIX` to reuse an existing installation.
+The Orca backend uses OrcaSlicer 2.5.0. It builds Eigen 5, Draco and CGAL 6 in a separate prefix so that they do not replace Prusa's dependencies; set `SLICER_ENGINE_ORCA_DEPS_PREFIX` to reuse an existing installation. The headless backend supports STEP import but does not include the GUI design workspace or GUI texture-to-filament conversion; GLB, glTF and FBX import is unavailable. Its placement checks treat collision volumes conservatively in XY, including volumes above the bed.
 
 Regular CI downloads three native archives from GitLab Package Registry, packages them with the current Python sources, and tests one wheel without a C++ or Rust compiler. The manual `native-build` matrix has independent Prusa, Orca and Dragonfruit jobs. Prusa builds FDM and SLA together; Dragonfruit skips C++ slicer checkouts and SDK dependencies. Each artifact key tracks its backend's sources, patches, build inputs and Python/platform ABI. Common C++ interface changes invalidate Prusa and Orca; an Orca patch changes only Orca's key. Orca also tracks Prusa's dependency-recipe revision because its SDK bootstrap reuses those recipes. Python-only edits reuse all three archives.
 

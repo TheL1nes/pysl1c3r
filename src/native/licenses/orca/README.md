@@ -1,7 +1,8 @@
 # OrcaSlicer dependencies
 
-These notices cover dependencies added by the OrcaSlicer 2.4.2 integration:
+These notices cover dependencies added by the OrcaSlicer 2.4.2 and 2.5.0 integrations:
 
+- CGAL 6.2.1: `cgal/LICENSE*` from the pinned CGAL source.
 - Eigen 5.0.1: `eigen/COPYING.*` from the pinned Eigen source.
 - Draco 1.5.7: `draco/LICENSE` and `draco/AUTHORS` from the pinned Draco source.
 - Clipper2 1.5.2: `clipper2/LICENSE` and `clipper2/NOTICE`, based on the license and copyright notices in the bundled source files.

@@ -1,4 +1,5 @@
 diff --git a/deps_src/admesh/stlinit.cpp b/deps_src/admesh/stlinit.cpp
+index 3b8f598..3b8919f 100644
 --- a/deps_src/admesh/stlinit.cpp
 +++ b/deps_src/admesh/stlinit.cpp
 @@ -20,6 +20,7 @@
@@ -9,13 +10,13 @@ diff --git a/deps_src/admesh/stlinit.cpp b/deps_src/admesh/stlinit.cpp
  #include <stdio.h>
  #include <stdlib.h>
  #include <string.h>
-@@ -59,22 +60,34 @@
+@@ -59,36 +60,35 @@ static FILE *stl_open_count_facets(stl_file *stl, const char *file, unsigned int
    	fseek(fp, 0, SEEK_END);
    	long file_size = ftell(fp);
  
 -  	// Check for binary or ASCII file.
-+  	// A matching facet count and file size identify binary STL even when all
-+  	// sampled geometry bytes happen to be ASCII-range values.
++    // A matching facet count and file size identify binary STL even when all
++    // sampled geometry bytes happen to be ASCII-range values.
      int header_size = custom_header_length + NUM_FACET_SIZE;
 -    fseek(fp, header_size, SEEK_SET);
 -	unsigned char chtest[128];
@@ -31,6 +32,20 @@ diff --git a/deps_src/admesh/stlinit.cpp b/deps_src/admesh/stlinit.cpp
 -      		break;
 -    	}
 -  	}
+-  	// Zero normals and coordinates like 10 or 15 have no byte above 127, so the test above can miss a binary file.
+-  	// Its size still matches its facet count; text read as that count would need a file of gigabytes.
+-  	if (stl->stats.type == ascii) {
+-    	uint32_t header_num_facets;
+-    	fseek(fp, custom_header_length, SEEK_SET);
+-    	if (fread(&header_num_facets, sizeof(uint32_t), 1, fp) == 1) {
+-#if BOOST_ENDIAN_BIG_BYTE
+-      		stl_internal_reverse_quads((char*)&header_num_facets, 4);
+-#endif /* BOOST_ENDIAN_BIG_BYTE */
+-      		if (header_size + uint64_t(header_num_facets) * SIZEOF_STL_FACET == file_size)
+-        		stl->stats.type = binary;
+-    	}
+-  	}
+-  	rewind(fp);
 +    bool binary_by_size = false;
 +    if (file_size >= header_size && fseek(fp, header_size - NUM_FACET_SIZE, SEEK_SET) == 0) {
 +        unsigned char count[NUM_FACET_SIZE];
@@ -56,6 +71,7 @@ diff --git a/deps_src/admesh/stlinit.cpp b/deps_src/admesh/stlinit.cpp
 +            }
 +        }
 +    }
-   	rewind(fp);
++	rewind(fp);
  
    	uint32_t num_facets = 0;
+ 
