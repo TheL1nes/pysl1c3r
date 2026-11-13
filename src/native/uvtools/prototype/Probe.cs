@@ -19,6 +19,13 @@ public static class Probe
     static readonly object Sync = new();
     const long MaxSl1ConfigBytes = 1024 * 1024;
 
+    [UnmanagedCallersOnly(EntryPoint = "uv_has_culture_data")]
+    public static int HasCultureData()
+    {
+        try { return CultureInfo.GetCultures(CultureTypes.SpecificCultures).Any(culture => !string.IsNullOrEmpty(culture.Name)) ? 1 : 0; }
+        catch { return 0; }
+    }
+
     static void ReadSl1StoredValues(string path, out double? seconds, out double? milliliters)
     {
         seconds = null;

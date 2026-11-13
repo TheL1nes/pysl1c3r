@@ -16,6 +16,7 @@ from pysl1c3r.schemas.engines.uvtools import (
 from . import uvtools_probe
 from .uvtools_probe import (
     IcuRuntimeError,
+    IncompatibleRuntimeError,
     InvalidArchiveError,
     UnrecognizedArchiveError,
     UnsupportedArchiveError,
@@ -24,6 +25,7 @@ from .uvtools_probe import (
 
 __all__ = [
     "IcuRuntimeError",
+    "IncompatibleRuntimeError",
     "InvalidArchiveError",
     "UnrecognizedArchiveError",
     "UnsupportedArchiveError",

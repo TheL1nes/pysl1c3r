@@ -272,7 +272,7 @@ info = metadata(archive)
 images = preview_layers(archive, first=0, end=2)
 ```
 
-Layer ranges are zero-based and exclude `end`. Metadata distinguishes UVTools estimates from stored estimates where available; zero does not establish that a value is known. The module also exposes thumbnails, diagnostics, conversion and explicit empty-layer removal. Conversion and repair write a separate file. The bundle includes its .NET runtime and calls UVTools in process. Linux bundles also include ICU; an incomplete or unloadable ICU bundle raises `IcuRuntimeError`. See [build instructions and limitations](docs/uvtools-prototype.md) for supported platforms, format-specific behavior and dependencies.
+Layer ranges are zero-based and exclude `end`. Metadata distinguishes UVTools estimates from stored estimates where available; zero does not establish that a value is known. The module also exposes thumbnails, diagnostics, conversion and explicit empty-layer removal. Conversion and repair write a separate file. The bundle includes its .NET runtime and calls UVTools in process. Linux bundles also include ICU; an incomplete or unloadable ICU bundle raises `IcuRuntimeError`. An incompatible active .NET runtime or unavailable culture data raises `IncompatibleRuntimeError`. See [build instructions and limitations](docs/uvtools-prototype.md) for supported platforms, format-specific behavior and dependencies.
 
 ## DragonFruit SLA
 
