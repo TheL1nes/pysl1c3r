@@ -20,3 +20,16 @@ Every backend returned 30 successful estimates for each model and 30 expected `F
 The median RSS after the small-box operation in the first five cycles versus the last five cycles was 123.2 → 124.1 MiB for Linux Prusa FDM, 144.3 → 146.7 for Linux Prusa SLA, 124.1 → 127.0 for Linux Orca and 116.8 → 116.8 for Linux Dragonfruit. On macOS the corresponding values were 230.9 → 229.7, 293.2 → 313.1, 221.9 → 247.3 and 223.9 → 234.3 MiB. These samples include allocator caching and other process state; 30 cycles do not establish whether memory growth is bounded or identify a leak. Longer measurements, multiple plates, parallel callers, hard limits and measurements of full process startup remain outstanding.
 
 The command pattern was `python scripts/benchmark_runtime.py --engine ENGINE --repeat 30 --threads 2 --build-label 1ccc203 --output OUTPUT SAPPHO MISSING BOX`. `--output` records only JSON Lines, separately from native logging. Raw local records remain in the benchmark work directories and are not included in this report.
+
+## Follow-up: allocator cleanup on macOS
+
+A later macOS run used the same two files, workload and thread count for Prusa SLA and Orca with `--no-release-memory`. The source was `570c71d` with the subsequent cleanup-on-error change applied locally; the earlier runs used `1ccc203`. The successful-job cleanup behavior was unchanged between those revisions. These were single sequential runs under uncontrolled system load, not a controlled comparison.
+
+| Backend | Cleanup | Median RSS after box, first five cycles MiB | Median RSS after box, last five cycles MiB | Process peak RSS MiB | Sappho wall median s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Prusa SLA | enabled | 293.2 | 313.1 | 352.8 | 1.533 |
+| Prusa SLA | disabled | 338.4 | 337.7 | 353.6 | 1.485 |
+| Orca | enabled | 221.9 | 247.3 | 262.6 | 0.823 |
+| Orca | disabled | 238.6 | 234.0 | 239.4 | 0.775 |
+
+Each run completed 60 valid estimates and recorded the 30 expected missing-file errors. The samples show different RSS patterns but do not establish a causal effect or a leak. A longer controlled run and allocator-level profiling are needed to interpret the retained memory.

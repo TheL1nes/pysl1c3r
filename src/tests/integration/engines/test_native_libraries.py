@@ -84,6 +84,39 @@ __all__: list[str] = []
 pytestmark = pytest.mark.native_slicer
 
 
+@pytest.mark.parametrize("backend", ["prusa-fdm", "prusa-sla", "orca"])
+@pytest.mark.parametrize("release_memory", [False, True])
+def test_native_job_recovers_after_configuration_error(
+    tmp_path: Path, backend: str, release_memory: bool
+):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 5))
+    )
+    binding = orca if backend == "orca" else prusa
+    technology = "sla" if backend == "prusa-sla" else "fdm"
+    with pytest.raises(ValueError, match="Profile does not exist"):
+        binding.run(
+            [str(model)],
+            "{}",
+            [str(tmp_path / "missing.ini")],
+            "{}",
+            technology,
+            "",
+            "",
+            2,
+            release_memory,
+        )
+    engine = (
+        OrcaSlicer()
+        if backend == "orca"
+        else PrusaSlicerSLA()
+        if backend == "prusa-sla"
+        else PrusaSlicer()
+    )
+    assert engine.estimate(model).material_g > 0
+
+
 @dataclass
 class Case:
     engine: PrusaSlicer | PrusaSlicerSLA | OrcaSlicer | DragonfruitSlicer

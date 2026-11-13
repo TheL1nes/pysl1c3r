@@ -616,6 +616,13 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
     const auto started = std::chrono::steady_clock::now();
     Result result;
     {
+        ScopeGuard cleanup([release_memory] {
+            if (!release_memory) return;
+            scalable_allocation_command(TBBMALLOC_CLEAN_ALL_BUFFERS, nullptr);
+#ifdef __GLIBC__
+            malloc_trim(0);
+#endif
+        });
         tbb::task_arena arena(threads);
         arena.execute([&] {
             set_logging_level(0);
@@ -801,12 +808,6 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
 #endif
                 process();
         });
-    }
-    if (release_memory) {
-        scalable_allocation_command(TBBMALLOC_CLEAN_ALL_BUFFERS, nullptr);
-#ifdef __GLIBC__
-        malloc_trim(0);
-#endif
     }
     result.calculation_time = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     return result;
