@@ -1,15 +1,16 @@
 from pydantic import Field
 
-from slicer_engine.schemas.engines.estimate import PrintEstimate
-from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
-from slicer_engine.schemas.engines.slice_result import SliceResult
+from slicer_engine.schemas.engines.orca_slicer.estimate import (
+    OrcaPrintEstimate,
+    OrcaSliceResult,
+)
 
 __all__ = ["OrcaPlateEstimate", "OrcaPlateSliceResult"]
 
 
-class OrcaPlateEstimate(PrintEstimate):
+class OrcaPlateEstimate(OrcaPrintEstimate):
     plate_id: int = Field(ge=1)
 
 
-class OrcaPlateSliceResult(SliceResult[PrintOptions]):
+class OrcaPlateSliceResult(OrcaSliceResult):
     plate_id: int = Field(ge=1)

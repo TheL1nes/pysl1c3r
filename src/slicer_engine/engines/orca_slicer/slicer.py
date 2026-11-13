@@ -18,7 +18,6 @@ from slicer_engine.engines.configuration import (
 from slicer_engine.schemas.engines.build_volume_validation import (
     BuildVolumeValidation,
 )
-from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.model_info import ModelInfo
 from slicer_engine.schemas.engines.model_preview import (
     ModelPreview,
@@ -30,12 +29,15 @@ from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerSliceSettingsType,
     TransformMatrix,
 )
+from slicer_engine.schemas.engines.orca_slicer.estimate import (
+    OrcaPrintEstimate,
+    OrcaSliceResult,
+)
 from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
 from slicer_engine.schemas.engines.orca_slicer.plate_result import (
     OrcaPlateEstimate,
     OrcaPlateSliceResult,
 )
-from slicer_engine.schemas.engines.slice_result import SliceResult
 
 from . import orca
 from .errors import orca_errors
@@ -53,7 +55,7 @@ class OrcaSlicerSlicer(
     BaseSlicer[
         OrcaSlicerSlicerSettingsType,
         OrcaSlicerSliceSettingsType,
-        SliceResult[PrintOptions],
+        OrcaSliceResult,
         OrcaSlicerModelValidator,
     ]
 ):
@@ -176,7 +178,7 @@ class OrcaSlicerSlicer(
         self,
         *files: Path,
         settings: OrcaSlicerSliceSettingsType | None = None,
-    ) -> PrintEstimate:
+    ) -> OrcaPrintEstimate:
         files, settings = self._before_slice(*files, settings=settings)
         effective = self.resolve_settings(settings)
         if effective.plate_id is not None:
@@ -200,13 +202,13 @@ class OrcaSlicerSlicer(
                     sum(profile is not None for profile in profiles[2:]),
                 )
         if effective.plate_id is not None:
-            estimate = PrintEstimate.model_validate(
+            estimate = OrcaPrintEstimate.model_validate(
                 result.estimate, from_attributes=True
             )
             return OrcaPlateEstimate(
                 **estimate.model_dump(), plate_id=effective.plate_id
             )
-        return PrintEstimate.model_validate(
+        return OrcaPrintEstimate.model_validate(
             result.estimate, from_attributes=True
         )
 
@@ -214,7 +216,7 @@ class OrcaSlicerSlicer(
         self,
         *files: Path,
         settings: OrcaSlicerSliceSettingsType | None = None,
-    ) -> SliceResult[PrintOptions]:
+    ) -> OrcaSliceResult:
         effective = self.resolve_settings(settings)
         if effective.plate_id is not None:
             if len(files) != 1:
@@ -238,8 +240,8 @@ class OrcaSlicerSlicer(
                     effective.plate_id or 0,
                     sum(profile is not None for profile in profiles[2:]),
                 )
-        result_data = SliceResult[PrintOptions](
-            estimate=PrintEstimate.model_validate(
+        result_data = OrcaSliceResult(
+            estimate=OrcaPrintEstimate.model_validate(
                 result.estimate, from_attributes=True
             ),
             output_path=Path(result.output_path),

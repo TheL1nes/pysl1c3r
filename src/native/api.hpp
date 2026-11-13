@@ -11,10 +11,17 @@ struct PlateNotFoundError : std::runtime_error { using std::runtime_error::runti
 struct PlateArrangementUnsupportedError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct PreviewObjectNotFoundError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct PreviewInstanceNotFoundError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct FilamentUsage {
+    size_t extruder;
+    double material_g, material_ml;
+    double model_material_g, model_material_ml;
+    double support_material_g, support_material_ml;
+};
 struct Estimate {
     double material_g = 0, material_ml = 0, estimated_print_time = 0;
     double model_material_g = 0, model_material_ml = 0;
     double support_material_g = 0, support_material_ml = 0;
+    std::vector<FilamentUsage> filaments;
 };
 struct Result {
     Estimate estimate;
