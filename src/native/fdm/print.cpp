@@ -9,6 +9,11 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
     Print print;
 #ifndef PRUSA
     print.set_plate_origin(Vec3d::Zero());
+    const auto& printer_model = config.opt_string("printer_model");
+    const auto& printer_name = config.opt_string("printer_settings_id");
+    const auto& identity = printer_model.empty() ? printer_name : printer_model;
+    const std::string prefix = "Bambu Lab";
+    print.is_BBL_printer() = identity.compare(0, prefix.size(), prefix) == 0;
 #endif
     print.set_status_silent();
     for (auto* object : model.objects) print.auto_assign_extruders(object);
