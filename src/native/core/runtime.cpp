@@ -37,6 +37,20 @@ using namespace Slic3r;
 static std::mutex mutex;
 
 #ifdef PRUSA
+STLDiagnostics inspect_stl(const std::string& file)
+{
+    std::lock_guard<std::mutex> guard(mutex);
+    stl_file stl;
+    if (!stl_open(&stl, file.c_str())) throw std::invalid_argument("Could not read STL file");
+    stl_check_facets_exact(&stl);
+    indexed_triangle_set mesh;
+    stl_generate_shared_vertices(&stl, mesh);
+    const auto neighbors = its_face_neighbors(mesh);
+    return {its_num_open_edges(neighbors),
+            static_cast<size_t>(stl.stats.degenerate_facets + its_num_degenerate_faces(mesh)),
+            its_is_splittable(mesh, neighbors)};
+}
+
 std::vector<GCodeMove> read_gcode_moves(const std::string& file, std::optional<unsigned int> layer)
 {
     std::lock_guard<std::mutex> guard(mutex);

@@ -9,6 +9,11 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 #ifdef PRUSA
     py::register_exception<PlateNotFoundError>(m, "PlateNotFoundError", PyExc_Exception);
     py::register_exception<PlateArrangementUnsupportedError>(m, "PlateArrangementUnsupportedError", PyExc_Exception);
+    py::class_<STLDiagnostics>(m, "STLDiagnostics", py::module_local())
+        .def_readonly("open_edges", &STLDiagnostics::open_edges)
+        .def_readonly("degenerate_faces", &STLDiagnostics::degenerate_faces)
+        .def_readonly("disconnected", &STLDiagnostics::disconnected);
+    m.def("inspect_stl", &inspect_stl, py::call_guard<py::gil_scoped_release>());
     py::class_<GCodeMove>(m, "GCodeMove", py::module_local())
         .def_readonly("layer", &GCodeMove::layer)
         .def_readonly("tool", &GCodeMove::tool)
@@ -72,6 +77,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("PlateArrangementUnsupportedError");
     exports.push_back("GCodeMove");
     exports.push_back("read_gcode_moves");
+    exports.push_back("STLDiagnostics");
+    exports.push_back("inspect_stl");
 #else
     exports.push_back("PreviewObjectNotFoundError");
     exports.push_back("PreviewInstanceNotFoundError");

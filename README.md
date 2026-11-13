@@ -113,6 +113,17 @@ Path("layer.png").write_bytes(png)
 
 Layers are zero-based. Extrusion colors distinguish tool indices; travel moves are gray. Colors do not identify actual filament colors. The parser reads the entire G-code file and recognizes Prusa and Orca layer markers. Without recognizable layer markers, moves are assigned to layer zero. An empty or missing layer raises `ValueError`.
 
+## STL geometry validation
+
+```python
+from pathlib import Path
+from slicer_engine.utils.geometry_validation import validate_stl_geometry
+
+report = validate_stl_geometry(Path("model.stl"))
+```
+
+The report identifies open edges, degenerate faces and disconnected components without slicing or changing the file. It also lists the checks performed and the checks not yet supported: non-manifold edges, orientation and self-intersections. Exact vertex matching is used; nearly coincident vertices are not merged.
+
 ## DragonFruit SLA
 
 `DragonfruitSlicer` uses native Rust libraries without Node.js or CLI subprocesses. It accepts binary STL and triangle position buffers (`.bin`). `DragonfruitSliceSettings` configures both `estimate` and `slice`; its `estimate` field contains resin timing, density and automatic support settings, while `job` configures rasterization and the output format. Explicit job dimensions and layer height apply to both operations.
