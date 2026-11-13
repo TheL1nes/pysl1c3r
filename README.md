@@ -130,7 +130,9 @@ The report identifies open edges, edges shared by more than two faces, inconsist
 
 Prusa FDM, Prusa SLA, Orca and Dragonfruit can check a model against the configured bed without slicing: `slicer.validate_build_volume(model, settings=settings)`. Prusa and Orca also check maximum height and can select a project plate; Orca checks excluded areas against the model's projection. Both apply the configured scale, rotations and `ensure_on_bed` setting before checking; Orca also supports auto-orientation. Dragonfruit checks width and depth including its support-base margin, but has no maximum-height setting. The returned report identifies the checks performed and skipped. Prusa and Orca reject arrangement in this check.
 
-Prusa FDM, Prusa SLA and Orca expose `slicer.validate_configuration(settings=settings)` to run their native configuration checks without slicing. The result contains typed errors, or `valid=True` when those checks pass. Prusa reports its first native configuration error and checks the selected profiles' declared compatibility; vendor compatibility is not checked. Orca reports each setting returned by its validator and does not check profile compatibility. The result identifies skipped checks. These checks do not validate a model; use `validate_build_volume` separately for model dimensions.
+Prusa FDM, Prusa SLA and Orca expose `slicer.validate_configuration(settings=settings)` to run their native configuration checks without slicing. The result contains typed errors, or `valid=True` when those checks pass. Prusa reports its first native configuration error; Orca reports each setting returned by its validator. Both check the selected profiles' declared compatibility, but not vendor compatibility. The result identifies skipped checks. These checks do not validate a model; use `validate_build_volume` separately for model dimensions.
+
+The default Orca printer is `Bambu Lab X1 0.4 nozzle`, while the default `Bambu PLA Basic @BBL X1C` profile does not list that printer as compatible. Select a compatible printer or filament profile before relying on the configuration.
 
 ## DragonFruit SLA
 
