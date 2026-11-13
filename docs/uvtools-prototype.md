@@ -9,7 +9,11 @@ UVTOOLS_SOURCE=/path/to/UVtools DOTNET_ROOT=/path/to/dotnet \
   PYTHON=/path/to/python scripts/uvtools/build_prototype.sh hostfxr
 ```
 
-The output defaults to `build/uvtools-prototype`; set `UVTOOLS_PROTOTYPE_OUTPUT` to change it. This builds a pybind11 module and a managed bridge. The module loads `hostfxr`, obtains an unmanaged entry point, and calls UVTools inside the Python process. For example, using absolute paths:
+The output defaults to `build/uvtools-prototype`; set `UVTOOLS_PROTOTYPE_OUTPUT` to change it. This builds a pybind11 module and a managed bridge. The module loads `hostfxr`, obtains an unmanaged entry point, and calls UVTools inside the Python process.
+
+`scripts/uvtools/build_bundle.sh NEW_OUTPUT_DIRECTORY` builds an experimental relocatable directory containing the bridge, UVTools dependencies and the matching .NET 10 host and runtime. It requires the same `UVTOOLS_SOURCE`, `DOTNET_ROOT` and build prerequisites as above. `PYTHON=/path/to/python scripts/uvtools/check_bundle.sh NEW_OUTPUT_DIRECTORY` copies it to a temporary directory and tests SL1 and CTB operations with .NET and library-path environment overrides removed. The tested uncompressed directories occupy approximately 161 MiB on Linux x86_64 and 130 MiB on macOS arm64. They contain the UVTools and .NET license files, but the full third-party license and dependency audit, system compatibility, wheel integration and distribution policy remain open. These are experimental bundles, not release artifacts.
+
+For example, using absolute paths:
 
 ```python
 import uvtools_probe
