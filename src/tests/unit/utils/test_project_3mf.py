@@ -5,6 +5,7 @@ from zipfile import ZipFile
 import pytest
 
 from slicer_engine.schemas.engines.project_3mf import (
+    Project3MFPlateReferenceStatus,
     Project3MFSource,
     Project3MFUnit,
 )
@@ -69,6 +70,13 @@ def test_bambu_project_structure():
     assert project.plates[0].plate_id == 1
     assert [item.object_id for item in project.plates[0].instances] == list(
         range(3, 11)
+    )
+    assert [
+        item.build_item_index for item in project.plates[0].instances
+    ] == list(range(8))
+    assert all(
+        item.status == Project3MFPlateReferenceStatus.RESOLVED
+        for item in project.plates[0].instances
     )
 
 
