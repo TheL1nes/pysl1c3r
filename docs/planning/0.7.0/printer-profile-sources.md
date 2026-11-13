@@ -12,6 +12,8 @@ Source check: 2026-11-13. These observations are inputs to task 4.1, not complet
 
 [OrcaSlicer 2.5.0's pinned 0.4 mm machine profile](https://github.com/OrcaSlicer/OrcaSlicer/blob/40ecc66f78ed72dc368e0c1ebe40d77f00cc8a19/resources/profiles/Prusa/machine/Prusa%20CORE%20One%200.4%20nozzle.json) selects Orca's `Prusament PLA @CORE One` and `0.20mm SPEED @CORE One 0.4` presets. It names the printer CORE One, without explicitly claiming CORE One+ or equivalence to the PrusaSlicer presets. Verify that mapping and the resolved settings before presenting an Orca configuration as manufacturer-equivalent.
 
+The 0.7.0 Orca backend is pinned to 2.5.0, but its packaged Prusa presets are older and do not expose the CORE One presets. The pinned upstream profile uses `include`, while the existing preset resolver handles only `inherits`; upstream applies included configurations as differences from defaults. Do not treat a raw dictionary merge as equivalent. Updating the entire Prusa preset set would remove 139 currently available filament preset names. Track this work in [issue #10](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/10).
+
 ## Photon Mono M7 Max and Anycubic Standard Resin
 
 - [Anycubic's product listing](https://store.anycubic.com/collections/new-arrivals-for-fans) gives a 298 × 164 × 300 mm print volume.
