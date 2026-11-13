@@ -18,11 +18,9 @@ __all__ = ["repair_stl_geometry", "validate_stl_geometry"]
 STL_SUFFIX = ".stl"
 
 
-@validate_call
-def validate_stl_geometry(file: FilePath) -> GeometryValidationReport:
-    if file.suffix.lower() != STL_SUFFIX:
-        raise ValueError("Geometry validation requires an STL file")
-    diagnostics = prusa.inspect_stl(str(file.resolve()))
+def geometry_findings(
+    diagnostics: prusa.STLDiagnostics,
+) -> list[GeometryFinding]:
     findings: list[GeometryFinding] = []
     if diagnostics.open_edges:
         findings.append(
@@ -64,13 +62,34 @@ def validate_stl_geometry(file: FilePath) -> GeometryValidationReport:
         findings.append(
             GeometryFinding(code="inward_orientation", severity="error")
         )
+    if diagnostics.self_intersections:
+        findings.append(
+            GeometryFinding(code="self_intersections", severity="error")
+        )
+    return findings
+
+
+@validate_call
+def validate_stl_geometry(
+    file: FilePath, *, check_self_intersections: bool = True
+) -> GeometryValidationReport:
+    if file.suffix.lower() != STL_SUFFIX:
+        raise ValueError("Geometry validation requires an STL file")
+    diagnostics = prusa.inspect_stl(
+        str(file.resolve()), check_self_intersections
+    )
+    findings = geometry_findings(diagnostics)
     checked: list[GeometryCheck] = [
         "open_edges",
         "non_manifold_edges",
         "inconsistent_winding",
         "degenerate_faces",
     ]
-    skipped: list[GeometryCheck] = ["self_intersections"]
+    skipped: list[GeometryCheck] = []
+    if diagnostics.self_intersections is None:
+        skipped.append("self_intersections")
+    else:
+        checked.append("self_intersections")
     if diagnostics.disconnected is None:
         skipped.append("disconnected_components")
     else:

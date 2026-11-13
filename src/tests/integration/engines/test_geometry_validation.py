@@ -44,7 +44,7 @@ def test_repair_stl_preserves_original_and_reports_changes(tmp_path: Path):
     report = repair_stl_geometry(source, output_path=tmp_path / "open.stl")
     assert any(f.code == "open_edges" for f in report.before.findings)
     assert any(f.code == "open_edges" for f in report.after.findings)
-    assert "self_intersections" in report.after.skipped
+    assert "self_intersections" in report.after.checked
 
 
 @pytest.mark.native_slicer
@@ -60,11 +60,15 @@ def test_validate_stl_geometry(tmp_path: Path):
         "non_manifold_edges",
         "inconsistent_winding",
         "degenerate_faces",
+        "self_intersections",
         "disconnected_components",
         "orientation",
     ]
-    assert report.skipped == ["self_intersections"]
+    assert report.skipped == []
     assert file.read_bytes() == original
+    quick = validate_stl_geometry(file, check_self_intersections=False)
+    assert "self_intersections" in quick.skipped
+    assert "orientation" in quick.skipped
 
     inward = box_triangles((0, 0, 0), (8, 8, 8), inward=True)
     file.write_bytes(bytes(80) + struct.pack("<I", 12) + inward)
@@ -102,6 +106,19 @@ def test_validate_stl_geometry(tmp_path: Path):
     report = validate_stl_geometry(file)
     assert any(f.code == "disconnected_components" for f in report.findings)
     assert "orientation" in report.skipped
+    assert "self_intersections" in report.checked
+    assert not any(f.code == "self_intersections" for f in report.findings)
+
+    intersecting = box_triangles((4, 4, 4), (12, 12, 12))
+    file.write_bytes(bytes(80) + struct.pack("<I", 24) + cube + intersecting)
+    report = validate_stl_geometry(file)
+    assert any(f.code == "self_intersections" for f in report.findings)
+    assert "orientation" in report.skipped
+
+    touching = box_triangles((8, 8, 8), (16, 16, 16))
+    file.write_bytes(bytes(80) + struct.pack("<I", 24) + cube + touching)
+    report = validate_stl_geometry(file)
+    assert "self_intersections" in report.skipped
 
     degenerate = struct.pack("<12fH", *([0.0] * 12), 0)
     file.write_bytes(bytes(80) + struct.pack("<I", 13) + cube + degenerate)

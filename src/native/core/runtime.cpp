@@ -5,6 +5,7 @@
 #include <boost/algorithm/string/predicate.hpp>
 #ifdef PRUSA
 #include "libslic3r/FileReader.hpp"
+#include "libslic3r/MeshBoolean.hpp"
 #include "libslic3r/GCode/GCodeProcessor.hpp"
 #include "libslic3r/Format/3mf.hpp"
 #include "libslic3r/Format/SLAArchiveFormatRegistry.hpp"
@@ -39,7 +40,7 @@ using namespace Slic3r;
 static std::mutex mutex;
 
 #ifdef PRUSA
-STLDiagnostics inspect_stl(const std::string& file)
+STLDiagnostics inspect_stl(const std::string& file, bool check_self_intersections)
 {
     std::lock_guard<std::mutex> guard(mutex);
     stl_file stl;
@@ -74,9 +75,16 @@ STLDiagnostics inspect_stl(const std::string& file)
     }
     std::optional<bool> disconnected;
     if (!non_manifold_edges) disconnected = its_is_splittable(mesh);
+    std::optional<bool> self_intersections;
+    if (check_self_intersections && !mesh.indices.empty() && !non_manifold_edges &&
+        !inconsistent_winding_edges && !degenerate_faces) {
+        auto converted = MeshBoolean::cgal::triangle_mesh_to_cgal(mesh);
+        if (MeshBoolean::cgal::cgal_to_indexed_triangle_set(*converted).indices.size() == mesh.indices.size())
+            self_intersections = MeshBoolean::cgal::does_self_intersect(*converted);
+    }
     std::optional<bool> outward_orientation;
     if (!mesh.indices.empty() && !open_edges && !non_manifold_edges &&
-        !inconsistent_winding_edges && !degenerate_faces && disconnected == false) {
+        !inconsistent_winding_edges && !degenerate_faces && disconnected == false && self_intersections == false) {
         const Vec3d origin = mesh.vertices.front().cast<double>();
         double sum = 0, compensation = 0, magnitude = 0;
         for (const auto& face : mesh.indices) {
@@ -94,7 +102,7 @@ STLDiagnostics inspect_stl(const std::string& file)
             std::abs(sum) > magnitude * std::numeric_limits<double>::epsilon() * 64)
             outward_orientation = sum > 0;
     }
-    return {open_edges, non_manifold_edges, inconsistent_winding_edges, degenerate_faces, disconnected, outward_orientation};
+    return {open_edges, non_manifold_edges, inconsistent_winding_edges, degenerate_faces, disconnected, outward_orientation, self_intersections};
 }
 
 STLRepairStats repair_stl(const std::string& file, const std::string& output)
