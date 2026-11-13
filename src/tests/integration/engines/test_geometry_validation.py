@@ -174,6 +174,12 @@ def test_validate_rejects_mismatched_binary_stl(tmp_path: Path):
             with pytest.raises(ValueError, match="facet count does not match"):
                 prusa.inspect_stl(str(file), True)
 
+    data = bytearray(b"A" * (84 + 12 * 50))
+    data[84] = 128
+    file.write_bytes(data)
+    with pytest.raises(ValueError, match="facet count does not match"):
+        validate_stl_geometry(file)
+
     lines = ["solid cube"]
     for offset in range(0, len(cube), 50):
         vertices = struct.unpack_from("<9f", cube, offset + 12)
