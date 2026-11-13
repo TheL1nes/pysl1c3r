@@ -421,6 +421,18 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                     model.center_instances_around_point(box.defined ? box.center() : Vec2d(0, 0));
                 if (ensure_on_bed)
                     for (auto* object : model.objects) object->ensure_on_bed();
+#ifndef PRUSA
+                if (arrange && !dont_arrange) {
+                    const double height = config.opt_float("printable_height");
+                    for (const auto* object : model.objects)
+                        for (const auto* instance : object->instances) {
+                            if (!instance->printable) continue;
+                            const auto bounds = object->instance_bounding_box(*instance);
+                            if (bounds.defined && bounds.max.z() > height + EPSILON)
+                                throw PlacementError("Object " + object->name + " exceeds the configured build height");
+                        }
+                }
+#endif
                 if (!output_path.empty() && !std::filesystem::is_directory(std::filesystem::path(output_path).parent_path()))
                     throw std::invalid_argument("Output directory does not exist");
 #ifdef PRUSA
