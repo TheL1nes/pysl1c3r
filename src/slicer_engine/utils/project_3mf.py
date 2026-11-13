@@ -231,16 +231,26 @@ def project_settings_result(
     settings: Project3MFSettings, source: Project3MFSource
 ) -> tuple[Project3MFPrinter | None, list[Project3MFMaterialSlot] | None]:
     printer = None
+    bed_points = settings.printable_area or (
+        settings.bed_shape.split(",") if settings.bed_shape else []
+    )
     if (
         settings.printer_model
         or settings.printer_settings_id
         or settings.nozzle_diameter
+        or bed_points
     ):
         printer = Project3MFPrinter(
             source=source,
             model=settings.printer_model or None,
             profile=settings.printer_settings_id or None,
             nozzle_diameters_mm=settings.nozzle_diameter,
+            bed_shape_mm=[
+                (float(x), float(y))
+                for x, y in (point.split("x") for point in bed_points)
+            ]
+            if bed_points
+            else None,
         )
     slot_fields = {
         "filament_colour",
@@ -345,7 +355,12 @@ def read_prusa_project_settings(
     info = archive.getinfo(PRUSA_PROJECT_SETTINGS_PATH)
     if info.file_size > XML_SIZE_LIMIT:
         raise ValueError("3MF project settings exceed size limit")
-    scalar_fields = {"printer_model", "printer_settings_id", "filament_vendor"}
+    scalar_fields = {
+        "printer_model",
+        "printer_settings_id",
+        "filament_vendor",
+        "bed_shape",
+    }
     vector_fields = {"filament_colour", "filament_type", "filament_settings_id"}
     numeric_fields = {
         "filament_density",

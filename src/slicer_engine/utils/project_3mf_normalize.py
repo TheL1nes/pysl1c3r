@@ -1,4 +1,4 @@
-from math import isfinite
+from math import hypot, isfinite, isqrt
 from os import link
 from pathlib import Path
 from shutil import copyfileobj
@@ -20,10 +20,12 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPartReferenceStatus,
     Project3MFPartRole,
     Project3MFPlacedObject,
+    Project3MFPlateReferenceStatus,
     Project3MFSource,
     Project3MFTransform,
 )
 from slicer_engine.utils.project_3mf import (
+    UNIT_IN_MM,
     compose_transforms,
     inspect_3mf_structure,
     transform_between_units,
@@ -302,6 +304,112 @@ def write_prusa_part(
     return reader.vertex_count, reader.triangle_count
 
 
+# Limits and spacing follow the pinned PrusaSlicer and OrcaSlicer sources.
+MAX_PRUSA_PLATES = 9
+BAMBU_PLATE_GAP_FACTOR = 0.2
+PRUSA_MAX_PLATE_GAP_MM = 100.0
+PRUSA_PLATE_GAP_FACTOR = 0.3
+
+
+def prusa_plate_translations(
+    project: Project3MF,
+) -> list[tuple[float, float]] | None:
+    plates = project.plates
+    printer = next(
+        (
+            item
+            for item in project.printers
+            if item.source == Project3MFSource.BAMBU_COMPATIBLE
+        ),
+        None,
+    )
+    shape = printer.bed_shape_mm if printer else None
+    if not plates or not shape or len(plates) > MAX_PRUSA_PLATES:
+        return None
+    if sorted(plate.plate_id for plate in plates) != list(
+        range(1, len(plates) + 1)
+    ):
+        return None
+    width = max(x for x, _ in shape) - min(x for x, _ in shape)
+    height = max(y for _, y in shape) - min(y for _, y in shape)
+    if (
+        width <= 0
+        or height <= 0
+        or width != int(width)
+        or height != int(height)
+    ):
+        return None
+    if any(not plate.instances for plate in plates):
+        return None
+    refs = [ref for plate in plates for ref in plate.instances]
+    if any(
+        ref.status != Project3MFPlateReferenceStatus.RESOLVED
+        or ref.build_item_index is None
+        for ref in refs
+    ):
+        return None
+    if sorted(
+        ref.build_item_index for ref in refs if ref.build_item_index is not None
+    ) != list(range(len(project.instances))):
+        return None
+    cols = isqrt(len(plates) - 1) + 1
+    gap = min(
+        PRUSA_MAX_PLATE_GAP_MM, hypot(width, height) * PRUSA_PLATE_GAP_FACTOR
+    )
+    translations = [(0.0, 0.0)] * len(project.instances)
+    scale = UNIT_IN_MM[project.unit]
+    for plate in plates:
+        index = plate.plate_id - 1
+        row, col = divmod(index, cols)
+        if index == 0:
+            prusa_col = prusa_row = 0
+        else:
+            side = isqrt(index)
+            offset = index + 1 - side * side
+            prusa_col, prusa_row = (
+                (side, offset - 1)
+                if offset <= side
+                else (offset - side - 1, side)
+            )
+        dx = (
+            prusa_col * (width + gap)
+            - col * width * (1 + BAMBU_PLATE_GAP_FACTOR)
+        ) / scale
+        dy = (
+            prusa_row * (height + gap)
+            + row * height * (1 + BAMBU_PLATE_GAP_FACTOR)
+        ) / scale
+        for ref in plate.instances:
+            assert ref.build_item_index is not None
+            translations[ref.build_item_index] = (dx, dy)
+    return translations
+
+
+def normalization_losses(
+    project: Project3MF, translations: list[tuple[float, float]] | None
+) -> list[Project3MFNormalizationLoss]:
+    losses = [Project3MFNormalizationLoss.SOURCE_METADATA]
+    if project.plates and translations is None:
+        losses.append(Project3MFNormalizationLoss.PLATES)
+    if project.plates and any(plate.name for plate in project.plates):
+        losses.append(Project3MFNormalizationLoss.PLATE_NAMES)
+    if (
+        project.material_slots
+        or project.color_groups
+        or project.base_material_groups
+    ):
+        losses.append(Project3MFNormalizationLoss.MATERIALS)
+    losses.extend(
+        loss
+        for available, loss in (
+            (project.previews, Project3MFNormalizationLoss.PREVIEWS),
+            (project.saved_estimates, Project3MFNormalizationLoss.ESTIMATES),
+        )
+        if available
+    )
+    return losses
+
+
 @validate_call
 def normalize_3mf_for_prusa(
     source: FilePath, *, output_file_path: Path
@@ -326,23 +434,20 @@ def normalize_3mf_for_prusa(
         (ref.model_path, ref.object_id, ref.component_index): ref.part
         for ref in references
     }
-    losses = [Project3MFNormalizationLoss.SOURCE_METADATA]
-    if project.plates:
-        losses.append(Project3MFNormalizationLoss.PLATES)
-    if (
-        project.material_slots
-        or project.color_groups
-        or project.base_material_groups
-    ):
-        losses.append(Project3MFNormalizationLoss.MATERIALS)
-    losses.extend(
-        loss
-        for available, loss in (
-            (project.previews, Project3MFNormalizationLoss.PREVIEWS),
-            (project.saved_estimates, Project3MFNormalizationLoss.ESTIMATES),
+    translations = prusa_plate_translations(project)
+    bed_shape = (
+        next(
+            (
+                printer.bed_shape_mm
+                for printer in project.printers
+                if printer.source == Project3MFSource.BAMBU_COMPATIBLE
+            ),
+            None,
         )
-        if available
+        if translations is not None
+        else None
     )
+    losses = normalization_losses(project, translations)
     part_count = 0
     with TemporaryDirectory(dir=output_file_path.parent) as directory:
         staged = Path(directory) / "normalized.3mf"
@@ -420,9 +525,12 @@ def normalize_3mf_for_prusa(
                         copyfileobj(triangles, model)
                     model.write(b"</triangles></mesh></object>")
                     config.write(b"</object>")
-                    transform_values = " ".join(
-                        map(str, instance.transform.values)
-                    )
+                    transform = list(instance.transform.values)
+                    if translations is not None:
+                        dx, dy = translations[output_id - 1]
+                        transform[9] += dx
+                        transform[10] += dy
+                    transform_values = " ".join(map(str, transform))
                     build.write(
                         f'<item objectid="{output_id}" transform={quoteattr(transform_values)}/>'.encode()
                     )
@@ -439,10 +547,16 @@ def normalize_3mf_for_prusa(
                     "Metadata/Slic3r_PE_model.config", "w"
                 ) as metadata:
                     copyfileobj(config, metadata)
+            if bed_shape:
+                points = ",".join(f"{x}x{y}" for x, y in bed_shape)
+                target.writestr(
+                    "Metadata/Slic3r_PE.config", f"\n; bed_shape = {points}\n"
+                )
         link(staged, output_file_path)
     return Project3MFNormalizationResult(
         output_file_path=output_file_path,
         object_count=len(project.instances),
         part_count=part_count,
+        bed_shape_mm=bed_shape,
         losses=losses,
     )
