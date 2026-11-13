@@ -79,6 +79,15 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     m.def("info_plate", &info_plate, py::call_guard<py::gil_scoped_release>());
     m.def("fits_orca_build_volume", &fits_orca_build_volume, py::call_guard<py::gil_scoped_release>());
     m.def("prepare_mesh", &prepare_mesh, py::call_guard<py::gil_scoped_release>());
+    m.def("render_model_pixels", [](const std::string& file, int width, int height,
+                                    const std::string& view, const std::array<int, 4>& background) {
+        std::string pixels;
+        {
+            py::gil_scoped_release release;
+            pixels = render_model_pixels(file, width, height, view, background);
+        }
+        return py::bytes(pixels);
+    });
 #endif
     m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());
     std::vector<std::string> exports{"Estimate", "FilamentUsage", "ModelInfo", "Result", "export_project", "info", "run"};
@@ -101,6 +110,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("fits_orca_build_volume");
     exports.push_back("PreparedMesh");
     exports.push_back("prepare_mesh");
+    exports.push_back("render_model_pixels");
 #endif
     m.attr("__all__") = exports;
 }

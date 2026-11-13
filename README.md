@@ -47,6 +47,8 @@ estimate = DragonfruitSlicer().estimate(prepared.output_path)
 
 The output is a new binary STL, centered at XY zero and placed on Z zero. `prepared.geometry` gives its bounds in millimeters and `prepared.transform` is a row-major homogeneous 4×4 matrix mapping source coordinates to the output. Existing output files are not overwritten. Preparation currently accepts one object with one volume and one instance; source colors and materials are not represented in STL.
 
+`OrcaSlicer().preview_model(model, settings=ModelPreviewSettings(...))` renders model geometry as PNG without slicing. Import `ModelPreviewSettings` from `slicer_engine.schemas.engines.model_preview` to choose image size, an isometric or top view and an RGBA background. The result identifies the image as generated and reports that material colors are not rendered. STL, OBJ, 3MF and STEP are supported. The current renderer shows the entire loaded model; it does not select individual objects, instances or plates, or reproduce project colors and paint.
+
 ## Structure
 
 Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `slicer-engine` distribution.
