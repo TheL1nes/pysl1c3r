@@ -15,9 +15,11 @@ __all__ = [
     "PlacementError",
     "PlateArrangementUnsupportedError",
     "PlateNotFoundError",
+    "ProfileCompatibility",
     "Result",
     "STLDiagnostics",
     "STLRepairStats",
+    "check_prusa_profile_compatibility",
     "export_project",
     "fits_prusa_build_volume",
     "info",
@@ -31,6 +33,12 @@ __all__ = [
 class PlacementError(Exception): ...
 class PlateNotFoundError(Exception): ...
 class PlateArrangementUnsupportedError(Exception): ...
+
+class ProfileCompatibility:
+    @property
+    def checked(self) -> bool: ...
+    @property
+    def errors(self) -> list[tuple[str, str]]: ...
 
 class STLDiagnostics:
     @property
@@ -94,6 +102,14 @@ def repair_stl(file: str, output: str, /) -> STLRepairStats: ...
 def validate_prusa_configuration(
     options_json: str, profiles: list[str], technology: Literal["fdm", "sla"], /
 ) -> str: ...
+def check_prusa_profile_compatibility(
+    options_json: str,
+    printer: str,
+    print_profile: str,
+    material: str,
+    technology: Literal["fdm", "sla"],
+    /,
+) -> ProfileCompatibility: ...
 def fits_prusa_build_volume(
     file: str,
     options_json: str,

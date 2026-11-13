@@ -13,7 +13,9 @@ class ConfigurationError(BaseSlicerResult):
 class ConfigurationValidation(BaseSlicerResult):
     valid: bool
     errors: list[ConfigurationError]
-    skipped: tuple[Literal["model", "profile_compatibility"], ...] = (
+    skipped: tuple[
+        Literal["model", "profile_compatibility", "profile_vendor"], ...
+    ] = (
         "model",
         "profile_compatibility",
     )
