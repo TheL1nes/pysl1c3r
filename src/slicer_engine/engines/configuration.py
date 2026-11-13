@@ -58,8 +58,7 @@ def native_transforms(
     excluded = set(BaseSlicerSchema.model_fields)
     if isinstance(settings, OrcaTransformOptions):
         if (
-            settings.orient
-            or settings.allow_rotations
+            settings.allow_rotations
             or settings.allow_multicolor_oneplate
             or settings.assemble
             or settings.convert_unit
@@ -69,7 +68,6 @@ def native_transforms(
             )
         excluded.update(
             (
-                "orient",
                 "allow_rotations",
                 "allow_multicolor_oneplate",
                 "assemble",
