@@ -9,6 +9,7 @@ authors = [{ name = "Illia Bahlai", email = "layersfactory@3dcra.eu" }]
 
 
 dependencies = [
+    "pillow>=11.0",
     "pydantic>=2.12.4",
     "pydantic-extra-types>=2.10.6",
     "semver>=3.0.4",

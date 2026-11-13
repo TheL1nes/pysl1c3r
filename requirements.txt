@@ -2,6 +2,8 @@
 #    uv export --frozen --output-file=requirements.txt --no-dev --no-emit-project --no-hashes
 annotated-types==0.7.0
     # via pydantic
+pillow==13.0.0
+    # via slicer-engine
 pydantic==2.12.5
     # via
     #   pydantic-extra-types

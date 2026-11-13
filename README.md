@@ -95,6 +95,18 @@ Malformed or unreadable models raise `ModelReadError`. Failures during native es
 
 Input validation remains separate: `slice` and `estimate` raise `FileNotFoundError` for missing files, `ValueError` for unsupported formats or an empty file list, and `ModelToSmallError` for negligible model volume. Pydantic settings validation raises `ValidationError`; unsupported transforms raise `ValueError`. A native failure does not make the engine instance unusable.
 
+## G-code layer previews
+
+```python
+from pathlib import Path
+from slicer_engine.utils.gcode import render_gcode_layer
+
+png = render_gcode_layer(Path("print.gcode"), layer=0, width=512, height=512)
+Path("layer.png").write_bytes(png)
+```
+
+Layers are zero-based. Extrusion colors distinguish tool indices; travel moves are gray. Colors do not identify actual filament colors. The parser reads the entire G-code file and recognizes Prusa and Orca layer markers. Without recognizable layer markers, moves are assigned to layer zero. An empty or missing layer raises `ValueError`.
+
 ## DragonFruit SLA
 
 `DragonfruitSlicer` uses native Rust libraries without Node.js or CLI subprocesses. It accepts binary STL and triangle position buffers (`.bin`). `DragonfruitSliceSettings` configures both `estimate` and `slice`; its `estimate` field contains resin timing, density and automatic support settings, while `job` configures rasterization and the output format. Explicit job dimensions and layer height apply to both operations.
