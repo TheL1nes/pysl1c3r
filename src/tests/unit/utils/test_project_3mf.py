@@ -112,6 +112,30 @@ def test_bambu_project_structure():
     )
 
 
+def test_real_multiplate_project_materials_and_previews():
+    project = inspect_3mf_structure(FIXTURES / "kuwait-multiplate.3mf")
+
+    assert project.printers[0].model == "Bambu Lab A1"
+    assert project.material_slots is not None
+    assert [slot.color for slot in project.material_slots] == [
+        "#00793D",
+        "#000000",
+        "#CD1126",
+        "#FEFEFE",
+    ]
+    assert [slot.material for slot in project.material_slots] == ["PLA"] * 4
+    assert project.plates is not None
+    assert [plate.plate_id for plate in project.plates] == [1, 2]
+    assert [
+        plate.instances[0].build_item_index for plate in project.plates
+    ] == [0, 1]
+    assert all(
+        plate.instances[0].status == Project3MFPlateReferenceStatus.RESOLVED
+        for plate in project.plates
+    )
+    assert {preview.plate_id for preview in project.previews} >= {1, 2}
+
+
 def test_unsafe_archive_path_is_rejected(tmp_path):
     project = tmp_path / "unsafe.3mf"
     with ZipFile(project, "w") as archive:
