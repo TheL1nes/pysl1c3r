@@ -104,6 +104,22 @@ fn info(py: Python<'_>, file: PathBuf) -> PyResult<String> {
 }
 
 #[pyfunction]
+fn inspect_geometry(py: Python<'_>, file: PathBuf) -> PyResult<String> {
+    py.detach(move || {
+        let flat = if file.extension().and_then(|s| s.to_str()).is_some_and(|s| s.eq_ignore_ascii_case("bin")) {
+            core_io::read_positions_bin(&file)
+        } else {
+            core_io::load_binary_stl(&file)
+        }.map_err(ModelReadError::new_err)?;
+        if flat.is_empty() || flat.len() % 9 != 0 || flat.iter().any(|value| !value.is_finite()) {
+            return Err(InvalidModelGeometryError::new_err("Invalid triangle coordinates"));
+        }
+        serde_json::to_string(&supports::inspect_geometry(&flat))
+            .map_err(|error| EstimateSerializationError::new_err(error.to_string()))
+    })
+}
+
+#[pyfunction]
 fn export_project(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, output: PathBuf) -> PyResult<()> {
     py.detach(move || {
         if files.is_empty() { return Err("At least one model is required".to_string()); }
@@ -139,8 +155,9 @@ fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(estimate, m)?)?;
     m.add_function(wrap_pyfunction!(slice, m)?)?;
     m.add_function(wrap_pyfunction!(info, m)?)?;
+    m.add_function(wrap_pyfunction!(inspect_geometry, m)?)?;
     m.add_function(wrap_pyfunction!(export_project, m)?)?;
     m.add_function(wrap_pyfunction!(preview_layers, m)?)?;
-    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "estimate", "export_project", "info", "preview_layers", "slice"])?;
+    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "estimate", "export_project", "info", "inspect_geometry", "preview_layers", "slice"])?;
     Ok(())
 }

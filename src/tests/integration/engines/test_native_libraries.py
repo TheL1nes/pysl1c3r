@@ -20,6 +20,7 @@ from slicer_engine import (
 from slicer_engine.core import (
     BuildPlateExceededError,
     Export3MFError,
+    InvalidModelGeometryError,
     LayerPreviewError,
     ModelReadError,
     ModelToSmallError,
@@ -37,6 +38,10 @@ from slicer_engine.schemas.engines.dragonfruit import (
 from slicer_engine.schemas.engines.dragonfruit.settings import (
     DragonfruitSlicerSettings,
     DragonfruitSliceSettings,
+)
+from slicer_engine.schemas.engines.geometry import (
+    GeometryCheck,
+    GeometrySeverity,
 )
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
 from slicer_engine.schemas.engines.orca_slicer import output as orca_output
@@ -747,6 +752,70 @@ def test_dragonfruit_info_counts_disconnected_meshes(tmp_path, count):
         )
     )
     assert DragonfruitSlicer().info(file)[0].number_of_parts == count
+
+
+def test_dragonfruit_geometry_inspection(tmp_path):
+    file = tmp_path / "geometry.stl"
+    box = box_triangles((0, 0, 0), (1, 1, 1))
+    engine = DragonfruitSlicer()
+
+    file.write_bytes(bytes(80) + struct.pack("<I", 12) + box)
+    result = engine.inspect_geometry(file)
+    assert result.findings == []
+    assert result.counts.components == 1
+    assert result.skipped == [
+        GeometryCheck.OUTWARD_ORIENTATION,
+        GeometryCheck.SELF_INTERSECTIONS,
+    ]
+    positions = tmp_path / "positions.BIN"
+    positions.write_bytes(
+        b"".join(
+            box[offset + 12 : offset + 48] for offset in range(0, len(box), 50)
+        )
+    )
+    assert engine.inspect_geometry(positions).findings == []
+
+    file.write_bytes(bytes(80) + struct.pack("<I", 11) + box[50:])
+    result = engine.inspect_geometry(file)
+    assert result.counts.boundary_edges == 3
+    assert result.findings[0].check == GeometryCheck.BOUNDARY_EDGES
+    assert result.findings[0].severity == GeometrySeverity.ERROR
+
+    file.write_bytes(bytes(80) + struct.pack("<I", 13) + box + box[:50])
+    assert engine.inspect_geometry(file).counts.non_manifold_edges == 3
+
+    flipped = bytearray(box)
+    first, second = flipped[12:24], flipped[24:36]
+    flipped[12:24], flipped[24:36] = second, first
+    file.write_bytes(bytes(80) + struct.pack("<I", 12) + flipped)
+    assert engine.inspect_geometry(file).counts.inconsistent_winding_edges == 3
+
+    file.write_bytes(bytes(80) + struct.pack("<I", 13) + box + bytes(50))
+    assert engine.inspect_geometry(file).counts.degenerate_triangles == 1
+
+    file.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box
+        + box_triangles((3, 0, 0), (4, 1, 1))
+    )
+    finding = engine.inspect_geometry(file).findings[0]
+    assert (finding.check, finding.severity, finding.count) == (
+        GeometryCheck.DISCONNECTED_COMPONENTS,
+        GeometrySeverity.WARNING,
+        2,
+    )
+
+    with pytest.raises(ValueError, match="Not allowed"):
+        engine.inspect_geometry(tmp_path / "model.obj")
+    with pytest.raises(ModelReadError):
+        engine.inspect_geometry(tmp_path / "missing.stl")
+    file.write_bytes(bytes(80) + struct.pack("<I", 0))
+    with pytest.raises(InvalidModelGeometryError):
+        engine.inspect_geometry(file)
+    positions.write_bytes(struct.pack("<9f", float("nan"), *([0.0] * 8)))
+    with pytest.raises(InvalidModelGeometryError):
+        engine.inspect_geometry(positions)
 
 
 def test_dragonfruit_supports_for_disconnected_islands(tmp_path):

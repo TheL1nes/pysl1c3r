@@ -18,6 +18,7 @@ __all__ = [
     "estimate",
     "export_project",
     "info",
+    "inspect_geometry",
     "preview_layers",
     "slice",
 ]
@@ -44,6 +45,7 @@ def slice(
     files: list[Path], settings_json: str, job_json: str, output: Path
 ) -> str: ...
 def info(file: Path) -> str: ...
+def inspect_geometry(file: Path) -> str: ...
 def export_project(
     files: list[Path], settings_json: str, output: Path
 ) -> None: ...

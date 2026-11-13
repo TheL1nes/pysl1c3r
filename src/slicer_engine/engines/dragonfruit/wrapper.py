@@ -8,6 +8,7 @@ from slicer_engine.schemas.engines.dragonfruit import (
     ModelInfo,
     SliceResult,
 )
+from slicer_engine.schemas.engines.geometry import GeometryInspection
 
 from .model_info import DragonfruitModelInfo
 from .model_validator import DragonfruitModelValidator
@@ -49,6 +50,9 @@ class DragonfruitSlicer(
 
     def info(self, *files: Path) -> list[ModelInfo]:
         return self.model_info.info(*files)
+
+    def inspect_geometry(self, file: Path) -> GeometryInspection:
+        return self.model_validator.inspect_geometry(file)
 
     def estimate(
         self,
