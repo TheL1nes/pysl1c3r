@@ -327,6 +327,41 @@ def test_native_lifecycle_without_subprocess(
         )
 
 
+def test_project_export_does_not_overwrite_input(case, model, tmp_path):
+    original = model.read_bytes()
+    other = tmp_path / "other.stl"
+    other.write_bytes(original)
+    alias = tmp_path / "alias.3mf"
+    alias.hardlink_to(model)
+    with pytest.raises(ValueError, match="differ from every input"):
+        case.engine.export_project(other, model, output_file_path=alias)
+    assert model.read_bytes() == original
+    assert alias.read_bytes() == original
+
+    output = tmp_path / "existing.3mf"
+    output.write_bytes(b"old project")
+    result = case.engine.export_project(model, output_file_path=output)
+    with ZipFile(result) as archive:
+        assert "3D/3dmodel.model" in archive.namelist()
+    assert model.read_bytes() == original
+    with pytest.raises(Export3MFError):
+        case.engine.export_project(
+            tmp_path / "missing.stl", output_file_path=output
+        )
+
+    if not isinstance(case.engine, DragonfruitSlicer):
+        project = case.engine.export_project(
+            model, output_file_path=tmp_path / "source.3mf"
+        )
+        original_project = project.read_bytes()
+        link = tmp_path / "link.3mf"
+        link.symlink_to(project)
+        for output in (project, link):
+            with pytest.raises(ValueError, match="differ from every input"):
+                case.engine.export_project(project, output_file_path=output)
+            assert project.read_bytes() == original_project
+
+
 def test_binary_stl_with_ascii_range_bytes(case: Case, tmp_path: Path):
     model = tmp_path / "binary.stl"
     data = (
