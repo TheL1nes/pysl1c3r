@@ -1,8 +1,14 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, FilePath
 
-__all__ = ["GeometryCheck", "GeometryFinding", "GeometryValidationReport"]
+__all__ = [
+    "GeometryCheck",
+    "GeometryFinding",
+    "GeometryValidationReport",
+    "STLRepairChanges",
+    "STLRepairReport",
+]
 
 GeometryCheck = Literal[
     "open_edges",
@@ -31,3 +37,18 @@ class GeometryValidationReport(BaseModel):
     findings: list[GeometryFinding]
     checked: list[GeometryCheck]
     skipped: list[GeometryCheck]
+
+
+class STLRepairChanges(BaseModel):
+    edges_fixed: int = Field(ge=0)
+    degenerate_facets: int = Field(ge=0)
+    facets_removed: int = Field(ge=0)
+    facets_reversed: int = Field(ge=0)
+    backwards_edges: int = Field(ge=0)
+
+
+class STLRepairReport(BaseModel):
+    output_path: FilePath
+    before: GeometryValidationReport
+    after: GeometryValidationReport
+    changes: STLRepairChanges

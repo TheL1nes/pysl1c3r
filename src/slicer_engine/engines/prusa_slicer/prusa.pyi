@@ -17,11 +17,13 @@ __all__ = [
     "PlateNotFoundError",
     "Result",
     "STLDiagnostics",
+    "STLRepairStats",
     "export_project",
     "fits_prusa_build_volume",
     "info",
     "inspect_stl",
     "read_gcode_moves",
+    "repair_stl",
     "run",
 ]
 
@@ -40,6 +42,18 @@ class STLDiagnostics:
     def degenerate_faces(self) -> int: ...
     @property
     def disconnected(self) -> bool | None: ...
+
+class STLRepairStats:
+    @property
+    def edges_fixed(self) -> int: ...
+    @property
+    def degenerate_facets(self) -> int: ...
+    @property
+    def facets_removed(self) -> int: ...
+    @property
+    def facets_reversed(self) -> int: ...
+    @property
+    def backwards_edges(self) -> int: ...
 
 class GCodeMove:
     @property
@@ -69,6 +83,7 @@ def run(
 ) -> Result: ...
 def info(file: str, /) -> ModelInfo: ...
 def inspect_stl(file: str, /) -> STLDiagnostics: ...
+def repair_stl(file: str, output: str, /) -> STLRepairStats: ...
 def fits_prusa_build_volume(
     file: str,
     options_json: str,

@@ -3,10 +3,48 @@ from pathlib import Path
 
 import pytest
 
-from slicer_engine.utils.geometry_validation import validate_stl_geometry
+from slicer_engine.engines.prusa_slicer import prusa
+from slicer_engine.utils.geometry_validation import (
+    repair_stl_geometry,
+    validate_stl_geometry,
+)
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
+
+
+@pytest.mark.native_slicer
+def test_repair_stl_preserves_original_and_reports_changes(tmp_path: Path):
+    source = tmp_path / "model.stl"
+    output = tmp_path / "repaired.stl"
+    cube = box_triangles((0, 0, 0), (8, 8, 8))
+    degenerate = struct.pack("<12fH", *([0.0] * 12), 0)
+    source.write_bytes(bytes(80) + struct.pack("<I", 13) + cube + degenerate)
+    original = source.read_bytes()
+
+    report = repair_stl_geometry(source, output_path=output)
+    assert source.read_bytes() == original
+    assert report.output_path == output
+    assert any(f.code == "degenerate_faces" for f in report.before.findings)
+    assert not any(f.code == "degenerate_faces" for f in report.after.findings)
+    assert report.changes.degenerate_facets >= 1
+    assert report.after == validate_stl_geometry(output)
+
+    with pytest.raises(FileExistsError):
+        repair_stl_geometry(source, output_path=output)
+    with pytest.raises(FileExistsError):
+        repair_stl_geometry(source, output_path=source)
+    with pytest.raises(ValueError, match="destination already exists"):
+        prusa.repair_stl(str(source), str(source))
+    assert source.read_bytes() == original
+    with pytest.raises(ValueError, match="STL output"):
+        repair_stl_geometry(source, output_path=tmp_path / "repaired.obj")
+
+    source.write_bytes(bytes(80) + struct.pack("<I", 11) + cube[:-50])
+    report = repair_stl_geometry(source, output_path=tmp_path / "open.stl")
+    assert any(f.code == "open_edges" for f in report.before.findings)
+    assert any(f.code == "open_edges" for f in report.after.findings)
+    assert "self_intersections" in report.after.skipped
 
 
 @pytest.mark.native_slicer

@@ -1,3 +1,7 @@
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 from pydantic import FilePath, validate_call
 
 from slicer_engine.engines.prusa_slicer import prusa
@@ -5,9 +9,11 @@ from slicer_engine.schemas.engines.geometry_validation import (
     GeometryCheck,
     GeometryFinding,
     GeometryValidationReport,
+    STLRepairChanges,
+    STLRepairReport,
 )
 
-__all__ = ["validate_stl_geometry"]
+__all__ = ["repair_stl_geometry", "validate_stl_geometry"]
 
 STL_SUFFIX = ".stl"
 
@@ -67,4 +73,29 @@ def validate_stl_geometry(file: FilePath) -> GeometryValidationReport:
         checked.append("disconnected_components")
     return GeometryValidationReport(
         findings=findings, checked=checked, skipped=skipped
+    )
+
+
+@validate_call
+def repair_stl_geometry(
+    file: FilePath, *, output_path: Path
+) -> STLRepairReport:
+    if output_path.suffix.lower() != STL_SUFFIX:
+        raise ValueError("Geometry repair requires an STL output file")
+    before = validate_stl_geometry(file)
+    output_path = output_path.absolute()
+    with TemporaryDirectory(dir=output_path.parent) as directory:
+        repaired = Path(directory) / "repaired.stl"
+        stats = prusa.repair_stl(str(file.resolve()), str(repaired))
+        after = validate_stl_geometry(repaired)
+        changes = STLRepairChanges(
+            edges_fixed=stats.edges_fixed,
+            degenerate_facets=stats.degenerate_facets,
+            facets_removed=stats.facets_removed,
+            facets_reversed=stats.facets_reversed,
+            backwards_edges=stats.backwards_edges,
+        )
+        os.link(repaired, output_path)
+    return STLRepairReport(
+        output_path=output_path, before=before, after=after, changes=changes
     )
