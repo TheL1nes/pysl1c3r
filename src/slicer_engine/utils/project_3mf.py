@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
 from zipfile import ZipFile
@@ -59,12 +60,17 @@ UNIT_IN_MM = {
 }
 
 
+@dataclass
+class ModelStructureBudget:
+    element_count: int = 0
+    text_length: int = 0
+
+
 class ModelStructureBuilder:
-    def __init__(self) -> None:
+    def __init__(self, budget: ModelStructureBudget) -> None:
         self.builder = ElementTree.TreeBuilder()
+        self.budget = budget
         self.skipped_depth = 0
-        self.element_count = 0
-        self.text_length = 0
 
     def start(self, tag: str, attrs: dict[str, str]) -> None:
         if self.skipped_depth or tag in (
@@ -73,13 +79,13 @@ class ModelStructureBuilder:
         ):
             self.skipped_depth += 1
             return
-        self.element_count += 1
-        if self.element_count > MODEL_STRUCTURE_ELEMENT_LIMIT:
+        self.budget.element_count += 1
+        if self.budget.element_count > MODEL_STRUCTURE_ELEMENT_LIMIT:
             raise ValueError("3MF model structure contains too many elements")
-        self.text_length += len(tag) + sum(
+        self.budget.text_length += len(tag) + sum(
             len(name) + len(value) for name, value in attrs.items()
         )
-        if self.text_length > MODEL_STRUCTURE_TEXT_LIMIT:
+        if self.budget.text_length > MODEL_STRUCTURE_TEXT_LIMIT:
             raise ValueError("3MF model structure contains too much text")
         self.builder.start(tag, attrs)
 
@@ -91,8 +97,8 @@ class ModelStructureBuilder:
 
     def data(self, data: str) -> None:
         if not self.skipped_depth:
-            self.text_length += len(data)
-            if self.text_length > MODEL_STRUCTURE_TEXT_LIMIT:
+            self.budget.text_length += len(data)
+            if self.budget.text_length > MODEL_STRUCTURE_TEXT_LIMIT:
                 raise ValueError("3MF model structure contains too much text")
             self.builder.data(data)
 
@@ -104,14 +110,20 @@ class ModelStructureBuilder:
 
 
 def read_xml(
-    archive: ZipFile, path: str, *, model: bool = False
+    archive: ZipFile,
+    path: str,
+    *,
+    model: bool = False,
+    budget: ModelStructureBudget | None = None,
 ) -> ElementTree.Element:
     info = archive.getinfo(path)
     if not model and info.file_size > XML_SIZE_LIMIT:
         raise ValueError(f"3MF XML entry exceeds size limit: {path}")
     with archive.open(info) as stream:
         if model:
-            parser = ElementTree.XMLParser(target=ModelStructureBuilder())
+            parser = ElementTree.XMLParser(
+                target=ModelStructureBuilder(budget or ModelStructureBudget())
+            )
             return ElementTree.parse(stream, parser=parser).getroot()
         parser = ElementTree.XMLParser(target=Safe3MFTreeBuilder())
         return ElementTree.parse(stream, parser=parser).getroot()
@@ -458,7 +470,10 @@ def read_color_groups(
 
 
 def read_models(
-    archive: ZipFile, root: ElementTree.Element, root_model_path: str
+    archive: ZipFile,
+    root: ElementTree.Element,
+    root_model_path: str,
+    budget: ModelStructureBudget,
 ) -> tuple[
     list[Project3MFObject],
     list[Project3MFInstance],
@@ -497,7 +512,7 @@ def read_models(
         model = (
             root
             if model_path == root_model_path
-            else read_xml(archive, model_path, model=True)
+            else read_xml(archive, model_path, model=True, budget=budget)
         )
         if model.tag != f"{{{CORE_NAMESPACE}}}model":
             raise ValueError("Invalid 3MF model namespace")
@@ -674,10 +689,11 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
         root_model_path = read_root_model_path(relationships)
         if root_model_path not in names:
             raise ValueError(f"Missing 3MF root model: {root_model_path}")
-        root = read_xml(archive, root_model_path, model=True)
+        budget = ModelStructureBudget()
+        root = read_xml(archive, root_model_path, model=True, budget=budget)
         namespace = {"core": CORE_NAMESPACE}
         objects, instances, material_groups, color_groups = read_models(
-            archive, root, root_model_path
+            archive, root, root_model_path, budget
         )
         read_object_metadata(archive, objects, root_model_path)
         resolve_placements(

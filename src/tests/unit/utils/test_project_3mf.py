@@ -349,6 +349,42 @@ def test_model_structure_limit_counts_attributes(tmp_path, monkeypatch):
         inspect_3mf_structure(project)
 
 
+@pytest.mark.parametrize(
+    ("limit", "value", "error"),
+    [
+        ("MODEL_STRUCTURE_ELEMENT_LIMIT", 9, "too many elements"),
+        ("MODEL_STRUCTURE_TEXT_LIMIT", 550, "too much text"),
+    ],
+)
+def test_model_structure_limits_cover_all_referenced_models(
+    tmp_path, monkeypatch, limit, value, error
+):
+    project = tmp_path / "separate-models.3mf"
+    core = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+    production = (
+        "http://schemas.microsoft.com/3dmanufacturing/production/2015/06"
+    )
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            f'<model xmlns="{core}" xmlns:p="{production}"><build>'
+            '<item objectid="1" p:path="/3D/one.model"/>'
+            '<item objectid="2" p:path="/3D/two.model"/>'
+            "</build></model>",
+        )
+        for name, object_id in (("one", 1), ("two", 2)):
+            archive.writestr(
+                f"3D/{name}.model",
+                f'<model xmlns="{core}"><resources>'
+                f'<object id="{object_id}" name="{"x" * 40}"/>'
+                "</resources></model>",
+            )
+    assert len(inspect_3mf_structure(project).objects) == 2
+    monkeypatch.setattr(f"slicer_engine.utils.project_3mf.{limit}", value)
+    with pytest.raises(ValueError, match=error):
+        inspect_3mf_structure(project)
+
+
 def test_object_names_remain_separate_when_sources_disagree(tmp_path):
     project = tmp_path / "conflicting-names.3mf"
     with ZipFile(project, "w") as archive:
