@@ -30,8 +30,8 @@ def first_outer_wall(gcode: str) -> list[tuple[float, float]]:
     points: list[tuple[float, float]] = []
     outer_wall = False
     for line in lines[start:end]:
-        if line.startswith(";TYPE:"):
-            outer_wall = line == ";TYPE:Outer wall"
+        if line.startswith((";TYPE:", "; FEATURE:")):
+            outer_wall = line in (";TYPE:Outer wall", "; FEATURE: Outer wall")
         if outer_wall and line.startswith("G1 ") and " E" in line:
             x = re.search(r"\bX(-?\d*\.?\d+)", line)
             y = re.search(r"\bY(-?\d*\.?\d+)", line)
