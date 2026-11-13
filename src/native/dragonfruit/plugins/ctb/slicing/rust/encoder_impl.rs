@@ -686,7 +686,7 @@ fn read_plain_layer_preview(
     ctb_layout::ctb_layer_rle_xor(xor_key, layer_index, &mut rle_bytes);
 
     let expected_pixels = width_px as usize * height_px as usize;
-    let pixels = decode_ctb_rle(&rle_bytes, expected_pixels);
+    let pixels = decode_ctb_rle(&rle_bytes, expected_pixels)?;
     encode_pixels_as_grayscale_png(width_px, height_px, &pixels)
 }
 
@@ -785,74 +785,56 @@ fn read_encrypted_layer_preview(
     ctb_layout::ctb_layer_rle_xor(xor_key, layer_index, &mut rle_bytes);
 
     let expected_pixels = width_px as usize * height_px as usize;
-    let pixels = decode_ctb_rle(&rle_bytes, expected_pixels);
+    let pixels = decode_ctb_rle(&rle_bytes, expected_pixels)?;
     encode_pixels_as_grayscale_png(width_px, height_px, &pixels)
 }
 
 /// Decodes CTB run-length encoded data into a flat grayscale pixel buffer.
-fn decode_ctb_rle(data: &[u8], expected_pixels: usize) -> Vec<u8> {
-    let mut pixels = Vec::with_capacity(expected_pixels);
-    let mut i = 0;
-
-    while i < data.len() && pixels.len() < expected_pixels {
-        let code = data[i];
-        i += 1;
-        // Low 7 bits hold (pixel_value >> 1); high bit signals a length field follows.
-        let pixel = (code & 0x7f) << 1;
-        let has_len = (code & 0x80) != 0;
-
-        let run_len: u32 = if !has_len {
-            1
-        } else if i >= data.len() {
-            break;
+fn decode_ctb_rle(data: &[u8], expected_pixels: usize) -> Result<Vec<u8>, String> {
+    let mut pixels = vec![0; expected_pixels];
+    let mut offset = 0usize;
+    let mut position = 0usize;
+    while offset < data.len() {
+        let code = data[offset];
+        offset += 1;
+        let gray = code & 0x7f;
+        let pixel = if gray == 0 { 0 } else { (gray << 1) | 1 };
+        let run_len = if code & 0x80 == 0 {
+            1usize
         } else {
-            let b0 = data[i];
-            i += 1;
-            if b0 & 0x80 == 0 {
-                // 1-byte length: 0x00..0x7F
-                b0 as u32
-            } else if b0 & 0xc0 == 0x80 {
-                // 2-byte length: 0x80..0xBF
-                if i >= data.len() {
-                    break;
-                }
-                let b1 = data[i];
-                i += 1;
-                ((b0 as u32 & 0x7f) << 8) | b1 as u32
-            } else if b0 & 0xe0 == 0xc0 {
-                // 3-byte length: 0xC0..0xDF
-                if i + 1 > data.len() {
-                    break;
-                }
-                let b1 = data[i];
-                i += 1;
-                let b2 = data[i];
-                i += 1;
-                ((b0 as u32 & 0x3f) << 16) | ((b1 as u32) << 8) | b2 as u32
+            let first = *data.get(offset).ok_or("Truncated CTB RLE run")?;
+            offset += 1;
+            let (extra, mask) = if first & 0x80 == 0 {
+                (0, 0x7f)
+            } else if first & 0xc0 == 0x80 {
+                (1, 0x3f)
+            } else if first & 0xe0 == 0xc0 {
+                (2, 0x1f)
+            } else if first & 0xf0 == 0xe0 {
+                (3, 0x0f)
             } else {
-                // 4-byte length: 0xE0..0xFF
-                if i + 2 > data.len() {
-                    break;
-                }
-                let b1 = data[i];
-                i += 1;
-                let b2 = data[i];
-                i += 1;
-                let b3 = data[i];
-                i += 1;
-                ((b0 as u32 & 0x1f) << 24) | ((b1 as u32) << 16) | ((b2 as u32) << 8) | b3 as u32
-            }
+                return Err("Invalid CTB RLE run length".into());
+            };
+            let bytes = data
+                .get(offset..offset + extra)
+                .ok_or("Truncated CTB RLE run")?;
+            offset += extra;
+            bytes.iter().fold((first & mask) as usize, |length, byte| {
+                (length << 8) | *byte as usize
+            })
         };
-
-        let remaining = expected_pixels - pixels.len();
-        let fill = (run_len as usize).min(remaining);
-        for _ in 0..fill {
-            pixels.push(pixel);
+        let end = position
+            .checked_add(run_len)
+            .ok_or("CTB RLE length overflow")?;
+        if pixel != 0 && end > expected_pixels {
+            return Err("CTB RLE run exceeds the image".into());
         }
+        if pixel != 0 {
+            pixels[position..end].fill(pixel);
+        }
+        position = end;
     }
-
-    pixels.resize(expected_pixels, 0);
-    pixels
+    Ok(pixels)
 }
 
 /// Encodes a flat grayscale pixel buffer as an 8-bit grayscale PNG.
@@ -880,7 +862,8 @@ mod tests {
     use super::ctb_metadata::parse_timing_model_from_metadata;
     use super::{
         build_ctb_container_bytes, ctb_layer_rle_xor, ctb_preview,
-        decode_embedded_disclaimer_bytes, normalize_to_binary_mask, parse_ctb_build_model_from_job,
+        decode_ctb_rle, decode_embedded_disclaimer_bytes, normalize_to_binary_mask,
+        parse_ctb_build_model_from_job,
         parse_threshold_from_metadata, push_ctb_run, rle_encode_mask_row_major, CtbPreparedLayer,
         CTB_DISCLAIMER_SIZE, CTB_HEADER_SIZE,
     };
@@ -901,6 +884,35 @@ mod tests {
             metadata_json: "{}".to_string(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn ctb_rle_expands_grayscale_and_validates_runs() {
+        let encoded: Vec<u8> = (0..=127).collect();
+        let expected: Vec<u8> = (0..=127)
+            .map(|gray| if gray == 0 { 0 } else { (gray << 1) | 1 })
+            .collect();
+        assert_eq!(decode_ctb_rle(&encoded, 128).unwrap(), expected);
+        for run in [
+            &[0xff, 3][..],
+            &[0xff, 0x80, 3],
+            &[0xff, 0xc0, 0, 3],
+            &[0xff, 0xe0, 0, 0, 3],
+        ] {
+            assert_eq!(decode_ctb_rle(run, 3).unwrap(), vec![255; 3]);
+        }
+        for run in [
+            &[0x80][..],
+            &[0x80, 0x80],
+            &[0x80, 0xc0, 0],
+            &[0x80, 0xe0, 0, 0],
+            &[0x80, 0xf0],
+        ] {
+            assert!(decode_ctb_rle(run, 3).is_err());
+        }
+        assert!(decode_ctb_rle(&[0xff, 3], 2).is_err());
+        assert_eq!(decode_ctb_rle(&[0x80, 5], 2).unwrap(), vec![0; 2]);
+        assert_eq!(decode_ctb_rle(&[1], 3).unwrap(), vec![3, 0, 0]);
     }
 
     #[test]

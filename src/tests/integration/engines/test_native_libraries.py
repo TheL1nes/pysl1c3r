@@ -203,6 +203,36 @@ def native_output_contract(case, monkeypatch):
         monkeypatch.setattr(binding, "run", validate_run)
 
 
+def check_ctb_preview_rle(
+    engine: DragonfruitSlicer, archive: Path, tmp_path: Path
+):
+    ctb = bytearray(archive.read_bytes())
+    dimensions_offset, definitions_offset, key_offset = 52, 64, 100
+    layer_definition = struct.unpack_from("<I", ctb, definitions_offset)[0]
+    layer_data, _, page = struct.unpack_from("<III", ctb, layer_definition + 12)
+    assert page == 0
+    struct.pack_into("<II", ctb, dimensions_offset, 1, 1)
+    struct.pack_into("<I", ctb, key_offset, 0)
+    struct.pack_into("<I", ctb, layer_definition + 16, 1)
+    ctb[layer_data] = 0x7F
+    one_pixel = tmp_path / "one-pixel.ctb"
+    one_pixel.write_bytes(ctb)
+    png = engine.preview_layers(one_pixel, range(1, 2))[1]
+    offset = 8
+    compressed = bytearray()
+    while offset < len(png):
+        size = struct.unpack_from(">I", png, offset)[0]
+        if png[offset + 4 : offset + 8] == b"IDAT":
+            compressed.extend(png[offset + 8 : offset + 8 + size])
+        offset += size + 12
+    assert zlib.decompress(compressed)[-1] == 255
+    struct.pack_into("<I", ctb, layer_definition + 16, 2)
+    ctb[layer_data : layer_data + 2] = b"\xff\xc0"
+    one_pixel.write_bytes(ctb)
+    with pytest.raises(LayerPreviewError, match="Truncated CTB RLE"):
+        engine.preview_layers(one_pixel, range(1, 2))
+
+
 def test_native_lifecycle_without_subprocess(
     case, model, tmp_path, monkeypatch, native_output_contract
 ):
@@ -298,6 +328,7 @@ def test_native_lifecycle_without_subprocess(
         pixels = zlib.decompress(compressed)
         assert len(pixels) == (width + 1) * height
         assert any(value for i, value in enumerate(pixels) if i % (width + 1))
+        check_ctb_preview_rle(case.engine, sliced.output_path, tmp_path)
         thicker = case.engine.slice(
             model,
             settings=case.settings.model_copy(

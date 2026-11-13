@@ -5,6 +5,7 @@
     "lumen-format dependency points to the vendored crate.",
     "I/O utility functions extracted without the CLI crate.",
     "The column support estimator exposes prepare() instead of a command.",
-    "Line endings and trailing whitespace normalized in vendored Rust sources."
+    "Line endings and trailing whitespace normalized in vendored Rust sources.",
+    "CTB preview decoding expands nonzero 7-bit grayscale values and rejects malformed RLE runs."
   ]
 }
