@@ -622,7 +622,13 @@ def resolve_placements(
     placement_count = 0
     for instance in instances:
         pending: list[
-            tuple[str, int, Project3MFTransform, frozenset[tuple[str, int]]]
+            tuple[
+                str,
+                int,
+                Project3MFTransform,
+                frozenset[tuple[str, int]],
+                tuple[int, ...],
+            ]
         ] = [
             (
                 instance.model_path,
@@ -633,13 +639,16 @@ def resolve_placements(
                     root_unit,
                 ),
                 frozenset(),
+                (),
             )
         ]
         while pending:
             placement_count += 1
             if placement_count > MODEL_PLACEMENT_LIMIT:
                 raise ValueError("3MF component placement limit exceeded")
-            path, object_id, transform, ancestors = pending.pop()
+            path, object_id, transform, ancestors, component_indices = (
+                pending.pop()
+            )
             key = (path, object_id)
             if key in ancestors:
                 raise ValueError(f"Cyclic 3MF components: {object_id}")
@@ -651,6 +660,7 @@ def resolve_placements(
                         model_path=path,
                         unit=obj.unit,
                         transform=transform,
+                        component_indices=component_indices,
                     )
                 )
                 continue
@@ -659,7 +669,8 @@ def resolve_placements(
                 > MODEL_PLACEMENT_LIMIT
             ):
                 raise ValueError("3MF component placement limit exceeded")
-            for component in reversed(obj.components):
+            for component_index in range(len(obj.components) - 1, -1, -1):
+                component = obj.components[component_index]
                 target = index[(component.model_path, component.object_id)]
                 next_transform = compose_transforms(
                     transform_between_units(
@@ -673,6 +684,7 @@ def resolve_placements(
                         component.object_id,
                         next_transform,
                         ancestors | {key},
+                        (*component_indices, component_index),
                     )
                 )
 
