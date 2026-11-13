@@ -469,12 +469,36 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
     return result;
 }
 
+static double model_volume(const Model& model, TriangleMesh& mesh)
+{
+    bool reflected = false;
+    for (const auto* object : model.objects)
+        for (const auto* volume : object->volumes)
+            if (volume->is_model_part())
+                for (const auto* instance : object->instances)
+                    if (volume->get_matrix().linear().determinant() * instance->get_matrix().linear().determinant() < 0.)
+                        reflected = true;
+    if (!reflected) return mesh.volume();
+
+    double total = 0.;
+    for (const auto* object : model.objects)
+        for (const auto* volume : object->volumes)
+            if (volume->is_model_part()) {
+                const auto& part = volume->mesh();
+                const double raw_volume = part.stats().volume == -1.f ? its_volume(part.its) : part.stats().volume;
+                const double volume_scale = std::abs(volume->get_matrix().linear().determinant());
+                for (const auto* instance : object->instances)
+                    total += raw_volume * volume_scale * std::abs(instance->get_matrix().linear().determinant());
+            }
+    return total;
+}
+
 static ModelInfo model_info(const Model& model)
 {
     TriangleMesh mesh = model.mesh();
     const auto box = mesh.bounding_box();
     return {box.min.x(), box.min.y(), box.min.z(), box.max.x(), box.max.y(), box.max.z(),
-            mesh.volume(), mesh.facets_count(), mesh.stats().number_of_parts, mesh.stats().manifold()};
+            model_volume(model, mesh), mesh.facets_count(), mesh.stats().number_of_parts, mesh.stats().manifold()};
 }
 
 ModelInfo info(const std::string& file)
