@@ -67,14 +67,43 @@ class PSCommonSlicer(
         technology: Literal["fdm", "sla"],
     ) -> ConfigurationValidation:
         profiles, options = self.configuration(settings)
+        profile_paths = [
+            next(
+                (
+                    str(profile.resolve())
+                    for profile in profiles
+                    if profile.parent == directory
+                ),
+                "",
+            )
+            for directory in self.profile_directories
+        ]
+        printer_path, print_path, material_path = profile_paths
         with prusa_errors():
             error = prusa.validate_prusa_configuration(
                 options,
                 [str(profile.resolve()) for profile in profiles],
                 technology,
             )
+            compatibility = prusa.check_prusa_profile_compatibility(
+                options, printer_path, print_path, material_path, technology
+            )
         errors = [ConfigurationError(message=error)] if error else []
-        return ConfigurationValidation(valid=not errors, errors=errors)
+        errors.extend(
+            ConfigurationError(setting=setting, message=message)
+            for setting, message in compatibility.errors
+        )
+        if compatibility.checked:
+            return ConfigurationValidation(
+                valid=not errors,
+                errors=errors,
+                skipped=("model", "profile_vendor"),
+            )
+        return ConfigurationValidation(
+            valid=not errors,
+            errors=errors,
+            skipped=("model", "profile_compatibility", "profile_vendor"),
+        )
 
     def check_build_volume(
         self,

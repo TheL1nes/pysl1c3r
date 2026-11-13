@@ -69,6 +69,10 @@ struct STLDiagnostics {
 struct STLRepairStats {
     int edges_fixed, degenerate_facets, facets_removed, facets_reversed, backwards_edges;
 };
+struct ProfileCompatibility {
+    std::vector<std::pair<std::string, std::string>> errors;
+    bool checked = true;
+};
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
            const std::string& output_path, const std::string& resources, int threads, bool release_memory, int plate_id,
@@ -87,6 +91,9 @@ STLRepairStats repair_stl(const std::string& file, const std::string& output);
 std::string validate_prusa_configuration(const std::string& options_json,
                                          const std::vector<std::string>& profiles,
                                          const std::string& technology);
+ProfileCompatibility check_prusa_profile_compatibility(const std::string& options_json,
+    const std::string& printer, const std::string& print, const std::string& material,
+    const std::string& technology);
 std::map<std::string, std::string> validate_orca_configuration(
     const std::string& options_json, const std::vector<std::string>& profiles, size_t filament_count);
 bool fits_prusa_build_volume(const std::string& file, const std::string& options_json,

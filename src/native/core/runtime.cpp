@@ -10,6 +10,8 @@
 #include "libslic3r/Format/3mf.hpp"
 #include "libslic3r/Format/SLAArchiveFormatRegistry.hpp"
 #include "libslic3r/MultipleBeds.hpp"
+#include "libslic3r/Preset.hpp"
+#include "libslic3r/PlaceholderParser.hpp"
 #include <arrange-wrapper/ArrangeSettingsView.hpp>
 #include <arrange-wrapper/ModelArrange.hpp>
 #include <arrange-wrapper/SceneBuilder.hpp>
@@ -275,6 +277,64 @@ static void apply_orientation(Model& model, const configuration::json& transform
 #endif
 
 #ifdef PRUSA
+class ProfilePreset : public Preset {
+public:
+    ProfilePreset(Type type, const std::string& path)
+        : Preset(type, std::filesystem::path(path).stem().string())
+    {
+        if (!path.empty()) config.load(path, ForwardCompatibilitySubstitutionRule::Disable);
+    }
+};
+
+ProfileCompatibility check_prusa_profile_compatibility(const std::string& options_json,
+    const std::string& printer_path, const std::string& print_path, const std::string& material_path,
+    const std::string& technology)
+{
+    if (technology != "fdm" && technology != "sla") throw std::invalid_argument("Unsupported technology");
+    std::lock_guard<std::mutex> guard(mutex);
+    std::vector<std::string> paths;
+    for (const auto& path : {printer_path, print_path, material_path}) if (!path.empty()) paths.push_back(path);
+    auto config = load_configuration(technology, paths, options_json);
+    ProfilePreset printer(Preset::TYPE_PRINTER, printer_path);
+    ProfilePreset print(technology == "sla" ? Preset::TYPE_SLA_PRINT : Preset::TYPE_PRINT, print_path);
+    ProfilePreset material(technology == "sla" ? Preset::TYPE_SLA_MATERIAL : Preset::TYPE_FILAMENT, material_path);
+    ProfilePreset active_print(technology == "sla" ? Preset::TYPE_SLA_PRINT : Preset::TYPE_PRINT, print_path);
+    printer.config = config;
+    active_print.config = config;
+    PresetWithVendorProfile active_printer(printer, nullptr), active_process(active_print, nullptr);
+    DynamicPrintConfig extra;
+    extra.set_key_value("printer_preset", new ConfigOptionString(printer.name));
+    if (const auto* nozzles = printer.config.option<ConfigOptionFloats>("nozzle_diameter"))
+        extra.set_key_value("num_extruders", new ConfigOptionInt(static_cast<int>(nozzles->values.size())));
+    ProfileCompatibility result;
+    auto check_printer = [&](ProfilePreset& profile, const std::string& path, const std::string& setting) {
+        if (printer_path.empty() || path.empty()) { result.checked = false; return; }
+        const auto* names = profile.config.option<ConfigOptionStrings>("compatible_printers");
+        const auto& condition = profile.compatible_printers_condition();
+        if ((!names || names->values.empty()) && !condition.empty()) {
+            try { PlaceholderParser::evaluate_boolean_expression(condition, printer.config, &extra); }
+            catch (const std::runtime_error&) { result.checked = false; return; }
+        }
+        if (!is_compatible_with_printer(PresetWithVendorProfile(profile, nullptr), active_printer, &extra))
+            result.errors.emplace_back(setting, "Profile is incompatible with the selected printer");
+    };
+    check_printer(print, print_path, "print_profile");
+    check_printer(material, material_path, "material_profile");
+    if (print_path.empty() || material_path.empty()) result.checked = false;
+    else {
+        const auto* names = material.config.option<ConfigOptionStrings>("compatible_prints");
+        const auto& condition = material.compatible_prints_condition();
+        bool evaluable = true;
+        if ((!names || names->values.empty()) && !condition.empty()) {
+            try { PlaceholderParser::evaluate_boolean_expression(condition, active_print.config); }
+            catch (const std::runtime_error&) { evaluable = false; result.checked = false; }
+        }
+        if (evaluable && !is_compatible_with_print(PresetWithVendorProfile(material, nullptr), active_process, active_printer))
+            result.errors.emplace_back("material_profile", "Material is incompatible with the selected print profile");
+    }
+    return result;
+}
+
 std::string validate_prusa_configuration(const std::string& options_json,
                                          const std::vector<std::string>& profiles,
                                          const std::string& technology)
