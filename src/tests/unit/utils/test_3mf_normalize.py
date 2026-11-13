@@ -87,12 +87,16 @@ def test_normalize_bambu_preserves_printable_geometry_roles_and_extruders(
     assert Project3MFNormalizationLoss.PLATES not in result.losses
     assert result.bed_shape_mm == [(0, 0), (350, 0), (350, 320), (0, 320)]
     assert Project3MFNormalizationLoss.MATERIALS in result.losses
+    assert result.property_losses == []
     assert Project3MFNormalizationLoss.SOURCE_METADATA in result.losses
     assert FIXTURE.read_bytes() == source
 
 
-def test_normalization_rejects_material_properties_without_overwriting_source(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    ("defaults", "overrides"), [(True, False), (False, True), (True, True)]
+)
+def test_normalization_reports_lost_visual_properties(
+    tmp_path: Path, defaults: bool, overrides: bool
 ):
     source = tmp_path / "painted.3mf"
     with (
@@ -102,16 +106,68 @@ def test_normalization_rejects_material_properties_without_overwriting_source(
         for item in original.infolist():
             data = original.read(item.filename)
             if item.filename == "3D/Objects/object_1.model":
-                data = data.replace(b"<triangle ", b'<triangle pid="1" ', 1)
+                data = data.replace(
+                    b"<resources>",
+                    b'<resources><basematerials id="42"><base name="red" displaycolor="#FF0000"/></basematerials>',
+                    1,
+                )
+                if defaults:
+                    data = data.replace(
+                        b'<object id="1"',
+                        b'<object id="1" pid="42" pindex="0"',
+                        1,
+                    )
+                if overrides:
+                    data = data.replace(
+                        b"<triangle ",
+                        b'<triangle pid="42" p1="0" paint_supports="4" ',
+                        1,
+                    )
             target.writestr(item, data)
     before = source.read_bytes()
     output = tmp_path / "result.3mf"
-    with pytest.raises(ValueError, match="Unsupported 3MF triangle properties"):
-        normalize_3mf_for_prusa(source, output_file_path=output)
+    result = normalize_3mf_for_prusa(source, output_file_path=output)
+    assert Project3MFNormalizationLoss.VISUAL_PROPERTIES in result.losses
+    assert len(result.property_losses) == 1
+    loss = result.property_losses[0]
+    assert (loss.model_path, loss.object_id) == ("3D/Objects/object_1.model", 1)
+    assert (loss.object_defaults, loss.triangle_overrides) == (
+        defaults,
+        overrides,
+    )
+    reference = tmp_path / "reference.3mf"
+    normalize_3mf_for_prusa(FIXTURE, output_file_path=reference)
+    expected = PrusaSlicer().info(reference)[0]
+    actual = PrusaSlicer().info(output)[0]
+    assert actual.number_of_facets == expected.number_of_facets == 96
+    assert actual.volume == pytest.approx(expected.volume)
+    if overrides:
+        converted = inspect_3mf_structure(output)
+        assert any(
+            triangle.prusa_custom_supports == "4"
+            for triangle in iter_3mf_triangle_properties(
+                converted, converted.root_model_path
+            )
+        )
     assert source.read_bytes() == before
-    assert not output.exists()
     with pytest.raises(FileExistsError):
         normalize_3mf_for_prusa(source, output_file_path=source)
+
+
+@pytest.mark.parametrize("property_name", ["pid", "p1", "p2", "p3"])
+def test_normalization_rejects_negative_triangle_properties(property_name: str):
+    writer = PrusaMeshWriter(1, Project3MFTransform(), BytesIO(), BytesIO(), 0)
+    writer.vertex_count = 3
+    with pytest.raises(ValueError, match="Invalid 3MF triangle property"):
+        writer.write_triangle(
+            {"v1": "0", "v2": "1", "v3": "2", property_name: "-1"}
+        )
+
+
+def test_normalization_rejects_unknown_triangle_properties():
+    writer = PrusaMeshWriter(1, Project3MFTransform(), BytesIO(), BytesIO(), 0)
+    with pytest.raises(ValueError, match="Unsupported 3MF triangle properties"):
+        writer.write_triangle({"v1": "0", "v2": "1", "v3": "2", "unknown": "1"})
 
 
 @pytest.mark.parametrize(
@@ -249,17 +305,6 @@ def test_part_resolution_rejects_ambiguous_or_unsupported_data():
     with pytest.raises(ValueError, match="object role"):
         resolve_prusa_part(objects, parts, project, other_root, direct)
     leaf_key = (placement.model_path, placement.object_id)
-    material_leaf = objects[leaf_key].model_copy(
-        update={"property_group_id": 1}
-    )
-    with pytest.raises(ValueError, match="Object materials"):
-        resolve_prusa_part(
-            {**objects, leaf_key: material_leaf},
-            parts,
-            project,
-            root,
-            placement,
-        )
     child = objects[leaf_key]
     nested_child = child.model_copy(update={"components": [root.components[0]]})
     nested = placement.model_copy(update={"component_indices": (0, 0)})

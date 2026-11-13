@@ -38,6 +38,7 @@ __all__ = [
     "Project3MFPrintSettings",
     "Project3MFPrinter",
     "Project3MFPropertyKind",
+    "Project3MFPropertyLoss",
     "Project3MFPropertyStatus",
     "Project3MFResolvedTriangleProperty",
     "Project3MFSavedEstimate",
@@ -511,6 +512,7 @@ class Project3MFNormalizationLoss(StrEnum):
     MATERIAL_TYPES = "material types"
     MATERIAL_DENSITIES = "material densities"
     MATERIAL_DIAMETERS = "material diameters"
+    VISUAL_PROPERTIES = "standard 3MF visual properties"
     PREVIEWS = "previews"
     ESTIMATES = "saved estimates"
 
@@ -523,6 +525,13 @@ class Project3MFMetadataLoss(BaseSlicerResult):
     keys: list[str] = Field(min_length=1)
 
 
+class Project3MFPropertyLoss(BaseSlicerResult):
+    model_path: str
+    object_id: int = Field(ge=1)
+    object_defaults: bool = False
+    triangle_overrides: bool = False
+
+
 class Project3MFNormalizationResult(BaseSlicerResult):
     output_file_path: FilePath
     object_count: int = Field(ge=0)
@@ -530,5 +539,6 @@ class Project3MFNormalizationResult(BaseSlicerResult):
     bed_shape_mm: list[tuple[float, float]] | None = None
     losses: list[Project3MFNormalizationLoss]
     metadata_losses: list[Project3MFMetadataLoss] = Field(default_factory=list)
+    property_losses: list[Project3MFPropertyLoss] = Field(default_factory=list)
     omitted_objects: list[Project3MFObject] = Field(default_factory=list)
     project_setting_losses: list[str] = Field(default_factory=list)

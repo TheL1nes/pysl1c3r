@@ -23,6 +23,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPartSettings,
     Project3MFPlacedObject,
     Project3MFPlateReferenceStatus,
+    Project3MFPropertyLoss,
     Project3MFSource,
     Project3MFTransform,
 )
@@ -136,6 +137,7 @@ class PrusaMeshWriter:
         self.vertex_offset = vertex_offset
         self.vertex_count = 0
         self.triangle_count = 0
+        self.property_overrides = False
         self.elements: list[str] = []
         self.active = False
         self.found = False
@@ -177,8 +179,19 @@ class PrusaMeshWriter:
             self.write_triangle(attrs)
 
     def write_triangle(self, attrs: dict[str, str]) -> None:
-        if set(attrs) - {"v1", "v2", "v3", *BAMBU_PAINT_ATTRIBUTES}:
+        property_names = {"pid", "p1", "p2", "p3"}
+        if set(attrs) - {
+            "v1",
+            "v2",
+            "v3",
+            *BAMBU_PAINT_ATTRIBUTES,
+            *property_names,
+        }:
             raise ValueError("Unsupported 3MF triangle properties")
+        for name in property_names & attrs.keys():
+            if int(attrs[name]) < (1 if name == "pid" else 0):
+                raise ValueError("Invalid 3MF triangle property")
+            self.property_overrides = True
         indices = tuple(int(attrs[key]) for key in ("v1", "v2", "v3"))
         if any(index < 0 or index >= self.vertex_count for index in indices):
             raise ValueError("Invalid 3MF triangle vertex index")
@@ -260,10 +273,6 @@ def resolve_prusa_part(
         raise ValueError("Unsupported Bambu part role")
     else:
         role = part.role
-    if current.property_group_id is not None:
-        raise ValueError(
-            "Object materials are not yet supported by normalization"
-        )
     return current, transform, part, role
 
 
@@ -320,6 +329,7 @@ def write_prusa_part(
     config: BinaryIO,
     vertex_offset: int,
     triangle_offset: int,
+    property_losses: dict[tuple[str, int], Project3MFPropertyLoss],
 ) -> tuple[int, int]:
     current, transform, part, role = resolve_prusa_part(
         objects, parts, project, root, placement
@@ -337,6 +347,13 @@ def write_prusa_part(
         parser.Parse(b"", True)
     if not reader.found or not reader.vertex_count or not reader.triangle_count:
         raise ValueError("3MF part has no mesh")
+    if reader.property_overrides:
+        key = (current.model_path, current.object_id)
+        if key not in property_losses:
+            property_losses[key] = Project3MFPropertyLoss(
+                model_path=current.model_path, object_id=current.object_id
+            )
+        property_losses[key].triangle_overrides = True
     config.write(
         f'<volume firstid="{triangle_offset}" lastid="{triangle_offset + reader.triangle_count - 1}">'
         f'<metadata type="volume" key="volume_type" value={quoteattr(PRUSA_ROLES[role])}/>'.encode()
@@ -748,6 +765,15 @@ def normalize_3mf_for_prusa(
         project_setting_losses=project_setting_losses,
     )
     losses.extend(material_losses)
+    property_losses = {
+        (obj.model_path, obj.object_id): Project3MFPropertyLoss(
+            model_path=obj.model_path,
+            object_id=obj.object_id,
+            object_defaults=True,
+        )
+        for obj in project.objects
+        if obj.property_group_id is not None or obj.property_index is not None
+    }
     part_count = 0
     with TemporaryDirectory(dir=output_file_path.parent) as directory:
         staged = Path(directory) / "normalized.3mf"
@@ -803,6 +829,7 @@ def normalize_3mf_for_prusa(
                                 config,
                                 vertex_offset,
                                 triangle_offset,
+                                property_losses,
                             )
                             vertex_offset += vertex_count
                             triangle_offset += triangle_count
@@ -838,6 +865,8 @@ def normalize_3mf_for_prusa(
                     copyfileobj(config, metadata)
             write_prusa_settings(target, bed_shape, config_lines)
         link(staged, output_file_path)
+    if property_losses:
+        losses.append(Project3MFNormalizationLoss.VISUAL_PROPERTIES)
     return Project3MFNormalizationResult(
         output_file_path=output_file_path,
         object_count=len(project.instances),
@@ -845,6 +874,7 @@ def normalize_3mf_for_prusa(
         bed_shape_mm=bed_shape,
         losses=losses,
         metadata_losses=metadata_losses,
+        property_losses=list(property_losses.values()),
         omitted_objects=omitted_objects,
         project_setting_losses=project_setting_losses,
     )
