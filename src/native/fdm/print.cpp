@@ -64,12 +64,17 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
     for (const auto& [extruder, total_volume] : stats.total_volumes_per_extruder) {
         const auto model = stats.model_volumes_per_extruder.find(extruder);
         const auto support = stats.support_volumes_per_extruder.find(extruder);
+        const auto flush = stats.flush_per_filament.find(extruder);
+        const auto wipe_tower = stats.wipe_tower_volumes_per_extruder.find(extruder);
         const double total_ml = total_volume / 1000.;
         const double model_ml = model == stats.model_volumes_per_extruder.end() ? 0. : model->second / 1000.;
         const double support_ml = support == stats.support_volumes_per_extruder.end() ? 0. : support->second / 1000.;
+        const double flush_ml = flush == stats.flush_per_filament.end() ? 0. : flush->second / 1000.;
+        const double wipe_tower_ml = wipe_tower == stats.wipe_tower_volumes_per_extruder.end() ? 0. : wipe_tower->second / 1000.;
         const double density = result.filament_densities.at(extruder);
         estimate.filaments.push_back({extruder, total_ml * density, total_ml,
-                                     model_ml * density, model_ml, support_ml * density, support_ml});
+                                     model_ml * density, model_ml, support_ml * density, support_ml,
+                                     flush_ml * density, flush_ml, wipe_tower_ml * density, wipe_tower_ml});
     }
     estimate.estimated_print_time = stats.modes[static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Normal)].time;
 #endif

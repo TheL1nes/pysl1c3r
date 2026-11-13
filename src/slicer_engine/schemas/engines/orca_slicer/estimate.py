@@ -18,6 +18,10 @@ class OrcaFilamentUsage(BaseSlicerResult):
     model_material_ml: float = Field(ge=0)
     support_material_g: float = Field(ge=0)
     support_material_ml: float = Field(ge=0)
+    flush_material_g: float = Field(ge=0)
+    flush_material_ml: float = Field(ge=0)
+    wipe_tower_material_g: float = Field(ge=0)
+    wipe_tower_material_ml: float = Field(ge=0)
 
 
 class OrcaPrintEstimate(PrintEstimate):

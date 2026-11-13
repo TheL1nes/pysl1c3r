@@ -138,6 +138,24 @@ def test_orca_uses_each_filament_profile(
     ) == pytest.approx(estimate.support_material_g)
     assert estimate.filaments[0].model_material_g > 0
     assert estimate.filaments[1].support_material_g > 0
+    assert sum(item.flush_material_g for item in estimate.filaments) > 0
+    assert sum(item.wipe_tower_material_g for item in estimate.filaments) > 0
+    for estimated, sliced in zip(
+        estimate.filaments, result.estimate.filaments, strict=True
+    ):
+        assert estimated.flush_material_g == pytest.approx(
+            sliced.flush_material_g, rel=1e-5
+        )
+        assert estimated.wipe_tower_material_g == pytest.approx(
+            sliced.wipe_tower_material_g, rel=1e-5
+        )
+        assert (
+            estimated.model_material_g
+            + estimated.support_material_g
+            + estimated.flush_material_g
+            + estimated.wipe_tower_material_g
+            <= estimated.material_g + 1e-5
+        )
     footer = next(
         line
         for line in result.output_path.read_text().splitlines()
