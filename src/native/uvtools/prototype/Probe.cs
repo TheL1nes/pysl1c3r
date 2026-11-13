@@ -11,7 +11,7 @@ using UVtools.Core.FileFormats;
 
 public static class Probe
 {
-    public enum Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive }
+    public enum Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive, AlreadyExists, UnsupportedOutputFormat, ConversionRejected }
     static readonly object Sync = new();
 
     static unsafe int ErrorStatus(Exception exception, byte** error)
@@ -63,6 +63,80 @@ public static class Probe
                 return (int)Status.Success;
             }
             finally { directory.Delete(true); }
+        }
+        catch (Exception exception) { return ErrorStatus(exception, error); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "uv_convert")]
+    public static unsafe int Convert(byte* file, byte* output, uint* layers, int* compared, uint* changedLayers, byte** error)
+    {
+        lock (Sync) return ConvertArchive(file, output, layers, compared, changedLayers, error);
+    }
+
+    static unsafe int ConvertArchive(byte* file, byte* output, uint* layers, int* compared, uint* changedLayers, byte** error)
+    {
+        if (error is not null) *error = null;
+        string destination = null;
+        try
+        {
+            var path = Marshal.PtrToStringUTF8((nint)file);
+            destination = Marshal.PtrToStringUTF8((nint)output);
+            if (path is null || destination is null || layers is null || compared is null || changedLayers is null || error is null) return (int)Status.InvalidArgument;
+            *compared = 0;
+            *changedLayers = 0;
+            destination = Path.GetFullPath(destination);
+            if (Path.Exists(destination)) return (int)Status.AlreadyExists;
+            FileFormat.GetFileNameStripExtensions(destination, out var extension);
+            var target = FileFormat.FindByExtensionOrFilePath(extension);
+            if (target is null) return (int)Status.UnsupportedOutputFormat;
+            var parent = Path.GetDirectoryName(destination) ?? throw new DirectoryNotFoundException();
+            if (!Directory.Exists(parent)) throw new DirectoryNotFoundException(parent);
+            var sourceDirectory = Directory.CreateTempSubdirectory("slicer-uvtools-");
+            try
+            {
+                var copy = Path.Combine(sourceDirectory.FullName, Path.GetFileName(path));
+                File.Copy(path, copy);
+                using var archive = FileFormat.Open(copy, FileFormat.FileDecodeType.Full);
+                if (archive is null) return (int)Status.UnsupportedFormat;
+                var outputDirectory = Path.Combine(parent, ".slicer-uvtools-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(outputDirectory);
+                try
+                {
+                    var staged = Path.Combine(outputDirectory, Path.GetFileName(destination));
+                    using var converted = archive.Convert(target, staged);
+                    if (converted is null) return (int)Status.ConversionRejected;
+                    *layers = converted.LayerCount;
+                    using (var check = FileFormat.Open(staged, FileFormat.FileDecodeType.Full))
+                    {
+                        if (check is null) return (int)Status.UnsupportedOutputFormat;
+                        if (archive.LayerCount == check.LayerCount && archive.ResolutionX == check.ResolutionX && archive.ResolutionY == check.ResolutionY)
+                        {
+                            *compared = 1;
+                            for (uint index = 0; index < archive.LayerCount; index++)
+                            {
+                                using var before = archive.Layers[index].LayerMat;
+                                using var after = check.Layers[index].LayerMat;
+                                if (before.NumberOfChannels != 1 || after.NumberOfChannels != 1 || before.Size != after.Size)
+                                {
+                                    *compared = 0;
+                                    break;
+                                }
+                                using var difference = new Mat();
+                                CvInvoke.Compare(before, after, difference, CmpType.NotEqual);
+                                if (CvInvoke.CountNonZero(difference) > 0) (*changedLayers)++;
+                            }
+                        }
+                    }
+                    File.Move(staged, destination, false);
+                    return (int)Status.Success;
+                }
+                finally { Directory.Delete(outputDirectory, true); }
+            }
+            finally { sourceDirectory.Delete(true); }
+        }
+        catch (IOException) when (destination is not null && Path.Exists(destination))
+        {
+            return (int)Status.AlreadyExists;
         }
         catch (Exception exception) { return ErrorStatus(exception, error); }
     }

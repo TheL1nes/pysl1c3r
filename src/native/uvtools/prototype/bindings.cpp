@@ -12,9 +12,10 @@
 #include <string>
 #include <vector>
 
-enum class Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive };
+enum class Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive, AlreadyExists, UnsupportedOutputFormat, ConversionRejected };
 struct UnsupportedArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct InvalidArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct UnsupportedConversionError : std::runtime_error { using std::runtime_error::runtime_error; };
 
 [[noreturn]] void raise_runtime_error(const std::string& detail) {
     PyErr_SetString(PyExc_RuntimeError, detail.c_str());
@@ -31,6 +32,11 @@ void raise_archive_error(Status status, const std::string& file, const unsigned 
             PyErr_SetString(PyExc_FileNotFoundError, detail.c_str());
             throw pybind11::error_already_set();
         case Status::InvalidArchive: throw InvalidArchiveError(detail);
+        case Status::AlreadyExists:
+            PyErr_SetString(PyExc_FileExistsError, file.c_str());
+            throw pybind11::error_already_set();
+        case Status::UnsupportedOutputFormat: throw UnsupportedArchiveError("Unsupported output format: " + file);
+        case Status::ConversionRejected: throw UnsupportedConversionError("UVTools rejected conversion to: " + file);
         case Status::Success: return;
         case Status::Failure: raise_runtime_error("UVTools: " + detail);
     }
@@ -49,6 +55,12 @@ struct Thumbnail {
     std::uint32_t width;
     std::uint32_t height;
     std::string data;
+};
+
+struct ConversionResult {
+    std::string output;
+    std::uint32_t layers;
+    std::optional<std::uint32_t> changed_layers;
 };
 
 void* load_method(const std::string& runtime_config, const std::string& assembly,
@@ -106,6 +118,26 @@ Metadata metadata(const std::string& runtime_config, const std::string& assembly
         out.recalculated_material_ml = recalculated;
     }
     return out;
+}
+
+ConversionResult convert(const std::string& runtime_config, const std::string& assembly,
+                         const std::string& dotnet_root, const std::string& file, const std::string& output) {
+    using Convert = int (*)(const char*, const char*, std::uint32_t*, int*, std::uint32_t*, unsigned char**);
+    using Free = void (*)(unsigned char*);
+    auto call = reinterpret_cast<Convert>(load_method(runtime_config, assembly, dotnet_root, "Convert"));
+    auto free = reinterpret_cast<Free>(load_method(runtime_config, assembly, dotnet_root, "Free"));
+    std::uint32_t layers = 0;
+    std::uint32_t changed_layers = 0;
+    int compared = 0;
+    unsigned char* raw_error = nullptr;
+    Status status;
+    {
+        pybind11::gil_scoped_release release;
+        status = static_cast<Status>(call(file.c_str(), output.c_str(), &layers, &compared, &changed_layers, &raw_error));
+    }
+    std::unique_ptr<unsigned char, Free> error(raw_error, free);
+    raise_archive_error(status, status == Status::AlreadyExists || status == Status::UnsupportedOutputFormat || status == Status::ConversionRejected ? output : file, raw_error);
+    return {output, layers, compared ? std::optional<std::uint32_t>(changed_layers) : std::nullopt};
 }
 
 std::vector<Thumbnail> thumbnails(const std::string& runtime_config, const std::string& assembly,
@@ -188,6 +220,7 @@ pybind11::list preview_layers(const std::string& runtime_config, const std::stri
 PYBIND11_MODULE(uvtools_probe, m) {
     pybind11::register_exception<UnsupportedArchiveError>(m, "UnsupportedArchiveError", PyExc_ValueError);
     pybind11::register_exception<InvalidArchiveError>(m, "InvalidArchiveError", PyExc_ValueError);
+    pybind11::register_exception<UnsupportedConversionError>(m, "UnsupportedConversionError", PyExc_ValueError);
     pybind11::class_<Metadata>(m, "Metadata")
       .def_readonly("layers", &Metadata::layers)
       .def_readonly("seconds", &Metadata::seconds)
@@ -201,9 +234,15 @@ PYBIND11_MODULE(uvtools_probe, m) {
       .def_property_readonly("source", [](const Thumbnail&) { return "unknown"; })
       .def_property_readonly("processing", [](const Thumbnail&) { return "uvtools"; })
       .def_property_readonly("format", [](const Thumbnail&) { return "PNG"; });
+    pybind11::class_<ConversionResult>(m, "ConversionResult")
+      .def_readonly("output", &ConversionResult::output)
+      .def_readonly("layers", &ConversionResult::layers)
+      .def_readonly("changed_layers", &ConversionResult::changed_layers)
+      .def_property_readonly("losses", [](const ConversionResult&) { return "unknown"; });
     m.def("metadata", &metadata, pybind11::arg("runtime_config"), pybind11::arg("assembly"),
           pybind11::arg("dotnet_root"), pybind11::arg("file"), pybind11::arg("full") = false);
     m.def("preview_layers", &preview_layers);
     m.def("thumbnails", &thumbnails);
-    m.attr("__all__") = pybind11::make_tuple("InvalidArchiveError", "Metadata", "Thumbnail", "UnsupportedArchiveError", "metadata", "preview_layers", "thumbnails");
+    m.def("convert", &convert);
+    m.attr("__all__") = pybind11::make_tuple("ConversionResult", "InvalidArchiveError", "Metadata", "Thumbnail", "UnsupportedArchiveError", "UnsupportedConversionError", "convert", "metadata", "preview_layers", "thumbnails");
 }

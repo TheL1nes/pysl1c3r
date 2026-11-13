@@ -1,10 +1,13 @@
 from typing import Literal
 
 __all__ = [
+    "ConversionResult",
     "InvalidArchiveError",
     "Metadata",
     "Thumbnail",
     "UnsupportedArchiveError",
+    "UnsupportedConversionError",
+    "convert",
     "metadata",
     "preview_layers",
     "thumbnails",
@@ -12,6 +15,17 @@ __all__ = [
 
 class InvalidArchiveError(ValueError): ...
 class UnsupportedArchiveError(ValueError): ...
+class UnsupportedConversionError(ValueError): ...
+
+class ConversionResult:
+    @property
+    def output(self) -> str: ...
+    @property
+    def layers(self) -> int: ...
+    @property
+    def changed_layers(self) -> int | None: ...
+    @property
+    def losses(self) -> Literal["unknown"]: ...
 
 class Thumbnail:
     @property
@@ -57,3 +71,6 @@ def preview_layers(
 def thumbnails(
     runtime_config: str, assembly: str, dotnet_root: str, file: str
 ) -> list[Thumbnail]: ...
+def convert(
+    runtime_config: str, assembly: str, dotnet_root: str, file: str, output: str
+) -> ConversionResult: ...

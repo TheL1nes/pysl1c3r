@@ -1,6 +1,6 @@
 # UVTools in-process prototype
 
-This is an experiment, not part of the installed package or its public API. It pins UVtools 7.1.2 source revision [`c2d984c50a80409ec9ca11775e3687e9f3719caa`](https://github.com/sn4k3/UVtools/tree/c2d984c50a80409ec9ca11775e3687e9f3719caa) and uses .NET 10.0.15. It reads metadata, thumbnails and layer PNGs; it does not implement diagnostics, conversion, repair or error reporting suitable for the library. A reported zero is the value returned by UVTools, not proof that material or time is known.
+This is an experiment, not part of the installed package or its public API. It pins UVtools 7.1.2 source revision [`c2d984c50a80409ec9ca11775e3687e9f3719caa`](https://github.com/sn4k3/UVtools/tree/c2d984c50a80409ec9ca11775e3687e9f3719caa) and uses .NET 10.0.15. It reads metadata, thumbnails and layer PNGs and prototypes conversion; it does not implement diagnostics, repair or error reporting suitable for the library. A reported zero is the value returned by UVTools, not proof that material or time is known.
 
 Build with a checkout at the pinned revision, a .NET 10 SDK, Python, pybind11, a C++ compiler and platform dependencies for Emgu CV:
 
@@ -47,6 +47,10 @@ thumbnails = uvtools_probe.thumbnails(
 ```
 
 Each returned thumbnail has PNG `data`, `width`, `height`, `processing="uvtools"` and `source="unknown"`. UVTools may resize, modify or generate thumbnails during partial decoding, so the prototype cannot claim that a returned image was embedded in the original archive.
+
+`convert(runtime_config, assembly, dotnet_root, source, destination)` uses UVTools' conversion API, writes a separate destination without overwriting an existing file and leaves the source unchanged. It chooses the first UVTools format registered for the destination extension; an extension shared by multiple formats does not uniquely identify printer compatibility. The prototype reopens the result and compares decoded grayscale layers; `changed_layers` is the count with different pixels, or `None` if the layers cannot be compared. The `losses` field is always `"unknown"`: this comparison does not account for changes to settings, time, materials, thumbnails or unsupported format features. Source and result are fully decoded, so conversion can use substantial memory. Some formats may require adjacent files; this has not been verified.
+
+`scripts/uvtools/check_conversion.py` tests the included SL1 fixture converted to CTB, source preservation, existing destinations, dangling symlinks, concurrent attempts and invalid archives. UVTools changed grayscale pixels in all 45 layers for this fixture on both tested platforms; the prototype does not claim a lossless conversion or printer compatibility.
 
 UVTools may sanitize and save an archive while opening it. Each prototype read therefore operates on a temporary copy and deletes that copy afterward. Returned values can reflect UVTools' sanitization rather than the original archive's raw metadata. This requires enough temporary disk space for the archive; the prototype has not been verified for formats requiring adjacent files.
 
