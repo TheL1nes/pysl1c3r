@@ -356,6 +356,64 @@ def test_orca_preview_selects_one_of_multiple_instances(tmp_path: Path):
 
 
 @pytest.mark.native_slicer
+def test_orca_plate_material_assignments(
+    orca_plate_project: Path, tmp_path: Path
+):
+    with ZipFile(orca_plate_project) as archive:
+        settings_xml = ElementTree.fromstring(archive.read(SETTINGS_PATH))
+    plate = settings_xml.findall("plate")[1]
+    reference = plate.find("model_instance/metadata[@key='object_id']")
+    assert reference is not None
+    second = settings_xml.find(f"object[@id='{reference.get('value')}']")
+    assert second is not None
+    extruder = second.find("metadata[@key='extruder']")
+    assert extruder is not None
+    extruder.set("value", "2")
+    project = tmp_path / "materials.3mf"
+    replace_archive_entries(
+        orca_plate_project,
+        project,
+        {SETTINGS_PATH: ElementTree.tostring(settings_xml)},
+    )
+    original = project.read_bytes()
+    engine = OrcaSlicer()
+    for plate_id, extruder_id in ((1, 0), (2, 1)):
+        settings = OrcaSlicerBBLSliceSettings(
+            outputdir=tmp_path,
+            plate_id=plate_id,
+            printer="Bambu Lab P1P 0.4 nozzle",
+            process="0.20mm Standard @BBL P1P",
+            filaments=["Generic PLA @BBL P1P", "Generic PETG @BBL P1P"],
+            options=PrintOptions(curr_bed_type="Textured PEI Plate"),
+        )
+        estimate = engine.estimate(project, settings=settings)
+        result = engine.slice(project, settings=settings)
+        assert isinstance(estimate, OrcaPlateEstimate)
+        assert isinstance(result, OrcaPlateSliceResult)
+        assert estimate.plate_id == result.plate_id == plate_id
+        assert [filament.extruder for filament in estimate.filaments] == [
+            extruder_id
+        ]
+        assert estimate.filaments[0].material_g == pytest.approx(
+            estimate.material_g
+        )
+        assert result.estimate.filaments[0].material_g == pytest.approx(
+            estimate.filaments[0].material_g, rel=1e-5
+        )
+        footer = next(
+            line
+            for line in result.output_path.read_text().splitlines()
+            if line.startswith("; filament used [g] = ")
+        )
+        weights = [float(value) for value in footer.split("=", 1)[1].split(",")]
+        assert weights[extruder_id] == pytest.approx(
+            estimate.material_g, abs=0.01
+        )
+        assert weights[1 - extruder_id] == 0
+    assert project.read_bytes() == original
+
+
+@pytest.mark.native_slicer
 def test_orca_plate_estimate_and_slice(orca_plate_project: Path):
     engine = OrcaSlicer()
     validation_engine = OrcaSlicer(
