@@ -526,6 +526,7 @@ def read_models(
                         "name": item.get("name"),
                         "model_path": model_path,
                         "unit": model.get("unit", "millimeter"),
+                        "object_type": item.get("type", "model"),
                         "thumbnail_path": item.get("thumbnail"),
                         "property_group_id": item.get("pid"),
                         "property_index": item.get("pindex"),

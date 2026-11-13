@@ -1,7 +1,12 @@
 from pathlib import Path
+from zipfile import ZipFile
+
+import pytest
+from pydantic import ValidationError
 
 from slicer_engine.schemas.engines.project_3mf import (
     Project3MFComponent,
+    Project3MFObjectType,
     Project3MFPart,
     Project3MFPartReferenceStatus,
     Project3MFSource,
@@ -26,6 +31,38 @@ def test_bambu_part_ids_resolve_to_components():
         assert reference.component_index == reference.part_index
     assert references[0].part.kind == "normal_part"
     assert references[1].part.kind == "modifier_part"
+    objects = {(obj.model_path, obj.object_id): obj for obj in project.objects}
+    model_path = "3D/Objects/object_1.model"
+    assert objects[(model_path, 1)].object_type == Project3MFObjectType.MODEL
+    assert objects[(model_path, 2)].object_type == Project3MFObjectType.OTHER
+
+
+def test_3mf_object_types_and_default(tmp_path: Path):
+    path = tmp_path / "types.3mf"
+    types = ["model", "solidsupport", "support", "surface", "other"]
+    objects = '<object id="1"/>' + "".join(
+        f'<object id="{index}" type="{kind}"/>'
+        for index, kind in enumerate(types, start=2)
+    )
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            f"<resources>{objects}</resources></model>",
+        )
+    project = inspect_3mf_structure(path)
+    assert [obj.object_type for obj in project.objects] == [
+        Project3MFObjectType.MODEL,
+        *[Project3MFObjectType(kind) for kind in types],
+    ]
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1" type="unknown"/></resources></model>',
+        )
+    with pytest.raises(ValidationError):
+        inspect_3mf_structure(path)
 
 
 def test_missing_and_ambiguous_part_references():
