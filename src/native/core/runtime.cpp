@@ -247,6 +247,7 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
 #endif
     configuration::apply_json(config, options_json);
 #ifndef PRUSA
+    const auto overrides = configuration::json::parse(options_json);
     auto* colours = config.option<ConfigOptionStrings>("filament_colour");
     const auto* diameters = config.option<ConfigOptionFloats>("filament_diameter");
     if (colours && diameters && colours->size() < diameters->size()) {
@@ -254,11 +255,28 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
             throw OrcaConfigurationError("At least one filament colour is required");
         colours->resize(diameters->size());
     }
+    auto* variants = config.option<ConfigOptionStrings>("filament_extruder_variant");
+    auto* self_index = config.option<ConfigOptionInts>("filament_self_index");
+    const auto* variant_default = static_cast<const ConfigOptionStrings*>(
+        config.def()->get("filament_extruder_variant")->default_value.get());
+    const auto* index_default = static_cast<const ConfigOptionInts*>(
+        config.def()->get("filament_self_index")->default_value.get());
+    if (diameters && diameters->size() > 1 && variants && self_index && variant_default && index_default &&
+        !overrides.contains("filament_self_index") && self_index->values == index_default->values) {
+        const size_t count = diameters->size();
+        if (!overrides.contains("filament_extruder_variant") && !variants->values.empty() &&
+            variants->values == variant_default->values)
+            variants->values.resize(count, variants->values.front());
+        if (variants->values.size() == count) {
+            self_index->values.resize(count);
+            for (size_t i = 0; i < count; ++i) self_index->values[i] = static_cast<int>(i + 1);
+        }
+    }
     auto* matrix = config.option<ConfigOptionFloats>("flush_volumes_matrix");
     const auto* multiplier = config.option<ConfigOptionFloats>("flush_multiplier");
     const auto* matrix_definition = config.def()->get("flush_volumes_matrix");
     const auto* default_matrix = static_cast<const ConfigOptionFloats*>(matrix_definition->default_value.get());
-    if (!configuration::json::parse(options_json).contains("flush_volumes_matrix") &&
+    if (!overrides.contains("flush_volumes_matrix") &&
         colours && matrix && multiplier && default_matrix &&
         matrix->values == default_matrix->values && !multiplier->empty()) {
         const size_t count = colours->size();

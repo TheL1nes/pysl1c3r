@@ -14,6 +14,9 @@ from pysl1c3r.core import (
 from pysl1c3r.core.types import OrcaSlcierBBLFilamentProfileType
 from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
 from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.orca_slicer.material_assignment import (
+    OrcaMaterialAssignment,
+)
 from pysl1c3r.utils.gcode import read_gcode_moves, render_gcode_layer
 from tests.fixtures.meshes import box_triangles
 
@@ -79,6 +82,54 @@ def test_orca_validates_purge_matrix(tmp_path: Path, export: bool):
     )
     assert [filament.extruder for filament in result.filaments] == list(
         range(8)
+    )
+
+
+@pytest.mark.native_slicer
+def test_orca_uses_selected_filament_flow(tmp_path: Path):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 2))
+    )
+    options = PrintOptions(
+        filament_flow_ratio=[0.5, 1.0],
+        filament_colour=["#ff0000", "#0000ff"],
+        curr_bed_type="Textured PEI Plate",
+        nozzle_temperature=[230, 230],
+        nozzle_temperature_range_low=[190, 190],
+        nozzle_temperature_range_high=[260, 260],
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P", "Generic PETG @BBL P1P"],
+        material_assignments=[
+            OrcaMaterialAssignment(object_index=0, filament_slot=2)
+        ],
+        options=options,
+    )
+    engine = OrcaSlicer()
+    selected = engine.estimate(model, settings=settings)
+    options.filament_flow_ratio = [1.0, 1.0]
+    same_selected = engine.estimate(model, settings=settings)
+    options.filament_flow_ratio = [1.0, 0.5]
+    reduced_selected = engine.estimate(model, settings=settings)
+    assert selected.model_material_ml is not None
+    assert selected.model_material_ml == pytest.approx(
+        same_selected.model_material_ml
+    )
+    assert reduced_selected.model_material_ml == pytest.approx(
+        selected.model_material_ml / 2, rel=1e-5
+    )
+    options.filament_self_index = [2, 1]
+    options.filament_extruder_variant = [
+        "Direct Drive Standard",
+        "Direct Drive Standard",
+    ]
+    options.filament_flow_ratio = [0.5, 1.0]
+    custom_mapping = engine.estimate(model, settings=settings)
+    assert custom_mapping.model_material_ml == pytest.approx(
+        selected.model_material_ml / 2, rel=1e-5
     )
 
 
