@@ -133,6 +133,8 @@ Inspection rejects unsafe archive paths, duplicate entries, DTDs and invalid mod
 
 The inspector rejects duplicate metadata keys within an object, part, plate or plate instance, as well as duplicate keys and non-standard numeric constants in Bambu project JSON.
 
+Across the root model and referenced model files, inspection permits at most 100,000 retained XML structure elements and 16 Mi characters of retained text. Mesh vertices and triangles are streamed rather than retained for structure inspection. Each referenced model is counted once, even when used by multiple components. These limits bound retained structure; they do not limit the total compressed or uncompressed mesh size, processing time, or files disconnected from the inspected graph.
+
 Each resolved `placed_object` carries `component_indices`: zero-based indices into each parent object's component list, from the build item to the placed object. The tuple is empty for a direct mesh. It distinguishes separate uses of the same mesh and can be matched to Bambu part references.
 
 `Project3MFPart.volume_matrix` preserves the optional 4×4 row-major matrix stored in Prusa or Bambu part metadata. It is distinct from the 3MF component and build transforms; consumers should not apply it a second time to geometry that is already positioned in the model.
