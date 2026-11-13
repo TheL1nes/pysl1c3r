@@ -17,6 +17,7 @@ __all__ = [
     "Project3MFMeshBounds",
     "Project3MFObject",
     "Project3MFObjectMetadata",
+    "Project3MFObjectType",
     "Project3MFPart",
     "Project3MFPartBounds",
     "Project3MFPartBoundsStatus",
@@ -55,6 +56,14 @@ class Project3MFUnit(StrEnum):
 class Project3MFSource(StrEnum):
     BAMBU_COMPATIBLE = "bambu-compatible"
     PRUSA = "prusa"
+
+
+class Project3MFObjectType(StrEnum):
+    MODEL = "model"
+    SOLID_SUPPORT = "solidsupport"
+    SUPPORT = "support"
+    SURFACE = "surface"
+    OTHER = "other"
 
 
 class Project3MFPreviewFormat(StrEnum):
@@ -234,6 +243,7 @@ class Project3MFObject(BaseSlicerResult):
     name: str | None = None
     model_path: str
     unit: Project3MFUnit
+    object_type: Project3MFObjectType = Project3MFObjectType.MODEL
     thumbnail_path: str | None = None
     property_group_id: int | None = Field(default=None, ge=1)
     property_index: int | None = Field(default=None, ge=0)

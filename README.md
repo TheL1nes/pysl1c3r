@@ -129,7 +129,7 @@ Inspection rejects unsafe archive paths, duplicate entries, DTDs and invalid mod
 
 ## 3MF triangle properties
 
-`inspect_3mf_structure(path)` in `slicer_engine.utils.project_3mf` reads the project structure. `iter_3mf_triangle_properties(project, model_path)` in `slicer_engine.utils.project_3mf_triangles` streams explicit triangle properties, including Bambu color, support and seam paint and Prusa multimaterial, support, seam and fuzzy-skin paint. Paint values are the source's serialized strings; they are not decoded into colors or material assignments. Both variants are retained if a triangle contains both. Pass `include_unassigned=True` to include triangles without these properties.
+`inspect_3mf_structure(path)` in `slicer_engine.utils.project_3mf` reads the project structure, including each object's 3MF type. The default is `model`; `other` must not be assumed to be printable geometry. Slicer-specific part metadata separately identifies roles such as modifiers. `iter_3mf_triangle_properties(project, model_path)` in `slicer_engine.utils.project_3mf_triangles` streams explicit triangle properties, including Bambu color, support and seam paint and Prusa multimaterial, support, seam and fuzzy-skin paint. Paint values are the source's serialized strings; they are not decoded into colors or material assignments. Both variants are retained if a triangle contains both. Pass `include_unassigned=True` to include triangles without these properties.
 
 ## STL geometry validation
 
