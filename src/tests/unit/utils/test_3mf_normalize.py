@@ -1166,7 +1166,10 @@ def test_project_loss_report_does_not_confuse_source_and_target_names():
     assert unconverted_project_settings(project, None, config_lines) == []
 
 
-def test_reflected_component_matches_orca_and_keeps_paint(tmp_path: Path):
+@pytest.mark.parametrize("reflection", ["component", "instance", "both"])
+def test_reflected_component_matches_orca_and_keeps_paint(
+    tmp_path: Path, reflection: str
+):
     source = tmp_path / "reflected.3mf"
     with (
         ZipFile(FIXTURE) as original,
@@ -1175,11 +1178,20 @@ def test_reflected_component_matches_orca_and_keeps_paint(tmp_path: Path):
         for item in original.infolist():
             data = original.read(item.filename)
             if item.filename == "3D/3dmodel.model":
-                before = b'transform="3.12499995 0 0 0 0.0156249998'
-                assert before in data
-                data = data.replace(
-                    before, b'transform="-3.12499995 0 0 0 0.0156249998', 1
-                )
+                if reflection in ("component", "both"):
+                    before = b'transform="3.12499995 0 0 0 0.0156249998'
+                    assert before in data
+                    data = data.replace(
+                        before, b'transform="-3.12499995 0 0 0 0.0156249998', 1
+                    )
+                if reflection in ("instance", "both"):
+                    before = b'transform="1.22222222 0 0 0 1 0 0 0 1 113.888889 50 0.1"'
+                    assert before in data
+                    data = data.replace(
+                        before,
+                        b'transform="-1.22222222 0 0 0 1 0 0 0 1 113.888889 50 0.1"',
+                        1,
+                    )
             elif item.filename == "3D/Objects/object_1.model":
                 data = data.replace(
                     b"<triangle ",
@@ -1190,12 +1202,16 @@ def test_reflected_component_matches_orca_and_keeps_paint(tmp_path: Path):
     original_bytes = source.read_bytes()
     normalized = tmp_path / "normalized.3mf"
     normalize_3mf_for_prusa(source, output_file_path=normalized)
-    before = OrcaSlicer().info(source)[0]
+    engine = OrcaSlicer()
+    before = engine.info(source)[0]
+    selected = engine.info_plate(source, plate_id=1)
     after = PrusaSlicer().info(normalized)[0]
+    assert selected.volume == pytest.approx(before.volume, rel=1e-6)
+    assert selected.number_of_facets == before.number_of_facets
     assert after.number_of_facets == before.number_of_facets
     unreflected = OrcaSlicer().info(FIXTURE)[0]
     assert after.volume == pytest.approx(unreflected.volume, rel=1e-6)
-    assert before.volume < unreflected.volume
+    assert before.volume == pytest.approx(unreflected.volume, rel=1e-6)
     for field in ("min_x", "min_y", "min_z", "max_x", "max_y", "max_z"):
         assert getattr(after, field) == pytest.approx(
             getattr(before, field), abs=1e-5
@@ -1239,3 +1255,68 @@ def test_reflected_subdivided_paint_is_rejected_without_changing_source(
         normalize_3mf_for_prusa(source, output_file_path=output)
     assert not output.exists()
     assert source.read_bytes() == before
+
+
+def test_orca_model_info_handles_mirrored_shared_instance(tmp_path: Path):
+    source = tmp_path / "mixed-instances.3mf"
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "3D/3dmodel.model":
+                match = re.search(rb'<item objectid="3"[^>]*/>', data)
+                assert match is not None
+                original_item = match.group()
+                assert b'transform="1.22222222 ' in original_item
+                mirrored = original_item.replace(
+                    b'transform="1.22222222 ', b'transform="-1.22222222 ', 1
+                )
+                data = data.replace(b"</build>", mirrored + b"</build>", 1)
+            target.writestr(item, data)
+    engine = OrcaSlicer()
+    baseline = engine.info(FIXTURE)[0]
+    result = engine.info(source)[0]
+    assert result.number_of_facets == baseline.number_of_facets + 12
+    assert result.volume == pytest.approx(baseline.volume * 9 / 8, rel=1e-6)
+
+
+def test_orca_model_info_handles_mixed_parts_on_one_object(tmp_path: Path):
+    original = tmp_path / "parts.3mf"
+    reflected = tmp_path / "reflected-parts.3mf"
+    for destination in (original, reflected):
+        with (
+            ZipFile(FIXTURE) as source,
+            ZipFile(destination, "w", ZIP_DEFLATED) as target,
+        ):
+            for item in source.infolist():
+                data = source.read(item.filename)
+                if item.filename == "Metadata/model_settings.config":
+                    root = ElementTree.fromstring(data)
+                    part = root.find("object[@id='3']/part[@id='2']")
+                    assert part is not None
+                    part.set("subtype", "normal_part")
+                    data = ElementTree.tostring(
+                        root, encoding="utf-8", xml_declaration=True
+                    )
+                elif (
+                    destination == reflected
+                    and item.filename == "3D/3dmodel.model"
+                ):
+                    before = b'transform="3.12499995 0 0 0 0.0156249998'
+                    assert before in data
+                    data = data.replace(
+                        before, b'transform="-3.12499995 0 0 0 0.0156249998', 1
+                    )
+                target.writestr(item, data)
+    engine = OrcaSlicer()
+    before = engine.info(original)[0]
+    after = engine.info(reflected)[0]
+    assert before.number_of_facets == after.number_of_facets == 108
+    assert after.volume == pytest.approx(before.volume, rel=1e-6)
+    output = tmp_path / "normalized.3mf"
+    normalize_3mf_for_prusa(reflected, output_file_path=output)
+    prusa_info = PrusaSlicer().info(output)[0]
+    assert prusa_info.volume == pytest.approx(before.volume, rel=1e-6)
+    assert prusa_info.number_of_facets == before.number_of_facets
