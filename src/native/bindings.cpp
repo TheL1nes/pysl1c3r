@@ -84,7 +84,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     m.def("info_plate", &info_plate, py::call_guard<py::gil_scoped_release>());
     m.def("fits_orca_build_volume", &fits_orca_build_volume, py::arg("file"), py::arg("options_json"),
           py::arg("profiles"), py::arg("filament_count"), py::arg("transforms_json") = "{}",
-          py::pos_only(), py::call_guard<py::gil_scoped_release>());
+          py::arg("plate_id") = 0, py::pos_only(), py::call_guard<py::gil_scoped_release>());
     m.def("prepare_mesh", &prepare_mesh, py::call_guard<py::gil_scoped_release>());
 #endif
     m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());

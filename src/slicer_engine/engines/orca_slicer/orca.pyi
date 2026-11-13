@@ -54,6 +54,7 @@ def fits_orca_build_volume(
     profiles: list[str],
     filament_count: int,
     transforms_json: str = "{}",
+    plate_id: int = 0,
     /,
 ) -> bool: ...
 def prepare_mesh(

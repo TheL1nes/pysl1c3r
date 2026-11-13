@@ -306,15 +306,17 @@ bool fits_prusa_build_volume(const std::string& file, const std::string& options
 #else
 bool fits_orca_build_volume(const std::string& file, const std::string& options_json,
                             const std::vector<std::string>& profiles, size_t filament_count,
-                            const std::string& transforms_json)
+                            const std::string& transforms_json, int plate_id)
 {
+    if (plate_id < 0 || (plate_id > 0 && !boost::algorithm::iends_with(file, ".3mf")))
+        throw std::invalid_argument("Plate selection requires a 3MF project");
     std::lock_guard<std::mutex> guard(mutex);
     auto config = load_configuration("fdm", profiles, options_json, filament_count);
     const auto* bed = config.option<ConfigOptionPoints>("printable_area");
     if (!bed || bed->values.empty()) throw std::invalid_argument("A build plate is required");
     BuildVolume volume(bed->values, config.opt_float("printable_height"));
     if (!volume.valid()) throw std::invalid_argument("Invalid build plate shape");
-    auto model = load({file});
+    auto model = load({file}, plate_id);
     model.add_default_instances();
     const auto transforms = configuration::json::parse(transforms_json);
     apply_orientation(model, transforms);

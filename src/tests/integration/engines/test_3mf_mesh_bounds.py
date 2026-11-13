@@ -17,6 +17,8 @@ from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerBBLSliceSettings,
 )
+from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.orca_slicer.options import TransformOptions
 from slicer_engine.schemas.engines.orca_slicer.plate_result import (
     OrcaPlateEstimate,
     OrcaPlateSliceResult,
@@ -154,6 +156,40 @@ def test_prusa_model_part_bounds_match_native_mesh():
     assert tuple(
         max(item.max_mm[axis] for item in bounds) for axis in range(3)
     ) == pytest.approx((native.max_x, native.max_y, native.max_z), abs=0.001)
+
+
+@pytest.mark.native_slicer
+def test_orca_build_volume_checks_selected_plate(orca_plate_project: Path):
+    original = orca_plate_project.read_bytes()
+    settings = OrcaSlicerBBLSliceSettings(
+        plate_id=1,
+        options=PrintOptions(
+            printable_area=[(0, 0), (7, 0), (7, 7), (0, 7)],
+            printable_height=20,
+            bed_exclude_area=[],
+        ),
+    )
+    engine = OrcaSlicer()
+    assert engine.validate_build_volume(
+        orca_plate_project, settings=settings
+    ).fits
+    engine.slicer_settings.plate_id = 1
+    settings.plate_id = None
+    assert engine.validate_build_volume(
+        orca_plate_project, settings=settings
+    ).fits
+    settings.plate_id = 2
+    assert not engine.validate_build_volume(
+        orca_plate_project, settings=settings
+    ).fits
+    settings.transform_options = TransformOptions(scale=0.5)
+    assert engine.validate_build_volume(
+        orca_plate_project, settings=settings
+    ).fits
+    settings.plate_id = 3
+    with pytest.raises(OrcaPlateNotFoundError):
+        engine.validate_build_volume(orca_plate_project, settings=settings)
+    assert orca_plate_project.read_bytes() == original
 
 
 @pytest.mark.native_slicer
@@ -296,6 +332,21 @@ def test_orca_plate_info_selects_individual_copies(
     assert (both.volume, both.number_of_parts, both.max_x) == pytest.approx(
         (250, 2, 25)
     )
+    volume_settings = OrcaSlicerBBLSliceSettings(
+        plate_id=1,
+        options=PrintOptions(
+            printable_area=[(0, 0), (7, 0), (7, 7), (0, 7)],
+            printable_height=20,
+            bed_exclude_area=[],
+        ),
+    )
+    assert engine.validate_build_volume(output, settings=volume_settings).fits
+    volume_settings.plate_id = 2
+    assert engine.validate_build_volume(output, settings=volume_settings).fits
+    volume_settings.plate_id = 1
+    assert not engine.validate_build_volume(
+        combined, settings=volume_settings
+    ).fits
 
 
 @pytest.mark.native_slicer
@@ -351,6 +402,10 @@ def test_orca_plate_info_rejects_invalid_references(
             target.writestr(info, data)
     with pytest.raises(error):
         OrcaSlicer().info_plate(output, plate_id=1)
+    with pytest.raises(error):
+        OrcaSlicer().validate_build_volume(
+            output, settings=OrcaSlicerBBLSliceSettings(plate_id=1)
+        )
 
 
 def test_orca_plate_info_validates_inputs(
