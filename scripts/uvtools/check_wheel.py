@@ -1,4 +1,5 @@
 import argparse
+import os
 import struct
 import sys
 import zlib
@@ -107,6 +108,32 @@ assert all(
 assert args.archive.read_bytes() == original
 assert args.ctb.read_bytes() == ctb_original
 with TemporaryDirectory() as directory:
+    if os.geteuid() != 0:
+        inaccessible = Path(directory) / "inaccessible.sl1"
+        inaccessible.write_bytes(original)
+        inaccessible.chmod(0)
+        try:
+            try:
+                metadata(inaccessible)
+            except PermissionError:
+                pass
+            else:
+                raise AssertionError("Unreadable archive was accepted")
+        finally:
+            inaccessible.chmod(0o600)
+
+        readonly = Path(directory) / "readonly"
+        readonly.mkdir(mode=0o500)
+        try:
+            try:
+                convert(args.archive, output_file_path=readonly / "out.ctb")
+            except PermissionError:
+                pass
+            else:
+                raise AssertionError("Unwritable output directory was accepted")
+        finally:
+            readonly.chmod(0o700)
+
     ctb_data = bytearray(ctb_original)
     parameters_offset = struct.unpack_from("<I", ctb_data, 84)[0]
     struct.pack_into("<I", ctb_data, 76, 123456)

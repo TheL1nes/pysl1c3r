@@ -15,7 +15,7 @@ using UVtools.Core.Operations;
 
 public static class Probe
 {
-    public enum Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive, AlreadyExists, UnsupportedOutputFormat, ConversionRejected, UnrecognizedArchive }
+    public enum Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive, AlreadyExists, UnsupportedOutputFormat, ConversionRejected, UnrecognizedArchive, PermissionDenied }
     static readonly object Sync = new();
     const long MaxSl1ConfigBytes = 1024 * 1024;
 
@@ -62,6 +62,7 @@ public static class Probe
         return exception switch
         {
             FileNotFoundException or DirectoryNotFoundException => (int)Status.NotFound,
+            UnauthorizedAccessException => (int)Status.PermissionDenied,
             InvalidDataException or FileLoadException => (int)Status.InvalidArchive,
             _ => (int)Status.Failure,
         };

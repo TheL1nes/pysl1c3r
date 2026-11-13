@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-enum class Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive, AlreadyExists, UnsupportedOutputFormat, ConversionRejected, UnrecognizedArchive };
+enum class Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive, AlreadyExists, UnsupportedOutputFormat, ConversionRejected, UnrecognizedArchive, PermissionDenied };
 struct UnsupportedArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct UnrecognizedArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct InvalidArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
@@ -35,6 +35,9 @@ void raise_archive_error(Status status, const std::string& file, const unsigned 
             PyErr_SetString(PyExc_FileNotFoundError, detail.c_str());
             throw pybind11::error_already_set();
         case Status::InvalidArchive: throw InvalidArchiveError(detail);
+        case Status::PermissionDenied:
+            PyErr_SetString(PyExc_PermissionError, detail.c_str());
+            throw pybind11::error_already_set();
         case Status::AlreadyExists:
             PyErr_SetString(PyExc_FileExistsError, file.c_str());
             throw pybind11::error_already_set();
