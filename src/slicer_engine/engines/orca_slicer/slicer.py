@@ -110,6 +110,7 @@ class OrcaSlicerSlicer(
                     str(file.resolve()),
                     self.options_configuration(settings),
                     [str(profile.resolve()) for profile in profiles if profile],
+                    sum(profile is not None for profile in profiles[2:]),
                 )
         return BuildVolumeValidation(
             fits=fits,
@@ -196,6 +197,7 @@ class OrcaSlicerSlicer(
                     self.slicer_settings.threads,
                     self.slicer_settings.release_memory,
                     effective.plate_id or 0,
+                    sum(profile is not None for profile in profiles[2:]),
                 )
         if effective.plate_id is not None:
             estimate = PrintEstimate.model_validate(
@@ -234,6 +236,7 @@ class OrcaSlicerSlicer(
                     self.slicer_settings.threads,
                     self.slicer_settings.release_memory,
                     effective.plate_id or 0,
+                    sum(profile is not None for profile in profiles[2:]),
                 )
         result_data = SliceResult[PrintOptions](
             estimate=PrintEstimate.model_validate(

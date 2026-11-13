@@ -20,6 +20,8 @@ Settings retain the existing profiles and grouped overrides. Their optional `opt
 
 Settings are applied in this order: native defaults, selected profiles, instance overrides, then explicitly supplied call overrides. Within either override layer, flat `options` take precedence over grouped options. A call's profile selectors replace the instance selectors; Orca selectors must belong to the instance's profile family. Partial groups preserve their other instance fields. An omitted field or an optional `None` inherits the earlier value; explicit `False` and `0` override it when the field accepts them. Lists replace the entire earlier list. A `None` element inside a native nullable list retains its upstream meaning (`nil`). Native option defaults are not applied over a selected profile unless explicitly supplied. Caller settings are not mutated.
 
+For Orca, each selected filament profile supplies the corresponding material slot in the order given by `filaments`. Per-material consumption and project material assignments are not yet reported by this interface.
+
 Dragonfruit applies instance settings, explicitly supplied `estimate` fields, then explicitly supplied job dimensions and layer height. Job defaults do not override instance settings. A job's material timing metadata is derived from those effective estimate settings.
 
 `estimate()` calculates toolpaths or SLA geometry and supports without writing G-code or a print archive. It returns total, model and support usage in grams and ml, and print time in seconds. SLA support usage includes the pad. FDM totals can include skirts, brims and purging. Multiple input files form one scene.

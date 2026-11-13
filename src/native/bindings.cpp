@@ -46,6 +46,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     m.def("run", &run, py::arg("files"), py::arg("options_json"), py::arg("profiles"),
         py::arg("transforms_json"), py::arg("technology"), py::arg("output_path"),
         py::arg("resources"), py::arg("threads"), py::arg("release_memory"), py::arg("plate_id") = 0,
+        py::arg("filament_count") = 0,
         py::call_guard<py::gil_scoped_release>());
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
 #ifndef PRUSA
