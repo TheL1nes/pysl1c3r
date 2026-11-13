@@ -67,6 +67,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     py::register_local_exception<PreviewInstanceNotFoundError>(m, "PreviewInstanceNotFoundError", PyExc_Exception);
     py::register_local_exception<GCodeTemplateError>(m, "GCodeTemplateError", PyExc_Exception);
     py::register_local_exception<SlicingObjectsError>(m, "SlicingObjectsError", PyExc_Exception);
+    py::register_local_exception<OrcaConfigurationError>(m, "OrcaConfigurationError", PyExc_Exception);
     py::class_<PreparedMesh>(m, "PreparedMesh", py::module_local())
         .def_readonly("info", &PreparedMesh::info)
         .def_readonly("transform", &PreparedMesh::transform);
@@ -105,6 +106,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("PreviewInstanceNotFoundError");
     exports.push_back("GCodeTemplateError");
     exports.push_back("SlicingObjectsError");
+    exports.push_back("OrcaConfigurationError");
     exports.push_back("info_plate");
     exports.push_back("fits_orca_build_volume");
     exports.push_back("PreparedMesh");

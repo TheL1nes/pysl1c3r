@@ -1,6 +1,8 @@
 #include "../core/print.hpp"
 #include "libslic3r/GCode.hpp"
 #include "libslic3r/Print.hpp"
+#include <algorithm>
+#include <cmath>
 #ifndef PRUSA
 #include "libslic3r/Exception.hpp"
 #endif
@@ -21,6 +23,14 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
     print.set_status_silent();
     for (auto* object : model.objects) print.auto_assign_extruders(object);
     print.apply(model, config);
+#ifndef PRUSA
+    const auto& matrix = print.config().flush_volumes_matrix.values;
+    const auto matrix_side = static_cast<size_t>(std::sqrt(matrix.size()));
+    const auto extruders = print.extruders();
+    if (matrix_side * matrix_side != matrix.size() ||
+        (!extruders.empty() && *std::max_element(extruders.begin(), extruders.end()) >= matrix_side))
+        throw OrcaConfigurationError("Purge volume matrix must be square and cover every used filament slot");
+#endif
 #ifdef PRUSA
     const std::string error = print.validate();
 #else

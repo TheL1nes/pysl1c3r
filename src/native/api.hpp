@@ -13,6 +13,7 @@ struct PreviewObjectNotFoundError : std::runtime_error { using std::runtime_erro
 struct PreviewInstanceNotFoundError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct GCodeTemplateError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct SlicingObjectsError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct OrcaConfigurationError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct FilamentUsage {
     size_t extruder;
     double material_g, material_ml;
