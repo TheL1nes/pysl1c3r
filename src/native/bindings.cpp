@@ -32,7 +32,11 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("model_material_g", &FilamentUsage::model_material_g)
         .def_readonly("model_material_ml", &FilamentUsage::model_material_ml)
         .def_readonly("support_material_g", &FilamentUsage::support_material_g)
-        .def_readonly("support_material_ml", &FilamentUsage::support_material_ml);
+        .def_readonly("support_material_ml", &FilamentUsage::support_material_ml)
+        .def_readonly("flush_material_g", &FilamentUsage::flush_material_g)
+        .def_readonly("flush_material_ml", &FilamentUsage::flush_material_ml)
+        .def_readonly("wipe_tower_material_g", &FilamentUsage::wipe_tower_material_g)
+        .def_readonly("wipe_tower_material_ml", &FilamentUsage::wipe_tower_material_ml);
     py::class_<Estimate>(m, "Estimate", py::module_local())
         .def_readonly("material_g", &Estimate::material_g)
         .def_readonly("material_ml", &Estimate::material_ml)

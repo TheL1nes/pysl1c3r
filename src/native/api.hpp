@@ -16,6 +16,8 @@ struct FilamentUsage {
     double material_g, material_ml;
     double model_material_g, model_material_ml;
     double support_material_g, support_material_ml;
+    double flush_material_g, flush_material_ml;
+    double wipe_tower_material_g, wipe_tower_material_ml;
 };
 struct Estimate {
     double material_g = 0, material_ml = 0, estimated_print_time = 0;
