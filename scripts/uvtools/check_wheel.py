@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from slicer_engine.engines.uvtools import (
     InvalidArchiveError,
+    UnrecognizedArchiveError,
     UnsupportedArchiveError,
     convert,
     diagnostics,
@@ -200,6 +201,40 @@ with TemporaryDirectory() as directory:
     assert (all_empty.layers_before, all_empty.layers_after) == (45, 1)
     assert all_empty.removed_layers == list(range(1, 45))
     assert empty.read_bytes() == empty_original
+    unrecognized = Path(directory) / "unrecognized.ctb"
+    unrecognized.write_bytes(b"invalid")
+    for operation in (
+        "metadata",
+        "preview",
+        "thumbnails",
+        "diagnostics",
+        "conversion",
+        "repair",
+    ):
+        try:
+            if operation == "metadata":
+                metadata(unrecognized)
+            elif operation == "preview":
+                preview_layers(unrecognized, first=0, end=1)
+            elif operation == "thumbnails":
+                thumbnails(unrecognized)
+            elif operation == "diagnostics":
+                diagnostics(unrecognized)
+            elif operation == "conversion":
+                convert(
+                    unrecognized, output_file_path=Path(directory) / "out.sl1"
+                )
+            else:
+                remove_empty_layers(
+                    unrecognized, output_file_path=Path(directory) / "out.ctb"
+                )
+        except UnrecognizedArchiveError as error:
+            assert str(unrecognized) in str(error)
+        else:
+            raise AssertionError(f"{operation} accepted unrecognized archive")
+    assert unrecognized.read_bytes() == b"invalid"
+    assert not (Path(directory) / "out.sl1").exists()
+    assert not (Path(directory) / "out.ctb").exists()
     invalid = Path(directory) / "invalid.sl1"
     invalid.write_bytes(b"invalid")
     try:

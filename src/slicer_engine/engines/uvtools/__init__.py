@@ -16,12 +16,14 @@ from slicer_engine.schemas.engines.uvtools import (
 from . import uvtools_probe
 from .uvtools_probe import (
     InvalidArchiveError,
+    UnrecognizedArchiveError,
     UnsupportedArchiveError,
     UnsupportedConversionError,
 )
 
 __all__ = [
     "InvalidArchiveError",
+    "UnrecognizedArchiveError",
     "UnsupportedArchiveError",
     "UnsupportedConversionError",
     "convert",

@@ -10,6 +10,7 @@ __all__ = [
     "Metadata",
     "RepairResult",
     "Thumbnail",
+    "UnrecognizedArchiveError",
     "UnsupportedArchiveError",
     "UnsupportedConversionError",
     "convert",
@@ -21,6 +22,7 @@ __all__ = [
 ]
 
 class InvalidArchiveError(ValueError): ...
+class UnrecognizedArchiveError(ValueError): ...
 class UnsupportedArchiveError(ValueError): ...
 class UnsupportedConversionError(ValueError): ...
 

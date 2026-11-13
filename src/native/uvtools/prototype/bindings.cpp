@@ -13,8 +13,9 @@
 #include <utility>
 #include <vector>
 
-enum class Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive, AlreadyExists, UnsupportedOutputFormat, ConversionRejected };
+enum class Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive, AlreadyExists, UnsupportedOutputFormat, ConversionRejected, UnrecognizedArchive };
 struct UnsupportedArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct UnrecognizedArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct InvalidArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct UnsupportedConversionError : std::runtime_error { using std::runtime_error::runtime_error; };
 
@@ -28,6 +29,7 @@ void raise_archive_error(Status status, const std::string& file, const unsigned 
     switch (status) {
         case Status::InvalidArgument: throw pybind11::value_error("Invalid UVTools arguments");
         case Status::UnsupportedFormat: throw UnsupportedArchiveError("Unsupported archive format: " + file);
+        case Status::UnrecognizedArchive: throw UnrecognizedArchiveError("Archive content does not match a supported format: " + file);
         case Status::LayerOutOfRange: throw pybind11::index_error("Layer range exceeds archive");
         case Status::NotFound:
             PyErr_SetString(PyExc_FileNotFoundError, detail.c_str());
@@ -321,6 +323,7 @@ pybind11::list preview_layers(const std::string& runtime_config, const std::stri
 }
 PYBIND11_MODULE(uvtools_probe, m) {
     pybind11::register_exception<UnsupportedArchiveError>(m, "UnsupportedArchiveError", PyExc_ValueError);
+    pybind11::register_exception<UnrecognizedArchiveError>(m, "UnrecognizedArchiveError", PyExc_ValueError);
     pybind11::register_exception<InvalidArchiveError>(m, "InvalidArchiveError", PyExc_ValueError);
     pybind11::register_exception<UnsupportedConversionError>(m, "UnsupportedConversionError", PyExc_ValueError);
     pybind11::enum_<IssueType>(m, "IssueType")
@@ -372,5 +375,5 @@ PYBIND11_MODULE(uvtools_probe, m) {
     m.def("convert", &convert);
     m.def("diagnostics", &diagnostics);
     m.def("remove_empty_layers", &remove_empty_layers);
-    m.attr("__all__") = pybind11::make_tuple("ConversionResult", "Diagnostics", "Issue", "IssueType", "InvalidArchiveError", "Metadata", "RepairResult", "Thumbnail", "UnsupportedArchiveError", "UnsupportedConversionError", "convert", "diagnostics", "metadata", "preview_layers", "remove_empty_layers", "thumbnails");
+    m.attr("__all__") = pybind11::make_tuple("ConversionResult", "Diagnostics", "Issue", "IssueType", "InvalidArchiveError", "Metadata", "RepairResult", "Thumbnail", "UnrecognizedArchiveError", "UnsupportedArchiveError", "UnsupportedConversionError", "convert", "diagnostics", "metadata", "preview_layers", "remove_empty_layers", "thumbnails");
 }

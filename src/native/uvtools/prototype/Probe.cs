@@ -14,8 +14,14 @@ using UVtools.Core.Operations;
 
 public static class Probe
 {
-    public enum Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive, AlreadyExists, UnsupportedOutputFormat, ConversionRejected }
+    public enum Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive, AlreadyExists, UnsupportedOutputFormat, ConversionRejected, UnrecognizedArchive }
     static readonly object Sync = new();
+
+    static int UnrecognizedStatus(string path)
+    {
+        FileFormat.GetFileNameStripExtensions(path, out var extension);
+        return string.IsNullOrEmpty(extension) ? (int)Status.UnsupportedFormat : (int)Status.UnrecognizedArchive;
+    }
 
     static unsafe int ErrorStatus(Exception exception, byte** error)
     {
@@ -54,7 +60,7 @@ public static class Probe
                 var copy = Path.Combine(directory.FullName, Path.GetFileName(path));
                 File.Copy(path, copy);
                 using var archive = FileFormat.Open(copy, full != 0 ? FileFormat.FileDecodeType.Full : FileFormat.FileDecodeType.Partial);
-                if (archive is null) return (int)Status.UnsupportedFormat;
+                if (archive is null) return UnrecognizedStatus(copy);
                 *layers = archive.LayerCount;
                 *seconds = archive.PrintTime;
                 *ml = archive.MaterialMilliliters;
@@ -102,7 +108,7 @@ public static class Probe
                 var copy = Path.Combine(sourceDirectory.FullName, Path.GetFileName(path));
                 File.Copy(path, copy);
                 using var archive = FileFormat.Open(copy, FileFormat.FileDecodeType.Full);
-                if (archive is null) return (int)Status.UnsupportedFormat;
+                if (archive is null) return UnrecognizedStatus(copy);
                 var outputDirectory = Path.Combine(parent, ".slicer-uvtools-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(outputDirectory);
                 try
@@ -183,7 +189,7 @@ public static class Probe
                 var copy = Path.Combine(sourceDirectory.FullName, Path.GetFileName(path));
                 File.Copy(path, copy);
                 using var archive = FileFormat.Open(copy, FileFormat.FileDecodeType.Full);
-                if (archive is null) return (int)Status.UnsupportedFormat;
+                if (archive is null) return UnrecognizedStatus(copy);
                 *before = archive.LayerCount;
                 *heightBefore = archive.PrintHeight;
                 *secondsBefore = archive.PrintTime;
@@ -260,7 +266,7 @@ public static class Probe
                 var copy = Path.Combine(directory.FullName, Path.GetFileName(path));
                 File.Copy(path, copy);
                 using var archive = FileFormat.Open(copy, FileFormat.FileDecodeType.Full);
-                if (archive is null) return (int)Status.UnsupportedFormat;
+                if (archive is null) return UnrecognizedStatus(copy);
                 var issues = archive.IssueManager.DetectIssues();
                 using var stream = new MemoryStream();
                 using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
@@ -319,7 +325,7 @@ public static class Probe
                 var copy = Path.Combine(directory.FullName, Path.GetFileName(path));
                 File.Copy(path, copy);
                 using var archive = FileFormat.Open(copy, FileFormat.FileDecodeType.Partial);
-                if (archive is null) return (int)Status.UnsupportedFormat;
+                if (archive is null) return UnrecognizedStatus(copy);
                 using var stream = new MemoryStream();
                 using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
                 {
@@ -375,7 +381,7 @@ public static class Probe
                 var format = FileFormat.FindByExtensionOrFilePath(copy);
                 var partialDecode = first == end || format is ChituboxFile or SL1File;
                 using var archive = FileFormat.Open(copy, partialDecode ? FileFormat.FileDecodeType.Partial : FileFormat.FileDecodeType.Full);
-                if (archive is null) return (int)Status.UnsupportedFormat;
+                if (archive is null) return UnrecognizedStatus(copy);
                 if (end > archive.LayerCount) return (int)Status.LayerOutOfRange;
                 if (first == end) return (int)Status.Success;
                 using var input = archive is ChituboxFile ? File.OpenRead(copy) : null;
