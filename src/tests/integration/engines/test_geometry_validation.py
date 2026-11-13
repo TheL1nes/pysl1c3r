@@ -19,14 +19,11 @@ def test_validate_stl_geometry(tmp_path: Path):
     assert report.findings == []
     assert report.checked == [
         "open_edges",
+        "non_manifold_edges",
         "degenerate_faces",
         "disconnected_components",
     ]
-    assert report.skipped == [
-        "non_manifold_edges",
-        "orientation",
-        "self_intersections",
-    ]
+    assert report.skipped == ["orientation", "self_intersections"]
     assert file.read_bytes() == original
 
     file.write_bytes(bytes(80) + struct.pack("<I", 11) + cube[:-50])
@@ -44,6 +41,14 @@ def test_validate_stl_geometry(tmp_path: Path):
     assert any(
         f.code == "degenerate_faces" and f.count == 1 for f in report.findings
     )
+
+    file.write_bytes(bytes(80) + struct.pack("<I", 13) + cube + cube[:50])
+    report = validate_stl_geometry(file)
+    assert any(
+        f.code == "non_manifold_edges" and f.count == 3 for f in report.findings
+    )
+    assert all(f.code != "open_edges" for f in report.findings)
+    assert "disconnected_components" in report.skipped
 
     collinear = struct.pack("<12fH", 0, 0, 0, 20, 0, 0, 21, 0, 0, 22, 0, 0, 0)
     file.write_bytes(bytes(80) + struct.pack("<I", 13) + cube + collinear)

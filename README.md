@@ -114,7 +114,7 @@ from slicer_engine.utils.geometry_validation import validate_stl_geometry
 report = validate_stl_geometry(Path("model.stl"))
 ```
 
-The report identifies open edges, degenerate faces and disconnected components without slicing or changing the file. It also lists the checks performed and the checks not yet supported: non-manifold edges, orientation and self-intersections. Exact vertex matching is used; nearly coincident vertices are not merged.
+The report identifies open edges, edges shared by more than two faces, degenerate faces and disconnected components without slicing or changing the file. It also lists the checks performed and skipped: orientation and self-intersections are not yet supported, and disconnected components are not checked when edges have more than two faces. Exact vertex matching is used; nearly coincident vertices are not merged.
 
 ## DragonFruit SLA
 
