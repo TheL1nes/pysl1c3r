@@ -1,0 +1,68 @@
+from pathlib import Path
+from typing import Annotated
+
+from pydantic import Field, FilePath, validate_call
+
+from slicer_engine.schemas.engines.uvtools import (
+    ArchiveMetadata,
+    ArchiveThumbnail,
+)
+
+from . import uvtools_probe
+from .uvtools_probe import InvalidArchiveError, UnsupportedArchiveError
+
+__all__ = [
+    "InvalidArchiveError",
+    "UnsupportedArchiveError",
+    "metadata",
+    "preview_layers",
+    "thumbnails",
+]
+
+runtime_directory = Path(__file__).resolve().parent
+runtime_config = str(runtime_directory / "Probe.runtimeconfig.json")
+assembly = str(runtime_directory / "Probe.dll")
+dotnet_root = str(runtime_directory / "dotnet")
+
+
+@validate_call
+def metadata(file: FilePath, *, full: bool = False) -> ArchiveMetadata:
+    result = uvtools_probe.metadata(
+        runtime_config, assembly, dotnet_root, str(file), full
+    )
+    return ArchiveMetadata(
+        layers=result.layers,
+        seconds=result.seconds,
+        milliliters=result.milliliters,
+        image_volume_ml=result.image_volume_ml,
+        recalculated_material_ml=result.recalculated_material_ml,
+    )
+
+
+@validate_call
+def preview_layers(
+    file: FilePath,
+    *,
+    first: Annotated[int, Field(ge=0)],
+    end: Annotated[int, Field(ge=0)],
+) -> list[bytes]:
+    return uvtools_probe.preview_layers(
+        runtime_config, assembly, dotnet_root, str(file), first, end
+    )
+
+
+@validate_call
+def thumbnails(file: FilePath) -> list[ArchiveThumbnail]:
+    return [
+        ArchiveThumbnail(
+            width=image.width,
+            height=image.height,
+            data=image.data,
+            source=image.source,
+            processing=image.processing,
+            format=image.format,
+        )
+        for image in uvtools_probe.thumbnails(
+            runtime_config, assembly, dotnet_root, str(file)
+        )
+    ]

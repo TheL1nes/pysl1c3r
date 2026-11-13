@@ -12,6 +12,9 @@ if [[ "$backend" == all ]]; then
     backend_selection="prusa;orca;dragonfruit"
 fi
 backend_settings=(-C "cmake.define.SLICER_ENGINE_BACKENDS=$backend_selection")
+if [[ -n "${SLICER_ENGINE_UVTOOLS_BUNDLE:-}" ]]; then
+    backend_settings+=(-C "cmake.define.SLICER_ENGINE_UVTOOLS_BUNDLE=$SLICER_ENGINE_UVTOOLS_BUNDLE")
+fi
 if [[ -n "${SLICER_ENGINE_NATIVE_DIRECTORY:-}" ]]; then
     uv build --wheel --out-dir "${1:-dist}" \
         -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY" "${backend_settings[@]}"
