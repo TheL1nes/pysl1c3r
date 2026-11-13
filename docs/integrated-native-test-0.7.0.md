@@ -38,3 +38,19 @@ The wheels were assembled locally from separately built components: the combined
 The initial `src/tests` run passed 527 tests on Linux and 525 on macOS, with two skips on macOS. A subsequent run including `scripts/schema_generation` initially failed six tests on both hosts because `ruff` was absent from the test process `PATH`. The geometry validator's unsupported-format branch was also uncovered. After adding that regression and putting the environment's `ruff` on `PATH`, the six generator tests and the updated geometry test passed on both hosts. The reported coverage combines the original and retry runs with `--cov-append`; it was not obtained from a single uninterrupted run. Pyright reported zero errors and 16 missing-module-source warnings when pointed at the installed Linux wheel.
 
 These results do not establish clean-system compatibility, validate a macOS 26 wheel, complete the dependency license review, or replace release-pipeline artifacts. The unresolved Prusa branching behavior and manufacturer-profile limitations still apply.
+
+## Clean Ubuntu 24.04 smoke test
+
+The Linux test wheel above was installed into a new virtual environment in `ubuntu:24.04` image `sha256:2198e4c65076e9cb0b3d695219df667c0e3b0072da64ca3c2648aca17dcecaf5` (glibc 2.39) with no network and a 4 GiB container memory limit. The container had no system ICU. A separately mounted Python 3.12.14 distribution and a wheelhouse supplied Python and dependencies; the installed versions included Pydantic 2.14.3. No host Python environment or native libraries were mounted.
+
+`scripts/validate_clean_install.py` estimated and exported `CaliCat_Platform.stl` with all four backends, read `box.step` with Prusa and Orca, estimated the model with the Orca CORE One profile, ran mesh validation, and read and diagnosed `prusa-native-estimate.sl1` with UVTools. The outputs included two G-code files, one SL1 and one CTB. The STL, STEP and SL1 SHA-256 values were respectively `48421dffc0db3d843b4810c211bfca7baa44abcc074857a3718e9c589bb3fc0b`, `1317fd9119c64858d077b792e70988ae983386aa0826d19cf0c1dfcdcc3f0b4d` and `bc70f0bd68529c678c375bf7c38bda9e508e756f2487dd4e22281bd51108808c`. This smoke test checks execution and file creation; it does not verify physical print quality, all archive features, or other Linux distributions.
+
+To repeat, provide directories containing the standalone Python distribution, the combined wheel, and wheels for its declared dependencies as `PYTHON_ROOT`, `WHEEL_DIR`, and `WHEELHOUSE`. From the project root:
+
+```sh
+docker run --rm --network none --memory 4g \
+  -v "$PYTHON_ROOT:/python:ro" -v "$WHEEL_DIR:/wheel:ro" \
+  -v "$WHEELHOUSE:/wheelhouse:ro" -v "$PWD/src/tests/test_data:/fixtures:ro" \
+  -v "$PWD/scripts/validate_clean_install.py:/smoke.py:ro" ubuntu:24.04 \
+  sh -ec '/python/bin/python3 -m venv /tmp/venv; /tmp/venv/bin/python -m ensurepip; /tmp/venv/bin/python -m pip install --no-index --find-links=/wheelhouse /wheel/*.whl; cd /tmp; /tmp/venv/bin/python /smoke.py /fixtures/raw_data/fdm_stls/CaliCat_Platform.stl /fixtures/models/box.step /fixtures/models/sla/prusa-native-estimate.sl1 /tmp/slices'
+```
