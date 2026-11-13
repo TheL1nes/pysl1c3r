@@ -339,21 +339,27 @@ def test_binary_stl_with_ascii_range_bytes(case: Case, tmp_path: Path):
     assert case.engine.info(model)[0].volume == pytest.approx(128, rel=1e-5)
     assert case.engine.estimate(model).material_g > 0
     a, b, c, d = (0, 0, 0), (2, 0, 0), (0, 2, 0), (0, 0, 2)
+    faces = ((a, c, b), (a, b, d), (b, c, d), (c, a, d))
     tetrahedron = b"".join(
         struct.pack("<12fH", 0, 0, 0, *first, *second, *third, 0)
-        for first, second, third in ((a, c, b), (a, b, d), (b, c, d), (c, a, d))
+        for first, second, third in faces
     )
     model.write_bytes(bytes(80) + struct.pack("<I", 4) + tetrahedron)
     assert case.engine.info(model)[0].volume == pytest.approx(4 / 3, rel=1e-5)
     if not isinstance(case.engine, DragonfruitSlicer):
-        ascii_model = (
-            Path(__file__).parents[2]
-            / "test_data"
-            / "raw_data"
-            / "fdm_stls"
-            / "part_model.stl"
+        ascii_model = tmp_path / "ascii.stl"
+        facets = "".join(
+            "facet normal 0 0 0\nouter loop\n"
+            + "".join(f"vertex {x} {y} {z}\n" for x, y, z in face)
+            + "endloop\nendfacet\n"
+            for face in faces
         )
-        assert case.engine.info(ascii_model)[0].volume > 0
+        ascii_model.write_text(
+            f"solid tetrahedron\n{facets}endsolid tetrahedron\n"
+        )
+        assert case.engine.info(ascii_model)[0].volume == pytest.approx(
+            4 / 3, rel=1e-5
+        )
 
 
 def test_multiple_input_files_preserve_model_material(case, model, tmp_path):
