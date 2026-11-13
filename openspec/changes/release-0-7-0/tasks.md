@@ -9,7 +9,7 @@
 ## 2. Model validation and repair
 
 - [ ] 2.1 Implement typed geometry findings and skipped-check reporting; test damaged and valid meshes without slicing.
-- [ ] 2.2 Validate models against FDM and SLA configurations; test dimensions and incompatible settings.
+- [x] 2.2 Validate models against FDM and SLA configurations; test dimensions and incompatible settings.
 - [x] 2.3 Implement opt-in repair to a separate file with a change report; test preservation of the original and document supported repairs.
 
 ## 3. Materials and plates

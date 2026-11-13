@@ -191,6 +191,24 @@ Prusa FDM, Prusa SLA and Orca expose `slicer.validate_configuration(settings=set
 
 `slicer.validate_model_configuration(*files, settings=settings)` additionally prepares the model, checks its build volume and runs the slicer's native print validation without generating toolpaths or archives. Orca's volume check includes excluded bed areas. It returns immediately if configuration checks fail. Mesh geometry checks remain separate and are listed as skipped in its result.
 
+```python
+from pathlib import Path
+
+from slicer_engine import PrusaSlicer
+from slicer_engine.schemas.engines.prusa_slicer import PSFDMSliceSettings
+from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
+
+settings = PSFDMSliceSettings(
+    output=Path("."), options=PrintOptions(max_print_height=100)
+)
+report = PrusaSlicer().validate_model_configuration(
+    Path("model.stl"), settings=settings
+)
+print(report.valid, report.errors, report.skipped)
+```
+
+For resin, use `PrusaSlicerSLA` and `PSSLASliceSettings`. A valid result only covers the checks performed; examine `skipped` and validate geometry separately.
+
 Dragonfruit exposes the same methods using its native settings and build-plate checks. It does not generate supports or check the layer count during validation and has no maximum-height or manufacturer-profile compatibility check; the result lists those omissions.
 
 The default Orca printer is `Bambu Lab X1 0.4 nozzle`, while the default `Bambu PLA Basic @BBL X1C` profile does not list that printer as compatible. Select a compatible printer or filament profile before relying on the configuration.
