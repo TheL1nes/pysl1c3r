@@ -46,8 +46,9 @@ struct GCodeMove {
 };
 struct STLDiagnostics {
     size_t open_edges;
+    size_t non_manifold_edges;
     size_t degenerate_faces;
-    bool disconnected;
+    std::optional<bool> disconnected;
 };
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,

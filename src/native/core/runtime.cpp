@@ -22,6 +22,7 @@
 #endif
 #include <tbb/task_arena.h>
 #include <tbb/scalable_allocator.h>
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -45,17 +46,33 @@ STLDiagnostics inspect_stl(const std::string& file)
     stl_check_facets_exact(&stl);
     indexed_triangle_set mesh;
     stl_generate_shared_vertices(&stl, mesh);
-    const auto neighbors = its_face_neighbors(mesh);
+    its_merge_vertices(mesh);
+    std::vector<std::pair<int, int>> edges;
+    edges.reserve(mesh.indices.size() * 3);
     size_t degenerate_faces = stl.stats.degenerate_facets;
     for (const auto& face : mesh.indices) {
         const auto& a = mesh.vertices[face[0]];
         const auto& b = mesh.vertices[face[1]];
         const auto& c = mesh.vertices[face[2]];
         if ((b - a).cross(c - a).squaredNorm() == 0) ++degenerate_faces;
+        for (int i = 0; i < 3; ++i) {
+            const auto [first, second] = std::minmax(face[i], face[(i + 1) % 3]);
+            edges.emplace_back(first, second);
+        }
     }
-    return {its_num_open_edges(neighbors),
-            degenerate_faces,
-            its_is_splittable(mesh, neighbors)};
+    std::sort(edges.begin(), edges.end());
+    size_t open_edges = 0, non_manifold_edges = 0;
+    for (auto first = edges.begin(); first != edges.end();) {
+        auto last = first + 1;
+        while (last != edges.end() && *last == *first) ++last;
+        const auto count = last - first;
+        if (count == 1) ++open_edges;
+        else if (count > 2) ++non_manifold_edges;
+        first = last;
+    }
+    std::optional<bool> disconnected;
+    if (!non_manifold_edges) disconnected = its_is_splittable(mesh);
+    return {open_edges, non_manifold_edges, degenerate_faces, disconnected};
 }
 
 std::vector<GCodeMove> read_gcode_moves(const std::string& file, std::optional<unsigned int> layer)

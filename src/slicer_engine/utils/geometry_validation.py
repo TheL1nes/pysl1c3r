@@ -2,6 +2,7 @@ from pydantic import FilePath, validate_call
 
 from slicer_engine.engines.prusa_slicer import prusa
 from slicer_engine.schemas.engines.geometry_validation import (
+    GeometryCheck,
     GeometryFinding,
     GeometryValidationReport,
 )
@@ -25,6 +26,14 @@ def validate_stl_geometry(file: FilePath) -> GeometryValidationReport:
                 count=diagnostics.open_edges,
             )
         )
+    if diagnostics.non_manifold_edges:
+        findings.append(
+            GeometryFinding(
+                code="non_manifold_edges",
+                severity="error",
+                count=diagnostics.non_manifold_edges,
+            )
+        )
     if diagnostics.degenerate_faces:
         findings.append(
             GeometryFinding(
@@ -37,8 +46,16 @@ def validate_stl_geometry(file: FilePath) -> GeometryValidationReport:
         findings.append(
             GeometryFinding(code="disconnected_components", severity="warning")
         )
+    checked: list[GeometryCheck] = [
+        "open_edges",
+        "non_manifold_edges",
+        "degenerate_faces",
+    ]
+    skipped: list[GeometryCheck] = ["orientation", "self_intersections"]
+    if diagnostics.disconnected is None:
+        skipped.append("disconnected_components")
+    else:
+        checked.append("disconnected_components")
     return GeometryValidationReport(
-        findings=findings,
-        checked=["open_edges", "degenerate_faces", "disconnected_components"],
-        skipped=["non_manifold_edges", "orientation", "self_intersections"],
+        findings=findings, checked=checked, skipped=skipped
     )

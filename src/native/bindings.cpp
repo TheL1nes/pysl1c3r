@@ -11,6 +11,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     py::register_exception<PlateArrangementUnsupportedError>(m, "PlateArrangementUnsupportedError", PyExc_Exception);
     py::class_<STLDiagnostics>(m, "STLDiagnostics", py::module_local())
         .def_readonly("open_edges", &STLDiagnostics::open_edges)
+        .def_readonly("non_manifold_edges", &STLDiagnostics::non_manifold_edges)
         .def_readonly("degenerate_faces", &STLDiagnostics::degenerate_faces)
         .def_readonly("disconnected", &STLDiagnostics::disconnected);
     m.def("inspect_stl", &inspect_stl, py::call_guard<py::gil_scoped_release>());
