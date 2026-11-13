@@ -13,6 +13,7 @@ __all__ = [
     "GCodeTemplateError",
     "MaterialAssignment",
     "ModelInfo",
+    "ModelPartDiagnostics",
     "OrcaConfigurationError",
     "PlacementError",
     "PreparedMesh",
@@ -22,12 +23,14 @@ __all__ = [
     "PreviewPart",
     "ProfileCompatibility",
     "Result",
+    "STLDiagnostics",
     "SlicingObjectsError",
     "check_orca_profile_compatibility",
     "export_project",
     "fits_orca_build_volume",
     "info",
     "info_plate",
+    "inspect_3mf",
     "list_preview_objects",
     "prepare_mesh",
     "render_model_pixels",
@@ -47,6 +50,34 @@ class MaterialAssignment:
 
 class PreviewObjectNotFoundError(Exception): ...
 class PreviewInstanceNotFoundError(Exception): ...
+
+class STLDiagnostics:
+    @property
+    def open_edges(self) -> int: ...
+    @property
+    def non_manifold_edges(self) -> int: ...
+    @property
+    def inconsistent_winding_edges(self) -> int: ...
+    @property
+    def degenerate_faces(self) -> int: ...
+    @property
+    def disconnected(self) -> bool | None: ...
+    @property
+    def outward_orientation(self) -> bool | None: ...
+    @property
+    def self_intersections(self) -> bool | None: ...
+
+class ModelPartDiagnostics:
+    @property
+    def object_index(self) -> int: ...
+    @property
+    def object_name(self) -> str: ...
+    @property
+    def part_index(self) -> int: ...
+    @property
+    def part_name(self) -> str: ...
+    @property
+    def geometry(self) -> STLDiagnostics: ...
 
 class ProfileCompatibility:
     @property
@@ -92,6 +123,9 @@ def run(
     material_assignments: list[MaterialAssignment] = ...,
     /,
 ) -> Result: ...
+def inspect_3mf(
+    file: str, check_self_intersections: bool = True
+) -> list[ModelPartDiagnostics]: ...
 def info(file: str, /) -> ModelInfo: ...
 def info_plate(file: str, plate_id: int, /) -> ModelInfo: ...
 def validate_orca_configuration(

@@ -4,22 +4,31 @@ from tempfile import TemporaryDirectory
 
 from pydantic import FilePath, validate_call
 
+from pysl1c3r.engines.orca_slicer import orca
 from pysl1c3r.engines.prusa_slicer import prusa
 from pysl1c3r.schemas.engines.geometry_validation import (
     GeometryCheck,
     GeometryFinding,
     GeometryValidationReport,
+    Project3MFGeometryPart,
+    Project3MFGeometryReport,
     STLRepairChanges,
     STLRepairReport,
 )
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 
-__all__ = ["repair_stl_geometry", "validate_stl_geometry"]
+__all__ = [
+    "repair_stl_geometry",
+    "validate_3mf_geometry",
+    "validate_stl_geometry",
+]
 
 STL_SUFFIX = ".stl"
+THREE_MF_SUFFIX = ".3mf"
 
 
 def geometry_findings(
-    diagnostics: prusa.STLDiagnostics,
+    diagnostics: prusa.STLDiagnostics | orca.STLDiagnostics,
 ) -> list[GeometryFinding]:
     findings: list[GeometryFinding] = []
     if diagnostics.open_edges:
@@ -69,15 +78,9 @@ def geometry_findings(
     return findings
 
 
-@validate_call
-def validate_stl_geometry(
-    file: FilePath, *, check_self_intersections: bool = True
+def geometry_report(
+    diagnostics: prusa.STLDiagnostics | orca.STLDiagnostics,
 ) -> GeometryValidationReport:
-    if file.suffix.lower() != STL_SUFFIX:
-        raise ValueError("Geometry validation requires an STL file")
-    diagnostics = prusa.inspect_stl(
-        str(file.resolve()), check_self_intersections
-    )
     findings = geometry_findings(diagnostics)
     checked: list[GeometryCheck] = [
         "open_edges",
@@ -100,6 +103,46 @@ def validate_stl_geometry(
         checked.append("orientation")
     return GeometryValidationReport(
         findings=findings, checked=checked, skipped=skipped
+    )
+
+
+@validate_call
+def validate_stl_geometry(
+    file: FilePath, *, check_self_intersections: bool = True
+) -> GeometryValidationReport:
+    if file.suffix.lower() != STL_SUFFIX:
+        raise ValueError("Geometry validation requires an STL file")
+    diagnostics = prusa.inspect_stl(
+        str(file.resolve()), check_self_intersections
+    )
+    return geometry_report(diagnostics)
+
+
+@validate_call
+def validate_3mf_geometry(
+    file: FilePath, *, check_self_intersections: bool = True
+) -> Project3MFGeometryReport:
+    if file.suffix.lower() != THREE_MF_SUFFIX:
+        raise ValueError("Geometry validation requires a 3MF file")
+    inspect_3mf_structure(file)
+    parts = orca.inspect_3mf(str(file.resolve()), check_self_intersections)
+    return Project3MFGeometryReport(
+        parts=[
+            Project3MFGeometryPart(
+                object_index=part.object_index,
+                object_name=part.object_name,
+                part_index=part.part_index,
+                part_name=part.part_name,
+                geometry=geometry_report(part.geometry),
+            )
+            for part in parts
+        ],
+        skipped=[
+            "instance_transforms",
+            "inter_part_intersections",
+            "non_model_parts",
+            "plate_selection",
+        ],
     )
 
 

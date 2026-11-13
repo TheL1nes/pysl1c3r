@@ -1,17 +1,95 @@
 import lzma
 import struct
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
+from pysl1c3r import OrcaSlicer, PrusaSlicer
 from pysl1c3r.engines.prusa_slicer import prusa
 from pysl1c3r.utils.geometry_validation import (
     repair_stl_geometry,
+    validate_3mf_geometry,
     validate_stl_geometry,
 )
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
+
+
+@pytest.mark.native_slicer
+def test_validate_3mf_geometry_reports_open_part(tmp_path: Path) -> None:
+    model = tmp_path / "cube.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 8))
+    )
+    original = PrusaSlicer().export_project(
+        model, output_file_path=tmp_path / "cube.3mf"
+    )
+    valid = validate_3mf_geometry(original)
+    assert len(valid.parts) == 1
+    assert valid.parts[0].geometry.findings == []
+    assert "instance_transforms" in valid.skipped
+    damaged = tmp_path / "open.3mf"
+    with ZipFile(original) as source, ZipFile(damaged, "w") as destination:
+        for entry in source.infolist():
+            data = source.read(entry)
+            if entry.filename == "3D/3dmodel.model":
+                face = b'<triangle v1="0" v2="1" v3="2"/>'
+                assert face in data
+                data = data.replace(face, b"", 1)
+            elif entry.filename == "Metadata/Slic3r_PE_model.config":
+                data = data.replace(b'lastid="11"', b'lastid="10"')
+            destination.writestr(entry, data)
+    before = damaged.read_bytes()
+    report = validate_3mf_geometry(damaged)
+    assert damaged.read_bytes() == before
+    assert any(
+        finding.code == "open_edges"
+        for finding in report.parts[0].geometry.findings
+    )
+
+    invalid = tmp_path / "invalid.3mf"
+    with ZipFile(original) as source, ZipFile(invalid, "w") as destination:
+        for entry in source.infolist():
+            data = source.read(entry)
+            if entry.filename == "3D/3dmodel.model":
+                data = data.replace(
+                    b'<triangle v1="0" v2="1" v3="2"/>',
+                    b'<triangle v1="9999" v2="1" v3="2"/>',
+                    1,
+                )
+            destination.writestr(entry, data)
+    with pytest.raises((ValueError, RuntimeError)):
+        validate_3mf_geometry(invalid)
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "prusa-fdm-roundtrip.3mf",
+        "kuwait-multiplate.3mf",
+        "bambu-auto-pa-line-dual.3mf",
+    ],
+)
+def test_validate_real_3mf_model_parts(filename: str) -> None:
+    file = Path(__file__).parents[2] / "test_data/models/three_mf" / filename
+    report = validate_3mf_geometry(file, check_self_intersections=False)
+    objects = OrcaSlicer().list_preview_objects(file)
+    expected = {
+        (obj.object_index, part.part_index)
+        for obj in objects
+        for part in obj.parts
+        if part.role == "model"
+    }
+    assert expected
+    assert {
+        (part.object_index, part.part_index) for part in report.parts
+    } == expected
+    assert all(
+        "self_intersections" in part.geometry.skipped for part in report.parts
+    )
 
 
 @pytest.mark.native_slicer

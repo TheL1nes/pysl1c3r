@@ -4,10 +4,10 @@
 #include "libslic3r/BuildVolume.hpp"
 #include "libslic3r/Preset.hpp"
 #include "libslic3r/PlaceholderParser.hpp"
+#include "libslic3r/MeshBoolean.hpp"
 #include <boost/algorithm/string/predicate.hpp>
 #ifdef PRUSA
 #include "libslic3r/FileReader.hpp"
-#include "libslic3r/MeshBoolean.hpp"
 #include "libslic3r/GCode/GCodeProcessor.hpp"
 #include "libslic3r/Format/3mf.hpp"
 #include "libslic3r/Format/SLAArchiveFormatRegistry.hpp"
@@ -43,42 +43,18 @@ namespace slicer_engine {
 using namespace Slic3r;
 static std::mutex mutex;
 
-#ifdef PRUSA
-STLDiagnostics inspect_stl(const std::string& file, bool check_self_intersections)
+STLDiagnostics inspect_geometry(indexed_triangle_set mesh, size_t degenerate_faces, bool check_self_intersections)
 {
-    std::lock_guard<std::mutex> guard(mutex);
-    std::ifstream input(file, std::ios::binary);
-    if (!input) throw std::invalid_argument("Could not read STL file");
-    constexpr size_t header_size = 84;
-    constexpr size_t facet_size = 50;
-    constexpr size_t count_offset = header_size - sizeof(std::uint32_t);
-    std::array<unsigned char, 512> sample{};
-    input.read(reinterpret_cast<char*>(sample.data()), sample.size());
-    const auto sampled = input.gcount();
-    if (sampled >= header_size) {
-        const bool has_binary_control = std::any_of(sample.begin(), sample.begin() + sampled, [](unsigned char c) {
-            return c < 32 && c != '\t' && c != '\n' && c != '\r' && c != '\f';
-        });
-        constexpr size_t parser_sample_size = 128;
-        const auto parser_sample_end = std::min<size_t>(sampled, header_size + parser_sample_size);
-        const bool parser_detects_binary = std::any_of(sample.begin() + header_size, sample.begin() + parser_sample_end,
-            [](unsigned char c) { return c > 127; });
-        if (has_binary_control || parser_detects_binary) {
-            const std::uint64_t facets = std::uint64_t(sample[count_offset]) | (std::uint64_t(sample[count_offset + 1]) << 8)
-                | (std::uint64_t(sample[count_offset + 2]) << 16) | (std::uint64_t(sample[count_offset + 3]) << 24);
-            if (std::filesystem::file_size(file) != header_size + facets * facet_size)
-                throw std::invalid_argument("Binary STL facet count does not match file size");
-        }
-    }
-    stl_file stl;
-    if (!stl_open(&stl, file.c_str())) throw std::invalid_argument("Could not read STL file");
-    stl_check_facets_exact(&stl);
-    indexed_triangle_set mesh;
-    stl_generate_shared_vertices(&stl, mesh);
+    for (const auto& vertex : mesh.vertices)
+        if (!std::isfinite(vertex.x()) || !std::isfinite(vertex.y()) || !std::isfinite(vertex.z()))
+            throw std::invalid_argument("Model contains non-finite vertex coordinates");
+    for (const auto& face : mesh.indices)
+        for (int i = 0; i < 3; ++i)
+            if (face[i] < 0 || static_cast<size_t>(face[i]) >= mesh.vertices.size())
+                throw std::invalid_argument("Model triangle index is out of range");
     its_merge_vertices(mesh);
     std::vector<std::pair<std::pair<int, int>, bool>> edges;
     edges.reserve(mesh.indices.size() * 3);
-    size_t degenerate_faces = stl.stats.degenerate_facets;
     for (const auto& face : mesh.indices) {
         const auto& a = mesh.vertices[face[0]];
         const auto& b = mesh.vertices[face[1]];
@@ -130,6 +106,41 @@ STLDiagnostics inspect_stl(const std::string& file, bool check_self_intersection
             outward_orientation = sum > 0;
     }
     return {open_edges, non_manifold_edges, inconsistent_winding_edges, degenerate_faces, disconnected, outward_orientation, self_intersections};
+}
+
+#ifdef PRUSA
+STLDiagnostics inspect_stl(const std::string& file, bool check_self_intersections)
+{
+    std::lock_guard<std::mutex> guard(mutex);
+    std::ifstream input(file, std::ios::binary);
+    if (!input) throw std::invalid_argument("Could not read STL file");
+    constexpr size_t header_size = 84;
+    constexpr size_t facet_size = 50;
+    constexpr size_t count_offset = header_size - sizeof(std::uint32_t);
+    std::array<unsigned char, 512> sample{};
+    input.read(reinterpret_cast<char*>(sample.data()), sample.size());
+    const auto sampled = input.gcount();
+    if (sampled >= header_size) {
+        const bool has_binary_control = std::any_of(sample.begin(), sample.begin() + sampled, [](unsigned char c) {
+            return c < 32 && c != '\t' && c != '\n' && c != '\r' && c != '\f';
+        });
+        constexpr size_t parser_sample_size = 128;
+        const auto parser_sample_end = std::min<size_t>(sampled, header_size + parser_sample_size);
+        const bool parser_detects_binary = std::any_of(sample.begin() + header_size, sample.begin() + parser_sample_end,
+            [](unsigned char c) { return c > 127; });
+        if (has_binary_control || parser_detects_binary) {
+            const std::uint64_t facets = std::uint64_t(sample[count_offset]) | (std::uint64_t(sample[count_offset + 1]) << 8)
+                | (std::uint64_t(sample[count_offset + 2]) << 16) | (std::uint64_t(sample[count_offset + 3]) << 24);
+            if (std::filesystem::file_size(file) != header_size + facets * facet_size)
+                throw std::invalid_argument("Binary STL facet count does not match file size");
+        }
+    }
+    stl_file stl;
+    if (!stl_open(&stl, file.c_str())) throw std::invalid_argument("Could not read STL file");
+    stl_check_facets_exact(&stl);
+    indexed_triangle_set mesh;
+    stl_generate_shared_vertices(&stl, mesh);
+    return inspect_geometry(std::move(mesh), stl.stats.degenerate_facets, check_self_intersections);
 }
 
 STLRepairStats repair_stl(const std::string& file, const std::string& output)
@@ -193,6 +204,27 @@ static Model load(const std::vector<std::string>& files, int plate_id = 0)
     if (model.objects.empty()) throw std::invalid_argument("Empty model");
     return model;
 }
+
+#ifndef PRUSA
+std::vector<ModelPartDiagnostics> inspect_3mf(const std::string& file, bool check_self_intersections)
+{
+    std::lock_guard<std::mutex> guard(mutex);
+    Model model = load({file});
+    std::vector<ModelPartDiagnostics> parts;
+    for (size_t object_index = 0; object_index < model.objects.size(); ++object_index) {
+        const auto* object = model.objects[object_index];
+        for (size_t part_index = 0; part_index < object->volumes.size(); ++part_index) {
+            const auto* part = object->volumes[part_index];
+            if (!part->is_model_part()) continue;
+            if (part->mesh().its.indices.empty()) throw std::invalid_argument("3MF model part has no triangles");
+            parts.push_back({object_index, object->name, part_index, part->name,
+                inspect_geometry(part->mesh().its, 0, check_self_intersections)});
+        }
+    }
+    if (parts.empty()) throw std::invalid_argument("3MF contains no model parts");
+    return parts;
+}
+#endif
 
 static DynamicPrintConfig load_configuration(const std::string& technology,
                                               const std::vector<std::string>& profiles,

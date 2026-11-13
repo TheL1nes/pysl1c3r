@@ -6,9 +6,6 @@ using namespace slicer_engine;
 PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 {
     py::register_local_exception<PlacementError>(m, "PlacementError", PyExc_Exception);
-#ifdef PRUSA
-    py::register_exception<PlateNotFoundError>(m, "PlateNotFoundError", PyExc_Exception);
-    py::register_exception<PlateArrangementUnsupportedError>(m, "PlateArrangementUnsupportedError", PyExc_Exception);
     py::class_<STLDiagnostics>(m, "STLDiagnostics", py::module_local())
         .def_readonly("open_edges", &STLDiagnostics::open_edges)
         .def_readonly("non_manifold_edges", &STLDiagnostics::non_manifold_edges)
@@ -17,6 +14,19 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("disconnected", &STLDiagnostics::disconnected)
         .def_readonly("outward_orientation", &STLDiagnostics::outward_orientation)
         .def_readonly("self_intersections", &STLDiagnostics::self_intersections);
+#ifndef PRUSA
+    py::class_<ModelPartDiagnostics>(m, "ModelPartDiagnostics", py::module_local())
+        .def_readonly("object_index", &ModelPartDiagnostics::object_index)
+        .def_readonly("object_name", &ModelPartDiagnostics::object_name)
+        .def_readonly("part_index", &ModelPartDiagnostics::part_index)
+        .def_readonly("part_name", &ModelPartDiagnostics::part_name)
+        .def_readonly("geometry", &ModelPartDiagnostics::geometry);
+    m.def("inspect_3mf", &inspect_3mf, py::arg("file"), py::arg("check_self_intersections") = true,
+          py::call_guard<py::gil_scoped_release>());
+#endif
+#ifdef PRUSA
+    py::register_exception<PlateNotFoundError>(m, "PlateNotFoundError", PyExc_Exception);
+    py::register_exception<PlateArrangementUnsupportedError>(m, "PlateArrangementUnsupportedError", PyExc_Exception);
     m.def("inspect_stl", &inspect_stl, py::arg("file"), py::arg("check_self_intersections") = true,
           py::call_guard<py::gil_scoped_release>());
     py::class_<STLRepairStats>(m, "STLRepairStats", py::module_local())
@@ -135,12 +145,12 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());
     std::vector<std::string> exports{"Estimate", "FilamentUsage", "ModelInfo", "Result", "export_project", "info", "run"};
     exports.push_back("PlacementError");
+    exports.push_back("STLDiagnostics");
 #ifdef PRUSA
     exports.push_back("PlateNotFoundError");
     exports.push_back("PlateArrangementUnsupportedError");
     exports.push_back("GCodeMove");
     exports.push_back("read_gcode_moves");
-    exports.push_back("STLDiagnostics");
     exports.push_back("inspect_stl");
     exports.push_back("STLRepairStats");
     exports.push_back("repair_stl");
@@ -150,6 +160,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("ProfileCompatibility");
     exports.push_back("check_prusa_profile_compatibility");
 #else
+    exports.push_back("ModelPartDiagnostics");
+    exports.push_back("inspect_3mf");
     exports.push_back("GCodeTemplateError");
     exports.push_back("SlicingObjectsError");
     exports.push_back("OrcaConfigurationError");
