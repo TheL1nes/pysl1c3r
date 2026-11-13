@@ -33,6 +33,7 @@ from pathlib import Path
 
 from slicer_engine import OrcaSlicer
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
 from slicer_engine.schemas.engines.orca_slicer.material_assignment import OrcaMaterialAssignment
 
 settings = OrcaSlicerBBLSliceSettings(
@@ -40,15 +41,24 @@ settings = OrcaSlicerBBLSliceSettings(
     printer="Bambu Lab P1P 0.4 nozzle",
     process="0.20mm Standard @BBL P1P",
     filaments=["Generic PLA @BBL P1P", "Bambu PLA Basic @BBL P1P"],
+    options=PrintOptions(
+        filament_colour=["#FFFFFF", "#000000"],
+        enable_prime_tower=True,
+        flush_volumes_matrix=[0, 280, 280, 0],
+    ),
     material_assignments=[
         OrcaMaterialAssignment(object_index=0, filament_slot=1),
-        OrcaMaterialAssignment(object_index=0, part_index=1, filament_slot=2),
+        OrcaMaterialAssignment(object_index=0, part_index=0, filament_slot=2),
     ],
 )
 estimate = OrcaSlicer().estimate(Path("project.3mf"), settings=settings)
 ```
 
 Object and part indices are zero-based in Orca's loaded model after plate selection; filament slots are one-based in `filaments`. `list_preview_objects` exposes object indices and each object's part indices, names and roles for the same file and plate. Object assignments apply to all parts; explicit part assignments override them. Painted material regions remain governed by the project's paint. The input file is unchanged. Invalid or duplicate assignments raise `InvalidSlicerSettingsError`.
+
+The purge matrix is row-major, with one row and column per filament slot; the example volumes are illustrative and must be chosen for the materials and printer. These settings configure slicing slots and tool changes. Physical AMS slot mapping and printer connections are not configured by this API.
+
+For a multi-plate 3MF, set the one-based `plate_id` in Orca or Prusa FDM/SLA slice settings to estimate or slice one plate; the returned result carries that ID. Run one call per plate for individual results. Orca requires a project with resolvable plate references. Prusa uses its native virtual-bed layout and the configured bed shape. Plate selection requires a single 3MF input, and arranging a selected Prusa plate is unsupported.
 
 Dragonfruit applies instance settings, explicitly supplied `estimate` fields, then explicitly supplied job dimensions and layer height. Job defaults do not override instance settings. A job's material timing metadata is derived from those effective estimate settings.
 
