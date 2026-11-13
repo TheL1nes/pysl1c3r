@@ -327,6 +327,35 @@ def test_native_lifecycle_without_subprocess(
         )
 
 
+def test_binary_stl_with_ascii_range_bytes(case: Case, tmp_path: Path):
+    model = tmp_path / "binary.stl"
+    data = (
+        b"solid binary".ljust(80, b"\0")
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (8, 8, 2))
+    )
+    assert all(byte < 128 for byte in data[84:212])
+    model.write_bytes(data)
+    assert case.engine.info(model)[0].volume == pytest.approx(128, rel=1e-5)
+    assert case.engine.estimate(model).material_g > 0
+    a, b, c, d = (0, 0, 0), (2, 0, 0), (0, 2, 0), (0, 0, 2)
+    tetrahedron = b"".join(
+        struct.pack("<12fH", 0, 0, 0, *first, *second, *third, 0)
+        for first, second, third in ((a, c, b), (a, b, d), (b, c, d), (c, a, d))
+    )
+    model.write_bytes(bytes(80) + struct.pack("<I", 4) + tetrahedron)
+    assert case.engine.info(model)[0].volume == pytest.approx(4 / 3, rel=1e-5)
+    if not isinstance(case.engine, DragonfruitSlicer):
+        ascii_model = (
+            Path(__file__).parents[2]
+            / "test_data"
+            / "raw_data"
+            / "fdm_stls"
+            / "part_model.stl"
+        )
+        assert case.engine.info(ascii_model)[0].volume > 0
+
+
 def test_multiple_input_files_preserve_model_material(case, model, tmp_path):
     if isinstance(case.settings, PSFDMSliceSettings | PSSLASliceSettings):
         case.settings.transform_options = PrusaTransforms(merge=True)
