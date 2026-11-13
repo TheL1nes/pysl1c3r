@@ -23,6 +23,7 @@
 #include "libslic3r/ModelArrange.hpp"
 #include "libslic3r/Orient.hpp"
 #include "libslic3r/Preset.hpp"
+#include "libslic3r/PlaceholderParser.hpp"
 #endif
 #include <tbb/task_arena.h>
 #include <tbb/scalable_allocator.h>
@@ -422,6 +423,68 @@ bool fits_prusa_build_volume(const std::string& file, const std::string& options
     return fits;
 }
 #else
+class OrcaProfilePreset : public Preset {
+public:
+    OrcaProfilePreset(Type type, const std::string& name, const std::string& path)
+        : Preset(type, name)
+    {
+        ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Disable);
+        std::map<std::string, std::string> values;
+        std::string reason;
+        if (config.load_from_json(path, substitutions, true, values, reason) != 0)
+            throw std::invalid_argument("Invalid profile: " + reason);
+    }
+};
+
+ProfileCompatibility check_orca_profile_compatibility(const std::string& options_json,
+    const std::vector<std::string>& profiles, const std::string& printer_name,
+    const std::string& print_name, const std::vector<std::string>& filament_names)
+{
+    if (profiles.size() != filament_names.size() + 2 || filament_names.empty())
+        throw std::invalid_argument("Incomplete Orca profiles");
+    std::lock_guard<std::mutex> guard(mutex);
+    auto config = load_configuration("fdm", profiles, options_json, filament_names.size());
+    config.normalize_fdm();
+    OrcaProfilePreset printer(Preset::TYPE_PRINTER, printer_name, profiles[0]);
+    OrcaProfilePreset print(Preset::TYPE_PRINT, print_name, profiles[1]);
+    OrcaProfilePreset active_print(Preset::TYPE_PRINT, print_name, profiles[1]);
+    printer.is_system = true;
+    printer.config = config;
+    active_print.config = config;
+    PresetWithVendorProfile active_printer(printer, nullptr), active_process(active_print, nullptr);
+    DynamicPrintConfig extra;
+    extra.set_key_value("printer_preset", new ConfigOptionString(printer.name));
+    if (const auto* nozzles = printer.config.option<ConfigOptionFloats>("nozzle_diameter"))
+        extra.set_key_value("num_extruders", new ConfigOptionInt(static_cast<int>(nozzles->values.size())));
+    ProfileCompatibility result;
+    auto check_printer = [&](OrcaProfilePreset& profile, const std::string& setting) {
+        const auto* names = profile.config.option<ConfigOptionStrings>("compatible_printers");
+        const auto& condition = profile.compatible_printers_condition();
+        if ((!names || names->values.empty()) && !condition.empty()) {
+            try { PlaceholderParser::evaluate_boolean_expression(condition, printer.config, &extra); }
+            catch (const std::runtime_error&) { result.checked = false; return; }
+        }
+        if (!is_compatible_with_printer(PresetWithVendorProfile(profile, nullptr), active_printer, &extra))
+            result.errors.emplace_back(setting, "Profile is incompatible with the selected printer");
+    };
+    check_printer(print, "process");
+    for (size_t i = 0; i < filament_names.size(); ++i) {
+        OrcaProfilePreset filament(Preset::TYPE_FILAMENT, filament_names[i], profiles[i + 2]);
+        const std::string setting = "filaments[" + std::to_string(i) + "]";
+        check_printer(filament, setting);
+        const auto* names = filament.config.option<ConfigOptionStrings>("compatible_prints");
+        const auto& condition = filament.compatible_prints_condition();
+        bool evaluable = true;
+        if ((!names || names->values.empty()) && !condition.empty()) {
+            try { PlaceholderParser::evaluate_boolean_expression(condition, active_print.config); }
+            catch (const std::runtime_error&) { evaluable = false; result.checked = false; }
+        }
+        if (evaluable && !is_compatible_with_print(PresetWithVendorProfile(filament, nullptr), active_process, active_printer))
+            result.errors.emplace_back(setting, "Filament is incompatible with the selected process");
+    }
+    return result;
+}
+
 std::map<std::string, std::string> validate_orca_configuration(
     const std::string& options_json, const std::vector<std::string>& profiles, size_t filament_count)
 {

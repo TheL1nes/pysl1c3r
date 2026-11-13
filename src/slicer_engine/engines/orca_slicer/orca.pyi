@@ -18,8 +18,10 @@ __all__ = [
     "PreviewInstanceNotFoundError",
     "PreviewObject",
     "PreviewObjectNotFoundError",
+    "ProfileCompatibility",
     "Result",
     "SlicingObjectsError",
+    "check_orca_profile_compatibility",
     "export_project",
     "fits_orca_build_volume",
     "info",
@@ -37,6 +39,12 @@ class PreviewInstanceNotFoundError(Exception): ...
 class GCodeTemplateError(Exception): ...
 class SlicingObjectsError(Exception): ...
 class OrcaConfigurationError(Exception): ...
+
+class ProfileCompatibility:
+    @property
+    def checked(self) -> bool: ...
+    @property
+    def errors(self) -> list[tuple[str, str]]: ...
 
 class PreparedMesh:
     info: ModelInfo
@@ -66,6 +74,14 @@ def info_plate(file: str, plate_id: int, /) -> ModelInfo: ...
 def validate_orca_configuration(
     options_json: str, profiles: list[str], filament_count: int, /
 ) -> dict[str, str]: ...
+def check_orca_profile_compatibility(
+    options_json: str,
+    profiles: list[str],
+    printer_name: str,
+    print_name: str,
+    filament_names: list[str],
+    /,
+) -> ProfileCompatibility: ...
 def fits_orca_build_volume(
     file: str,
     options_json: str,

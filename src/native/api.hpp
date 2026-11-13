@@ -96,6 +96,9 @@ ProfileCompatibility check_prusa_profile_compatibility(const std::string& option
     const std::string& technology);
 std::map<std::string, std::string> validate_orca_configuration(
     const std::string& options_json, const std::vector<std::string>& profiles, size_t filament_count);
+ProfileCompatibility check_orca_profile_compatibility(const std::string& options_json,
+    const std::vector<std::string>& profiles, const std::string& printer_name,
+    const std::string& print_name, const std::vector<std::string>& filament_names);
 bool fits_prusa_build_volume(const std::string& file, const std::string& options_json,
                              const std::vector<std::string>& profiles, const std::string& technology,
                              const std::string& transforms_json, int plate_id);

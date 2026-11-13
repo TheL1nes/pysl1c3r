@@ -102,17 +102,49 @@ class OrcaSlicerSlicer(
     ) -> ConfigurationValidation:
         effective = self.resolve_settings(settings)
         with generate_orca_slicer_slice_files(effective) as profiles:
+            profile_paths = [
+                str(profile.resolve()) for profile in profiles if profile
+            ]
             with orca_errors():
                 native_errors = orca.validate_orca_configuration(
                     self.options_configuration(settings),
-                    [str(profile.resolve()) for profile in profiles if profile],
+                    profile_paths,
                     sum(profile is not None for profile in profiles[2:]),
                 )
+                compatibility = None
+                if (
+                    all(profiles)
+                    and effective.printer
+                    and effective.process
+                    and effective.filaments
+                ):
+                    compatibility = orca.check_orca_profile_compatibility(
+                        self.options_configuration(settings),
+                        profile_paths,
+                        effective.printer,
+                        effective.process,
+                        [str(filament) for filament in effective.filaments],
+                    )
         errors = [
             ConfigurationError(setting=setting, message=message)
             for setting, message in native_errors.items()
         ]
-        return ConfigurationValidation(valid=not errors, errors=errors)
+        if compatibility is not None:
+            errors.extend(
+                ConfigurationError(setting=setting, message=message)
+                for setting, message in compatibility.errors
+            )
+            if compatibility.checked:
+                return ConfigurationValidation(
+                    valid=not errors,
+                    errors=errors,
+                    skipped=("model", "profile_vendor"),
+                )
+        return ConfigurationValidation(
+            valid=not errors,
+            errors=errors,
+            skipped=("model", "profile_compatibility", "profile_vendor"),
+        )
 
     def validate_build_volume(
         self, file: Path, *, settings: OrcaSlicerSliceSettingsType | None = None
