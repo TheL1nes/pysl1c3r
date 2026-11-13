@@ -29,7 +29,15 @@ with TemporaryDirectory() as directory:
     result = uvtools_probe.convert(*source_paths, str(output))
     assert result.output == str(output) and result.layers == 45
     assert result.losses == "unknown"
-    assert result.changed_layers is not None and result.changed_layers >= 3
+    assert (
+        result.changed_layers,
+        result.changed_pixels,
+        result.max_difference,
+    ) == (
+        45,
+        1679,
+        1,
+    )
     assert source.read_bytes() == original and output.is_file()
     converted_paths = (*runtime, str(output))
     assert uvtools_probe.metadata(*converted_paths).layers == 45
@@ -115,5 +123,7 @@ with TemporaryDirectory() as directory:
         assert (successes, failures) == (1, 1)
     assert not list(directory_path.glob(".slicer-uvtools-*"))
 sys.stdout.write(
-    f"SL1 to CTB conversion: {result.changed_layers} changed layers\n"
+    f"SL1 to CTB conversion: {result.changed_layers} changed layers, "
+    f"{result.changed_pixels} changed pixels, "
+    f"maximum difference {result.max_difference}/255\n"
 )

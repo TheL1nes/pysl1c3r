@@ -61,6 +61,8 @@ struct ConversionResult {
     std::string output;
     std::uint32_t layers;
     std::optional<std::uint32_t> changed_layers;
+    std::optional<std::uint64_t> changed_pixels;
+    std::optional<std::uint32_t> max_difference;
 };
 
 void* load_method(const std::string& runtime_config, const std::string& assembly,
@@ -122,22 +124,26 @@ Metadata metadata(const std::string& runtime_config, const std::string& assembly
 
 ConversionResult convert(const std::string& runtime_config, const std::string& assembly,
                          const std::string& dotnet_root, const std::string& file, const std::string& output) {
-    using Convert = int (*)(const char*, const char*, std::uint32_t*, int*, std::uint32_t*, unsigned char**);
+    using Convert = int (*)(const char*, const char*, std::uint32_t*, int*, std::uint32_t*, std::uint64_t*, std::uint32_t*, unsigned char**);
     using Free = void (*)(unsigned char*);
     auto call = reinterpret_cast<Convert>(load_method(runtime_config, assembly, dotnet_root, "Convert"));
     auto free = reinterpret_cast<Free>(load_method(runtime_config, assembly, dotnet_root, "Free"));
     std::uint32_t layers = 0;
     std::uint32_t changed_layers = 0;
+    std::uint64_t changed_pixels = 0;
+    std::uint32_t max_difference = 0;
     int compared = 0;
     unsigned char* raw_error = nullptr;
     Status status;
     {
         pybind11::gil_scoped_release release;
-        status = static_cast<Status>(call(file.c_str(), output.c_str(), &layers, &compared, &changed_layers, &raw_error));
+        status = static_cast<Status>(call(file.c_str(), output.c_str(), &layers, &compared, &changed_layers, &changed_pixels, &max_difference, &raw_error));
     }
     std::unique_ptr<unsigned char, Free> error(raw_error, free);
     raise_archive_error(status, status == Status::AlreadyExists || status == Status::UnsupportedOutputFormat || status == Status::ConversionRejected ? output : file, raw_error);
-    return {output, layers, compared ? std::optional<std::uint32_t>(changed_layers) : std::nullopt};
+    return {output, layers, compared ? std::optional<std::uint32_t>(changed_layers) : std::nullopt,
+            compared ? std::optional<std::uint64_t>(changed_pixels) : std::nullopt,
+            compared ? std::optional<std::uint32_t>(max_difference) : std::nullopt};
 }
 
 std::vector<Thumbnail> thumbnails(const std::string& runtime_config, const std::string& assembly,
@@ -238,6 +244,8 @@ PYBIND11_MODULE(uvtools_probe, m) {
       .def_readonly("output", &ConversionResult::output)
       .def_readonly("layers", &ConversionResult::layers)
       .def_readonly("changed_layers", &ConversionResult::changed_layers)
+      .def_readonly("changed_pixels", &ConversionResult::changed_pixels)
+      .def_readonly("max_difference", &ConversionResult::max_difference)
       .def_property_readonly("losses", [](const ConversionResult&) { return "unknown"; });
     m.def("metadata", &metadata, pybind11::arg("runtime_config"), pybind11::arg("assembly"),
           pybind11::arg("dotnet_root"), pybind11::arg("file"), pybind11::arg("full") = false);

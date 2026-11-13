@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.IO;
 using System.IO.Compression;
@@ -68,12 +69,12 @@ public static class Probe
     }
 
     [UnmanagedCallersOnly(EntryPoint = "uv_convert")]
-    public static unsafe int Convert(byte* file, byte* output, uint* layers, int* compared, uint* changedLayers, byte** error)
+    public static unsafe int Convert(byte* file, byte* output, uint* layers, int* compared, uint* changedLayers, ulong* changedPixels, uint* maxDifference, byte** error)
     {
-        lock (Sync) return ConvertArchive(file, output, layers, compared, changedLayers, error);
+        lock (Sync) return ConvertArchive(file, output, layers, compared, changedLayers, changedPixels, maxDifference, error);
     }
 
-    static unsafe int ConvertArchive(byte* file, byte* output, uint* layers, int* compared, uint* changedLayers, byte** error)
+    static unsafe int ConvertArchive(byte* file, byte* output, uint* layers, int* compared, uint* changedLayers, ulong* changedPixels, uint* maxDifference, byte** error)
     {
         if (error is not null) *error = null;
         string destination = null;
@@ -81,9 +82,11 @@ public static class Probe
         {
             var path = Marshal.PtrToStringUTF8((nint)file);
             destination = Marshal.PtrToStringUTF8((nint)output);
-            if (path is null || destination is null || layers is null || compared is null || changedLayers is null || error is null) return (int)Status.InvalidArgument;
+            if (path is null || destination is null || layers is null || compared is null || changedLayers is null || changedPixels is null || maxDifference is null || error is null) return (int)Status.InvalidArgument;
             *compared = 0;
             *changedLayers = 0;
+            *changedPixels = 0;
+            *maxDifference = 0;
             destination = Path.GetFullPath(destination);
             if (Path.Exists(destination)) return (int)Status.AlreadyExists;
             FileFormat.GetFileNameStripExtensions(destination, out var extension);
@@ -116,14 +119,20 @@ public static class Probe
                             {
                                 using var before = archive.Layers[index].LayerMat;
                                 using var after = check.Layers[index].LayerMat;
-                                if (before.NumberOfChannels != 1 || after.NumberOfChannels != 1 || before.Size != after.Size)
+                                if (before.NumberOfChannels != 1 || after.NumberOfChannels != 1 || before.Depth != DepthType.Cv8U || after.Depth != DepthType.Cv8U || before.Size != after.Size)
                                 {
                                     *compared = 0;
                                     break;
                                 }
                                 using var difference = new Mat();
-                                CvInvoke.Compare(before, after, difference, CmpType.NotEqual);
-                                if (CvInvoke.CountNonZero(difference) > 0) (*changedLayers)++;
+                                CvInvoke.AbsDiff(before, after, difference);
+                                var count = CvInvoke.CountNonZero(difference);
+                                if (count > 0) (*changedLayers)++;
+                                *changedPixels += (ulong)count;
+                                double minimum = 0, maximum = 0;
+                                Point minimumPosition = default, maximumPosition = default;
+                                CvInvoke.MinMaxLoc(difference, ref minimum, ref maximum, ref minimumPosition, ref maximumPosition);
+                                *maxDifference = Math.Max(*maxDifference, (uint)maximum);
                             }
                         }
                     }
