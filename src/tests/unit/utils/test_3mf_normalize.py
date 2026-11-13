@@ -16,6 +16,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFNormalizationLoss,
     Project3MFObjectType,
     Project3MFPartRole,
+    Project3MFPartSettings,
     Project3MFPlateReferenceStatus,
     Project3MFSource,
     Project3MFTransform,
@@ -30,6 +31,7 @@ from slicer_engine.schemas.engines.prusa_slicer.slice_settings import (
 from slicer_engine.utils.project_3mf import (
     inspect_3mf_structure,
     parse_prusa_strings,
+    read_part_settings,
 )
 from slicer_engine.utils.project_3mf_normalize import (
     PrusaMeshWriter,
@@ -818,3 +820,71 @@ def test_invalid_infill_density_is_rejected(tmp_path: Path, value: str):
     with pytest.raises(ValidationError):
         normalize_3mf_for_prusa(source, output_file_path=output)
     assert not output.exists()
+
+
+def test_modifier_speeds_survive_orca_and_prusa_round_trips(tmp_path: Path):
+    source = inspect_3mf_structure(FIXTURE)
+    assert source.material_slots is not None
+    expected = Project3MFPartSettings(
+        perimeter_speed=80,
+        external_perimeter_speed=80,
+        infill_speed=80,
+        solid_infill_speed=80,
+        top_solid_infill_speed=80,
+    )
+    source_parts = [
+        part
+        for obj in source.objects
+        for metadata in obj.slicer_metadata
+        for part in metadata.parts
+        if part.role == Project3MFPartRole.MODIFIER
+    ]
+    assert len(source_parts) == 8
+    assert all(part.settings == expected for part in source_parts)
+    orca_export = tmp_path / "orca.3mf"
+    OrcaSlicer().export_project(FIXTURE, output_file_path=orca_export)
+    normalized = tmp_path / "normalized.3mf"
+    normalize_3mf_for_prusa(FIXTURE, output_file_path=normalized)
+    prusa_export = tmp_path / "prusa.3mf"
+    PrusaSlicer().export_project(normalized, output_file_path=prusa_export)
+    for path in (orca_export, normalized, prusa_export):
+        project = inspect_3mf_structure(path)
+        parts = [
+            part
+            for obj in project.objects
+            for metadata in obj.slicer_metadata
+            for part in metadata.parts
+            if part.role == Project3MFPartRole.MODIFIER
+        ]
+        assert len(parts) == 8
+        assert all(part.settings == expected for part in parts)
+
+
+def test_part_speed_parsing_distinguishes_source_and_target_percentages():
+    bambu = read_part_settings(
+        {"outer_wall_speed": "80%", "inner_wall_speed": " 1.25e2,nil"},
+        Project3MFSource.BAMBU_COMPATIBLE,
+    )
+    assert bambu is not None
+    assert bambu.external_perimeter_speed == 80
+    assert bambu.perimeter_speed == 125
+    prusa_settings = read_part_settings(
+        {"external_perimeter_speed": "80%", "perimeter_speed": "125"},
+        Project3MFSource.PRUSA,
+    )
+    assert prusa_settings is not None
+    assert prusa_settings.external_perimeter_speed == "80%"
+    assert prusa_settings.perimeter_speed == 125
+    assert read_part_settings({}, Project3MFSource.BAMBU_COMPATIBLE) is None
+    with pytest.raises(ValueError, match="Missing 3MF part setting"):
+        read_part_settings(
+            {"inner_wall_speed": None}, Project3MFSource.BAMBU_COMPATIBLE
+        )
+    with pytest.raises(ValueError, match="Invalid 3MF part setting"):
+        read_part_settings(
+            {"inner_wall_speed": "nil,80"}, Project3MFSource.BAMBU_COMPATIBLE
+        )
+    with pytest.raises(ValidationError):
+        read_part_settings(
+            {"inner_wall_speed": "-1"}, Project3MFSource.BAMBU_COMPATIBLE
+        )

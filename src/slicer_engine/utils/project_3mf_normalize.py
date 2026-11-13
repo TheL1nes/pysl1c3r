@@ -300,6 +300,19 @@ def write_prusa_part(
         config.write(
             f'<metadata type="volume" key="extruder" value="{extruder}"/>'.encode()
         )
+    if part and part.settings:
+        settings = part.settings
+        for key, value in (
+            ("perimeter_speed", settings.perimeter_speed),
+            ("external_perimeter_speed", settings.external_perimeter_speed),
+            ("infill_speed", settings.infill_speed),
+            ("solid_infill_speed", settings.solid_infill_speed),
+            ("top_solid_infill_speed", settings.top_solid_infill_speed),
+        ):
+            if value is not None:
+                config.write(
+                    f'<metadata type="volume" key="{key}" value={quoteattr(str(value))}/>'.encode()
+                )
     config.write(b"</volume>")
     return reader.vertex_count, reader.triangle_count
 
