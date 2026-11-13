@@ -1320,3 +1320,26 @@ def test_orca_model_info_handles_mixed_parts_on_one_object(tmp_path: Path):
     prusa_info = PrusaSlicer().info(output)[0]
     assert prusa_info.volume == pytest.approx(before.volume, rel=1e-6)
     assert prusa_info.number_of_facets == before.number_of_facets
+
+
+def test_conflicting_project_settings_do_not_create_normalized_output(
+    tmp_path: Path,
+):
+    source = tmp_path / "conflicting.3mf"
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "Metadata/project_settings.config":
+                data = b'{"layer_height":"0.2","layer_height":"0.3"}'
+            target.writestr(item, data)
+    before = source.read_bytes()
+    output = tmp_path / "output.3mf"
+    with pytest.raises(
+        ValueError, match="Duplicate 3MF JSON key: layer_height"
+    ):
+        normalize_3mf_for_prusa(source, output_file_path=output)
+    assert source.read_bytes() == before
+    assert not output.exists()

@@ -2,6 +2,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import NoReturn
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -161,6 +162,31 @@ def transform_from_xml(value: str | None) -> Project3MFTransform:
     return Project3MFTransform.model_validate({"values": values})
 
 
+def metadata_values(element: ElementTree.Element) -> dict[str, str | None]:
+    result: dict[str, str | None] = {}
+    for entry in element.findall("metadata"):
+        key = entry.get("key")
+        if key is None:
+            continue
+        if key in result:
+            raise ValueError(f"Duplicate 3MF metadata key: {key}")
+        result[key] = entry.get("value")
+    return result
+
+
+def unique_json_object[T](pairs: list[tuple[str, T]]) -> dict[str, T]:
+    result: dict[str, T] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate 3MF JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def reject_json_constant(value: str) -> NoReturn:
+    raise ValueError(f"Invalid 3MF JSON constant: {value}")
+
+
 def read_plates(
     archive: ZipFile, build_items: list[Project3MFInstance]
 ) -> list[Project3MFPlate] | None:
@@ -174,16 +200,10 @@ def read_plates(
         ).append(index)
     plates = []
     for plate in root.findall("plate"):
-        metadata = {
-            item.get("key"): item.get("value")
-            for item in plate.findall("metadata")
-        }
+        metadata = metadata_values(plate)
         instances = []
         for instance in plate.findall("model_instance"):
-            values = {
-                item.get("key"): item.get("value")
-                for item in instance.findall("metadata")
-            }
+            values = metadata_values(instance)
             reference = Project3MFPlateInstance.model_validate(
                 {
                     "object_id": values.get("object_id"),
@@ -232,7 +252,11 @@ def read_bambu_project_settings(
     info = archive.getinfo(BAMBU_PROJECT_SETTINGS_PATH)
     if info.file_size > XML_SIZE_LIMIT:
         raise ValueError("3MF project settings exceed size limit")
-    data = json.loads(archive.read(info))
+    data = json.loads(
+        archive.read(info),
+        object_pairs_hook=unique_json_object,
+        parse_constant=reject_json_constant,
+    )
     settings = Project3MFSettings.model_validate(data)
     keys = sorted(data)
     del data
@@ -461,7 +485,7 @@ BAMBU_FLOAT_PREFIX = re.compile(
 
 
 def read_part_settings(
-    values: dict[str | None, str | None], source: Project3MFSource
+    values: dict[str, str | None], source: Project3MFSource
 ) -> Project3MFPartSettings | None:
     keys = (
         BAMBU_PART_SPEEDS
@@ -508,10 +532,7 @@ def read_object_metadata(
             seen.add(object_id)
             if object_id not in model_objects:
                 raise ValueError(f"Missing 3MF metadata object: {object_id}")
-            metadata = {
-                entry.get("key"): entry.get("value")
-                for entry in item.findall("metadata")
-            }
+            metadata = metadata_values(item)
             parts = []
             known_part_keys = {"name", "extruder", "matrix"}
             if source == Project3MFSource.PRUSA:
@@ -523,10 +544,7 @@ def read_object_metadata(
             for part in list(item.findall("part")) + list(
                 item.findall("volume")
             ):
-                values = {
-                    entry.get("key"): entry.get("value")
-                    for entry in part.findall("metadata")
-                }
+                values = metadata_values(part)
                 matrix = values.get("matrix")
                 kind = part.get("subtype") or values.get("volume_type")
                 role = (
