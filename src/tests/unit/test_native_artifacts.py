@@ -50,6 +50,11 @@ def native_wheel(tmp_path: Path) -> Path:
         archive.writestr(
             "pysl1c3r/licenses/prusa/heatshrink/LICENSE", b"heatshrink"
         )
+        archive.writestr("pysl1c3r/licenses/prusa/glu-libtess/LICENSE", b"glu")
+        archive.writestr("pysl1c3r/licenses/prusa/qoi/LICENSE", b"qoi")
+        archive.writestr(
+            "pysl1c3r/licenses/prusa/unordered-dense/LICENSE", b"unordered"
+        )
         archive.writestr("pysl1c3r/licenses/orca/mcut/LICENSE.txt", b"mcut")
         for backend in ("prusa", "orca", "dragonfruit"):
             archive.writestr(
@@ -199,6 +204,11 @@ def test_native_archive_contains_only_selected_backend(
     }
     if backend == "prusa":
         expected["pysl1c3r/licenses/prusa/heatshrink/LICENSE"] = b"heatshrink"
+        expected["pysl1c3r/licenses/prusa/glu-libtess/LICENSE"] = b"glu"
+        expected["pysl1c3r/licenses/prusa/qoi/LICENSE"] = b"qoi"
+        expected["pysl1c3r/licenses/prusa/unordered-dense/LICENSE"] = (
+            b"unordered"
+        )
     if backend == "orca":
         expected["pysl1c3r/licenses/orca/mcut/LICENSE.txt"] = b"mcut"
     expected[f"pysl1c3r/licenses/{backend}/system-linux/libtbb12/copyright"] = (
