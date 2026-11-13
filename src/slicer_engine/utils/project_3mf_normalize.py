@@ -89,12 +89,22 @@ def validate_paint(value: str, max_state: int) -> None:
         raise ValueError("Trailing 3MF paint encoding")
 
 
-def format_paint_attributes(attrs: dict[str, str]) -> str:
+def format_paint_attributes(
+    attrs: dict[str, str], *, reverse_winding: bool
+) -> str:
     result = ""
     for source_name, (target_name, max_state) in BAMBU_PAINT_ATTRIBUTES.items():
         if source_name in attrs:
             value = attrs[source_name]
             validate_paint(value, max_state)
+            if (
+                reverse_winding
+                and len(value) > 1
+                and not (len(value) == 2 and value.endswith("C"))
+            ):
+                raise ValueError(
+                    "Subdivided paint on a reflected triangle cannot be preserved"
+                )
             result += f" {target_name}={quoteattr(value)}"
     return result
 
@@ -110,6 +120,17 @@ class PrusaMeshWriter:
     ) -> None:
         self.object_id = object_id
         self.transform = transform.values
+        matrix = self.transform
+        determinant = (
+            matrix[0] * (matrix[4] * matrix[8] - matrix[5] * matrix[7])
+            - matrix[1] * (matrix[3] * matrix[8] - matrix[5] * matrix[6])
+            + matrix[2] * (matrix[3] * matrix[7] - matrix[4] * matrix[6])
+        )
+        if determinant == 0:
+            raise ValueError(
+                "Singular component transform cannot be normalized"
+            )
+        self.reverse_winding = determinant < 0
         self.vertices = vertices
         self.triangles = triangles
         self.vertex_offset = vertex_offset
@@ -153,21 +174,26 @@ class PrusaMeshWriter:
             f"{CORE_NAMESPACE}}}triangles",
             f"{CORE_NAMESPACE}}}triangle",
         ]:
-            if set(attrs) - {"v1", "v2", "v3", *BAMBU_PAINT_ATTRIBUTES}:
-                raise ValueError("Unsupported 3MF triangle properties")
-            indices = tuple(int(attrs[key]) for key in ("v1", "v2", "v3"))
-            if any(
-                index < 0 or index >= self.vertex_count for index in indices
-            ):
-                raise ValueError("Invalid 3MF triangle vertex index")
-            a, b, c = (index + self.vertex_offset for index in indices)
-            paint_attributes = format_paint_attributes(attrs)
-            self.triangles.write(
-                (
-                    f'<triangle v1="{a}" v2="{b}" v3="{c}"{paint_attributes}/>'
-                ).encode()
-            )
-            self.triangle_count += 1
+            self.write_triangle(attrs)
+
+    def write_triangle(self, attrs: dict[str, str]) -> None:
+        if set(attrs) - {"v1", "v2", "v3", *BAMBU_PAINT_ATTRIBUTES}:
+            raise ValueError("Unsupported 3MF triangle properties")
+        indices = tuple(int(attrs[key]) for key in ("v1", "v2", "v3"))
+        if any(index < 0 or index >= self.vertex_count for index in indices):
+            raise ValueError("Invalid 3MF triangle vertex index")
+        a, b, c = (index + self.vertex_offset for index in indices)
+        if self.reverse_winding:
+            a, c = c, a
+        paint_attributes = format_paint_attributes(
+            attrs, reverse_winding=self.reverse_winding
+        )
+        self.triangles.write(
+            (
+                f'<triangle v1="{a}" v2="{b}" v3="{c}"{paint_attributes}/>'
+            ).encode()
+        )
+        self.triangle_count += 1
 
     def end(self, tag: str) -> None:
         if tag == f"{CORE_NAMESPACE}}}object":
@@ -298,16 +324,6 @@ def write_prusa_part(
     current, transform, part, role = resolve_prusa_part(
         objects, parts, project, root, placement
     )
-    matrix = transform.values
-    determinant = (
-        matrix[0] * (matrix[4] * matrix[8] - matrix[5] * matrix[7])
-        - matrix[1] * (matrix[3] * matrix[8] - matrix[5] * matrix[6])
-        + matrix[2] * (matrix[3] * matrix[7] - matrix[4] * matrix[6])
-    )
-    if determinant <= 0:
-        raise ValueError(
-            "Reflected or singular components are not yet supported by normalization"
-        )
     reader = PrusaMeshWriter(
         current.object_id, transform, vertices, triangles, vertex_offset
     )
