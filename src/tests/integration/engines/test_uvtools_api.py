@@ -1,3 +1,4 @@
+import os
 import runpy
 import subprocess
 import sys
@@ -70,3 +71,53 @@ for attempt in range(2):
         check=True,
     )
     assert result.stdout.count("libicuuc" if partial else "libicudata") == 2
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    [
+        ("same", "45"),
+        ("conflict", "different configuration properties"),
+        ("invariant", "globalization-invariant mode"),
+        ("environment", "globalization-invariant mode"),
+        ("env_removed", "globalization-invariant mode"),
+        ("env_removed_permissive", "globalization-invariant mode"),
+        ("env_added", "45"),
+    ],
+)
+def test_uvtools_with_existing_runtime(
+    tmp_path: Path, mode: str, expected: str
+) -> None:
+    package = Path(pysl1c3r.__file__).resolve().parent
+    runtime = package / "engines/uvtools"
+    if not (runtime / "uvtools_probe.so").is_file():
+        pytest.skip("UVTools native binding is not installed")
+    tests = Path(__file__).resolve().parents[2]
+    environment = os.environ.copy()
+    environment.pop("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", None)
+    environment.pop(
+        "DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY", None
+    )
+    if mode in ("environment", "env_removed", "env_removed_permissive"):
+        environment["DOTNET_SYSTEM_GLOBALIZATION_INVARIANT"] = "1"
+    if mode == "env_removed_permissive":
+        environment["DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY"] = (
+            "false"
+        )
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(tests / "fixtures/uvtools_existing_runtime.py"),
+            mode,
+            str(runtime),
+            str(tests / "test_data/models/sla/prusa-native-estimate.sl1"),
+            str(tmp_path),
+        ],
+        capture_output=True,
+        text=True,
+        env=environment,
+        timeout=60,
+        check=True,
+    )
+    assert expected in result.stdout

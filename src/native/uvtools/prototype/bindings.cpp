@@ -4,7 +4,10 @@
 #include <hostfxr.h>
 #include <nethost.h>
 #include <dlfcn.h>
+#include <algorithm>
+#include <cctype>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -20,6 +23,15 @@ struct UnrecognizedArchiveError : std::runtime_error { using std::runtime_error:
 struct InvalidArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct UnsupportedConversionError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct IcuRuntimeError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct IncompatibleRuntimeError : std::runtime_error { using std::runtime_error::runtime_error; };
+
+bool invariant_enabled(const char* value) {
+    if (!value) return false;
+    std::string normalized(value);
+    std::transform(normalized.begin(), normalized.end(), normalized.begin(),
+                   [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
+    return normalized == "true" || normalized == "1";
+}
 
 [[noreturn]] void raise_runtime_error(const std::string& detail) {
     PyErr_SetString(PyExc_RuntimeError, detail.c_str());
@@ -133,11 +145,32 @@ void* load_method(const std::string& runtime_config, const std::string& assembly
     if (!init || !get_delegate || !close) raise_runtime_error("hostfxr exports missing");
     hostfxr_handle context = nullptr;
     auto init_status = init(runtime_config.c_str(), nullptr, &context);
+    constexpr std::int32_t host_incompatible_config = static_cast<std::int32_t>(0x800080a5u);
+    if (init_status == host_incompatible_config)
+        throw IncompatibleRuntimeError("The active .NET runtime is incompatible with UVTools");
     if (init_status < 0 || !context) raise_runtime_error("runtime initialization failed");
+    if (init_status == 0 && invariant_enabled(std::getenv("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT"))) {
+        close(context);
+        throw IncompatibleRuntimeError("UVTools does not support .NET globalization-invariant mode");
+    }
+    constexpr int different_runtime_properties = 2;
+    if (init_status == different_runtime_properties) {
+        close(context);
+        throw IncompatibleRuntimeError("The active .NET runtime has different configuration properties");
+    }
     load_assembly_and_get_function_pointer_fn load = nullptr;
     auto status = get_delegate(context, hdt_load_assembly_and_get_function_pointer, reinterpret_cast<void**>(&load));
     close(context);
     if (status != 0 || !load) raise_runtime_error("runtime delegate unavailable");
+    static bool culture_data_verified = false;
+    if (!culture_data_verified) {
+        void* check = nullptr;
+        status = load(assembly.c_str(), "Probe, Probe", "HasCultureData", UNMANAGEDCALLERSONLY_METHOD, nullptr, &check);
+        if (status != 0 || !check) raise_runtime_error("managed globalization check unavailable");
+        if (!reinterpret_cast<int (*)()>(check)())
+            throw IncompatibleRuntimeError("The .NET runtime uses globalization-invariant mode or lacks culture data");
+        culture_data_verified = true;
+    }
     void* result = nullptr;
     status = load(assembly.c_str(), "Probe, Probe", method, UNMANAGEDCALLERSONLY_METHOD, nullptr, &result);
     if (status != 0 || !result) raise_runtime_error("managed entry point unavailable");
@@ -357,6 +390,7 @@ PYBIND11_MODULE(uvtools_probe, m) {
     pybind11::register_exception<InvalidArchiveError>(m, "InvalidArchiveError", PyExc_ValueError);
     pybind11::register_exception<UnsupportedConversionError>(m, "UnsupportedConversionError", PyExc_ValueError);
     pybind11::register_exception<IcuRuntimeError>(m, "IcuRuntimeError", PyExc_RuntimeError);
+    pybind11::register_exception<IncompatibleRuntimeError>(m, "IncompatibleRuntimeError", PyExc_RuntimeError);
     pybind11::enum_<IssueType>(m, "IssueType")
       .value("ISLAND", IssueType::Island).value("OVERHANG", IssueType::Overhang)
       .value("RESIN_TRAP", IssueType::ResinTrap).value("SUCTION_CUP", IssueType::SuctionCup)
@@ -408,5 +442,5 @@ PYBIND11_MODULE(uvtools_probe, m) {
     m.def("convert", &convert);
     m.def("diagnostics", &diagnostics);
     m.def("remove_empty_layers", &remove_empty_layers);
-    m.attr("__all__") = pybind11::make_tuple("ConversionResult", "Diagnostics", "IcuRuntimeError", "Issue", "IssueType", "InvalidArchiveError", "Metadata", "RepairResult", "Thumbnail", "UnrecognizedArchiveError", "UnsupportedArchiveError", "UnsupportedConversionError", "convert", "diagnostics", "metadata", "preview_layers", "remove_empty_layers", "thumbnails");
+    m.attr("__all__") = pybind11::make_tuple("ConversionResult", "Diagnostics", "IcuRuntimeError", "IncompatibleRuntimeError", "Issue", "IssueType", "InvalidArchiveError", "Metadata", "RepairResult", "Thumbnail", "UnrecognizedArchiveError", "UnsupportedArchiveError", "UnsupportedConversionError", "convert", "diagnostics", "metadata", "preview_layers", "remove_empty_layers", "thumbnails");
 }
