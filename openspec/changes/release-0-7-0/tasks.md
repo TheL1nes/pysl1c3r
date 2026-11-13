@@ -31,7 +31,7 @@
 
 - [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
   - PrusaSlicer 2.9.7 comparison: 11 of 12 cases passed the existing tolerances; investigate the supported `cap.stl` SLA discrepancy documented in `docs/prusa-2.9.7-estimate-comparison.md`.
-  - In six diagnostic runs, fast estimation and rasterization agreed when reusing the same sliced geometry. One independent `cap.stl` reference run differed in support volume, while model volume and print time matched; the cause remains unconfirmed.
+  - In six diagnostic runs, fast estimation and rasterization agreed when reusing the same sliced geometry. Independent `cap.stl` runs had matching support points but different support-tree meshes; the cause remains unconfirmed.
 - [x] 5.2 Expose embedded thumbnails and generated model PNGs; test their provenance and image output.
 - [x] 5.3 Implement supported archive layer range previews; test range boundaries and output images.
 - [x] 5.4 Render G-code previews with available move and material distinctions; test representative layers and document the API.
