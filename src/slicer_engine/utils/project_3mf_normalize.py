@@ -539,15 +539,43 @@ def normalization_metadata_losses(
     return losses
 
 
+def unreferenced_objects(project: Project3MF) -> list[Project3MFObject]:
+    objects = {(obj.model_path, obj.object_id): obj for obj in project.objects}
+    pending = [
+        (instance.model_path, instance.object_id)
+        for instance in project.instances
+    ]
+    visited: set[tuple[str, int]] = set()
+    while pending:
+        key = pending.pop()
+        if key in visited:
+            continue
+        visited.add(key)
+        pending.extend(
+            (item.model_path, item.object_id)
+            for item in objects[key].components
+        )
+    return [
+        obj
+        for obj in project.objects
+        if (obj.model_path, obj.object_id) not in visited
+    ]
+
+
 def normalization_losses(
     project: Project3MF,
     translations: list[tuple[float, float]] | None,
     *,
     metadata_losses: list[Project3MFMetadataLoss] | None = None,
+    omitted_objects: list[Project3MFObject] | None = None,
 ) -> list[Project3MFNormalizationLoss]:
     if metadata_losses is None:
         metadata_losses = normalization_metadata_losses(project)
+    if omitted_objects is None:
+        omitted_objects = unreferenced_objects(project)
     losses = [Project3MFNormalizationLoss.SOURCE_METADATA]
+    if omitted_objects:
+        losses.append(Project3MFNormalizationLoss.UNREFERENCED_OBJECTS)
     if any(item.part_index is None for item in metadata_losses):
         losses.append(Project3MFNormalizationLoss.OBJECT_METADATA)
     if any(item.part_index is not None for item in metadata_losses):
@@ -617,8 +645,12 @@ def normalize_3mf_for_prusa(
         else None
     )
     metadata_losses = normalization_metadata_losses(project)
+    omitted_objects = unreferenced_objects(project)
     losses = normalization_losses(
-        project, translations, metadata_losses=metadata_losses
+        project,
+        translations,
+        metadata_losses=metadata_losses,
+        omitted_objects=omitted_objects,
     )
     config_lines, material_losses = prusa_material_settings(project)
     config_lines.extend(prusa_print_settings(project))
@@ -731,4 +763,5 @@ def normalize_3mf_for_prusa(
         bed_shape_mm=bed_shape,
         losses=losses,
         metadata_losses=metadata_losses,
+        omitted_objects=omitted_objects,
     )

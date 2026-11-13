@@ -74,6 +74,8 @@ def test_normalize_bambu_preserves_printable_geometry_roles_and_extruders(
     converted = inspect_3mf_structure(output)
     assert result.object_count == 8
     assert result.part_count == 16
+    assert result.omitted_objects == []
+    assert Project3MFNormalizationLoss.UNREFERENCED_OBJECTS not in result.losses
     for index, obj in enumerate(converted.objects, 1):
         parts = obj.slicer_metadata[0].parts
         assert [part.role for part in parts] == [
@@ -964,3 +966,86 @@ def test_converted_part_speeds_are_not_reported_as_lost(tmp_path: Path):
     assert Project3MFNormalizationLoss.OBJECT_METADATA not in result.losses
     converted = inspect_3mf_structure(result.output_file_path)
     assert normalization_metadata_losses(converted) == []
+
+
+def test_normalization_reports_unreferenced_geometry(tmp_path: Path):
+    source = tmp_path / "unused.3mf"
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "3D/3dmodel.model":
+                root = ElementTree.fromstring(data)
+                ElementTree.register_namespace("", CORE_NAMESPACE)
+                ElementTree.register_namespace(
+                    "p",
+                    "http://schemas.microsoft.com/3dmanufacturing/production/2015/06",
+                )
+                resources = root.find(f"{{{CORE_NAMESPACE}}}resources")
+                assert resources is not None
+                unused_mesh = ElementTree.SubElement(
+                    resources,
+                    f"{{{CORE_NAMESPACE}}}object",
+                    {"id": "999", "name": "spare"},
+                )
+                mesh = ElementTree.SubElement(
+                    unused_mesh, f"{{{CORE_NAMESPACE}}}mesh"
+                )
+                vertices = ElementTree.SubElement(
+                    mesh, f"{{{CORE_NAMESPACE}}}vertices"
+                )
+                for x, y, z in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)):
+                    ElementTree.SubElement(
+                        vertices,
+                        f"{{{CORE_NAMESPACE}}}vertex",
+                        {"x": str(x), "y": str(y), "z": str(z)},
+                    )
+                triangles = ElementTree.SubElement(
+                    mesh, f"{{{CORE_NAMESPACE}}}triangles"
+                )
+                for a, b, c in ((0, 1, 2), (0, 3, 1), (0, 2, 3), (1, 3, 2)):
+                    ElementTree.SubElement(
+                        triangles,
+                        f"{{{CORE_NAMESPACE}}}triangle",
+                        {"v1": str(a), "v2": str(b), "v3": str(c)},
+                    )
+                assembly = ElementTree.SubElement(
+                    resources,
+                    f"{{{CORE_NAMESPACE}}}object",
+                    {"id": "998", "name": "unused assembly"},
+                )
+                components = ElementTree.SubElement(
+                    assembly, f"{{{CORE_NAMESPACE}}}components"
+                )
+                ElementTree.SubElement(
+                    components,
+                    f"{{{CORE_NAMESPACE}}}component",
+                    {"objectid": "999"},
+                )
+                ElementTree.SubElement(
+                    components,
+                    f"{{{CORE_NAMESPACE}}}component",
+                    {"objectid": "3"},
+                )
+                data = ElementTree.tostring(
+                    root, encoding="utf-8", xml_declaration=True
+                )
+            target.writestr(item, data)
+    before = source.read_bytes()
+    result = normalize_3mf_for_prusa(
+        source, output_file_path=tmp_path / "output.3mf"
+    )
+    assert Project3MFNormalizationLoss.UNREFERENCED_OBJECTS in result.losses
+    assert {
+        (obj.model_path, obj.object_id, obj.name)
+        for obj in result.omitted_objects
+    } == {
+        ("3D/3dmodel.model", 998, "unused assembly"),
+        ("3D/3dmodel.model", 999, "spare"),
+    }
+    info = PrusaSlicer().info(result.output_file_path)[0]
+    assert info.number_of_facets == 96
+    assert info.volume == pytest.approx(62.577781677246094)
+    assert source.read_bytes() == before
