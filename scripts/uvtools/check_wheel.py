@@ -62,7 +62,18 @@ images = preview_layers(args.archive, first=0, end=2)
 assert len(images) == 2 and all(
     image.startswith(b"\x89PNG\r\n\x1a\n") for image in images
 )
+middle = preview_layers(args.archive, first=20, end=22)
+assert middle == [
+    preview_layers(args.archive, first=index, end=index + 1)[0]
+    for index in (20, 21)
+]
 assert preview_layers(args.archive, first=45, end=45) == []
+try:
+    preview_layers(args.archive, first=2, end=1)
+except ValueError:
+    pass
+else:
+    raise AssertionError("Reversed layer range was accepted")
 try:
     preview_layers(args.archive, first=-1, end=1)
 except ValidationError:

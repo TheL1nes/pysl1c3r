@@ -31,7 +31,7 @@
 
 - [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
 - [ ] 5.2 Expose embedded thumbnails and generated model PNGs; test their provenance and image output.
-- [ ] 5.3 Implement supported archive layer range previews; test range boundaries and output images.
+- [x] 5.3 Implement supported archive layer range previews; test range boundaries and output images.
 - [ ] 5.4 Render G-code previews with available move and material distinctions; test representative layers and document the API.
 
 ## 6. 3MF normalization
