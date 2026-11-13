@@ -26,6 +26,9 @@ from slicer_engine.utils.project_3mf_geometry import (
     iter_3mf_mesh_bounds,
     iter_3mf_prusa_part_bounds,
 )
+from slicer_engine.utils.project_3mf_triangles import (
+    iter_3mf_triangle_properties,
+)
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
@@ -90,6 +93,35 @@ def orca_plate_project(tmp_path: Path) -> Path:
                 )
             output.writestr(info, data)
     return destination
+
+
+@pytest.mark.native_slicer
+def test_prusa_preserves_bambu_paint_on_roundtrip(tmp_path: Path):
+    fixture = FIXTURES / "prusa-fdm-roundtrip.3mf"
+    source = tmp_path / "painted.3mf"
+    with ZipFile(fixture) as archive:
+        model = archive.read(MODEL_PATH)
+    assert b"<triangle " in model
+    replace_archive_entries(
+        fixture,
+        source,
+        {
+            MODEL_PATH: model.replace(
+                b"<triangle ", b'<triangle paint_color="4" ', 1
+            )
+        },
+    )
+    before = inspect_3mf_structure(source)
+    painted = next(iter_3mf_triangle_properties(before, MODEL_PATH))
+    assert painted.bambu_paint_color == "4"
+    original = source.read_bytes()
+    output = PrusaSlicer().export_project(
+        source, output_file_path=tmp_path / "export.3mf"
+    )
+    after = inspect_3mf_structure(output)
+    converted = next(iter_3mf_triangle_properties(after, MODEL_PATH))
+    assert converted.prusa_mmu_segmentation == painted.bambu_paint_color
+    assert source.read_bytes() == original
 
 
 @pytest.mark.native_slicer

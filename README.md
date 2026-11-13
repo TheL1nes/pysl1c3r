@@ -111,6 +111,10 @@ Path("layer.png").write_bytes(png)
 
 Layers are zero-based. Extrusion colors distinguish tool indices; travel moves are gray. Colors do not identify actual filament colors. The parser reads the entire G-code file and recognizes Prusa and Orca layer markers. Without recognizable layer markers, moves are assigned to layer zero. An empty or missing layer raises `ValueError`.
 
+## 3MF triangle properties
+
+`inspect_3mf_structure(path)` in `slicer_engine.utils.project_3mf` reads the project structure. `iter_3mf_triangle_properties(project, model_path)` in `slicer_engine.utils.project_3mf_triangles` streams explicit triangle properties, including Bambu color, support and seam paint and Prusa multimaterial, support, seam and fuzzy-skin paint. Paint values are the source's serialized strings; they are not decoded into colors or material assignments. Both variants are retained if a triangle contains both. Pass `include_unassigned=True` to include triangles without these properties.
+
 ## STL geometry validation
 
 ```python
