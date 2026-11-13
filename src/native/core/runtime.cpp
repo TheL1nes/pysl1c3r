@@ -258,7 +258,8 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
     const auto* multiplier = config.option<ConfigOptionFloats>("flush_multiplier");
     const auto* matrix_definition = config.def()->get("flush_volumes_matrix");
     const auto* default_matrix = static_cast<const ConfigOptionFloats*>(matrix_definition->default_value.get());
-    if (colours && matrix && multiplier && default_matrix &&
+    if (!configuration::json::parse(options_json).contains("flush_volumes_matrix") &&
+        colours && matrix && multiplier && default_matrix &&
         matrix->values == default_matrix->values && !multiplier->empty()) {
         const size_t count = colours->size();
         const size_t old_count = size_t(std::sqrt(matrix->size()));

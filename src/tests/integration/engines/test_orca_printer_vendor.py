@@ -150,6 +150,13 @@ def test_orca_bambu_uses_two_filaments(tmp_path: Path):
         )
         >= 2
     )
+    assert settings.options is not None
+    settings.options.flush_volumes_matrix = [0, 111, 222, 0]
+    explicit = OrcaSlicer().slice(model, settings=settings)
+    assert explicit.settings.flush_volumes_matrix == [0, 111, 222, 0]
+    settings.options.flush_volumes_matrix = PrintOptions().flush_volumes_matrix
+    with pytest.raises(InvalidSlicerSettingsError, match="matrix"):
+        OrcaSlicer().estimate(model, settings=settings)
 
 
 @pytest.mark.native_slicer

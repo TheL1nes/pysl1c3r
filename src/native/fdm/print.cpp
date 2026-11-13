@@ -26,9 +26,13 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
     print.apply(model, config);
 #ifndef PRUSA
     const auto& matrix = print.config().flush_volumes_matrix.values;
-    const auto matrix_side = static_cast<size_t>(std::sqrt(matrix.size()));
+    const auto head_count = print.config().flush_multiplier.size();
+    const auto per_head = head_count ? matrix.size() / head_count : 0;
+    const auto matrix_side = static_cast<size_t>(std::sqrt(per_head));
+    const auto colour_count = print.config().filament_colour.size();
     const auto extruders = print.extruders();
-    if (matrix_side * matrix_side != matrix.size() ||
+    if (head_count == 0 || matrix.size() % head_count != 0 || matrix_side * matrix_side != per_head ||
+        (colour_count > 1 && matrix_side != colour_count) ||
         (!extruders.empty() && *std::max_element(extruders.begin(), extruders.end()) >= matrix_side)) {
         if (validation_result) {
             validation_result->validation_error = "Purge volume matrix must be square and cover every used filament slot";
