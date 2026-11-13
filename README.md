@@ -26,6 +26,30 @@ For Orca, each selected filament profile supplies the corresponding material slo
 
 Orca uses `filament_colour` to size painted-material segmentation. If fewer colors than filament slots are supplied, the first color fills the missing entries; these visual defaults do not change filament profiles. An empty color list is rejected.
 
+Orca settings can assign a filament profile to an object or one of its parts:
+
+```python
+from pathlib import Path
+
+from slicer_engine import OrcaSlicer
+from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer.material_assignment import OrcaMaterialAssignment
+
+settings = OrcaSlicerBBLSliceSettings(
+    plate_id=1,
+    printer="Bambu Lab P1P 0.4 nozzle",
+    process="0.20mm Standard @BBL P1P",
+    filaments=["Generic PLA @BBL P1P", "Bambu PLA Basic @BBL P1P"],
+    material_assignments=[
+        OrcaMaterialAssignment(object_index=0, filament_slot=1),
+        OrcaMaterialAssignment(object_index=0, part_index=1, filament_slot=2),
+    ],
+)
+estimate = OrcaSlicer().estimate(Path("project.3mf"), settings=settings)
+```
+
+Object and part indices are zero-based in Orca's loaded model after plate selection; filament slots are one-based in `filaments`. `list_preview_objects` exposes object indices for the same file and plate. Object assignments apply to all parts; explicit part assignments override them. Painted material regions remain governed by the project's paint. The input file is unchanged. Invalid or duplicate assignments raise `InvalidSlicerSettingsError`.
+
 Dragonfruit applies instance settings, explicitly supplied `estimate` fields, then explicitly supplied job dimensions and layer height. Job defaults do not override instance settings. A job's material timing metadata is derived from those effective estimate settings.
 
 `estimate()` calculates toolpaths or SLA geometry and supports without writing G-code or a print archive. It returns total, model and support usage in grams and ml, and print time in seconds. SLA support usage includes the pad. FDM totals can include skirts, brims and purging. Multiple input files form one scene.

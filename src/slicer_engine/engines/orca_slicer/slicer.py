@@ -40,6 +40,9 @@ from slicer_engine.schemas.engines.orca_slicer.estimate import (
     OrcaSliceResult,
 )
 from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.orca_slicer.material_assignment import (
+    OrcaMaterialAssignment,
+)
 from slicer_engine.schemas.engines.orca_slicer.plate_result import (
     OrcaPlateEstimate,
     OrcaPlateSliceResult,
@@ -55,6 +58,17 @@ __all__ = ["OrcaSlicerSlicer"]
 
 STL_EXTENSION = ".stl"
 MESH_PREPARATION_EXTENSIONS = frozenset((STL_EXTENSION, ".step", ".stp"))
+
+
+def native_material_assignments(
+    assignments: list[OrcaMaterialAssignment] | None,
+) -> list[orca.MaterialAssignment]:
+    return [
+        orca.MaterialAssignment(
+            item.object_index, item.part_index, item.filament_slot
+        )
+        for item in assignments or []
+    ]
 
 
 class OrcaSlicerSlicer(
@@ -98,6 +112,9 @@ class OrcaSlicerSlicer(
                         effective.plate_id or 0,
                         sum(profile is not None for profile in profiles[2:]),
                         True,
+                        native_material_assignments(
+                            effective.material_assignments
+                        ),
                     )
         except BuildPlateExceededError as error:
             errors.append(
@@ -313,6 +330,8 @@ class OrcaSlicerSlicer(
                     self.slicer_settings.release_memory,
                     effective.plate_id or 0,
                     sum(profile is not None for profile in profiles[2:]),
+                    False,
+                    native_material_assignments(effective.material_assignments),
                 )
         if effective.plate_id is not None:
             estimate = OrcaPrintEstimate.model_validate(
@@ -352,6 +371,8 @@ class OrcaSlicerSlicer(
                     self.slicer_settings.release_memory,
                     effective.plate_id or 0,
                     sum(profile is not None for profile in profiles[2:]),
+                    False,
+                    native_material_assignments(effective.material_assignments),
                 )
         result_data = OrcaSliceResult(
             estimate=OrcaPrintEstimate.model_validate(

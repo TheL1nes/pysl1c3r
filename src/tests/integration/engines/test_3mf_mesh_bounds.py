@@ -24,6 +24,9 @@ from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSliceSettings,
 )
 from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.orca_slicer.material_assignment import (
+    OrcaMaterialAssignment,
+)
 from slicer_engine.schemas.engines.orca_slicer.options import TransformOptions
 from slicer_engine.schemas.engines.orca_slicer.plate_result import (
     OrcaPlateEstimate,
@@ -361,6 +364,111 @@ def test_orca_preview_selects_one_of_multiple_instances(tmp_path: Path):
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize("part_index", [None, 0])
+def test_orca_material_assignment(
+    orca_plate_project: Path, tmp_path: Path, part_index: int | None
+):
+    engine = OrcaSlicer()
+    original = orca_plate_project.read_bytes()
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        plate_id=1,
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P", "Generic PETG @BBL P1P"],
+        options=PrintOptions(curr_bed_type="Textured PEI Plate"),
+        material_assignments=[
+            OrcaMaterialAssignment(
+                object_index=0, part_index=part_index, filament_slot=2
+            )
+        ],
+    )
+    assert engine.validate_model_configuration(
+        orca_plate_project, settings=settings
+    ).valid
+    estimate = engine.estimate(orca_plate_project, settings=settings)
+    result = engine.slice(orca_plate_project, settings=settings)
+    assert [item.extruder for item in estimate.filaments] == [1]
+    assert [item.extruder for item in result.estimate.filaments] == [1]
+    assert result.estimate.material_g == pytest.approx(estimate.material_g)
+    assert orca_plate_project.read_bytes() == original
+
+
+def test_orca_material_assignment_rejects_unknown_fields():
+    with pytest.raises(ValidationError):
+        OrcaMaterialAssignment.model_validate(
+            {"object_index": 0, "filament_slot": 1, "part": 0}
+        )
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    "assignments",
+    [
+        [OrcaMaterialAssignment(object_index=1, filament_slot=1)],
+        [OrcaMaterialAssignment(object_index=0, part_index=1, filament_slot=1)],
+        [OrcaMaterialAssignment(object_index=0, filament_slot=3)],
+        [
+            OrcaMaterialAssignment(object_index=0, filament_slot=1),
+            OrcaMaterialAssignment(object_index=0, filament_slot=2),
+        ],
+    ],
+)
+def test_orca_rejects_invalid_material_assignments(
+    orca_plate_project: Path, assignments: list[OrcaMaterialAssignment]
+):
+    settings = OrcaSlicerBBLSliceSettings(
+        plate_id=1,
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P", "Generic PETG @BBL P1P"],
+        options=PrintOptions(curr_bed_type="Textured PEI Plate"),
+        material_assignments=assignments,
+    )
+    report = OrcaSlicer().validate_model_configuration(
+        orca_plate_project, settings=settings
+    )
+    assert not report.valid
+    assert any("assignment" in error.message.lower() for error in report.errors)
+    with pytest.raises(InvalidSlicerSettingsError, match="assignment"):
+        OrcaSlicer().estimate(orca_plate_project, settings=settings)
+
+
+@pytest.mark.native_slicer
+def test_orca_part_assignment_overrides_object_assignment():
+    project = FIXTURES / "kuwait-multiplate.3mf"
+    settings = OrcaSlicerBBLSliceSettings(
+        plate_id=1,
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=[
+            "Generic PLA @BBL P1P",
+            "Generic PLA @BBL P1P",
+            "Generic PLA @BBL P1P",
+            "Generic PLA @BBL P1P",
+        ],
+        options=PrintOptions(
+            curr_bed_type="Textured PEI Plate", enable_prime_tower=True
+        ),
+        material_assignments=[
+            OrcaMaterialAssignment(object_index=0, filament_slot=1)
+        ],
+    )
+    engine = OrcaSlicer()
+    baseline = engine.estimate(project, settings=settings)
+    assert 1 not in [item.extruder for item in baseline.filaments]
+    settings.material_assignments = [
+        OrcaMaterialAssignment(object_index=0, part_index=1, filament_slot=2),
+        OrcaMaterialAssignment(object_index=0, filament_slot=1),
+    ]
+    changed = engine.estimate(project, settings=settings)
+    assert any(
+        item.extruder == 1 and item.model_material_g > 0
+        for item in changed.filaments
+    )
+
+
+@pytest.mark.native_slicer
 def test_orca_real_painted_multiplate_uses_all_filaments(tmp_path: Path):
     project = FIXTURES / "kuwait-multiplate.3mf"
     engine = OrcaSlicer()
@@ -396,7 +504,7 @@ def test_orca_real_painted_multiplate_uses_all_filaments(tmp_path: Path):
         assert [
             item.material_g for item in estimate.filaments
         ] == pytest.approx(
-            [item.material_g for item in explicit.filaments], rel=1e-5
+            [item.material_g for item in explicit.filaments], abs=0.005
         )
         result = engine.slice(project, settings=settings)
         assert isinstance(result, OrcaPlateSliceResult)

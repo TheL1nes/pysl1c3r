@@ -32,6 +32,7 @@
 #include <fstream>
 #include <functional>
 #include <map>
+#include <set>
 #include <limits>
 #include <mutex>
 #ifdef __GLIBC__
@@ -610,7 +611,11 @@ bool fits_orca_build_volume(const std::string& file, const std::string& options_
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
            const std::string& output_path, const std::string& resources, int threads, bool release_memory, int plate_id,
-           size_t filament_count, bool validate_only)
+           size_t filament_count, bool validate_only
+#ifndef PRUSA
+           , const std::vector<MaterialAssignment>& material_assignments
+#endif
+           )
 {
     if (threads < 1) throw std::invalid_argument("threads must be positive");
     if (plate_id < 0 || (plate_id > 0 && (files.size() != 1 || !boost::algorithm::iends_with(files.front(), ".3mf"))))
@@ -669,6 +674,37 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
             } else model = load(files);
 #else
             Model model = load(files, plate_id);
+            const auto* diameters = config.option<ConfigOptionFloats>("filament_diameter");
+            std::set<std::pair<size_t, std::optional<size_t>>> assigned;
+            std::string assignment_error;
+            for (const auto& assignment : material_assignments) {
+                if (!diameters || assignment.filament_slot == 0 || assignment.filament_slot > diameters->size())
+                    assignment_error = "Material assignment refers to an unavailable filament slot";
+                else if (assignment.object_index >= model.objects.size())
+                    assignment_error = "Material assignment refers to an unavailable object";
+                else if (assignment.part_index && *assignment.part_index >= model.objects[assignment.object_index]->volumes.size())
+                    assignment_error = "Material assignment refers to an unavailable part";
+                else if (!assigned.emplace(assignment.object_index, assignment.part_index).second)
+                    assignment_error = "Duplicate material assignment";
+                if (!assignment_error.empty()) break;
+            }
+            if (!assignment_error.empty()) {
+                if (!validate_only) throw OrcaConfigurationError(assignment_error);
+                result.validation_error = assignment_error;
+                return;
+            }
+            for (const auto& assignment : material_assignments) {
+                if (assignment.part_index) continue;
+                auto* object = model.objects[assignment.object_index];
+                object->config.set("extruder", int(assignment.filament_slot));
+                for (auto* volume : object->volumes)
+                    volume->config.set("extruder", int(assignment.filament_slot));
+            }
+            for (const auto& assignment : material_assignments) {
+                if (assignment.part_index)
+                    model.objects[assignment.object_index]->volumes[*assignment.part_index]->config.set(
+                        "extruder", int(assignment.filament_slot));
+            }
 #endif
             model.add_default_instances();
             auto process = [&] {

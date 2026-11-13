@@ -77,10 +77,19 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("max_x", &ModelInfo::max_x).def_readonly("max_y", &ModelInfo::max_y).def_readonly("max_z", &ModelInfo::max_z)
         .def_readonly("volume", &ModelInfo::volume).def_readonly("number_of_facets", &ModelInfo::number_of_facets)
         .def_readonly("number_of_parts", &ModelInfo::number_of_parts).def_readonly("manifold", &ModelInfo::manifold);
+#ifndef PRUSA
+    py::class_<MaterialAssignment>(m, "MaterialAssignment", py::module_local())
+        .def(py::init([](size_t object_index, std::optional<size_t> part_index, size_t filament_slot) {
+            return MaterialAssignment{object_index, part_index, filament_slot};
+        }), py::arg("object_index"), py::arg("part_index"), py::arg("filament_slot"));
+#endif
     m.def("run", &run, py::arg("files"), py::arg("options_json"), py::arg("profiles"),
         py::arg("transforms_json"), py::arg("technology"), py::arg("output_path"),
         py::arg("resources"), py::arg("threads"), py::arg("release_memory"), py::arg("plate_id") = 0,
         py::arg("filament_count") = 0, py::arg("validate_only") = false,
+#ifndef PRUSA
+        py::arg("material_assignments") = std::vector<MaterialAssignment>{},
+#endif
         py::call_guard<py::gil_scoped_release>());
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
 #ifndef PRUSA
@@ -139,6 +148,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("GCodeTemplateError");
     exports.push_back("SlicingObjectsError");
     exports.push_back("OrcaConfigurationError");
+    exports.push_back("MaterialAssignment");
     exports.push_back("PreviewObjectNotFoundError");
     exports.push_back("PreviewInstanceNotFoundError");
     exports.push_back("info_plate");
