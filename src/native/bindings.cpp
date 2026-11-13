@@ -33,7 +33,11 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         py::call_guard<py::gil_scoped_release>());
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
 #ifndef PRUSA
+    py::class_<PreparedMesh>(m, "PreparedMesh", py::module_local())
+        .def_readonly("info", &PreparedMesh::info)
+        .def_readonly("transform", &PreparedMesh::transform);
     m.def("info_plate", &info_plate, py::call_guard<py::gil_scoped_release>());
+    m.def("prepare_mesh", &prepare_mesh, py::call_guard<py::gil_scoped_release>());
 #endif
     m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());
     std::vector<std::string> exports{"Estimate", "ModelInfo", "Result", "export_project", "info", "run"};
@@ -42,6 +46,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("PlateArrangementUnsupportedError");
 #else
     exports.push_back("info_plate");
+    exports.push_back("PreparedMesh");
+    exports.push_back("prepare_mesh");
 #endif
     m.attr("__all__") = exports;
 }

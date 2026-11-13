@@ -3,12 +3,18 @@ from slicer_engine.schemas.engines.bindings import Estimate, ModelInfo, Result
 __all__ = [
     "Estimate",
     "ModelInfo",
+    "PreparedMesh",
     "Result",
     "export_project",
     "info",
     "info_plate",
+    "prepare_mesh",
     "run",
 ]
+
+class PreparedMesh:
+    info: ModelInfo
+    transform: list[list[float]]
 
 def run(
     files: list[str],
@@ -25,4 +31,7 @@ def run(
 ) -> Result: ...
 def info(file: str, /) -> ModelInfo: ...
 def info_plate(file: str, plate_id: int, /) -> ModelInfo: ...
+def prepare_mesh(
+    file: str, output_path: str, auto_orient: bool, rotate_z: float, /
+) -> PreparedMesh: ...
 def export_project(files: list[str], output_path: str, /) -> None: ...
