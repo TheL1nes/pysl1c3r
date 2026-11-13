@@ -3,6 +3,7 @@ from pathlib import Path
 from slicer_engine.engines.base import BaseFDMSlicerEngine
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.orca_slicer import (
+    OrcaPreparedMesh,
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerModelInfomation,
     OrcaSlicerPlateModelInformation,
@@ -52,6 +53,21 @@ class OrcaSlicer(
 
     def info(self, *files: Path) -> list[OrcaSlicerModelInfomation]:
         return self.model_info.info(*files)
+
+    def prepare_mesh(
+        self,
+        file: Path,
+        *,
+        output_file_path: Path,
+        auto_orient: bool = True,
+        rotate_z: float = 0,
+    ) -> OrcaPreparedMesh:
+        return self.slicer.prepare_mesh(
+            file,
+            output_file_path=output_file_path,
+            auto_orient=auto_orient,
+            rotate_z=rotate_z,
+        )
 
     def info_plate(
         self, file: Path, *, plate_id: int

@@ -271,6 +271,39 @@ ModelInfo info_plate(const std::string& file, int plate_id)
     std::lock_guard<std::mutex> guard(mutex);
     return model_info(load({file}, plate_id));
 }
+
+PreparedMesh prepare_mesh(const std::string& file, const std::string& output_path, bool auto_orient, double rotate_z)
+{
+    if ((!boost::algorithm::iends_with(file, ".stl") && !boost::algorithm::iends_with(file, ".step")
+        && !boost::algorithm::iends_with(file, ".stp")) || !boost::algorithm::iends_with(output_path, ".stl"))
+        throw std::invalid_argument("Mesh preparation requires an STL or STEP input and an STL output");
+    if (!std::isfinite(rotate_z)) throw std::invalid_argument("Rotation must be finite");
+    if (std::filesystem::exists(output_path) || std::filesystem::is_symlink(output_path))
+        throw std::invalid_argument("Output already exists");
+    std::lock_guard<std::mutex> guard(mutex);
+    set_logging_level(0);
+    Model model = load({file});
+    model.add_default_instances();
+    if (model.objects.size() != 1 || model.objects.front()->volumes.size() != 1 || model.objects.front()->instances.size() != 1)
+        throw std::invalid_argument("Mesh preparation requires one object and one instance");
+    auto* object = model.objects.front();
+    auto* volume = object->volumes.front();
+    auto* instance = object->instances.front();
+    const Transform3d original = instance->get_matrix() * volume->get_matrix();
+    if (auto_orient) orientation::orient(object);
+    if (rotate_z != 0) object->rotate(rotate_z * (3.14159265358979323846 / 180.), Z);
+    object->ensure_on_bed();
+    model.center_instances_around_point(Vec2d(0, 0));
+    const Transform3d transform = instance->get_matrix() * volume->get_matrix() * original.inverse();
+    PreparedMesh result;
+    result.info = model_info(model);
+    for (size_t row = 0; row < 4; ++row)
+        for (size_t column = 0; column < 4; ++column)
+            result.transform[row][column] = transform.matrix()(row, column);
+    TriangleMesh mesh = model.mesh();
+    if (!mesh.write_binary(output_path.c_str())) throw std::runtime_error("Could not write STL mesh");
+    return result;
+}
 #endif
 
 void export_project(const std::vector<std::string>& files, const std::string& output_path)
