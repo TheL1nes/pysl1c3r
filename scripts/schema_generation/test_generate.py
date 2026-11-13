@@ -5,12 +5,17 @@ from pydantic import ValidationError
 
 from slicer_engine.schemas.engines.dragonfruit import EstimateSettings, SliceJob
 from slicer_engine.schemas.engines.dragonfruit.input import Settings, SliceJobV3
+from slicer_engine.schemas.engines.prusa_slicer.output import (
+    PreviewObject,
+    PreviewPart,
+)
 
 from .generate import (
     ROOT,
     FieldDefinition,
     NativeOption,
     cpp_models,
+    cpp_outputs,
     render_model,
     rust_models,
     rust_type,
@@ -18,6 +23,31 @@ from .generate import (
 )
 
 __all__: list[str] = []
+
+
+def test_cpp_output_types_match_native_header(tmp_path):
+    header = (ROOT / "src/native/api.hpp").read_text()
+    output = tmp_path / "output.py"
+    write_models(output, cpp_outputs(header))
+    models = runpy.run_path(str(output))
+    assert (
+        models["MaterialAssignment"](
+            object_index=0, part_index=None, filament_slot=1
+        ).filament_slot
+        == 1
+    )
+    assert models["ProfileCompatibility"](
+        errors=[("printer", "incompatible")], checked=True
+    ).errors == [("printer", "incompatible")]
+    with pytest.raises(ValidationError):
+        models["GCodeMove"](
+            layer=0, tool=0, extrusion=True, start=(0, 0), end=(0, 0, 0)
+        )
+    part = PreviewPart(part_index=0, name="none", role="none")
+    item = PreviewObject(
+        object_index=0, name="none", instance_count=1, parts=[part]
+    )
+    assert item.name == item.parts[0].name == item.parts[0].role == "none"
 
 
 @pytest.mark.parametrize("engine", ["prusaslicer", "orcaslicer"])

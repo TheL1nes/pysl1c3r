@@ -21,6 +21,7 @@ __all__ = [
     "NativeOption",
     "cpp_models",
     "cpp_outputs",
+    "cpp_type",
     "main",
     "read_cpp_settings",
     "render_model",
@@ -185,14 +186,16 @@ def render_model(name: str, fields: list[FieldDefinition], base: str) -> str:
         elif field.default is not None:
             declaration += f" = {field.default}"
         lines.append(declaration)
-    # The library normalizes 'none' and empty strings; both are native values.
-    lines += [
-        "",
-        "    @model_validator(mode='before')",
-        "    @classmethod",
-        "    def validate_model_before_init(cls, data: Any) -> Any:",
-        "        return data",
-    ]
+    if base != "BaseSlicerResult" or any(
+        field.annotation == "str" for field in fields
+    ):
+        lines += [
+            "",
+            "    @model_validator(mode='before')",
+            "    @classmethod",
+            "    def validate_model_before_init(cls, data: Any) -> Any:",
+            "        return data",
+        ]
     return "\n".join(lines) + "\n\n"
 
 
@@ -257,6 +260,38 @@ def cpp_models(
     return inputs, cpp_outputs(header)
 
 
+def cpp_type(native: str, known: set[str]) -> str:
+    native_types = {
+        "double": "float",
+        "float": "float",
+        "bool": "bool",
+        "std::string": "str",
+        "size_t": "Annotated[int, Field(ge=0, le=18446744073709551615)]",
+        "int": "Annotated[int, Field(ge=-2147483648, le=2147483647)]",
+        "unsigned int": "Annotated[int, Field(ge=0, le=4294967295)]",
+    }
+    if native in known:
+        return native
+    if native in native_types:
+        return native_types[native]
+    for prefix, wrapper in (
+        ("std::vector<", "list"),
+        ("std::optional<", "optional"),
+    ):
+        if native.startswith(prefix) and native.endswith(">"):
+            inner = cpp_type(native[len(prefix) : -1], known)
+            return f"list[{inner}]" if wrapper == "list" else f"{inner} | None"
+    if native.startswith("std::array<") and native.endswith(">"):
+        inner, count = native[11:-1].rsplit(",", 1)
+        return (
+            f"tuple[{', '.join([cpp_type(inner.strip(), known)] * int(count))}]"
+        )
+    if native.startswith("std::pair<") and native.endswith(">"):
+        first, second = native[10:-1].split(",", 1)
+        return f"tuple[{cpp_type(first.strip(), known)}, {cpp_type(second.strip(), known)}]"
+    raise ValueError(f"Unsupported native C++ type: {native}")
+
+
 def cpp_outputs(header: str) -> list[str]:
     outputs: list[str] = []
     known = {
@@ -265,13 +300,6 @@ def cpp_outputs(header: str) -> list[str]:
             r"struct\s+(\w+)\s*\{(.*?)\};", header, re.DOTALL
         )
     }
-    native_types = {
-        "double": "float",
-        "bool": "bool",
-        "std::string": "str",
-        "size_t": "Annotated[int, Field(ge=0, le=18446744073709551615)]",
-        "int": "Annotated[int, Field(ge=-2147483648, le=2147483647)]",
-    }
     for name, body in re.findall(
         r"struct\s+(\w+)\s*\{(.*?)\};", header, re.DOTALL
     ):
@@ -279,12 +307,14 @@ def cpp_outputs(header: str) -> list[str]:
         for declaration in body.split(";"):
             if not declaration.strip():
                 continue
-            native, names = declaration.strip().split(maxsplit=1)
-            annotation = native_types.get(
-                native, native if native in known else ""
+            match = re.fullmatch(
+                r"(unsigned int|std::(?:array|vector|optional|pair)<.*>|[\w:]+)\s+(.+)",
+                declaration.strip(),
             )
-            if not annotation:
+            if match is None:
                 raise ValueError(f"Unsupported native C++ field: {declaration}")
+            native, names = match.groups()
+            annotation = cpp_type(native, known)
             fields.extend(
                 FieldDefinition(part.split("=")[0].strip(), annotation)
                 for part in names.split(",")
