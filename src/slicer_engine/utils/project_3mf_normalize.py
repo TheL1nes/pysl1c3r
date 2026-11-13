@@ -3,7 +3,7 @@ from os import link
 from pathlib import Path
 from shutil import copyfileobj
 from tempfile import TemporaryDirectory, TemporaryFile
-from typing import BinaryIO
+from typing import BinaryIO, Literal
 from xml.parsers import expat
 from xml.sax.saxutils import quoteattr
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -20,6 +20,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPart,
     Project3MFPartReferenceStatus,
     Project3MFPartRole,
+    Project3MFPartSettings,
     Project3MFPlacedObject,
     Project3MFPlateReferenceStatus,
     Project3MFSource,
@@ -240,6 +241,47 @@ def resolve_prusa_part(
     return current, transform, part, role
 
 
+def write_prusa_speeds(
+    config: BinaryIO,
+    scope: Literal["object", "volume"],
+    settings: Project3MFPartSettings,
+) -> None:
+    for key, value in (
+        ("perimeter_speed", settings.perimeter_speed),
+        ("external_perimeter_speed", settings.external_perimeter_speed),
+        ("infill_speed", settings.infill_speed),
+        ("solid_infill_speed", settings.solid_infill_speed),
+        ("top_solid_infill_speed", settings.top_solid_infill_speed),
+    ):
+        if value is not None:
+            config.write(
+                f'<metadata type="{scope}" key="{key}" value={quoteattr(str(value))}/>'.encode()
+            )
+
+
+def write_prusa_object_metadata(
+    config: BinaryIO, obj: Project3MFObject, output_id: int
+) -> None:
+    config.write(f'<object id="{output_id}">'.encode())
+    name = next(
+        (metadata.name for metadata in obj.slicer_metadata if metadata.name),
+        obj.name or "",
+    )
+    config.write(
+        f'<metadata type="object" key="name" value={quoteattr(name)}/>'.encode()
+    )
+    bambu = next(
+        (
+            metadata
+            for metadata in obj.slicer_metadata
+            if metadata.source == Project3MFSource.BAMBU_COMPATIBLE
+        ),
+        None,
+    )
+    if bambu is not None and bambu.settings is not None:
+        write_prusa_speeds(config, "object", bambu.settings)
+
+
 def write_prusa_part(
     archive: ZipFile,
     objects: dict[tuple[str, int], Project3MFObject],
@@ -302,18 +344,7 @@ def write_prusa_part(
             f'<metadata type="volume" key="extruder" value="{extruder}"/>'.encode()
         )
     if part and part.settings:
-        settings = part.settings
-        for key, value in (
-            ("perimeter_speed", settings.perimeter_speed),
-            ("external_perimeter_speed", settings.external_perimeter_speed),
-            ("infill_speed", settings.infill_speed),
-            ("solid_infill_speed", settings.solid_infill_speed),
-            ("top_solid_infill_speed", settings.top_solid_infill_speed),
-        ):
-            if value is not None:
-                config.write(
-                    f'<metadata type="volume" key="{key}" value={quoteattr(str(value))}/>'.encode()
-                )
+        write_prusa_speeds(config, "volume", part.settings)
     config.write(b"</volume>")
     return reader.vertex_count, reader.triangle_count
 
@@ -690,18 +721,7 @@ def normalize_3mf_for_prusa(
                     model.write(
                         f'<object id="{output_id}" type="model"><mesh><vertices>'.encode()
                     )
-                    config.write(f'<object id="{output_id}">'.encode())
-                    object_name = next(
-                        (
-                            metadata.name
-                            for metadata in root.slicer_metadata
-                            if metadata.name
-                        ),
-                        root.name or "",
-                    )
-                    config.write(
-                        f'<metadata type="object" key="name" value={quoteattr(object_name)}/>'.encode()
-                    )
+                    write_prusa_object_metadata(config, root, output_id)
                     vertex_offset = 0
                     triangle_offset = 0
                     with (

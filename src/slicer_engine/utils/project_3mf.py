@@ -557,11 +557,18 @@ def read_object_metadata(
                     {
                         "source": source,
                         "name": metadata.get("name"),
+                        "settings": read_part_settings(metadata, source),
                         "other_metadata_keys": sorted(
                             key
                             for key in metadata
                             if key is not None
                             and key not in {"name", "extruder"}
+                            and key
+                            not in (
+                                BAMBU_PART_SPEEDS
+                                if source == Project3MFSource.BAMBU_COMPATIBLE
+                                else PRUSA_PART_SPEEDS
+                            )
                         ),
                         "declared_extruder": metadata.get("extruder") or None,
                         "parts": parts,

@@ -1049,3 +1049,62 @@ def test_normalization_reports_unreferenced_geometry(tmp_path: Path):
     assert info.number_of_facets == 96
     assert info.volume == pytest.approx(62.577781677246094)
     assert source.read_bytes() == before
+
+
+def test_object_and_part_speed_overrides_survive_native_round_trips(
+    tmp_path: Path,
+):
+    source = tmp_path / "object-speeds.3mf"
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "Metadata/model_settings.config":
+                root = ElementTree.fromstring(data)
+                obj = root.find("object[@id='4']")
+                assert obj is not None
+                ElementTree.SubElement(
+                    obj, "metadata", {"key": "inner_wall_speed", "value": "33"}
+                )
+                ElementTree.SubElement(
+                    obj, "metadata", {"key": "outer_wall_speed", "value": "22"}
+                )
+                data = ElementTree.tostring(
+                    root, encoding="utf-8", xml_declaration=True
+                )
+            target.writestr(item, data)
+    before = source.read_bytes()
+    orca = tmp_path / "orca.3mf"
+    OrcaSlicer().export_project(source, output_file_path=orca)
+    normalized = tmp_path / "normalized.3mf"
+    result = normalize_3mf_for_prusa(source, output_file_path=normalized)
+    prusa_output = tmp_path / "prusa.3mf"
+    PrusaSlicer().export_project(normalized, output_file_path=prusa_output)
+    expected = Project3MFPartSettings(
+        perimeter_speed=33, external_perimeter_speed=22
+    )
+    for path in (source, orca, normalized, prusa_output):
+        project = inspect_3mf_structure(path)
+        matched = [
+            metadata
+            for obj in project.objects
+            for metadata in obj.slicer_metadata
+            if metadata.settings == expected
+        ]
+        assert len(matched) == 1
+        modifier = next(
+            part
+            for part in matched[0].parts
+            if part.role == Project3MFPartRole.MODIFIER
+        )
+        assert modifier.settings is not None
+        assert modifier.settings.perimeter_speed == 80
+        assert modifier.settings.external_perimeter_speed == 80
+    assert all(
+        "inner_wall_speed" not in loss.keys
+        and "outer_wall_speed" not in loss.keys
+        for loss in result.metadata_losses
+    )
+    assert source.read_bytes() == before
