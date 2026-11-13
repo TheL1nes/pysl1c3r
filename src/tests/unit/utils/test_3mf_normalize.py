@@ -36,6 +36,7 @@ from slicer_engine.utils.project_3mf import (
 from slicer_engine.utils.project_3mf_normalize import (
     PrusaMeshWriter,
     normalization_losses,
+    normalization_metadata_losses,
     normalize_3mf_for_prusa,
     prusa_material_settings,
     prusa_plate_translations,
@@ -888,3 +889,78 @@ def test_part_speed_parsing_distinguishes_source_and_target_percentages():
         read_part_settings(
             {"inner_wall_speed": "-1"}, Project3MFSource.BAMBU_COMPATIBLE
         )
+
+
+def test_normalization_reports_unconverted_metadata_per_object_and_part(
+    tmp_path: Path,
+):
+    source = tmp_path / "metadata.3mf"
+    object_id: int | None = None
+    part_id: int | None = None
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "Metadata/model_settings.config":
+                root = ElementTree.fromstring(data)
+                obj = root.find("object")
+                assert obj is not None
+                part = obj.find("part")
+                assert part is not None
+                object_id = int(obj.attrib["id"])
+                part_id = int(part.attrib["id"])
+                ElementTree.SubElement(
+                    obj, "metadata", {"key": "wall_loops", "value": "4"}
+                )
+                ElementTree.SubElement(
+                    part,
+                    "metadata",
+                    {"key": "sparse_infill_density", "value": "33%"},
+                )
+                data = ElementTree.tostring(
+                    root, encoding="utf-8", xml_declaration=True
+                )
+            target.writestr(item, data)
+    before = source.read_bytes()
+    assert object_id is not None and part_id is not None
+    result = normalize_3mf_for_prusa(
+        source, output_file_path=tmp_path / "output.3mf"
+    )
+    assert Project3MFNormalizationLoss.OBJECT_METADATA in result.losses
+    assert Project3MFNormalizationLoss.PART_METADATA in result.losses
+    object_loss = next(
+        loss
+        for loss in result.metadata_losses
+        if loss.object_id == object_id and loss.part_index is None
+    )
+    assert object_loss.model_path == "3D/3dmodel.model"
+    assert object_loss.keys == ["wall_loops"]
+    part_loss = next(
+        loss
+        for loss in result.metadata_losses
+        if loss.object_id == object_id and loss.part_id == part_id
+    )
+    assert part_loss.part_index == 0
+    assert "sparse_infill_density" in part_loss.keys
+    assert "matrix" in part_loss.keys
+    assert "source_file" in part_loss.keys
+    assert "name" not in part_loss.keys
+    assert "extruder" not in part_loss.keys
+    assert source.read_bytes() == before
+
+
+def test_converted_part_speeds_are_not_reported_as_lost(tmp_path: Path):
+    result = normalize_3mf_for_prusa(
+        FIXTURE, output_file_path=tmp_path / "output.3mf"
+    )
+    modifier_losses = [
+        loss for loss in result.metadata_losses if loss.part_id == 2
+    ]
+    assert len(modifier_losses) == 8
+    assert all(loss.keys == ["matrix"] for loss in modifier_losses)
+    assert Project3MFNormalizationLoss.PART_METADATA in result.losses
+    assert Project3MFNormalizationLoss.OBJECT_METADATA not in result.losses
+    converted = inspect_3mf_structure(result.output_file_path)
+    assert normalization_metadata_losses(converted) == []

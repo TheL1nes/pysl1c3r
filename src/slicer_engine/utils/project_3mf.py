@@ -491,6 +491,13 @@ def read_object_metadata(
                 for entry in item.findall("metadata")
             }
             parts = []
+            known_part_keys = {"name", "extruder", "matrix"}
+            if source == Project3MFSource.PRUSA:
+                known_part_keys.update(
+                    {"volume_type", "modifier", *PRUSA_PART_SPEEDS}
+                )
+            else:
+                known_part_keys.update(BAMBU_PART_SPEEDS)
             for part in list(item.findall("part")) + list(
                 item.findall("volume")
             ):
@@ -514,6 +521,12 @@ def read_object_metadata(
                             "kind": kind,
                             "role": role,
                             "settings": read_part_settings(values, source),
+                            "other_metadata_keys": sorted(
+                                key
+                                for key in values
+                                if key is not None
+                                and key not in known_part_keys
+                            ),
                             "first_triangle": part.get("firstid"),
                             "last_triangle": part.get("lastid"),
                             "volume_matrix": matrix.split()
@@ -527,6 +540,12 @@ def read_object_metadata(
                     {
                         "source": source,
                         "name": metadata.get("name"),
+                        "other_metadata_keys": sorted(
+                            key
+                            for key in metadata
+                            if key is not None
+                            and key not in {"name", "extruder"}
+                        ),
                         "declared_extruder": metadata.get("extruder") or None,
                         "parts": parts,
                     }

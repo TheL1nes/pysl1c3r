@@ -12,6 +12,7 @@ from pydantic import FilePath, validate_call
 
 from slicer_engine.schemas.engines.project_3mf import (
     Project3MF,
+    Project3MFMetadataLoss,
     Project3MFNormalizationLoss,
     Project3MFNormalizationResult,
     Project3MFObject,
@@ -505,10 +506,52 @@ def write_prusa_settings(
         )
 
 
+def normalization_metadata_losses(
+    project: Project3MF,
+) -> list[Project3MFMetadataLoss]:
+    losses: list[Project3MFMetadataLoss] = []
+    for obj in project.objects:
+        for metadata in obj.slicer_metadata:
+            if metadata.source != Project3MFSource.BAMBU_COMPATIBLE:
+                continue
+            if metadata.other_metadata_keys:
+                losses.append(
+                    Project3MFMetadataLoss(
+                        model_path=obj.model_path,
+                        object_id=obj.object_id,
+                        keys=metadata.other_metadata_keys,
+                    )
+                )
+            for index, part in enumerate(metadata.parts):
+                keys = list(part.other_metadata_keys)
+                if part.volume_matrix is not None:
+                    keys.append("matrix")
+                if keys:
+                    losses.append(
+                        Project3MFMetadataLoss(
+                            model_path=obj.model_path,
+                            object_id=obj.object_id,
+                            part_index=index,
+                            part_id=part.part_id,
+                            keys=sorted(keys),
+                        )
+                    )
+    return losses
+
+
 def normalization_losses(
-    project: Project3MF, translations: list[tuple[float, float]] | None
+    project: Project3MF,
+    translations: list[tuple[float, float]] | None,
+    *,
+    metadata_losses: list[Project3MFMetadataLoss] | None = None,
 ) -> list[Project3MFNormalizationLoss]:
+    if metadata_losses is None:
+        metadata_losses = normalization_metadata_losses(project)
     losses = [Project3MFNormalizationLoss.SOURCE_METADATA]
+    if any(item.part_index is None for item in metadata_losses):
+        losses.append(Project3MFNormalizationLoss.OBJECT_METADATA)
+    if any(item.part_index is not None for item in metadata_losses):
+        losses.append(Project3MFNormalizationLoss.PART_METADATA)
     if project.plates and translations is None:
         losses.append(Project3MFNormalizationLoss.PLATES)
     if project.plates and any(plate.name for plate in project.plates):
@@ -573,7 +616,10 @@ def normalize_3mf_for_prusa(
         if translations is not None
         else None
     )
-    losses = normalization_losses(project, translations)
+    metadata_losses = normalization_metadata_losses(project)
+    losses = normalization_losses(
+        project, translations, metadata_losses=metadata_losses
+    )
     config_lines, material_losses = prusa_material_settings(project)
     config_lines.extend(prusa_print_settings(project))
     losses.extend(material_losses)
@@ -684,4 +730,5 @@ def normalize_3mf_for_prusa(
         part_count=part_count,
         bed_shape_mm=bed_shape,
         losses=losses,
+        metadata_losses=metadata_losses,
     )
