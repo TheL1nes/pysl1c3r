@@ -6,9 +6,11 @@ from slicer_engine.engines.base import (
     BaseFDMSlicerEngine,
     BaseProjectExporter,
     BaseSLASlicerEngine,
-    BaseSlicer,
     BaseSlicerEngine,
     IModelValidator,
+)
+from slicer_engine.schemas.engines.build_volume_validation import (
+    BuildVolumeValidation,
 )
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
@@ -27,7 +29,7 @@ from slicer_engine.schemas.engines.prusa_slicer.slicer_settings import (
 )
 from slicer_engine.schemas.engines.slice_result import SliceResult
 
-from .common import PSModelInfo
+from .common import PSCommonSlicer, PSModelInfo
 from .fdm import PSFDMModelValidator, PSFDMProjectExporter, PSFDMSlicer
 from .sla import PSSLAModelValidator, PSSLAProjectExporter, PSSLASlicer
 
@@ -49,11 +51,8 @@ class BasePrusaSlicer(
     Generic[SlicerSettingsType, SliceSettingsType, ModelValidatorType],  # noqa: UP046
     ABC,
 ):
-    slicer: BaseSlicer[
-        SlicerSettingsType,
-        SliceSettingsType,
-        SliceResult[PrintOptions],
-        ModelValidatorType,
+    slicer: PSCommonSlicer[
+        SlicerSettingsType, SliceSettingsType, ModelValidatorType
     ]
     model_validator: ModelValidatorType
     project_exporter: BaseProjectExporter[
@@ -68,6 +67,11 @@ class BasePrusaSlicer(
 
     def info(self, *files: Path) -> list[PSModelInfomation]:
         return self.model_info.info(*files)
+
+    def validate_build_volume(
+        self, file: Path, *, settings: SliceSettingsType | None = None
+    ) -> BuildVolumeValidation:
+        return self.slicer.validate_build_volume(file, settings=settings)
 
     def estimate(
         self, *files: Path, settings: SliceSettingsType | None = None

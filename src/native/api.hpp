@@ -53,4 +53,6 @@ PreparedMesh prepare_mesh(const std::string& file, const std::string& output_pat
 void export_project(const std::vector<std::string>& files, const std::string& output_path);
 std::vector<GCodeMove> read_gcode_moves(const std::string& file, std::optional<unsigned int> layer);
 STLDiagnostics inspect_stl(const std::string& file);
+bool fits_prusa_build_volume(const std::string& file, const std::string& options_json,
+                             const std::vector<std::string>& profiles, const std::string& technology);
 }
