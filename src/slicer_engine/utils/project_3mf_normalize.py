@@ -385,6 +385,91 @@ def prusa_plate_translations(
     return translations
 
 
+def prusa_material_settings(
+    project: Project3MF,
+) -> tuple[list[str], list[Project3MFNormalizationLoss]]:
+    slots = [
+        slot
+        for slot in project.material_slots or []
+        if slot.source == Project3MFSource.BAMBU_COMPATIBLE
+    ]
+    settings: list[str] = []
+    losses: list[Project3MFNormalizationLoss] = []
+    fields = (
+        (
+            "filament_colour",
+            [slot.color for slot in slots],
+            Project3MFNormalizationLoss.MATERIAL_COLORS,
+        ),
+        (
+            "filament_type",
+            [slot.material for slot in slots],
+            Project3MFNormalizationLoss.MATERIAL_TYPES,
+        ),
+        (
+            "filament_density",
+            [
+                str(slot.density_g_cm3)
+                if slot.density_g_cm3 is not None
+                else None
+                for slot in slots
+            ],
+            Project3MFNormalizationLoss.MATERIAL_DENSITIES,
+        ),
+        (
+            "filament_diameter",
+            [
+                str(slot.diameter_mm) if slot.diameter_mm is not None else None
+                for slot in slots
+            ],
+            Project3MFNormalizationLoss.MATERIAL_DIAMETERS,
+        ),
+    )
+    for field, values, loss in fields:
+        if not any(value is not None for value in values):
+            continue
+        if any(
+            value is None
+            or "\x00" in value
+            or (field == "filament_colour" and len(value) != 7)
+            for value in values
+        ):
+            losses.append(loss)
+            continue
+        if field in ("filament_colour", "filament_type"):
+            escaped = [
+                '"'
+                + value.replace("\\", "\\\\")
+                .replace('"', '\\"')
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                + '"'
+                for value in values
+                if value is not None
+            ]
+            settings.append(f"; {field} = {';'.join(escaped)}")
+        else:
+            settings.append(
+                f"; {field} = {','.join(value for value in values if value is not None)}"
+            )
+    return settings, losses
+
+
+def write_prusa_settings(
+    archive: ZipFile,
+    bed_shape: list[tuple[float, float]] | None,
+    material_settings: list[str],
+) -> None:
+    if bed_shape:
+        points = ",".join(f"{x}x{y}" for x, y in bed_shape)
+        material_settings.insert(0, f"; bed_shape = {points}")
+    if material_settings:
+        archive.writestr(
+            "Metadata/Slic3r_PE.config",
+            "\n" + "\n".join(material_settings) + "\n",
+        )
+
+
 def normalization_losses(
     project: Project3MF, translations: list[tuple[float, float]] | None
 ) -> list[Project3MFNormalizationLoss]:
@@ -394,9 +479,15 @@ def normalization_losses(
     if project.plates and any(plate.name for plate in project.plates):
         losses.append(Project3MFNormalizationLoss.PLATE_NAMES)
     if (
-        project.material_slots
-        or project.color_groups
+        project.color_groups
         or project.base_material_groups
+        or any(
+            slot.source != Project3MFSource.BAMBU_COMPATIBLE
+            or slot.profile is not None
+            or slot.manufacturer is not None
+            or slot.filament_id is not None
+            for slot in project.material_slots or []
+        )
     ):
         losses.append(Project3MFNormalizationLoss.MATERIALS)
     losses.extend(
@@ -448,6 +539,8 @@ def normalize_3mf_for_prusa(
         else None
     )
     losses = normalization_losses(project, translations)
+    material_settings, material_losses = prusa_material_settings(project)
+    losses.extend(material_losses)
     part_count = 0
     with TemporaryDirectory(dir=output_file_path.parent) as directory:
         staged = Path(directory) / "normalized.3mf"
@@ -547,11 +640,7 @@ def normalize_3mf_for_prusa(
                     "Metadata/Slic3r_PE_model.config", "w"
                 ) as metadata:
                     copyfileobj(config, metadata)
-            if bed_shape:
-                points = ",".join(f"{x}x{y}" for x, y in bed_shape)
-                target.writestr(
-                    "Metadata/Slic3r_PE.config", f"\n; bed_shape = {points}\n"
-                )
+            write_prusa_settings(target, bed_shape, material_settings)
         link(staged, output_file_path)
     return Project3MFNormalizationResult(
         output_file_path=output_file_path,

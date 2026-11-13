@@ -1,3 +1,4 @@
+import json
 import re
 from io import BytesIO
 from pathlib import Path
@@ -8,11 +9,14 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import pytest
 
 from slicer_engine import OrcaSlicer, PrusaSlicer
+from slicer_engine.engines.prusa_slicer import prusa
 from slicer_engine.schemas.engines.project_3mf import (
+    Project3MFMaterialSlot,
     Project3MFNormalizationLoss,
     Project3MFObjectType,
     Project3MFPartRole,
     Project3MFPlateReferenceStatus,
+    Project3MFSource,
     Project3MFTransform,
 )
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
@@ -22,11 +26,15 @@ from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
 from slicer_engine.schemas.engines.prusa_slicer.slice_settings import (
     PSFDMSliceSettings,
 )
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
+from slicer_engine.utils.project_3mf import (
+    inspect_3mf_structure,
+    parse_prusa_strings,
+)
 from slicer_engine.utils.project_3mf_normalize import (
     PrusaMeshWriter,
     normalization_losses,
     normalize_3mf_for_prusa,
+    prusa_material_settings,
     prusa_plate_translations,
     resolve_prusa_part,
     validate_paint,
@@ -578,3 +586,150 @@ def test_plate_mapping_is_not_guessed_for_incomplete_metadata():
     assert Project3MFNormalizationLoss.PLATE_NAMES in normalization_losses(
         named, prusa_plate_translations(named)
     )
+
+
+def test_material_settings_round_trip_through_prusa(tmp_path: Path):
+    output = tmp_path / "normalized.3mf"
+    result = normalize_3mf_for_prusa(FIXTURE, output_file_path=output)
+    source = inspect_3mf_structure(FIXTURE)
+    normalized = inspect_3mf_structure(output)
+    assert (
+        source.material_slots is not None
+        and normalized.material_slots is not None
+    )
+    assert len(source.material_slots) == len(normalized.material_slots) == 8
+    for before, after in zip(
+        source.material_slots, normalized.material_slots, strict=True
+    ):
+        assert after.source == Project3MFSource.PRUSA
+        assert (
+            after.color,
+            after.material,
+            after.density_g_cm3,
+            after.diameter_mm,
+        ) == (
+            before.color,
+            before.material,
+            before.density_g_cm3,
+            before.diameter_mm,
+        )
+        assert after.profile is None
+    assert Project3MFNormalizationLoss.MATERIALS in result.losses
+    with ZipFile(output) as archive:
+        config = archive.read("Metadata/Slic3r_PE.config").decode()
+    profile = tmp_path / "converted.ini"
+    profile.write_text(
+        "".join(
+            line.removeprefix("; ") + "\n"
+            for line in config.splitlines()
+            if line.startswith("; ")
+        )
+    )
+    engine = PrusaSlicer()
+    profiles, options = engine.slicer.configuration(None)
+    typed_options = json.loads(options)
+    typed_options["nozzle_diameter"] = [0.4] * 8
+    native = prusa.run(
+        [str(output)],
+        json.dumps(typed_options),
+        [*(str(path) for path in profiles), str(profile)],
+        "{}",
+        "fdm",
+        "",
+        "",
+        1,
+        True,
+        0,
+    )
+    actual = json.loads(native.settings_json)
+    assert actual["filament_colour"] == [
+        slot.color for slot in source.material_slots
+    ]
+    assert actual["filament_type"] == [
+        slot.material for slot in source.material_slots
+    ]
+    assert actual["filament_density"] == [
+        slot.density_g_cm3 for slot in source.material_slots
+    ]
+    assert actual["filament_diameter"] == [
+        slot.diameter_mm for slot in source.material_slots
+    ]
+
+
+def test_partial_material_fields_are_reported_without_filling_gaps():
+    project = inspect_3mf_structure(FIXTURE)
+    project.material_slots = [
+        Project3MFMaterialSlot(
+            slot=1,
+            color="#11223344",
+            material='PLA; "quoted"\\name\nline',
+            density_g_cm3=1.2,
+            diameter_mm=1.75,
+        ),
+        Project3MFMaterialSlot(
+            slot=2,
+            color="#223344",
+            material="PETG",
+            density_g_cm3=None,
+            diameter_mm=1.75,
+        ),
+    ]
+    settings, losses = prusa_material_settings(project)
+    assert Project3MFNormalizationLoss.MATERIAL_COLORS in losses
+    assert Project3MFNormalizationLoss.MATERIAL_DENSITIES in losses
+    assert not any(
+        line.startswith("; filament_colour = ")
+        or line.startswith("; filament_density = ")
+        for line in settings
+    )
+    types = next(
+        line for line in settings if line.startswith("; filament_type = ")
+    ).split(" = ", 1)[1]
+    assert parse_prusa_strings(types) == ['PLA; "quoted"\\name\nline', "PETG"]
+    assert "; filament_diameter = 1.75,1.75" in settings
+
+
+def test_material_settings_skip_unrepresentable_or_absent_values():
+    project = inspect_3mf_structure(FIXTURE)
+    project.material_slots = [
+        Project3MFMaterialSlot(slot=1, material="PLA\x00PETG"),
+        Project3MFMaterialSlot(slot=2, material="PETG"),
+    ]
+    settings, losses = prusa_material_settings(project)
+    assert settings == []
+    assert losses == [Project3MFNormalizationLoss.MATERIAL_TYPES]
+
+
+def test_partial_materials_are_reported_in_normalized_project(tmp_path: Path):
+    source = tmp_path / "partial-materials.3mf"
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "Metadata/project_settings.config":
+                settings = json.loads(data)
+                settings["filament_colour"][0] = "#11223344"
+                settings["filament_density"][1] = "nil"
+                data = json.dumps(settings).encode()
+            target.writestr(item, data)
+    before = source.read_bytes()
+    output = tmp_path / "output.3mf"
+    result = normalize_3mf_for_prusa(source, output_file_path=output)
+    assert Project3MFNormalizationLoss.MATERIAL_COLORS in result.losses
+    assert Project3MFNormalizationLoss.MATERIAL_DENSITIES in result.losses
+    assert Project3MFNormalizationLoss.MATERIAL_TYPES not in result.losses
+    assert Project3MFNormalizationLoss.MATERIAL_DIAMETERS not in result.losses
+    project = inspect_3mf_structure(output)
+    assert project.material_slots is not None
+    assert len(project.material_slots) == 8
+    assert all(
+        slot.color is None and slot.density_g_cm3 is None
+        for slot in project.material_slots
+    )
+    assert all(
+        slot.material == "PLA" and slot.diameter_mm == 1.75
+        for slot in project.material_slots
+    )
+    assert source.read_bytes() == before
