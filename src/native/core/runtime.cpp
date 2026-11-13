@@ -13,6 +13,7 @@
 #else
 #include "libslic3r/Format/bbs_3mf.hpp"
 #include "libslic3r/ModelArrange.hpp"
+#include "libslic3r/Orient.hpp"
 #endif
 #include <tbb/task_arena.h>
 #include <tbb/scalable_allocator.h>
@@ -130,12 +131,23 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
             model.add_default_instances();
             auto process = [&] {
                 const auto transforms = configuration::json::parse(transforms_json);
+#ifndef PRUSA
+                if (auto orient = transforms.find("orient"); orient != transforms.end()) {
+                    const std::string value = configuration::scalar_text(*orient);
+                    if (value != "0" && value != "1") throw std::invalid_argument("Invalid orientation setting");
+                    if (value == "1") for (auto* object : model.objects) orientation::orient(object);
+                }
+#endif
                 bool arrange = false;
                 bool dont_arrange = false;
                 bool ensure_on_bed = true;
                 for (const auto& [key, item] : transforms.items()) {
                     const std::string value = configuration::scalar_text(item);
-                    if (key == "scale") {
+                    if (key == "orient") {
+#ifdef PRUSA
+                        throw std::invalid_argument("Prusa auto-orientation is unavailable");
+#endif
+                    } else if (key == "scale") {
                         const double factor = std::stod(value);
                         if (!std::isfinite(factor) || factor <= 0) throw std::invalid_argument("Invalid scale");
                         for (auto* object : model.objects) object->scale(factor);

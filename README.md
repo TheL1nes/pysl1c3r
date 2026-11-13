@@ -28,6 +28,8 @@ Volumes use ml (= cm³); geometry coordinates use mm. Weights use the configured
 
 STL, OBJ, 3MF and STEP are supported. Prusa's `merge` and Orca's `arrange` use upstream placement functions. Other supported transforms include scaling, rotations and placement on the bed; unsupported transforms raise an error. Native calculations release the GIL. `threads` controls parallelism; `release_memory` releases reusable allocator buffers after a job.
 
+Orca's `TransformOptions(orient=1, rotate=45)` uses its native automatic orientation, then rotates 45° around Z and centers the result on the bed when arrangement is disabled. The upstream orientation itself places each oriented object on the bed, even if `ensure_on_bed` is disabled. This applies to Orca estimation and slicing; the transformed geometry is not yet exposed for use by another backend.
+
 ## Structure
 
 Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `slicer-engine` distribution.
