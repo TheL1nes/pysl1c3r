@@ -15,6 +15,7 @@ class ModelPreviewSettings(BaseSlicerSchema):
     width: int = Field(default=512, ge=32, le=4096)
     height: int = Field(default=512, ge=32, le=4096)
     view: Literal["isometric", "top"] = "isometric"
+    plate_id: int | None = Field(default=None, ge=1, le=2147483647)
     background: tuple[
         ColorChannel, ColorChannel, ColorChannel, ColorChannel
     ] = (
@@ -31,5 +32,6 @@ class ModelPreview(BaseSlicerResult):
     width: int = Field(ge=32, le=4096)
     height: int = Field(ge=32, le=4096)
     view: Literal["isometric", "top"]
+    plate_id: int | None = Field(default=None, ge=1, le=2147483647)
     material_colors: Literal["not_rendered"] = "not_rendered"
     data: bytes

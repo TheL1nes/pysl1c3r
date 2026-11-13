@@ -367,15 +367,17 @@ ModelInfo info(const std::string& file)
 
 #ifndef PRUSA
 std::string render_model_pixels(const std::string& file, int width, int height,
-                                const std::string& view, const std::array<int, 4>& background)
+                                const std::string& view, const std::array<int, 4>& background, int plate_id)
 {
     if (width < 32 || width > 4096 || height < 32 || height > 4096)
         throw std::invalid_argument("Invalid preview dimensions");
     if (view != "top" && view != "isometric") throw std::invalid_argument("Invalid preview view");
+    if (plate_id < 0 || (plate_id > 0 && !boost::algorithm::iends_with(file, ".3mf")))
+        throw std::invalid_argument("Plate selection requires a 3MF project");
     for (int channel : background)
         if (channel < 0 || channel > 255) throw std::invalid_argument("Invalid preview background");
     std::lock_guard<std::mutex> guard(mutex);
-    Model model = load({file});
+    Model model = load({file}, plate_id);
     model.add_default_instances();
     const auto mesh = model.mesh();
     if (mesh.its.vertices.empty() || mesh.its.indices.empty()) throw std::invalid_argument("Empty model geometry");
