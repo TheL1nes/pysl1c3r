@@ -65,7 +65,11 @@ def copy_notices(metadata: CargoMetadata, fallback: Path, output: Path) -> None:
                 )
             files.add(path)
         source = "crate"
-        if not files:
+        if (
+            not files
+            and package["source"]
+            == "registry+https://github.com/rust-lang/crates.io-index"
+        ):
             source = "pinned upstream"
             files = {
                 path

@@ -28,7 +28,7 @@ def test_cargo_notices_use_crate_files_and_versioned_fallback(
     first = CargoPackage(
         name="example",
         version="1.0",
-        source="registry",
+        source="registry+https://github.com/rust-lang/crates.io-index",
         manifest_path=str(crate / "Cargo.toml"),
         license="MIT",
         license_file=None,
@@ -38,7 +38,7 @@ def test_cargo_notices_use_crate_files_and_versioned_fallback(
     second = CargoPackage(
         name="fallback",
         version="2.0",
-        source="registry",
+        source="registry+https://github.com/rust-lang/crates.io-index",
         manifest_path=str(missing / "Cargo.toml"),
         license="MIT",
         license_file=None,
@@ -67,6 +67,14 @@ def test_cargo_notices_use_crate_files_and_versioned_fallback(
             tmp_path / "duplicate",
         )
 
+    second["source"] = "git+https://example.com/other-repository"
+    with pytest.raises(ValueError, match="Missing license files"):
+        copy_notices(
+            CargoMetadata(packages=[second]),
+            fallback,
+            tmp_path / "other-source",
+        )
+    second["source"] = "registry+https://github.com/rust-lang/crates.io-index"
     second["version"] = "2.1"
     with pytest.raises(
         ValueError, match=r"Missing license files for fallback 2\.1"
