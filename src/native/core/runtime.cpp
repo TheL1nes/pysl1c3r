@@ -245,6 +245,15 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
     }
 #endif
     configuration::apply_json(config, options_json);
+#ifndef PRUSA
+    auto* colours = config.option<ConfigOptionStrings>("filament_colour");
+    const auto* diameters = config.option<ConfigOptionFloats>("filament_diameter");
+    if (colours && diameters && colours->size() < diameters->size()) {
+        if (colours->empty())
+            throw OrcaConfigurationError("At least one filament colour is required");
+        colours->resize(diameters->size());
+    }
+#endif
     return config;
 }
 

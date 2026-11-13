@@ -24,6 +24,8 @@ Settings are applied in this order: native defaults, selected profiles, instance
 
 For Orca, each selected filament profile supplies the corresponding material slot in the order given by `filaments`. `estimate.filaments` reports total, model, support, flush and wipe-tower consumption for each used slot, with zero-based `extruder` indices. Other auxiliary extrusion remains included in the total. Project material assignments are not yet reported by this interface.
 
+Orca uses `filament_colour` to size painted-material segmentation. If fewer colors than filament slots are supplied, the first color fills the missing entries; these visual defaults do not change filament profiles. An empty color list is rejected.
+
 Dragonfruit applies instance settings, explicitly supplied `estimate` fields, then explicitly supplied job dimensions and layer height. Job defaults do not override instance settings. A job's material timing metadata is derived from those effective estimate settings.
 
 `estimate()` calculates toolpaths or SLA geometry and supports without writing G-code or a print archive. It returns total, model and support usage in grams and ml, and print time in seconds. SLA support usage includes the pad. FDM totals can include skirts, brims and purging. Multiple input files form one scene.

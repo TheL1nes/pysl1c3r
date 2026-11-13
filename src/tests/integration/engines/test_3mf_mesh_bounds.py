@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from slicer_engine import OrcaSlicer, PrusaSlicer
 from slicer_engine.core import (
+    InvalidSlicerSettingsError,
     PreviewInstanceNotFoundError,
     PreviewObjectNotFoundError,
 )
@@ -357,6 +358,54 @@ def test_orca_preview_selects_one_of_multiple_instances(tmp_path: Path):
     )
     assert individual.data == engine.preview_model(file).data
     assert individual.data != engine.preview_model(project).data
+
+
+@pytest.mark.native_slicer
+def test_orca_real_painted_multiplate_uses_all_filaments():
+    project = FIXTURES / "kuwait-multiplate.3mf"
+    engine = OrcaSlicer()
+    for plate_id in (1, 2):
+        settings = OrcaSlicerBBLSliceSettings(
+            plate_id=plate_id,
+            printer="Bambu Lab P1P 0.4 nozzle",
+            process="0.20mm Standard @BBL P1P",
+            filaments=[
+                "Generic PLA @BBL P1P",
+                "Generic PLA @BBL P1P",
+                "Generic PLA @BBL P1P",
+                "Generic PLA @BBL P1P",
+            ],
+            options=PrintOptions(
+                curr_bed_type="Textured PEI Plate", enable_prime_tower=True
+            ),
+        )
+        estimate = engine.estimate(project, settings=settings)
+        assert isinstance(estimate, OrcaPlateEstimate)
+        assert estimate.plate_id == plate_id
+        assert [item.extruder for item in estimate.filaments] == [0, 1, 2, 3]
+        assert all(item.material_g > 0 for item in estimate.filaments)
+        assert settings.options is not None
+        settings.options.filament_colour = [
+            "#00793D",
+            "#000000",
+            "#CD1126",
+            "#FEFEFE",
+        ]
+        explicit = engine.estimate(project, settings=settings)
+        assert [
+            item.material_g for item in estimate.filaments
+        ] == pytest.approx(
+            [item.material_g for item in explicit.filaments], rel=1e-5
+        )
+
+
+@pytest.mark.native_slicer
+def test_orca_rejects_empty_filament_colours(orca_plate_project: Path):
+    settings = OrcaSlicerBBLSliceSettings(
+        plate_id=1, options=PrintOptions(filament_colour=[])
+    )
+    with pytest.raises(InvalidSlicerSettingsError, match="filament colour"):
+        OrcaSlicer().estimate(orca_plate_project, settings=settings)
 
 
 @pytest.mark.native_slicer
