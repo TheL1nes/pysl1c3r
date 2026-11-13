@@ -8,6 +8,10 @@ import pytest
 from pydantic import ValidationError
 
 from slicer_engine import OrcaSlicer, PrusaSlicer
+from slicer_engine.core import (
+    PreviewInstanceNotFoundError,
+    PreviewObjectNotFoundError,
+)
 from slicer_engine.engines.orca_slicer.model_info import (
     OrcaPlateEmptyError,
     OrcaPlateNotFoundError,
@@ -238,6 +242,81 @@ def test_orca_model_preview_selects_requested_plate(orca_plate_project: Path):
             settings=ModelPreviewSettings(plate_id=1),
         )
     assert orca_plate_project.read_bytes() == original
+
+
+@pytest.mark.native_slicer
+def test_orca_preview_selects_native_objects_and_instances(
+    orca_plate_project: Path,
+):
+    engine = OrcaSlicer()
+    objects = engine.list_preview_objects(orca_plate_project)
+    assert len(objects) == 2
+    for obj in objects:
+        assert obj.instance_count == 1
+        expected = engine.preview_model(orca_plate_project.parent / obj.name)
+        selected = engine.preview_model(
+            orca_plate_project,
+            settings=ModelPreviewSettings(
+                object_index=obj.object_index, instance_index=0
+            ),
+        )
+        assert (selected.object_index, selected.instance_index) == (
+            obj.object_index,
+            0,
+        )
+        assert selected.data == expected.data
+    for plate_id in (1, 2):
+        selected = engine.list_preview_objects(
+            orca_plate_project, plate_id=plate_id
+        )
+        assert len(selected) == 1
+        assert selected[0].object_index == 0
+    with pytest.raises(ValidationError, match="Instance selection"):
+        ModelPreviewSettings(instance_index=0)
+    with pytest.raises(
+        PreviewObjectNotFoundError, match="Preview object not found"
+    ):
+        engine.preview_model(
+            orca_plate_project, settings=ModelPreviewSettings(object_index=99)
+        )
+    with pytest.raises(
+        PreviewInstanceNotFoundError, match="Preview instance not found"
+    ):
+        engine.preview_model(
+            orca_plate_project,
+            settings=ModelPreviewSettings(object_index=0, instance_index=99),
+        )
+
+
+@pytest.mark.native_slicer
+def test_orca_preview_selects_one_of_multiple_instances(tmp_path: Path):
+    file = tmp_path / "box.stl"
+    file.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 5))
+    )
+    engine = OrcaSlicer()
+    source = engine.export_project(
+        file, output_file_path=tmp_path / "source.3mf"
+    )
+    project = tmp_path / "instances.3mf"
+    with ZipFile(source) as archive:
+        model = ElementTree.fromstring(archive.read(MODEL_PATH))
+    build = model.find(f"{{{CORE}}}build")
+    assert build is not None
+    duplicate = copy.deepcopy(build[0])
+    duplicate.set("transform", "1 0 0 0 1 0 0 0 1 30 0 0")
+    build.append(duplicate)
+    ElementTree.register_namespace("", CORE)
+    replace_archive_entries(
+        source, project, {MODEL_PATH: ElementTree.tostring(model)}
+    )
+    objects = engine.list_preview_objects(project)
+    assert len(objects) == 1 and objects[0].instance_count == 2
+    individual = engine.preview_model(
+        project, settings=ModelPreviewSettings(object_index=0, instance_index=1)
+    )
+    assert individual.data == engine.preview_model(file).data
+    assert individual.data != engine.preview_model(project).data
 
 
 @pytest.mark.native_slicer

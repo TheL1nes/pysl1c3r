@@ -14,6 +14,8 @@ __all__ = [
     "ModelWriteError",
     "NativeSlicerError",
     "NoSupportContactsError",
+    "PreviewInstanceNotFoundError",
+    "PreviewObjectNotFoundError",
     "SliceArchiveError",
     "SlicingObjectsError",
     "SupportCollisionError",
@@ -121,3 +123,11 @@ class NoSupportContactsError(NativeSlicerError):
 
 class BuildPlateExceededError(NativeSlicerError):
     """The model and its supports do not fit on the build plate."""
+
+
+class PreviewObjectNotFoundError(NativeSlicerError):
+    """The requested preview object does not exist."""
+
+
+class PreviewInstanceNotFoundError(NativeSlicerError):
+    """The requested preview instance does not exist."""
