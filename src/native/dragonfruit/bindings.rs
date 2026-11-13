@@ -7,6 +7,7 @@ mod layers;
 
 use dragonfruit_slicing_engine::{engine::slice_with_progress_v3_to_path, SliceJobV3};
 use pyo3::{exceptions::PyValueError, prelude::*};
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 pyo3::create_exception!(bindings, SupportScanTooLargeError, PyValueError);
@@ -96,7 +97,7 @@ fn info(py: Python<'_>, file: PathBuf) -> PyResult<String> {
             max_x: bbox.max_x, max_y: bbox.max_y, max_z: bbox.max_z,
             number_of_facets: flat.len() / 9,
             volume,
-            number_of_parts: components.iter().max().map(|n| n + 1).unwrap_or(0),
+            number_of_parts: components.iter().copied().collect::<HashSet<_>>().len(),
             manifold: true,
         }).map_err(|e| e.to_string())
     }).map_err(PyValueError::new_err)
