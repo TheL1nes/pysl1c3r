@@ -5,6 +5,7 @@ from typing import ClassVar, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, JsonValue
 
+from slicer_engine.core import BuildPlateExceededError
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 from slicer_engine.engines.base import BaseSlicer, IModelValidator
 from slicer_engine.engines.configuration import (
@@ -16,6 +17,7 @@ from slicer_engine.schemas.engines.build_volume_validation import (
 )
 from slicer_engine.schemas.engines.configuration_validation import (
     ConfigurationError,
+    ConfigurationSkippedCheck,
     ConfigurationValidation,
 )
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
@@ -59,6 +61,62 @@ class PSCommonSlicer(
     def validate_configuration(
         self, *, settings: SliceSettingsType | None = None
     ) -> ConfigurationValidation: ...
+
+    @abstractmethod
+    def validate_model_configuration(
+        self, *files: Path, settings: SliceSettingsType | None = None
+    ) -> ConfigurationValidation: ...
+
+    def check_model_configuration(
+        self,
+        *files: Path,
+        settings: SliceSettingsType | None,
+        technology: Literal["fdm", "sla"],
+    ) -> ConfigurationValidation:
+        files, settings = self._before_slice(*files, settings=settings)
+        report = self.validate_configuration(settings=settings)
+        if not report.valid:
+            return report
+        profiles, options = self.configuration(settings)
+        errors = list(report.errors)
+        try:
+            with prusa_errors():
+                result = prusa.run(
+                    [str(file.resolve()) for file in files],
+                    options,
+                    [str(profile.resolve()) for profile in profiles],
+                    self.transform_configuration(settings),
+                    technology,
+                    "",
+                    "",
+                    self.slicer_settings.threads,
+                    self.slicer_settings.release_memory,
+                    self.selected_plate(settings),
+                    0,
+                    True,
+                )
+        except BuildPlateExceededError as error:
+            errors.append(
+                ConfigurationError(
+                    setting="build_volume", message=error.detail or str(error)
+                )
+            )
+            return ConfigurationValidation(
+                valid=False, errors=errors, skipped=report.skipped
+            )
+        if result.validation_error:
+            errors.append(ConfigurationError(message=result.validation_error))
+        if not result.model_checked:
+            return ConfigurationValidation(
+                valid=not errors, errors=errors, skipped=report.skipped
+            )
+        skipped: tuple[ConfigurationSkippedCheck, ...] = (
+            *(check for check in report.skipped if check != "model"),
+            "geometry",
+        )
+        return ConfigurationValidation(
+            valid=not errors, errors=errors, skipped=skipped
+        )
 
     def check_configuration(
         self,

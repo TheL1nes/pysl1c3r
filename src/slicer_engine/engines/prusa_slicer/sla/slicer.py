@@ -43,6 +43,13 @@ class PSSLASlicer(
     ) -> ConfigurationValidation:
         return self.check_configuration(settings=settings, technology="sla")
 
+    def validate_model_configuration(
+        self, *files: Path, settings: PSSLASliceSettings | None = None
+    ) -> ConfigurationValidation:
+        return self.check_model_configuration(
+            *files, settings=settings, technology="sla"
+        )
+
     def validate_build_volume(
         self, file: Path, *, settings: PSSLASliceSettings | None = None
     ) -> BuildVolumeValidation:

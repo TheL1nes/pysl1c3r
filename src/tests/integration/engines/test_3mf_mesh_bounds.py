@@ -367,9 +367,17 @@ def test_orca_preview_selects_one_of_multiple_instances(tmp_path: Path):
 @pytest.mark.native_slicer
 def test_orca_plate_estimate_and_slice(orca_plate_project: Path):
     engine = OrcaSlicer()
+    validation_engine = OrcaSlicer(
+        slicer_settings=OrcaSlicerBBLSlicerSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle"
+        )
+    )
     original = orca_plate_project.read_bytes()
     for plate_id, name in ((1, "small"), (2, "large")):
         settings = OrcaSlicerBBLSliceSettings(plate_id=plate_id)
+        assert validation_engine.validate_model_configuration(
+            orca_plate_project, settings=settings
+        ).valid
         estimate = engine.estimate(orca_plate_project, settings=settings)
         expected = engine.estimate(orca_plate_project.parent / f"{name}.stl")
         assert isinstance(estimate, OrcaPlateEstimate)
@@ -392,11 +400,19 @@ def test_orca_plate_estimate_and_slice(orca_plate_project: Path):
 
     missing = OrcaSlicerBBLSliceSettings(plate_id=3)
     with pytest.raises(OrcaPlateNotFoundError):
+        validation_engine.validate_model_configuration(
+            orca_plate_project, settings=missing
+        )
+    with pytest.raises(OrcaPlateNotFoundError):
         engine.estimate(orca_plate_project, settings=missing)
     with pytest.raises(OrcaPlateNotFoundError):
         engine.slice(orca_plate_project, settings=missing)
 
     selected = OrcaSlicerBBLSliceSettings(plate_id=1)
+    with pytest.raises(ValueError, match="one 3MF"):
+        validation_engine.validate_model_configuration(
+            orca_plate_project, orca_plate_project, settings=selected
+        )
     with pytest.raises(ValueError, match="one 3MF"):
         engine.estimate(
             orca_plate_project, orca_plate_project, settings=selected

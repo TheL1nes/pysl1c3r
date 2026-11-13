@@ -7,7 +7,8 @@
 #include "libslic3r/Exception.hpp"
 #endif
 namespace slicer_engine {
-Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std::string& output)
+Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std::string& output,
+             Result* validation_result)
 {
     using namespace Slic3r;
     Estimate estimate;
@@ -28,14 +29,24 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
     const auto matrix_side = static_cast<size_t>(std::sqrt(matrix.size()));
     const auto extruders = print.extruders();
     if (matrix_side * matrix_side != matrix.size() ||
-        (!extruders.empty() && *std::max_element(extruders.begin(), extruders.end()) >= matrix_side))
+        (!extruders.empty() && *std::max_element(extruders.begin(), extruders.end()) >= matrix_side)) {
+        if (validation_result) {
+            validation_result->validation_error = "Purge volume matrix must be square and cover every used filament slot";
+            return estimate;
+        }
         throw OrcaConfigurationError("Purge volume matrix must be square and cover every used filament slot");
+    }
 #endif
 #ifdef PRUSA
     const std::string error = print.validate();
 #else
     const std::string error = print.validate().string;
 #endif
+    if (validation_result) {
+        validation_result->model_checked = true;
+        validation_result->validation_error = error.empty() && print.empty() ? "Empty print" : error;
+        return estimate;
+    }
     if (!error.empty()) throw std::runtime_error(error);
     if (print.empty()) throw std::runtime_error("Empty print");
     GCodeProcessorResult result;
