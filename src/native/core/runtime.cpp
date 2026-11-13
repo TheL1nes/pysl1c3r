@@ -18,6 +18,7 @@
 #include <arrange-wrapper/Items/ArrangeItem.hpp>
 #include <arrange-wrapper/Tasks/ArrangeTask.hpp>
 #else
+#include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/Format/bbs_3mf.hpp"
 #include "libslic3r/ModelArrange.hpp"
@@ -33,6 +34,7 @@
 #include <functional>
 #include <map>
 #include <set>
+#include <sstream>
 #include <limits>
 #include <mutex>
 #ifdef __GLIBC__
@@ -252,6 +254,30 @@ ModelGeometryDiagnostics inspect_model_geometry(const std::string& file, bool ch
             result.placed_surface_intersections = MeshBoolean::cgal::does_self_intersect(*converted);
     }
     return result;
+}
+
+std::string resolve_orca_preset(const std::string& file, const std::string& type)
+{
+    std::lock_guard<std::mutex> guard(mutex);
+    DynamicPrintConfig config;
+    ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Disable);
+    std::map<std::string, std::string> values;
+    std::string error;
+    if (config.load_from_json(file, substitutions, true, values, error) != 0)
+        throw std::invalid_argument("Invalid profile: " + error);
+    if (values["type"] != type) throw std::invalid_argument("Profile type does not match file");
+    Preset::Type preset_type;
+    if (type == "machine") preset_type = Preset::TYPE_PRINTER;
+    else if (type == "process") preset_type = Preset::TYPE_PRINT;
+    else if (type == "filament") preset_type = Preset::TYPE_FILAMENT;
+    else throw std::invalid_argument("Invalid profile type");
+    PresetBundle bundle;
+    if (!bundle.resolve_preset_config(config, preset_type, file,
+            ForwardCompatibilitySubstitutionRule::Disable, error, true))
+        throw OrcaConfigurationError(error);
+    std::ostringstream output;
+    config.save_to_json(output, values["name"], "system", "");
+    return output.str();
 }
 #endif
 

@@ -107,6 +107,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         py::call_guard<py::gil_scoped_release>());
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
 #ifndef PRUSA
+    m.def("resolve_orca_preset", &resolve_orca_preset, py::call_guard<py::gil_scoped_release>());
     py::register_local_exception<GCodeTemplateError>(m, "GCodeTemplateError", PyExc_Exception);
     py::register_local_exception<SlicingObjectsError>(m, "SlicingObjectsError", PyExc_Exception);
     py::register_local_exception<OrcaConfigurationError>(m, "OrcaConfigurationError", PyExc_Exception);
@@ -167,6 +168,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("ModelPartDiagnostics");
     exports.push_back("ModelGeometryDiagnostics");
     exports.push_back("inspect_model_geometry");
+    exports.push_back("resolve_orca_preset");
     exports.push_back("GCodeTemplateError");
     exports.push_back("SlicingObjectsError");
     exports.push_back("OrcaConfigurationError");

@@ -50,6 +50,7 @@ type OrcaSlicerPrusaPrinterProfileType = Literal[
     "Prusa MK4S HF0.5 nozzle",
     "Prusa MK4S HF0.6 nozzle",
     "Prusa MK4S HF0.8 nozzle",
+    "Prusa CORE One 0.4 nozzle",
 ]
 
 
@@ -199,6 +200,7 @@ type OrcaSlicerPrusaFilemantProfileType = Literal[
     "Prusa Generic PLA Silk @MK4S",
     "Prusa Generic PLA Silk @MK4S 0.6",
     "Prusa Generic PLA Silk @MK4S 0.8",
+    "Prusament PLA @CORE One",
 ]
 
 
@@ -391,4 +393,5 @@ type OrcaSlicerPrusaProcessProfileType = Literal[
     "0.55mm DRAFT @MK4S 0.8",
     "0.55mm SPEED @MK4S HF0.8",
     "0.55mm STRUCTURAL @MK4S HF0.8",
+    "0.20mm SPEED @CORE One 0.4",
 ]

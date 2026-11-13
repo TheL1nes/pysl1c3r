@@ -26,6 +26,26 @@ Settings are applied in this order: native defaults, selected profiles, instance
 
 Prusa SLA's `branching` support strategy uses random sampling. Repeated estimates of the same model and settings can therefore report different support material, even with one thread. The default-tree routing fix does not affect branching supports; see [the comparison](docs/prusa-2.9.7-estimate-comparison.md) for the tested case.
 
+OrcaSlicer 2.5.0 provides a CORE One 0.4 mm nozzle profile with Prusament PLA and a 0.20 mm SPEED process:
+
+```python
+from pathlib import Path
+
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerPrusaSlicerSettings
+
+engine = OrcaSlicer(
+    slicer_settings=OrcaSlicerPrusaSlicerSettings(
+        printer="Prusa CORE One 0.4 nozzle",
+        process="0.20mm SPEED @CORE One 0.4",
+        filaments=["Prusament PLA @CORE One"],
+    )
+)
+estimate = engine.estimate(Path("model.stl"))
+```
+
+These are OrcaSlicer's profiles. PrusaSlicer identifies CORE One and CORE One+ together, but the Orca profile does not establish exact equivalence to Prusa's profile. The three bundled presets are resolved from the pinned Orca source with `scripts/orcaslicer/generate_prusa_profiles <source>/resources/profiles`; existing presets are retained.
+
 For Orca, each selected filament profile supplies the corresponding material slot in the order given by `filaments`. `estimate.filaments` reports total, model, support, flush and wipe-tower consumption for each used slot, with zero-based `extruder` indices. Other auxiliary extrusion remains included in the total. Project material assignments are not yet reported by this interface.
 
 Orca uses `filament_colour` to size painted-material segmentation. If fewer colors than filament slots are supplied, the first color fills the missing entries; these visual defaults do not change filament profiles. An empty color list is rejected.

@@ -7,6 +7,9 @@
 #include <vector>
 
 namespace slicer_engine {
+#ifndef PRUSA
+std::string resolve_orca_preset(const std::string& file, const std::string& type);
+#endif
 struct PlacementError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct PlateNotFoundError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct PlateArrangementUnsupportedError : std::runtime_error { using std::runtime_error::runtime_error; };

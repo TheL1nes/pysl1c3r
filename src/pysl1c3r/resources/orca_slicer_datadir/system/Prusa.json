@@ -841,6 +841,10 @@
         {
             "name": "0.55mm STRUCTURAL @MK4S HF0.8",
             "sub_path": "process/0.55mm STRUCTURAL @MK4S HF0.8.json"
+        },
+        {
+            "name": "0.20mm SPEED @CORE One 0.4",
+            "sub_path": "process/0.20mm SPEED @CORE One 0.4.json"
         }
     ],
     "filament_list": [
@@ -1471,6 +1475,10 @@
         {
             "name": "Prusa Generic PLA Silk @MK4S 0.8",
             "sub_path": "filament/Prusa Generic PLA Silk @MK4S 0.8.json"
+        },
+        {
+            "name": "Prusament PLA @CORE One",
+            "sub_path": "filament/Prusament PLA @CORE One.json"
         }
     ],
     "machine_list": [
@@ -1657,6 +1665,10 @@
         {
             "name": "Prusa MK4S HF0.8 nozzle",
             "sub_path": "machine/Prusa MK4S HF0.8 nozzle.json"
+        },
+        {
+            "name": "Prusa CORE One 0.4 nozzle",
+            "sub_path": "machine/Prusa CORE One 0.4 nozzle.json"
         }
     ]
 }

@@ -35,6 +35,7 @@ __all__ = [
     "list_preview_objects",
     "prepare_mesh",
     "render_model_pixels",
+    "resolve_orca_preset",
     "run",
     "validate_orca_configuration",
 ]
@@ -175,3 +176,6 @@ def list_preview_objects(
     file: str, plate_id: int, /
 ) -> list[PreviewObject]: ...
 def export_project(files: list[str], output_path: str, /) -> None: ...
+def resolve_orca_preset(
+    file: str, type: Literal["machine", "process", "filament"]
+) -> str: ...
