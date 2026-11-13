@@ -7,12 +7,22 @@ __all__ = [
     "ModelToSmallError",
     "NoLayersWereDetectedError",
     "NotExportedResultError",
+    "PlateArrangementUnsupportedError",
+    "PlateNotFoundError",
     "ThePrintIsEmptyError",
 ]
 
 
 class AllObjectsAreOutsideError(BaseSlicerError):
     comment = "All objects are outside of the print volume."
+
+
+class PlateNotFoundError(BaseSlicerError):
+    """The requested Prusa plate is empty or does not exist."""
+
+
+class PlateArrangementUnsupportedError(BaseSlicerError):
+    """Arranging objects on a selected Prusa plate is not supported."""
 
 
 class NotExportedResultError(BaseSlicerError):

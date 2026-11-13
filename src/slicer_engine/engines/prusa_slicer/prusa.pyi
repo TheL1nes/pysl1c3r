@@ -1,6 +1,18 @@
 from slicer_engine.schemas.engines.bindings import Estimate, ModelInfo, Result
 
-__all__ = ["Estimate", "ModelInfo", "Result", "export_project", "info", "run"]
+__all__ = [
+    "Estimate",
+    "ModelInfo",
+    "PlateArrangementUnsupportedError",
+    "PlateNotFoundError",
+    "Result",
+    "export_project",
+    "info",
+    "run",
+]
+
+class PlateNotFoundError(Exception): ...
+class PlateArrangementUnsupportedError(Exception): ...
 
 def run(
     files: list[str],

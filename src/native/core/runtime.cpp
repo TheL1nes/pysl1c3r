@@ -1,7 +1,9 @@
 #include "print.hpp"
 #include "configuration.hpp"
 #include "libslic3r/Utils.hpp"
+#include <boost/algorithm/string/predicate.hpp>
 #ifdef PRUSA
+#include "libslic3r/BuildVolume.hpp"
 #include "libslic3r/FileReader.hpp"
 #include "libslic3r/Format/3mf.hpp"
 #include "libslic3r/Format/SLAArchiveFormatRegistry.hpp"
@@ -11,7 +13,6 @@
 #else
 #include "libslic3r/Format/bbs_3mf.hpp"
 #include "libslic3r/ModelArrange.hpp"
-#include <boost/algorithm/string/predicate.hpp>
 #endif
 #include <tbb/task_arena.h>
 #include <tbb/scalable_allocator.h>
@@ -114,73 +115,116 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
             }
 #endif
             if (technology == "fdm") config.normalize_fdm();
+#ifdef PRUSA
+            boost::optional<Semver> project_version;
+            Model model;
+            if (plate_id > 0) {
+                DynamicPrintConfig project_config;
+                ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Enable);
+                model = FileReader::load_model_with_config(files.front(), &project_config, &substitutions,
+                    project_version, FileReader::LoadAttribute::AddDefaultInstances);
+            } else model = load(files);
+#else
             Model model = load(files, plate_id);
+#endif
             model.add_default_instances();
-            const auto transforms = configuration::json::parse(transforms_json);
-            bool arrange = false;
-            bool dont_arrange = false;
-            bool ensure_on_bed = true;
-            for (const auto& [key, item] : transforms.items()) {
-                const std::string value = configuration::scalar_text(item);
-                if (key == "scale") {
-                    const double factor = std::stod(value);
-                    if (!std::isfinite(factor) || factor <= 0) throw std::invalid_argument("Invalid scale");
-                    for (auto* object : model.objects) object->scale(factor);
-                } else if (key == "rotate" || key == "rotate_x" || key == "rotate_y") {
-                    const double radians = std::stod(value) * 3.14159265358979323846 / 180.;
-                    if (!std::isfinite(radians)) throw std::invalid_argument("Invalid rotation");
-                    for (auto* object : model.objects) object->rotate(radians, key == "rotate_x" ? X : key == "rotate_y" ? Y : Z);
-                } else if (key == "ensure_on_bed") ensure_on_bed = value != "0";
-                else if (key == "arrange" || key == "merge") arrange = value != "0";
-                else if (key == "dont_arrange") dont_arrange = value != "0";
-                else throw std::invalid_argument("Unsupported native transform: " + key);
-            }
-            const auto* bed = config.option<ConfigOptionPoints>(
+            auto process = [&] {
+                const auto transforms = configuration::json::parse(transforms_json);
+                bool arrange = false;
+                bool dont_arrange = false;
+                bool ensure_on_bed = true;
+                for (const auto& [key, item] : transforms.items()) {
+                    const std::string value = configuration::scalar_text(item);
+                    if (key == "scale") {
+                        const double factor = std::stod(value);
+                        if (!std::isfinite(factor) || factor <= 0) throw std::invalid_argument("Invalid scale");
+                        for (auto* object : model.objects) object->scale(factor);
+                    } else if (key == "rotate" || key == "rotate_x" || key == "rotate_y") {
+                        const double radians = std::stod(value) * 3.14159265358979323846 / 180.;
+                        if (!std::isfinite(radians)) throw std::invalid_argument("Invalid rotation");
+                        for (auto* object : model.objects) object->rotate(radians, key == "rotate_x" ? X : key == "rotate_y" ? Y : Z);
+                    } else if (key == "ensure_on_bed") ensure_on_bed = value != "0";
+                    else if (key == "arrange" || key == "merge") arrange = value != "0";
+                    else if (key == "dont_arrange") dont_arrange = value != "0";
+                    else throw std::invalid_argument("Unsupported native transform: " + key);
+                }
 #ifdef PRUSA
-                "bed_shape"
-#else
-                "printable_area"
+                if (plate_id > 0 && arrange && !dont_arrange)
+                    throw PlateArrangementUnsupportedError("Selected plate arrangement is unavailable");
 #endif
-            );
-            BoundingBoxf box;
-            if (bed) for (const auto& point : bed->values) box.merge(point);
-            if (arrange && !dont_arrange) {
+                const auto* bed = config.option<ConfigOptionPoints>(
 #ifdef PRUSA
-                arr2::ArrangeSettings params;
-                params.set_distance_from_objects(min_object_distance(config));
-                const auto bed = arr2::to_arrange_bed(get_bed_shape(config), s_multiple_beds.get_bed_gap());
-                if (!arrange_objects(model, bed, params))
-                    throw std::runtime_error("Objects could not fit on the configured bed");
+                    "bed_shape"
 #else
-                ArrangeParams params(scaled(min_object_distance(config)));
-                params.progressind = [](unsigned, std::string) {};
-                ModelInstancePtrs instances;
-                auto polygons = get_arrange_polys(model, instances);
-                // Orca treats -1 as unfit; candidates must start on physical bed 0.
-                for (auto& polygon : polygons) polygon.bed_idx = 0;
-                arrangement::update_selected_items_inflation(polygons, &config, params);
-                arrangement::arrange(polygons, get_bed_shape(config), params);
-                if (!apply_arrange_polys(polygons, instances, throw_if_out_of_bed))
-                    throw std::runtime_error("Objects could not fit on the configured bed");
+                    "printable_area"
 #endif
-            } else model.center_instances_around_point(box.defined ? box.center() : Vec2d(0, 0));
-            if (ensure_on_bed)
-                for (auto* object : model.objects) object->ensure_on_bed();
-            if (!output_path.empty() && !std::filesystem::is_directory(std::filesystem::path(output_path).parent_path()))
-                throw std::invalid_argument("Output directory does not exist");
+                );
+                BoundingBoxf box;
+                if (bed) for (const auto& point : bed->values) box.merge(point);
+                if (arrange && !dont_arrange) {
 #ifdef PRUSA
-            result.estimate = technology == "sla" ? sla(model, config, result.output_path) : fdm(model, config, result.output_path);
+                    arr2::ArrangeSettings params;
+                    params.set_distance_from_objects(min_object_distance(config));
+                    const auto bed = arr2::to_arrange_bed(get_bed_shape(config), s_multiple_beds.get_bed_gap());
+                    if (!arrange_objects(model, bed, params))
+                        throw std::runtime_error("Objects could not fit on the configured bed");
 #else
-            result.estimate = fdm(model, config, result.output_path);
+                    ArrangeParams params(scaled(min_object_distance(config)));
+                    params.progressind = [](unsigned, std::string) {};
+                    ModelInstancePtrs instances;
+                    auto polygons = get_arrange_polys(model, instances);
+                    // Orca treats -1 as unfit; candidates must start on physical bed 0.
+                    for (auto& polygon : polygons) polygon.bed_idx = 0;
+                    arrangement::update_selected_items_inflation(polygons, &config, params);
+                    arrangement::arrange(polygons, get_bed_shape(config), params);
+                    if (!apply_arrange_polys(polygons, instances, throw_if_out_of_bed))
+                        throw std::runtime_error("Objects could not fit on the configured bed");
 #endif
-            if (result.estimate.material_ml <= 0 || !std::isfinite(result.estimate.estimated_print_time))
-                throw std::runtime_error("Invalid print statistics");
-            if (result.estimate.material_g <= 0 || !std::isfinite(result.estimate.material_g))
-                throw std::invalid_argument("Material density must be positive; provide a material profile or density setting");
-            auto snapshot = configuration::json::object();
-            for (const auto& key : config.keys())
-                snapshot[key] = configuration::option_json(*config.def()->get(key), *config.option(key));
-            result.settings_json = snapshot.dump();
+                }
+#ifdef PRUSA
+                else if (plate_id == 0)
+#else
+                else
+#endif
+                    model.center_instances_around_point(box.defined ? box.center() : Vec2d(0, 0));
+                if (ensure_on_bed)
+                    for (auto* object : model.objects) object->ensure_on_bed();
+                if (!output_path.empty() && !std::filesystem::is_directory(std::filesystem::path(output_path).parent_path()))
+                    throw std::invalid_argument("Output directory does not exist");
+#ifdef PRUSA
+                result.estimate = technology == "sla" ? sla(model, config, result.output_path) : fdm(model, config, result.output_path);
+#else
+                result.estimate = fdm(model, config, result.output_path);
+#endif
+                if (result.estimate.material_ml <= 0 || !std::isfinite(result.estimate.estimated_print_time))
+                    throw std::runtime_error("Invalid print statistics");
+                if (result.estimate.material_g <= 0 || !std::isfinite(result.estimate.material_g))
+                    throw std::invalid_argument("Material density must be positive; provide a material profile or density setting");
+                auto snapshot = configuration::json::object();
+                for (const auto& key : config.keys())
+                    snapshot[key] = configuration::option_json(*config.def()->get(key), *config.option(key));
+                result.settings_json = snapshot.dump();
+            };
+#ifdef PRUSA
+            if (plate_id > 0) {
+                if (plate_id > MultipleBeds::get_max_beds()) throw PlateNotFoundError("Plate number exceeds PrusaSlicer limit");
+                const auto* shape = config.option<ConfigOptionPoints>("bed_shape");
+                if (!shape || shape->values.empty()) throw std::invalid_argument("Plate selection requires a configured bed shape");
+                const auto previous_beds = s_multiple_beds;
+                ScopeGuard restore_beds([&] { s_multiple_beds = previous_beds; });
+                s_multiple_beds.update_build_volume(BoundingBoxf(shape->values));
+                BuildVolume volume(shape->values, config.opt_float("max_print_height"));
+                if (project_version && *project_version < Semver("2.9.0-alpha1"))
+                    s_multiple_beds.rearrange_after_load(model, volume);
+                s_multiple_beds.update_shown_beds(model, volume);
+                const int bed_index = plate_id - 1;
+                if (bed_index >= s_multiple_beds.get_number_of_beds() || !s_multiple_beds.is_bed_occupied(bed_index))
+                    throw PlateNotFoundError("Requested plate is empty or missing");
+                if (technology == "sla") MultipleBedsUtils::with_single_bed_model_sla(model, bed_index, process);
+                else MultipleBedsUtils::with_single_bed_model_fff(model, bed_index, process);
+            } else
+#endif
+                process();
         });
     }
     if (release_memory) {

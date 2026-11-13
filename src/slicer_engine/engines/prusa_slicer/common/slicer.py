@@ -40,6 +40,11 @@ class PSCommonSlicer(
 ):
     profile_directories: ClassVar[tuple[Path, Path, Path]]
 
+    def selected_plate(self, settings: SliceSettingsType | None) -> int:
+        if settings is not None and settings.plate_id is not None:
+            return settings.plate_id
+        return self.slicer_settings.plate_id or 0
+
     def configuration(
         self, settings: SliceSettingsType | None
     ) -> tuple[list[Path], str]:

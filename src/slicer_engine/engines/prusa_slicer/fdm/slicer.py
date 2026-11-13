@@ -3,18 +3,21 @@ from tempfile import gettempdir
 from uuid import uuid4
 
 from slicer_engine.core import PATH_TO_PRUSA_SLICER_FDM_DATADIR
-from slicer_engine.core.exceptions.common import NativeSlicerError
-from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
     PSFDMSliceSettings,
 )
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
+    PrusaPlateEstimate,
+    PrusaPlateSliceResult,
+)
 from slicer_engine.schemas.engines.slice_result import SliceResult
 
 from .. import prusa
 from ..common import PSCommonSlicer
+from ..common.errors import prusa_errors
 from .model_validator import PSFDMModelValidator
 
 __all__ = ["PSFDMSlicer"]
@@ -48,7 +51,8 @@ class PSFDMSlicer(
         files, settings = self._before_slice(*files, settings=settings)
         profiles, options = self.configuration(settings)
         transforms_json = self.transform_configuration(settings)
-        with native_errors(NativeSlicerError):
+        plate_id = self.selected_plate(settings)
+        with prusa_errors():
             result = prusa.run(
                 [str(file.resolve()) for file in files],
                 options,
@@ -59,10 +63,16 @@ class PSFDMSlicer(
                 "",
                 self.slicer_settings.threads,
                 self.slicer_settings.release_memory,
+                plate_id,
             )
-        return PrintEstimate.model_validate(
+        estimate = PrintEstimate.model_validate(
             result.estimate, from_attributes=True
         )
+        if plate_id:
+            return PrusaPlateEstimate(
+                **estimate.model_dump(), plate_id=plate_id
+            )
+        return estimate
 
     def _slice(
         self,
@@ -73,7 +83,8 @@ class PSFDMSlicer(
         directory = settings.output if settings else Path(gettempdir())
         output = (directory / f"{uuid4().hex}.gcode").resolve()
         transforms_json = self.transform_configuration(settings)
-        with native_errors(NativeSlicerError):
+        plate_id = self.selected_plate(settings)
+        with prusa_errors():
             result = prusa.run(
                 [str(file.resolve()) for file in files],
                 options,
@@ -84,8 +95,9 @@ class PSFDMSlicer(
                 "",
                 self.slicer_settings.threads,
                 self.slicer_settings.release_memory,
+                plate_id,
             )
-        return SliceResult[PrintOptions](
+        slice_result = SliceResult[PrintOptions](
             estimate=PrintEstimate.model_validate(
                 result.estimate, from_attributes=True
             ),
@@ -93,3 +105,8 @@ class PSFDMSlicer(
             settings=PrintOptions.model_validate_json(result.settings_json),
             calculation_time=result.calculation_time,
         )
+        if plate_id:
+            return PrusaPlateSliceResult(
+                **slice_result.model_dump(), plate_id=plate_id
+            )
+        return slice_result

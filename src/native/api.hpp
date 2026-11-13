@@ -1,8 +1,11 @@
 #pragma once
 #include <string>
+#include <stdexcept>
 #include <vector>
 
 namespace slicer_engine {
+struct PlateNotFoundError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct PlateArrangementUnsupportedError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct Estimate {
     double material_g = 0, material_ml = 0, estimated_print_time = 0;
     double model_material_g = 0, model_material_ml = 0;
