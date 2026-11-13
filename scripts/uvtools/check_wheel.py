@@ -11,12 +11,14 @@ from pydantic import ValidationError
 from slicer_engine.engines.uvtools import (
     InvalidArchiveError,
     UnsupportedArchiveError,
+    convert,
     diagnostics,
     metadata,
     preview_layers,
     thumbnails,
 )
 from slicer_engine.schemas.engines.uvtools import (
+    ArchiveConversion,
     ArchiveDiagnostics,
     ArchiveIssueType,
     ArchiveMetadata,
@@ -79,6 +81,35 @@ assert all(
 assert args.archive.read_bytes() == original
 assert args.ctb.read_bytes() == ctb_original
 with TemporaryDirectory() as directory:
+    converted = Path(directory) / "converted.ctb"
+    conversion = convert(args.archive, output_file_path=converted)
+    assert isinstance(conversion, ArchiveConversion)
+    assert conversion.output_file_path == converted and conversion.layers == 45
+    assert (
+        conversion.changed_layers,
+        conversion.changed_pixels,
+        conversion.max_difference,
+        conversion.losses,
+    ) == (45, 1679, 1, "unknown")
+    assert metadata(converted).layers == 45
+    assert args.archive.read_bytes() == original
+    converted_original = converted.read_bytes()
+    try:
+        convert(args.archive, output_file_path=converted)
+    except FileExistsError:
+        pass
+    else:
+        raise AssertionError("Existing destination was overwritten")
+    assert converted.read_bytes() == converted_original
+    link = Path(directory) / "link.ctb"
+    link.symlink_to(Path(directory) / "absent.ctb")
+    try:
+        convert(args.archive, output_file_path=link)
+    except FileExistsError:
+        pass
+    else:
+        raise AssertionError("Dangling symlink destination was accepted")
+    assert link.is_symlink() and not (Path(directory) / "absent.ctb").exists()
     damaged = Path(directory) / "empty-layer.sl1"
     with ZipFile(args.archive) as source, ZipFile(damaged, "w") as target:
         for entry in source.infolist():

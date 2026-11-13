@@ -4,6 +4,7 @@ from typing import Annotated
 from pydantic import Field, FilePath, validate_call
 
 from slicer_engine.schemas.engines.uvtools import (
+    ArchiveConversion,
     ArchiveDiagnostics,
     ArchiveIssue,
     ArchiveIssueType,
@@ -12,11 +13,17 @@ from slicer_engine.schemas.engines.uvtools import (
 )
 
 from . import uvtools_probe
-from .uvtools_probe import InvalidArchiveError, UnsupportedArchiveError
+from .uvtools_probe import (
+    InvalidArchiveError,
+    UnsupportedArchiveError,
+    UnsupportedConversionError,
+)
 
 __all__ = [
     "InvalidArchiveError",
     "UnsupportedArchiveError",
+    "UnsupportedConversionError",
+    "convert",
     "diagnostics",
     "metadata",
     "preview_layers",
@@ -27,6 +34,21 @@ runtime_directory = Path(__file__).resolve().parent
 runtime_config = str(runtime_directory / "Probe.runtimeconfig.json")
 assembly = str(runtime_directory / "Probe.dll")
 dotnet_root = str(runtime_directory / "dotnet")
+
+
+@validate_call
+def convert(file: FilePath, *, output_file_path: Path) -> ArchiveConversion:
+    result = uvtools_probe.convert(
+        runtime_config, assembly, dotnet_root, str(file), str(output_file_path)
+    )
+    return ArchiveConversion(
+        output_file_path=Path(result.output),
+        layers=result.layers,
+        changed_layers=result.changed_layers,
+        changed_pixels=result.changed_pixels,
+        max_difference=result.max_difference,
+        losses=result.losses,
+    )
 
 
 @validate_call

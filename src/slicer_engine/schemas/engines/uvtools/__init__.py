@@ -1,4 +1,5 @@
 from enum import StrEnum
+from pathlib import Path
 from typing import Literal
 
 from pydantic import ConfigDict, Field
@@ -6,12 +7,22 @@ from pydantic import ConfigDict, Field
 from slicer_engine.core import BaseSlicerResult
 
 __all__ = [
+    "ArchiveConversion",
     "ArchiveDiagnostics",
     "ArchiveIssue",
     "ArchiveIssueType",
     "ArchiveMetadata",
     "ArchiveThumbnail",
 ]
+
+
+class ArchiveConversion(BaseSlicerResult):
+    output_file_path: Path
+    layers: int = Field(ge=0)
+    changed_layers: int | None = Field(ge=0)
+    changed_pixels: int | None = Field(ge=0)
+    max_difference: int | None = Field(ge=0, le=255)
+    losses: Literal["unknown"]
 
 
 class ArchiveIssueType(StrEnum):
