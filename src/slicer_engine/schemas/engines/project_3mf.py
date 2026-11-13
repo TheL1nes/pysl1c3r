@@ -501,6 +501,7 @@ class Project3MFNormalizationLoss(StrEnum):
     PLATES = "plate assignments"
     PLATE_NAMES = "plate names"
     OBJECT_METADATA = "object metadata"
+    UNREFERENCED_OBJECTS = "unreferenced 3MF objects"
     PART_METADATA = "part metadata"
     MATERIALS = "material profiles and other material settings"
     MATERIAL_COLORS = "material colors"
@@ -526,3 +527,4 @@ class Project3MFNormalizationResult(BaseSlicerResult):
     bed_shape_mm: list[tuple[float, float]] | None = None
     losses: list[Project3MFNormalizationLoss]
     metadata_losses: list[Project3MFMetadataLoss] = Field(default_factory=list)
+    omitted_objects: list[Project3MFObject] = Field(default_factory=list)
