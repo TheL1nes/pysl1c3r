@@ -174,3 +174,27 @@ def test_orca_arrangement_rejects_excessive_height(tmp_path: Path):
     assert settings.options is not None
     settings.options.printable_height = 30
     assert engine.estimate(model, settings=settings).model_material_g > 0
+
+
+@pytest.mark.native_slicer
+def test_orca_arrangement_rotates_only_when_enabled(tmp_path: Path):
+    model = tmp_path / "rectangle.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (30, 8, 2))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        options=OrcaOptions(
+            printable_area=[(0, 0), (20, 0), (20, 40), (0, 40)],
+            bed_exclude_area=[],
+            skirt_loops=0,
+        ),
+        transform_options=OrcaTransforms(arrange=1),
+    )
+    engine = OrcaSlicer()
+    with pytest.raises(BuildPlateExceededError):
+        engine.estimate(model, settings=settings)
+    assert settings.transform_options is not None
+    settings.transform_options.allow_rotations = True
+    estimate = engine.estimate(model, settings=settings)
+    assert estimate.model_material_g > 0

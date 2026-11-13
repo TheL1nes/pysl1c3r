@@ -266,6 +266,9 @@ def test_typed_options_and_transforms_preserve_values():
     assert json.loads(native_transforms(OrcaTransformOptions(orient=1))) == {
         "orient": 1
     }
+    assert json.loads(
+        native_transforms(OrcaTransformOptions(arrange=1, allow_rotations=True))
+    ) == {"arrange": 1, "allow_rotations": True}
     with pytest.raises(ValueError, match="not supported"):
         native_transforms(OrcaTransformOptions(assemble=True))
 

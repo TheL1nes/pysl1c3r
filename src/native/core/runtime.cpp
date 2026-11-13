@@ -333,6 +333,9 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                 bool arrange = false;
                 bool dont_arrange = false;
                 bool ensure_on_bed = true;
+#ifndef PRUSA
+                bool allow_rotations = false;
+#endif
                 for (const auto& [key, item] : transforms.items()) {
                     const std::string value = configuration::scalar_text(item);
                     if (key == "orient") {
@@ -350,6 +353,9 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                     } else if (key == "ensure_on_bed") ensure_on_bed = value != "0";
                     else if (key == "arrange" || key == "merge") arrange = value != "0";
                     else if (key == "dont_arrange") dont_arrange = value != "0";
+#ifndef PRUSA
+                    else if (key == "allow_rotations") allow_rotations = value != "0";
+#endif
                     else throw std::invalid_argument("Unsupported native transform: " + key);
                 }
 #ifdef PRUSA
@@ -391,6 +397,7 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                                 throw PlacementError("Objects could not fit on the configured bed");
 #else
                     ArrangeParams params(scaled(min_object_distance(config)));
+                    params.allow_rotations = allow_rotations;
                     params.progressind = [](unsigned, std::string) {};
                     ModelInstancePtrs instances;
                     auto polygons = get_arrange_polys(model, instances);

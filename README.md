@@ -34,6 +34,8 @@ STL, OBJ, 3MF and STEP are supported. Prusa's `merge` and Orca's `arrange` use u
 
 Automatic arrangement must fit within the configured physical build volume. If it requires a virtual bed or cannot arrange a printable object, estimation and slicing raise `BuildPlateExceededError` before writing output. Orca also identifies an arranged object that exceeds the configured height. Arrangement for an explicitly selected Prusa project plate is not supported.
 
+Orca arrangement keeps the current object rotation by default. Set `TransformOptions(arrange=1, allow_rotations=True)` to let Orca rotate objects on the bed while arranging them. This is separate from automatic orientation.
+
 Orca's `TransformOptions(orient=1, rotate=45)` uses its native automatic orientation, then rotates 45° around Z and centers the result on the bed when arrangement is disabled. The upstream orientation itself places each oriented object on the bed, even if `ensure_on_bed` is disabled.
 
 For use with Dragonfruit, prepare a single STL or STEP model without slicing or writing G-code:
