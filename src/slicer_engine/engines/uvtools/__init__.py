@@ -89,6 +89,8 @@ def metadata(file: FilePath, *, full: bool = False) -> ArchiveMetadata:
         milliliters=result.milliliters,
         image_volume_ml=result.image_volume_ml,
         recalculated_material_ml=result.recalculated_material_ml,
+        stored_seconds=result.stored_seconds,
+        stored_milliliters=result.stored_milliliters,
     )
 
 

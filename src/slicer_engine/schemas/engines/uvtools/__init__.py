@@ -61,6 +61,8 @@ class ArchiveMetadata(BaseSlicerResult):
     milliliters: float = Field(ge=0)
     image_volume_ml: float | None = Field(ge=0)
     recalculated_material_ml: float | None = Field(ge=0)
+    stored_seconds: float | None = Field(ge=0)
+    stored_milliliters: float | None = Field(ge=0)
 
 
 class ArchiveRepair(BaseSlicerResult):

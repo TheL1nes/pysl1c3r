@@ -49,6 +49,15 @@ info = metadata(args.archive, full=True)
 assert isinstance(info, ArchiveMetadata)
 assert info.layers == 45 and info.seconds > 0
 assert info.image_volume_ml is not None and info.image_volume_ml > 0
+assert (
+    info.stored_seconds is not None
+    and abs(info.stored_seconds - 750.000001) < 1e-9
+)
+assert (
+    info.stored_milliliters is not None
+    and abs(info.stored_milliliters - 0.194062) < 1e-9
+)
+assert info.seconds != info.stored_seconds
 images = preview_layers(args.archive, first=0, end=2)
 assert len(images) == 2 and all(
     image.startswith(b"\x89PNG\r\n\x1a\n") for image in images
@@ -71,7 +80,9 @@ for image in thumbnails(args.archive):
     assert image.source == "unknown" and image.data.startswith(
         b"\x89PNG\r\n\x1a\n"
     )
-assert metadata(args.ctb).layers == 80
+ctb_info = metadata(args.ctb)
+assert ctb_info.layers == 80
+assert ctb_info.stored_seconds is None and ctb_info.stored_milliliters is None
 assert preview_layers(args.ctb, first=79, end=80)[0].startswith(
     b"\x89PNG\r\n\x1a\n"
 )
@@ -84,6 +95,52 @@ assert all(
 assert args.archive.read_bytes() == original
 assert args.ctb.read_bytes() == ctb_original
 with TemporaryDirectory() as directory:
+    for variant in (
+        "absent",
+        "duplicate",
+        "time_missing",
+        "material_duplicate",
+    ):
+        variant_path = Path(directory) / f"{variant}.sl1"
+        with (
+            ZipFile(args.archive) as source,
+            ZipFile(variant_path, "w") as target,
+        ):
+            for entry in source.infolist():
+                data = source.read(entry)
+                if entry.filename == "config.ini":
+                    text = data.decode()
+                    if variant in ("absent", "time_missing"):
+                        removed_keys = (
+                            ("printtime", "usedmaterial")
+                            if variant == "absent"
+                            else ("printtime",)
+                        )
+                        text = (
+                            "\n".join(
+                                line
+                                for line in text.splitlines()
+                                if not line.lower().startswith(removed_keys)
+                            )
+                            + "\n"
+                        )
+                    elif variant == "duplicate":
+                        text += "\nprintTime = 123\nusedMaterial = 0.5\n"
+                    else:
+                        text += "\nusedMaterial = 0.5\n"
+                    data = text.encode()
+                target.writestr(entry, data)
+        variant_original = variant_path.read_bytes()
+        variant_info = metadata(variant_path)
+        if variant == "material_duplicate":
+            assert variant_info.stored_seconds == 750.000001
+        else:
+            assert variant_info.stored_seconds is None
+        if variant == "time_missing":
+            assert variant_info.stored_milliliters == 0.194062
+        else:
+            assert variant_info.stored_milliliters is None
+        assert variant_path.read_bytes() == variant_original
     converted = Path(directory) / "converted.ctb"
     conversion = convert(args.archive, output_file_path=converted)
     assert isinstance(conversion, ArchiveConversion)

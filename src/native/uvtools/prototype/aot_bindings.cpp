@@ -11,7 +11,7 @@ PYBIND11_MODULE(uvtools_aot_probe, module) {
             PyErr_SetString(PyExc_RuntimeError, dlerror());
             throw pybind11::error_already_set();
         }
-        using Open = int (*)(const char*, int, std::uint32_t*, float*, float*, int*, float*, float*, unsigned char**);
+        using Open = int (*)(const char*, int, std::uint32_t*, float*, float*, int*, float*, float*, int*, double*, double*, unsigned char**);
         using Free = void (*)(unsigned char*);
         auto open = reinterpret_cast<Open>(dlsym(handle, "uv_open_metadata"));
         auto free = reinterpret_cast<Free>(dlsym(handle, "uv_free"));
@@ -22,11 +22,13 @@ PYBIND11_MODULE(uvtools_aot_probe, module) {
         std::uint32_t layers = 0;
         float seconds = 0, milliliters = 0, volume = 0, recalculated = 0;
         int has_volume = 0;
+        int stored_fields = 0;
+        double stored_seconds = 0, stored_ml = 0;
         unsigned char* raw_error = nullptr;
         int status;
         {
             pybind11::gil_scoped_release release;
-            status = open(file.c_str(), 0, &layers, &seconds, &milliliters, &has_volume, &volume, &recalculated, &raw_error);
+            status = open(file.c_str(), 0, &layers, &seconds, &milliliters, &has_volume, &volume, &recalculated, &stored_fields, &stored_seconds, &stored_ml, &raw_error);
         }
         std::unique_ptr<unsigned char, Free> error(raw_error, free);
         if (status != 0) {

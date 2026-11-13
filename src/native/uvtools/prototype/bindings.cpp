@@ -52,6 +52,8 @@ struct Metadata {
     float milliliters;
     std::optional<float> image_volume_ml;
     std::optional<float> recalculated_material_ml;
+    std::optional<double> stored_seconds;
+    std::optional<double> stored_milliliters;
 };
 
 struct Thumbnail {
@@ -120,7 +122,7 @@ void* load_method(const std::string& runtime_config, const std::string& assembly
 
 Metadata metadata(const std::string& runtime_config, const std::string& assembly,
                   const std::string& dotnet_root, const std::string& file, bool full) {
-    using Open = int (*)(const char*, int, std::uint32_t*, float*, float*, int*, float*, float*, unsigned char**);
+    using Open = int (*)(const char*, int, std::uint32_t*, float*, float*, int*, float*, float*, int*, double*, double*, unsigned char**);
     using Free = void (*)(unsigned char*);
     auto open = reinterpret_cast<Open>(load_method(runtime_config, assembly, dotnet_root, "OpenMetadata"));
     auto free = reinterpret_cast<Free>(load_method(runtime_config, assembly, dotnet_root, "Free"));
@@ -128,11 +130,13 @@ Metadata metadata(const std::string& runtime_config, const std::string& assembly
     int has_volume = 0;
     float volume = 0;
     float recalculated = 0;
+    int stored_fields = 0;
+    double stored_seconds = 0, stored_ml = 0;
     unsigned char* raw_error = nullptr;
     Status status;
     {
         pybind11::gil_scoped_release release;
-        status = static_cast<Status>(open(file.c_str(), full ? 1 : 0, &out.layers, &out.seconds, &out.milliliters, &has_volume, &volume, &recalculated, &raw_error));
+        status = static_cast<Status>(open(file.c_str(), full ? 1 : 0, &out.layers, &out.seconds, &out.milliliters, &has_volume, &volume, &recalculated, &stored_fields, &stored_seconds, &stored_ml, &raw_error));
     }
     std::unique_ptr<unsigned char, Free> error(raw_error, free);
     raise_archive_error(status, file, raw_error);
@@ -140,6 +144,8 @@ Metadata metadata(const std::string& runtime_config, const std::string& assembly
         out.image_volume_ml = volume;
         out.recalculated_material_ml = recalculated;
     }
+    if (stored_fields & 1) out.stored_seconds = stored_seconds;
+    if (stored_fields & 2) out.stored_milliliters = stored_ml;
     return out;
 }
 
@@ -353,7 +359,9 @@ PYBIND11_MODULE(uvtools_probe, m) {
       .def_readonly("seconds", &Metadata::seconds)
       .def_readonly("milliliters", &Metadata::milliliters)
       .def_readonly("image_volume_ml", &Metadata::image_volume_ml)
-      .def_readonly("recalculated_material_ml", &Metadata::recalculated_material_ml);
+      .def_readonly("recalculated_material_ml", &Metadata::recalculated_material_ml)
+      .def_readonly("stored_seconds", &Metadata::stored_seconds)
+      .def_readonly("stored_milliliters", &Metadata::stored_milliliters);
     pybind11::class_<Thumbnail>(m, "Thumbnail")
       .def_readonly("width", &Thumbnail::width)
       .def_readonly("height", &Thumbnail::height)

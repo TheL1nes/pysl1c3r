@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.IO;
 using System.IO.Compression;
@@ -16,6 +17,33 @@ public static class Probe
 {
     public enum Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerOutOfRange, NotFound, InvalidArchive, AlreadyExists, UnsupportedOutputFormat, ConversionRejected, UnrecognizedArchive }
     static readonly object Sync = new();
+    const long MaxSl1ConfigBytes = 1024 * 1024;
+
+    static void ReadSl1StoredValues(string path, out double? seconds, out double? milliliters)
+    {
+        seconds = null;
+        milliliters = null;
+        using var zip = ZipFile.OpenRead(path);
+        var entries = zip.Entries.Where(entry => entry.Name == SL1File.IniConfig).Take(2).ToArray();
+        if (entries.Length != 1 || entries[0].Length > MaxSl1ConfigBytes) return;
+        using var reader = new StreamReader(entries[0].Open());
+        int secondsCount = 0, materialCount = 0;
+        while (reader.ReadLine() is { } line)
+        {
+            var parts = line.Split('=', 2, StringSplitOptions.TrimEntries);
+            if (parts.Length != 2) continue;
+            if (parts[0].Equals("printTime", StringComparison.OrdinalIgnoreCase))
+            {
+                secondsCount++;
+                seconds = secondsCount == 1 && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) && value >= 0 ? value : null;
+            }
+            else if (parts[0].Equals("usedMaterial", StringComparison.OrdinalIgnoreCase))
+            {
+                materialCount++;
+                milliliters = materialCount == 1 && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) && value >= 0 ? value : null;
+            }
+        }
+    }
 
     static int UnrecognizedStatus(string path)
     {
@@ -41,24 +69,32 @@ public static class Probe
 
     [UnmanagedCallersOnly(EntryPoint = "uv_open_metadata")]
     public static unsafe int OpenMetadata(byte* file, int full, uint* layers, float* seconds,
-        float* ml, int* hasVolume, float* volumeMl, float* recalculatedMl, byte** error)
+        float* ml, int* hasVolume, float* volumeMl, float* recalculatedMl, int* storedFields, double* storedSeconds, double* storedMl, byte** error)
     {
-        lock (Sync) return ReadMetadata(file, full, layers, seconds, ml, hasVolume, volumeMl, recalculatedMl, error);
+        lock (Sync) return ReadMetadata(file, full, layers, seconds, ml, hasVolume, volumeMl, recalculatedMl, storedFields, storedSeconds, storedMl, error);
     }
 
     static unsafe int ReadMetadata(byte* file, int full, uint* layers, float* seconds,
-        float* ml, int* hasVolume, float* volumeMl, float* recalculatedMl, byte** error)
+        float* ml, int* hasVolume, float* volumeMl, float* recalculatedMl, int* storedFields, double* storedSeconds, double* storedMl, byte** error)
     {
         if (error is not null) *error = null;
         try
         {
             var path = Marshal.PtrToStringUTF8((nint)file);
-            if (path is null || layers is null || seconds is null || ml is null || hasVolume is null || volumeMl is null || recalculatedMl is null || error is null) return (int)Status.InvalidArgument;
+            if (path is null || layers is null || seconds is null || ml is null || hasVolume is null || volumeMl is null || recalculatedMl is null || storedFields is null || storedSeconds is null || storedMl is null || error is null) return (int)Status.InvalidArgument;
+            *storedFields = 0;
             var directory = Directory.CreateTempSubdirectory("slicer-uvtools-");
             try
             {
                 var copy = Path.Combine(directory.FullName, Path.GetFileName(path));
                 File.Copy(path, copy);
+                FileFormat.GetFileNameStripExtensions(copy, out var extension);
+                if (FileFormat.FindByExtensionOrFilePath(extension) is SL1File)
+                {
+                    ReadSl1StoredValues(copy, out var savedSeconds, out var savedMl);
+                    if (savedSeconds.HasValue) { *storedFields |= 1; *storedSeconds = savedSeconds.Value; }
+                    if (savedMl.HasValue) { *storedFields |= 2; *storedMl = savedMl.Value; }
+                }
                 using var archive = FileFormat.Open(copy, full != 0 ? FileFormat.FileDecodeType.Full : FileFormat.FileDecodeType.Partial);
                 if (archive is null) return UnrecognizedStatus(copy);
                 *layers = archive.LayerCount;
