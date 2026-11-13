@@ -58,7 +58,11 @@ STLDiagnostics inspect_stl(const std::string& file, bool check_self_intersection
         const bool has_binary_control = std::any_of(sample.begin(), sample.begin() + sampled, [](unsigned char c) {
             return c < 32 && c != '\t' && c != '\n' && c != '\r' && c != '\f';
         });
-        if (has_binary_control) {
+        constexpr size_t parser_sample_size = 128;
+        const auto parser_sample_end = std::min<size_t>(sampled, header_size + parser_sample_size);
+        const bool parser_detects_binary = std::any_of(sample.begin() + header_size, sample.begin() + parser_sample_end,
+            [](unsigned char c) { return c > 127; });
+        if (has_binary_control || parser_detects_binary) {
             const std::uint64_t facets = std::uint64_t(sample[count_offset]) | (std::uint64_t(sample[count_offset + 1]) << 8)
                 | (std::uint64_t(sample[count_offset + 2]) << 16) | (std::uint64_t(sample[count_offset + 3]) << 24);
             if (std::filesystem::file_size(file) != header_size + facets * facet_size)

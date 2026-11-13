@@ -128,7 +128,7 @@ report = validate_stl_geometry(Path("model.stl"))
 
 The report identifies open edges, edges shared by more than two faces, inconsistent winding between neighboring faces, degenerate faces, disconnected components and self-intersections without slicing or changing the file. It checks self-intersections using PrusaSlicer's CGAL implementation when the mesh can be converted without dropping faces. Pass `check_self_intersections=False` to skip this potentially expensive check. Global orientation is checked only for a single closed, consistently wound, nondegenerate component without detected self-intersections and with a numerically distinguishable signed volume. Disconnected components are not checked when edges have more than two faces. Exact vertex matching is used; nearly coincident vertices are not merged.
 
-Binary STL data identified by control bytes is rejected if its declared facet count does not match the file size. An unreadable STL raises an error instead of returning a geometry report.
+STL data identified as binary by control bytes or by Prusa's format detection is rejected if its declared facet count does not match the file size. An unreadable STL raises an error instead of returning a geometry report.
 
 `repair_stl_geometry(Path("model.stl"), output_path=Path("repaired.stl"))` explicitly applies Prusa's STL import repair and returns its repair counts together with validation reports from before and after repair. It creates a separate binary STL and refuses to overwrite an existing destination. Prusa may merge nearby edges, remove degenerate or unconnected facets and reverse faces; it does not fill holes. Check the returned findings and skipped checks before using the result.
 
