@@ -82,7 +82,8 @@ for image in thumbnails(args.archive):
     )
 ctb_info = metadata(args.ctb)
 assert ctb_info.layers == 80
-assert ctb_info.stored_seconds is None and ctb_info.stored_milliliters is None
+assert ctb_info.stored_seconds == 0 and ctb_info.stored_milliliters == 0
+assert ctb_info.seconds != ctb_info.stored_seconds
 assert preview_layers(args.ctb, first=79, end=80)[0].startswith(
     b"\x89PNG\r\n\x1a\n"
 )
@@ -95,6 +96,23 @@ assert all(
 assert args.archive.read_bytes() == original
 assert args.ctb.read_bytes() == ctb_original
 with TemporaryDirectory() as directory:
+    ctb_data = bytearray(ctb_original)
+    parameters_offset = struct.unpack_from("<I", ctb_data, 84)[0]
+    struct.pack_into("<I", ctb_data, 76, 123456)
+    struct.pack_into("<f", ctb_data, parameters_offset + 20, 3.5)
+    ctb_path = Path(directory) / "stored.ctb"
+    ctb_path.write_bytes(ctb_data)
+    for full in (False, True):
+        stored = metadata(ctb_path, full=full)
+        assert stored.stored_seconds == 123456
+        assert stored.stored_milliliters == 3.5
+    assert ctb_path.read_bytes() == ctb_data
+    struct.pack_into("<I", ctb_data, 88, 0)
+    ctb_path.write_bytes(ctb_data)
+    stored = metadata(ctb_path)
+    assert stored.stored_seconds == 123456
+    assert stored.stored_milliliters is None
+
     for variant in (
         "absent",
         "duplicate",

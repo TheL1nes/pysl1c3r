@@ -95,6 +95,25 @@ public static class Probe
                     if (savedSeconds.HasValue) { *storedFields |= 1; *storedSeconds = savedSeconds.Value; }
                     if (savedMl.HasValue) { *storedFields |= 2; *storedMl = savedMl.Value; }
                 }
+                else if (FileFormat.FindByExtensionOrFilePath(copy) is ChituboxFile)
+                {
+                    using var input = File.OpenRead(copy);
+                    var header = UVtools.Core.Helpers.Deserialize<ChituboxFile.Header>(input);
+                    *storedFields |= 1;
+                    *storedSeconds = header.PrintTime;
+                    var size = UVtools.Core.Helpers.Serializer.SizeOf(new ChituboxFile.PrintParameters());
+                    if (header.PrintParametersOffsetAddress > 0 && header.PrintParametersSize >= size &&
+                        (long)header.PrintParametersOffsetAddress + size <= input.Length)
+                    {
+                        input.Seek(header.PrintParametersOffsetAddress, SeekOrigin.Begin);
+                        var parameters = UVtools.Core.Helpers.Deserialize<ChituboxFile.PrintParameters>(input);
+                        if (float.IsFinite(parameters.VolumeMl) && parameters.VolumeMl >= 0)
+                        {
+                            *storedFields |= 2;
+                            *storedMl = parameters.VolumeMl;
+                        }
+                    }
+                }
                 using var archive = FileFormat.Open(copy, full != 0 ? FileFormat.FileDecodeType.Full : FileFormat.FileDecodeType.Partial);
                 if (archive is null) return UnrecognizedStatus(copy);
                 *layers = archive.LayerCount;
