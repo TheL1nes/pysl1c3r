@@ -3,9 +3,11 @@ from contextlib import contextmanager
 
 from slicer_engine.core import (
     BuildPlateExceededError,
+    GCodeTemplateError,
     NativeSlicerError,
     PreviewInstanceNotFoundError,
     PreviewObjectNotFoundError,
+    SlicingObjectsError,
 )
 from slicer_engine.engines.common.native_errors import native_errors
 
@@ -25,3 +27,7 @@ def orca_errors() -> Iterator[None]:
         raise PreviewObjectNotFoundError(None, str(error), [], {}) from error
     except orca.PreviewInstanceNotFoundError as error:
         raise PreviewInstanceNotFoundError(None, str(error), [], {}) from error
+    except orca.GCodeTemplateError as error:
+        raise GCodeTemplateError(None, str(error), [], {}) from error
+    except orca.SlicingObjectsError as error:
+        raise SlicingObjectsError(None, str(error), [], {}) from error

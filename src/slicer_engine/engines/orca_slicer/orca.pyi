@@ -10,6 +10,7 @@ from slicer_engine.schemas.engines.bindings import (
 __all__ = [
     "Estimate",
     "FilamentUsage",
+    "GCodeTemplateError",
     "ModelInfo",
     "PlacementError",
     "PreparedMesh",
@@ -17,6 +18,7 @@ __all__ = [
     "PreviewObject",
     "PreviewObjectNotFoundError",
     "Result",
+    "SlicingObjectsError",
     "export_project",
     "fits_orca_build_volume",
     "info",
@@ -30,6 +32,8 @@ __all__ = [
 class PlacementError(Exception): ...
 class PreviewObjectNotFoundError(Exception): ...
 class PreviewInstanceNotFoundError(Exception): ...
+class GCodeTemplateError(Exception): ...
+class SlicingObjectsError(Exception): ...
 
 class PreparedMesh:
     info: ModelInfo
