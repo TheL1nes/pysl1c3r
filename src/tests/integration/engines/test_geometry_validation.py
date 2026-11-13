@@ -1,3 +1,4 @@
+import lzma
 import struct
 from pathlib import Path
 
@@ -11,6 +12,29 @@ from slicer_engine.utils.geometry_validation import (
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
+
+
+@pytest.mark.native_slicer
+def test_validate_sappho_reports_self_intersections(tmp_path: Path):
+    fixture = (
+        Path(__file__).parents[2]
+        / "test_data/models/Sapphos_Head_Refined.positions.bin.xz"
+    )
+    positions = lzma.decompress(fixture.read_bytes())
+    model = tmp_path / "sappho.stl"
+    with model.open("wb") as output:
+        output.write(bytes(80) + struct.pack("<I", len(positions) // 36))
+        for offset in range(0, len(positions), 36):
+            output.write(bytes(12) + positions[offset : offset + 36] + bytes(2))
+
+    report = validate_stl_geometry(model)
+    assert any(f.code == "self_intersections" for f in report.findings)
+    assert "self_intersections" in report.checked
+    assert "orientation" in report.skipped
+
+    quick = validate_stl_geometry(model, check_self_intersections=False)
+    assert "self_intersections" in quick.skipped
+    assert all(f.code != "self_intersections" for f in quick.findings)
 
 
 @pytest.mark.native_slicer
