@@ -41,6 +41,7 @@ from slicer_engine.utils.project_3mf_normalize import (
     prusa_material_settings,
     prusa_plate_translations,
     resolve_prusa_part,
+    unconverted_project_settings,
     validate_paint,
 )
 from slicer_engine.utils.project_3mf_parts import iter_3mf_bambu_part_references
@@ -742,6 +743,9 @@ def test_partial_materials_are_reported_in_normalized_project(tmp_path: Path):
     result = normalize_3mf_for_prusa(source, output_file_path=output)
     assert Project3MFNormalizationLoss.MATERIAL_COLORS in result.losses
     assert Project3MFNormalizationLoss.MATERIAL_DENSITIES in result.losses
+    assert "filament_colour" in result.project_setting_losses
+    assert "filament_density" in result.project_setting_losses
+    assert "filament_type" not in result.project_setting_losses
     assert Project3MFNormalizationLoss.MATERIAL_TYPES not in result.losses
     assert Project3MFNormalizationLoss.MATERIAL_DIAMETERS not in result.losses
     project = inspect_3mf_structure(output)
@@ -1108,3 +1112,55 @@ def test_object_and_part_speed_overrides_survive_native_round_trips(
         for loss in result.metadata_losses
     )
     assert source.read_bytes() == before
+
+
+def test_normalization_reports_unconverted_project_settings(tmp_path: Path):
+    before = FIXTURE.read_bytes()
+    result = normalize_3mf_for_prusa(
+        FIXTURE, output_file_path=tmp_path / "output.3mf"
+    )
+    project = inspect_3mf_structure(FIXTURE)
+    assert project.project_setting_keys is not None
+    assert Project3MFNormalizationLoss.PROJECT_SETTINGS in result.losses
+    assert "nozzle_diameter" in result.project_setting_losses
+    assert "printer_settings_id" in result.project_setting_losses
+    assert "machine_start_gcode" in result.project_setting_losses
+    for converted in (
+        "layer_height",
+        "initial_layer_print_height",
+        "wall_loops",
+        "sparse_infill_density",
+        "filament_colour",
+        "filament_density",
+        "printable_area",
+    ):
+        assert converted in project.project_setting_keys
+        assert converted not in result.project_setting_losses
+    assert result.project_setting_losses == sorted(
+        result.project_setting_losses
+    )
+    assert all(
+        key in project.project_setting_keys
+        for key in result.project_setting_losses
+    )
+    assert FIXTURE.read_bytes() == before
+
+
+def test_project_loss_report_does_not_confuse_source_and_target_names():
+    project = inspect_3mf_structure(FIXTURE)
+    project.project_setting_keys = [
+        "wall_loops",
+        "perimeters",
+        "bed_shape",
+        "printable_area",
+    ]
+    config_lines = ["; perimeters = 2"]
+    bed_shape = [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0)]
+    assert unconverted_project_settings(project, bed_shape, config_lines) == [
+        "perimeters",
+        "bed_shape",
+    ]
+    project.project_setting_keys = ["bed_shape"]
+    assert unconverted_project_settings(project, bed_shape, config_lines) == []
+    project.project_setting_keys = None
+    assert unconverted_project_settings(project, None, config_lines) == []
