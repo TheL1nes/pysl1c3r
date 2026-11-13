@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 project(slicer_engine LANGUAGES NONE)
 if(NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$")
-    message(FATAL_ERROR "slicer-engine currently supports Linux and macOS")
+    message(FATAL_ERROR "pysl1c3r currently supports Linux and macOS")
 endif()
 set(SLICER_ENGINE_NATIVE_DIRECTORY "" CACHE PATH "Previously built native libraries and licenses")
 set(SLICER_ENGINE_UVTOOLS_BUNDLE "" CACHE PATH "Previously built UVTools runtime bundle")
@@ -12,7 +12,7 @@ if(SLICER_ENGINE_UVTOOLS_BUNDLE)
         endif()
     endforeach()
     install(DIRECTORY "${SLICER_ENGINE_UVTOOLS_BUNDLE}/"
-        DESTINATION slicer_engine/engines/uvtools COMPONENT python USE_SOURCE_PERMISSIONS)
+        DESTINATION pysl1c3r/engines/uvtools COMPONENT python USE_SOURCE_PERMISSIONS)
 endif()
 set(SLICER_ENGINE_BACKENDS "prusa;orca;dragonfruit" CACHE STRING "Native backends to build")
 foreach(engine IN LISTS SLICER_ENGINE_BACKENDS)
@@ -27,13 +27,13 @@ if(SLICER_ENGINE_NATIVE_DIRECTORY)
         else()
             set(binding "${engine}_slicer/${engine}")
         endif()
-        file(GLOB binding_files "${SLICER_ENGINE_NATIVE_DIRECTORY}/slicer_engine/engines/${binding}*.so")
+        file(GLOB binding_files "${SLICER_ENGINE_NATIVE_DIRECTORY}/pysl1c3r/engines/${binding}*.so")
         if(NOT binding_files)
             message(FATAL_ERROR "Missing prebuilt binding: ${binding}")
         endif()
     endforeach()
-    install(DIRECTORY "${SLICER_ENGINE_NATIVE_DIRECTORY}/slicer_engine/" DESTINATION slicer_engine COMPONENT python)
-    install(FILES LICENSE DESTINATION slicer_engine/licenses COMPONENT python)
+    install(DIRECTORY "${SLICER_ENGINE_NATIVE_DIRECTORY}/pysl1c3r/" DESTINATION pysl1c3r COMPONENT python)
+    install(FILES LICENSE DESTINATION pysl1c3r/licenses COMPONENT python)
     return()
 endif()
 find_package(Python REQUIRED COMPONENTS Interpreter)
@@ -94,15 +94,15 @@ if("dragonfruit" IN_LIST SLICER_ENGINE_BACKENDS)
             --target-dir ${rust_target} --release --locked --features pyo3/extension-module --jobs 1
         BYPRODUCTS "${rust_library}"
         VERBATIM)
-    install(FILES "${rust_library}" DESTINATION slicer_engine/engines/dragonfruit RENAME "bindings${CMAKE_SHARED_MODULE_SUFFIX}" COMPONENT python)
+    install(FILES "${rust_library}" DESTINATION pysl1c3r/engines/dragonfruit RENAME "bindings${CMAKE_SHARED_MODULE_SUFFIX}" COMPONENT python)
 endif()
 foreach(engine IN LISTS cpp_engines)
-    install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/stage/slicer_engine/engines/${engine}_slicer/"
-        DESTINATION slicer_engine/engines/${engine}_slicer COMPONENT python)
-    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/stage/slicer_engine/licenses/${engine}-LICENSE"
-        DESTINATION slicer_engine/licenses COMPONENT python)
+    install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/stage/pysl1c3r/engines/${engine}_slicer/"
+        DESTINATION pysl1c3r/engines/${engine}_slicer COMPONENT python)
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/stage/pysl1c3r/licenses/${engine}-LICENSE"
+        DESTINATION pysl1c3r/licenses COMPONENT python)
     if(engine STREQUAL "orca")
-        install(DIRECTORY src/native/licenses/orca DESTINATION slicer_engine/licenses COMPONENT python)
+        install(DIRECTORY src/native/licenses/orca DESTINATION pysl1c3r/licenses COMPONENT python)
     endif()
 endforeach()
 if(APPLE)
@@ -115,8 +115,8 @@ if(APPLE)
         install(CODE "
             execute_process(COMMAND \"${Python_EXECUTABLE}\"
                 \"${CMAKE_CURRENT_SOURCE_DIR}/scripts/macos_native_notices.py\"
-                \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/slicer_engine/engines/${engine_directory}\"
-                \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/slicer_engine/licenses/${engine}/system-macos\"
+                \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/pysl1c3r/engines/${engine_directory}\"
+                \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/pysl1c3r/licenses/${engine}/system-macos\"
                 COMMAND_ERROR_IS_FATAL ANY)
         " COMPONENT python)
     endforeach()
@@ -127,19 +127,19 @@ else()
         install(CODE "
             execute_process(COMMAND \"${Python_EXECUTABLE}\"
                 \"${CMAKE_CURRENT_SOURCE_DIR}/scripts/linux_native_notices.py\"
-                \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/slicer_engine/engines/lib\"
-                \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/slicer_engine/licenses/${engine}/system-linux\"
+                \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/pysl1c3r/engines/lib\"
+                \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/pysl1c3r/licenses/${engine}/system-linux\"
                 COMMAND_ERROR_IS_FATAL ANY)
         " COMPONENT python)
     endforeach()
 endif()
-install(FILES LICENSE DESTINATION slicer_engine/licenses COMPONENT python)
+install(FILES LICENSE DESTINATION pysl1c3r/licenses COMPONENT python)
 if(build_dragonfruit)
     install(FILES src/native/dragonfruit/core/SOURCES.json
-        DESTINATION slicer_engine/licenses/dragonfruit COMPONENT python)
+        DESTINATION pysl1c3r/licenses/dragonfruit COMPONENT python)
     install(DIRECTORY src/native/dragonfruit/plugins/
-        DESTINATION slicer_engine/licenses/dragonfruit/plugins COMPONENT python
+        DESTINATION pysl1c3r/licenses/dragonfruit/plugins COMPONENT python
         FILES_MATCHING PATTERN "LICENSE*")
     install(FILES src/native/dragonfruit/core/lumen/LICENSE-MIT src/native/dragonfruit/core/lumen/LICENSE-APACHE
-        DESTINATION slicer_engine/licenses/dragonfruit/lumen COMPONENT python)
+        DESTINATION pysl1c3r/licenses/dragonfruit/lumen COMPONENT python)
 endif()

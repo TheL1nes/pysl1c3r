@@ -13,6 +13,6 @@ A separate fresh process ran 30 consecutive 2.5.0 estimates of `cap.stl` with me
 
 The two versions did not produce identical estimates: for `cap.stl`, 2.4.2 returned 48.09604 g and 5,723.20 s, while 2.5.0 returned 48.00963 g and 5,722.99 s. The sources and default configurations differ, so these measurements do not isolate the effect of the engine version or establish accuracy or general performance. Runs were not isolated from other machine activity.
 
-For each build, run `python scripts/benchmark_runtime.py --engine orca --repeat 5 --threads 2 --output results.jsonl CaliCat_Platform.stl cap.stl` in a separate process with that build installed.
+For each build, run `python scripts/benchmark_runtime.py --engine orca --repeat 5 --threads 2 --output results.jsonl CaliCat_Platform.stl cap.stl` in a separate process with that build installed. These measurements predate the package rename; use the benchmark script from the corresponding pre-rename checkout with the original `slicer_engine` wheels.
 
 Input SHA-256: `CaliCat_Platform.stl` `48421dffc0db3d843b4810c211bfca7baa44abcc074857a3718e9c589bb3fc0b`; `cap.stl` `ac846489d96529e820d5f4e1618b8f191e68406bf763dcfad122f4a8269a33ae`. The 2.5.0 binding was a local test build, not a release artifact.

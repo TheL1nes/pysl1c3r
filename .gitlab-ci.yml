@@ -19,8 +19,8 @@ include:
         - export SSL_CERT_FILE=/tmp/slicer-engine-ca-bundle.crt
         - uv sync --frozen --no-install-project
         - uv run --no-sync lint-imports --verbose
-        - uv run --no-sync pyright --pythonpath .venv/bin/python src/slicer_engine src/tests scripts
-        - uv run --no-sync ruff check src/slicer_engine src/tests scripts
+        - uv run --no-sync pyright --pythonpath .venv/bin/python src/pysl1c3r src/tests scripts
+        - uv run --no-sync ruff check src/pysl1c3r src/tests scripts
 
   - component: $CI_SERVER_FQDN/opensource/templates/pypi-publish@0.1.11
     inputs:

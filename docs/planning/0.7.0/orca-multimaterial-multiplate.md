@@ -2,7 +2,7 @@
 
 ## Cel
 
-Umożliwić konfigurację wydruku wielomateriałowego oraz obsługę projektów OrcaSlicer zawierających wiele płyt przez natywny wrapper `slicer-engine`. Konfiguracja, wycena i wynik cięcia mają zachowywać informacje o materiałach i płytach.
+Umożliwić konfigurację wydruku wielomateriałowego oraz obsługę projektów OrcaSlicer zawierających wiele płyt przez natywny wrapper `pysl1c3r`. Konfiguracja, wycena i wynik cięcia mają zachowywać informacje o materiałach i płytach.
 
 ## Stan obecny
 

@@ -3,15 +3,15 @@ from zipfile import ZipFile
 
 import pytest
 
-import slicer_engine.utils.project_3mf_geometry as geometry
-from slicer_engine.schemas.engines.project_3mf import (
+import pysl1c3r.utils.project_3mf_geometry as geometry
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFObjectMetadata,
     Project3MFPart,
     Project3MFPartBoundsStatus,
     Project3MFSource,
 )
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
-from slicer_engine.utils.project_3mf_geometry import iter_3mf_prusa_part_bounds
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf_geometry import iter_3mf_prusa_part_bounds
 
 __all__: list[str] = []
 

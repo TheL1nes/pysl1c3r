@@ -4,8 +4,8 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
-from slicer_engine.utils.project_3mf_geometry import iter_3mf_mesh_bounds
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf_geometry import iter_3mf_mesh_bounds
 
 __all__: list[str] = []
 

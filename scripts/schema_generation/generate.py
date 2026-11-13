@@ -63,7 +63,7 @@ HEADER = """# Generated from native definitions. Regenerate instead of editing.
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from pydantic import AliasChoices, ConfigDict, Field, model_validator
-from slicer_engine.core import BasePrusaSlicerOptions, BaseOrcaSlicerOptions, BaseSliceSettings, BaseSlicerResult
+from pysl1c3r.core import BasePrusaSlicerOptions, BaseOrcaSlicerOptions, BaseSliceSettings, BaseSlicerResult
 
 """
 
@@ -453,9 +453,22 @@ def write_models(path: Path, models: list[str]) -> None:
     ]
     path.write_text(content + f"__all__ = {names!r}\n")
     run(
-        ["ruff", "check", "--select", "F401,I,RUF022", "--fix", str(path)], ROOT
+        [
+            "ruff",
+            "check",
+            "--config",
+            str(ROOT / "pyproject.toml"),
+            "--select",
+            "F401,I,RUF022",
+            "--fix",
+            str(path),
+        ],
+        ROOT,
     )
-    run(["ruff", "format", str(path)], ROOT)
+    run(
+        ["ruff", "format", "--config", str(ROOT / "pyproject.toml"), str(path)],
+        ROOT,
+    )
 
 
 def main(engine: str) -> None:

@@ -4,7 +4,7 @@ from zipfile import ZipFile
 import pytest
 from pydantic import ValidationError
 
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFComponent,
     Project3MFObjectType,
     Project3MFPart,
@@ -12,8 +12,8 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPartRole,
     Project3MFSource,
 )
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
-from slicer_engine.utils.project_3mf_parts import iter_3mf_bambu_part_references
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf_parts import iter_3mf_bambu_part_references
 
 __all__: list[str] = []
 

@@ -9,25 +9,25 @@ from zipfile import ZipFile
 import pytest
 from pydantic import ValidationError
 
-from slicer_engine import PrusaSlicer, PrusaSlicerSLA
-from slicer_engine.core import (
+from pysl1c3r import PrusaSlicer, PrusaSlicerSLA
+from pysl1c3r.core import (
     PATH_TO_PRUSA_SLICER_FDM_DATADIR,
     PATH_TO_PRUSA_SLICER_SLA_DATADIR,
 )
-from slicer_engine.engines.prusa_slicer import (
+from pysl1c3r.engines.prusa_slicer import (
     PlateArrangementUnsupportedError,
     PlateNotFoundError,
     prusa,
 )
-from slicer_engine.schemas.engines.prusa_slicer import (
+from pysl1c3r.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
     PSFDMSliceSettings,
     PSSLASlicerSettings,
     PSSLASliceSettings,
 )
-from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
-from slicer_engine.schemas.engines.prusa_slicer.options import TransformOptions
-from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
+from pysl1c3r.schemas.engines.prusa_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.prusa_slicer.options import TransformOptions
+from pysl1c3r.schemas.engines.prusa_slicer.plate_result import (
     PrusaPlateEstimate,
     PrusaPlateSliceResult,
 )

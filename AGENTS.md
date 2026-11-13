@@ -1,4 +1,4 @@
-# Zasady pracy nad slicer-engine
+# Zasady pracy nad pysl1c3r
 
 - Dostosowuj rozwiązanie do istniejącej biblioteki. Wykorzystuj jej abstrakcje, schematy i konwencje. Nie przepisuj `core`, `engines` ani publicznego API dla wygody nowej implementacji.
 - Zachowuj istniejące interfejsy i przepływ `BaseSlicer.slice → _before_slice → _slice` z walidatorem. Zmiana backendu nie uzasadnia usuwania tych kontraktów ani ich parametrów generycznych.
@@ -14,6 +14,6 @@
 - Importy Pythona umieszczaj wyłącznie na poziomie modułu. Zakaz importów lokalnych w funkcjach, metodach i klasach; cykle zależności rozwiązuj przez właściwy podział modułów.
 - Nowe własne moduły, funkcje i atrybuty nazywaj bez początkowego `_`. Zachowuj wymagane nazwy protokołów Pythona i metod nadpisywanych z istniejących abstrakcji.
 - Usuwaj nieużywane elementy starej integracji razem z importami i zależnościami, w tym modele pobierania wydań i pozostałości AppImage.
-- Zachowuj jeden pakiet `slicer-engine` i układ `src/slicer_engine`, `src/native`, `src/tests`, `scripts` obok `src`. Nie twórz osobnych dystrybucji dla backendów.
-- Źródła C++ i Rust trzymaj w `src/native`, bindingi `.so` i `.pyi` przy wrapperach w `src/slicer_engine/engines/<slicer>`, modele w `src/slicer_engine/schemas`. Nie twórz `src/slicer_engine/native`.
+- Zachowuj jeden pakiet `pysl1c3r` i układ `src/pysl1c3r`, `src/native`, `src/tests`, `scripts` obok `src`. Nie twórz osobnych dystrybucji dla backendów.
+- Źródła C++ i Rust trzymaj w `src/native`, bindingi `.so` i `.pyi` przy wrapperach w `src/pysl1c3r/engines/<slicer>`, modele w `src/pysl1c3r/schemas`. Nie twórz `src/pysl1c3r/native`.
 - Zmiany pozostawiaj bez commita i push, dopóki użytkownik ich nie zleci.

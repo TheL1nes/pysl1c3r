@@ -16,7 +16,7 @@ Extend the existing library while retaining its abstractions, typed models, gene
 - UVTools is a .NET library: investigate a Native AOT shared library exposing a C ABI, bridged through pybind11. If infeasible, evaluate in-process hostfxr and its dependencies. A CLI or separate process does not meet the requirement.
 - Verify stable upstream versions, licenses, patches, schema generators and profile compatibility when updating engines. Preserve STEP support and per-backend builds.
 - Check [manufacturer profile sources](../../../docs/planning/0.7.0/printer-profile-sources.md) and leave missing values unverified until the exact printer, resin and process profile is identified.
-- Rename the distribution and Python package to `pysl1c3r`. Establish a compatibility and migration policy before implementing the rename. Retain `src/native`, `src/tests` and `scripts`.
+- Rename the distribution and Python package to `pysl1c3r` without a `slicer_engine` compatibility package. Document that old installations remain separate. Retain `src/native`, `src/tests` and `scripts`.
 - Timeout and cancellation claims must match the actual native implementation. Do not promise forced in-process cancellation when unavailable; process isolation can be an explicit application-level option.
 
 ## Risks / Trade-offs

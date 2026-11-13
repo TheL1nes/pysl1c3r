@@ -8,9 +8,9 @@ from zipfile import ZIP_STORED, ZipFile
 
 import pytest
 
-from slicer_engine import OrcaSlicer
-from slicer_engine.core import Export3MFError
-from slicer_engine.engines.orca_slicer import orca
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.core import Export3MFError
+from pysl1c3r.engines.orca_slicer import orca
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
@@ -82,8 +82,8 @@ def test_native_export_preserves_destination_when_temp_storage_is_unwritable(
     code = """\
 import sys
 from pathlib import Path
-from slicer_engine import OrcaSlicer
-from slicer_engine.core import Export3MFError
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.core import Export3MFError
 try:
     OrcaSlicer().export_project(Path(sys.argv[1]), output_file_path=Path(sys.argv[2]))
 except Export3MFError:

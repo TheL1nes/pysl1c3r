@@ -3,17 +3,17 @@ from pathlib import Path
 
 import pytest
 
-from slicer_engine import PrusaSlicer, PrusaSlicerSLA
-from slicer_engine.core import NativeSlicerError
-from slicer_engine.schemas.engines.build_volume_validation import (
+from pysl1c3r import PrusaSlicer, PrusaSlicerSLA
+from pysl1c3r.core import NativeSlicerError
+from pysl1c3r.schemas.engines.build_volume_validation import (
     BuildVolumeValidation,
 )
-from slicer_engine.schemas.engines.prusa_slicer import (
+from pysl1c3r.schemas.engines.prusa_slicer import (
     PSFDMSliceSettings,
     PSSLASliceSettings,
 )
-from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
-from slicer_engine.schemas.engines.prusa_slicer.options import TransformOptions
+from pysl1c3r.schemas.engines.prusa_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.prusa_slicer.options import TransformOptions
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []

@@ -5,16 +5,16 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from slicer_engine import OrcaSlicer
-from slicer_engine.core import (
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.core import (
     GCodeTemplateError,
     InvalidSlicerSettingsError,
     SlicingObjectsError,
 )
-from slicer_engine.core.types import OrcaSlcierBBLFilamentProfileType
-from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
-from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
-from slicer_engine.utils.gcode import read_gcode_moves, render_gcode_layer
+from pysl1c3r.core.types import OrcaSlcierBBLFilamentProfileType
+from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
+from pysl1c3r.utils.gcode import read_gcode_moves, render_gcode_layer
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []

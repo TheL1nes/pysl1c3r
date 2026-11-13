@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from slicer_engine import DragonfruitSlicer
-from slicer_engine.core import BuildPlateExceededError
-from slicer_engine.schemas.engines.dragonfruit import (
+from pysl1c3r import DragonfruitSlicer
+from pysl1c3r.core import BuildPlateExceededError
+from pysl1c3r.schemas.engines.dragonfruit import (
     DragonfruitSliceSettings,
     EstimateSettings,
 )

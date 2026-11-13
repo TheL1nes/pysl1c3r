@@ -111,7 +111,7 @@ def native_revision(root: Path, backend: Backend) -> str:
 def is_native_file(name: str, backend: Backend) -> bool:
     if backend == "uvtools":
         path = PurePosixPath(name)
-        prefix = PurePosixPath("slicer_engine/engines/uvtools")
+        prefix = PurePosixPath("pysl1c3r/engines/uvtools")
         if ".." in path.parts or not path.is_relative_to(prefix):
             return False
         relative = path.relative_to(prefix)
@@ -129,19 +129,19 @@ def is_native_file(name: str, backend: Backend) -> bool:
         }
     folder = BINDINGS[backend].split("/")[0]
     license_file = ".." not in PurePosixPath(name).parts and (
-        name == f"slicer_engine/licenses/{backend}-LICENSE"
-        or name.startswith(f"slicer_engine/licenses/{backend}/")
+        name == f"pysl1c3r/licenses/{backend}-LICENSE"
+        or name.startswith(f"pysl1c3r/licenses/{backend}/")
     )
     return license_file or (
         name.startswith(
-            (f"slicer_engine/engines/{folder}/", "slicer_engine/engines/lib/")
+            (f"pysl1c3r/engines/{folder}/", "pysl1c3r/engines/lib/")
         )
         and (".so" in Path(name).suffixes or name.endswith(".dylib"))
     )
 
 
 def validate_uvtools_files(names: list[str]) -> None:
-    prefix = "slicer_engine/engines/uvtools/"
+    prefix = "pysl1c3r/engines/uvtools/"
     required = (
         "uvtools_probe.so",
         "Probe.dll",
@@ -200,7 +200,7 @@ def pack_native(wheel: Path, output: Path, backend: Backend) -> None:
         ]
         binding = BINDINGS[backend]
         if not any(
-            f"slicer_engine/engines/{binding}{suffix}" in names
+            f"pysl1c3r/engines/{binding}{suffix}" in names
             for suffix in EXTENSION_SUFFIXES
         ):
             raise ValueError(f"Wheel is missing native binding: {binding}")
@@ -261,7 +261,7 @@ def artifact_request(
     revision = native_revision(ROOT, backend)
     url = (
         f"{os.environ['CI_API_V4_URL']}/projects/{os.environ['CI_PROJECT_ID']}"
-        f"/packages/generic/slicer-engine-native-{backend}/{revision}/native.tar.gz"
+        f"/packages/generic/pysl1c3r-native-{backend}/{revision}/native.tar.gz"
     )
     return urllib.request.Request(
         url,

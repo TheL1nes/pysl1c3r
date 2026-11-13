@@ -19,22 +19,22 @@ from scripts.native_artifacts import (
 __all__: list[str] = []
 
 BINARY_PATHS: dict[Backend, str] = {
-    "prusa": f"slicer_engine/engines/prusa_slicer/prusa{EXTENSION_SUFFIXES[0]}",
-    "orca": f"slicer_engine/engines/orca_slicer/orca{EXTENSION_SUFFIXES[0]}",
-    "dragonfruit": "slicer_engine/engines/dragonfruit/bindings.so",
-    "uvtools": "slicer_engine/engines/uvtools/uvtools_probe.so",
+    "prusa": f"pysl1c3r/engines/prusa_slicer/prusa{EXTENSION_SUFFIXES[0]}",
+    "orca": f"pysl1c3r/engines/orca_slicer/orca{EXTENSION_SUFFIXES[0]}",
+    "dragonfruit": "pysl1c3r/engines/dragonfruit/bindings.so",
+    "uvtools": "pysl1c3r/engines/uvtools/uvtools_probe.so",
 }
 LICENSE_PATHS: dict[Backend, str] = {
-    "prusa": "slicer_engine/licenses/prusa-LICENSE",
-    "orca": "slicer_engine/licenses/orca-LICENSE",
-    "dragonfruit": "slicer_engine/licenses/dragonfruit/LICENSE",
-    "uvtools": "slicer_engine/engines/uvtools/licenses/UVtools-LICENSE",
+    "prusa": "pysl1c3r/licenses/prusa-LICENSE",
+    "orca": "pysl1c3r/licenses/orca-LICENSE",
+    "dragonfruit": "pysl1c3r/licenses/dragonfruit/LICENSE",
+    "uvtools": "pysl1c3r/engines/uvtools/licenses/UVtools-LICENSE",
 }
 
 
 @pytest.fixture
 def native_wheel(tmp_path: Path) -> Path:
-    wheel = tmp_path / "slicer_engine.whl"
+    wheel = tmp_path / "pysl1c3r.whl"
     with ZipFile(wheel, "w") as archive:
         for backend in BACKENDS:
             archive.writestr(BINARY_PATHS[backend], backend.encode())
@@ -46,40 +46,32 @@ def native_wheel(tmp_path: Path) -> Path:
                 ),
                 backend.encode(),
             )
-        archive.writestr(
-            "slicer_engine/engines/lib/libexample.so.1", b"dependency"
-        )
-        archive.writestr(
-            "slicer_engine/licenses/orca/mcut/LICENSE.txt", b"mcut"
-        )
+        archive.writestr("pysl1c3r/engines/lib/libexample.so.1", b"dependency")
+        archive.writestr("pysl1c3r/licenses/orca/mcut/LICENSE.txt", b"mcut")
         for backend in ("prusa", "orca", "dragonfruit"):
             archive.writestr(
-                f"slicer_engine/licenses/{backend}/system-linux/libtbb12/copyright",
+                f"pysl1c3r/licenses/{backend}/system-linux/libtbb12/copyright",
                 b"tbb notice",
             )
             archive.writestr(
-                f"slicer_engine/licenses/{backend}/system-macos/xz/5.8.4/COPYING",
+                f"pysl1c3r/licenses/{backend}/system-macos/xz/5.8.4/COPYING",
                 b"xz notice",
             )
         archive.writestr(
-            "slicer_engine/licenses/orca/../../injected.txt", b"invalid"
+            "pysl1c3r/licenses/orca/../../injected.txt", b"invalid"
         )
         archive.writestr(
-            "slicer_engine/licenses/prusa/../../injected.txt", b"invalid"
+            "pysl1c3r/licenses/prusa/../../injected.txt", b"invalid"
         )
         archive.writestr(
-            "slicer_engine/licenses/dragonfruit/../../injected.txt", b"invalid"
+            "pysl1c3r/licenses/dragonfruit/../../injected.txt", b"invalid"
         )
-        archive.writestr("slicer_engine/licenses/", b"")
+        archive.writestr("pysl1c3r/licenses/", b"")
+        archive.writestr("pysl1c3r/licenses/LICENSE", b"old project license")
         archive.writestr(
-            "slicer_engine/licenses/LICENSE", b"old project license"
+            "pysl1c3r/engines/prusa_slicer/wrapper.py", "old Python"
         )
-        archive.writestr(
-            "slicer_engine/engines/prusa_slicer/wrapper.py", "old Python"
-        )
-        archive.writestr(
-            "slicer_engine/engines/prusa_slicer/prusa.pyi", "old types"
-        )
+        archive.writestr("pysl1c3r/engines/prusa_slicer/prusa.pyi", "old types")
         for name in (
             "Probe.dll",
             "Probe.deps.json",
@@ -94,28 +86,24 @@ def native_wheel(tmp_path: Path) -> Path:
             "dotnet/shared/Microsoft.NETCore.App/10.0.15/libcoreclr.so",
             "runtimes/linux-x64/native/libcvextern.so",
         ):
-            archive.writestr(
-                "slicer_engine/engines/uvtools/" + name, b"runtime"
-            )
+            archive.writestr("pysl1c3r/engines/uvtools/" + name, b"runtime")
         executable = ZipInfo(
-            "slicer_engine/engines/uvtools/dotnet/shared/Microsoft.NETCore.App/10.0.15/createdump"
+            "pysl1c3r/engines/uvtools/dotnet/shared/Microsoft.NETCore.App/10.0.15/createdump"
         )
         executable.external_attr = 0o100755 << 16
         archive.writestr(executable, b"executable")
         archive.writestr(
-            "slicer_engine/engines/uvtools/licenses/nuget/NUGet-NOTICES.md",
+            "pysl1c3r/engines/uvtools/licenses/nuget/NUGet-NOTICES.md",
             b"notices",
         )
         archive.writestr(
-            "slicer_engine/engines/uvtools/licenses/nuget/"
+            "pysl1c3r/engines/uvtools/licenses/nuget/"
             "Microsoft.ICU.ICU4C.Runtime.linux-x64-72.1.0.3/LICENSE",
             b"ICU license",
         )
+        archive.writestr("pysl1c3r/engines/uvtools/__init__.py", b"old Python")
         archive.writestr(
-            "slicer_engine/engines/uvtools/__init__.py", b"old Python"
-        )
-        archive.writestr(
-            "slicer_engine/engines/uvtools/../../injected.so", b"invalid"
+            "pysl1c3r/engines/uvtools/../../injected.so", b"invalid"
         )
     return wheel
 
@@ -203,16 +191,16 @@ def test_native_archive_contains_only_selected_backend(
         str(
             Path(BINARY_PATHS[backend]).parent / ".dylibs/libprivate.dylib"
         ): backend.encode(),
-        "slicer_engine/engines/lib/libexample.so.1": b"dependency",
+        "pysl1c3r/engines/lib/libexample.so.1": b"dependency",
     }
     if backend == "orca":
-        expected["slicer_engine/licenses/orca/mcut/LICENSE.txt"] = b"mcut"
-    expected[
-        f"slicer_engine/licenses/{backend}/system-linux/libtbb12/copyright"
-    ] = b"tbb notice"
-    expected[
-        f"slicer_engine/licenses/{backend}/system-macos/xz/5.8.4/COPYING"
-    ] = b"xz notice"
+        expected["pysl1c3r/licenses/orca/mcut/LICENSE.txt"] = b"mcut"
+    expected[f"pysl1c3r/licenses/{backend}/system-linux/libtbb12/copyright"] = (
+        b"tbb notice"
+    )
+    expected[f"pysl1c3r/licenses/{backend}/system-macos/xz/5.8.4/COPYING"] = (
+        b"xz notice"
+    )
     with tarfile.open(output) as archive:
         assert set(archive.getnames()) == set(expected)
         for member in archive:
@@ -221,10 +209,22 @@ def test_native_archive_contains_only_selected_backend(
             assert data.read() == expected[member.name]
     with ZipFile(native_wheel, "w") as archive:
         archive.writestr(
-            "slicer_engine/engines/lib/libexample.so.1", b"partial build"
+            "pysl1c3r/engines/lib/libexample.so.1", b"partial build"
         )
     with pytest.raises(ValueError, match="missing native binding"):
         pack_native(native_wheel, output, backend)
+
+
+def test_native_archive_rejects_old_package_layout(tmp_path: Path):
+    wheel = tmp_path / "old.whl"
+    with ZipFile(wheel, "w") as archive:
+        archive.writestr(
+            f"slicer_engine/engines/orca_slicer/orca{EXTENSION_SUFFIXES[0]}",
+            b"old binding",
+        )
+        archive.writestr("slicer_engine/licenses/orca-LICENSE", b"license")
+    with pytest.raises(ValueError, match="missing native binding"):
+        pack_native(wheel, tmp_path / "native.tar.gz", "orca")
 
 
 def test_native_archives_merge_shared_libraries_without_overwriting_conflicts(
@@ -261,7 +261,7 @@ def test_native_archives_merge_shared_libraries_without_overwriting_conflicts(
         for entry in original.infolist():
             data = (
                 b"incompatible dependency"
-                if entry.filename == "slicer_engine/engines/lib/libexample.so.1"
+                if entry.filename == "pysl1c3r/engines/lib/libexample.so.1"
                 else original.read(entry)
             )
             wheel.writestr(entry, data)
@@ -272,7 +272,7 @@ def test_native_archives_merge_shared_libraries_without_overwriting_conflicts(
             urllib.request.Request("http://localhost/orca"), destination, "orca"
         )
     assert (
-        destination / "slicer_engine/engines/lib/libexample.so.1"
+        destination / "pysl1c3r/engines/lib/libexample.so.1"
     ).read_bytes() == b"dependency"
 
 
@@ -286,12 +286,11 @@ def test_uvtools_artifact_contains_runtime_but_not_python_files(
         assert BINARY_PATHS["uvtools"] in names
         assert LICENSE_PATHS["uvtools"] in names
         assert all(
-            f"slicer_engine/engines/uvtools/libicu{name}.so.72.1.0.3" in names
+            f"pysl1c3r/engines/uvtools/libicu{name}.so.72.1.0.3" in names
             for name in ("data", "uc", "i18n")
         )
         assert (
-            "slicer_engine/engines/uvtools/licenses/nuget/NUGet-NOTICES.md"
-            in names
+            "pysl1c3r/engines/uvtools/licenses/nuget/NUGet-NOTICES.md" in names
         )
         assert any(name.endswith("/libhostfxr.so") for name in names)
         assert any(
@@ -307,8 +306,7 @@ def test_uvtools_artifact_contains_runtime_but_not_python_files(
         )
         assert not any(name.endswith(".py") or ".." in name for name in names)
         assert not any(
-            name.startswith("slicer_engine/engines/prusa_slicer/")
-            for name in names
+            name.startswith("pysl1c3r/engines/prusa_slicer/") for name in names
         )
     monkeypatch.setattr(
         urllib.request,

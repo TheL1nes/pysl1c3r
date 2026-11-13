@@ -6,12 +6,12 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPlateReferenceStatus,
     Project3MFSource,
     Project3MFUnit,
 )
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 
 __all__: list[str] = []
 
@@ -206,7 +206,7 @@ def test_large_xml_is_rejected(tmp_path, monkeypatch):
             '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>',
         )
         archive.writestr("Metadata/model_settings.config", "too large")
-    monkeypatch.setattr("slicer_engine.utils.project_3mf.XML_SIZE_LIMIT", 1)
+    monkeypatch.setattr("pysl1c3r.utils.project_3mf.XML_SIZE_LIMIT", 1)
     with pytest.raises(ValueError, match="exceeds size limit"):
         inspect_3mf_structure(project)
 
@@ -278,7 +278,7 @@ def test_large_mesh_is_inspected_without_retaining_vertices(
                 b"</vertices></mesh></object></resources>"
                 b'<build><item objectid="1"/></build></model>'
             )
-    monkeypatch.setattr("slicer_engine.utils.project_3mf.XML_SIZE_LIMIT", 1)
+    monkeypatch.setattr("pysl1c3r.utils.project_3mf.XML_SIZE_LIMIT", 1)
     tracemalloc.start()
     try:
         result = inspect_3mf_structure(project)
@@ -304,7 +304,7 @@ def test_model_structure_limits(tmp_path, monkeypatch, limit, value, error):
             '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
             '<metadata name="Application">example</metadata></model>',
         )
-    monkeypatch.setattr(f"slicer_engine.utils.project_3mf.{limit}", value)
+    monkeypatch.setattr(f"pysl1c3r.utils.project_3mf.{limit}", value)
     with pytest.raises(ValueError, match=error):
         inspect_3mf_structure(project)
 
@@ -319,7 +319,7 @@ def test_model_structure_limit_counts_attributes(tmp_path, monkeypatch):
             '<build><item objectid="1"/></build></model>',
         )
     monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf.MODEL_STRUCTURE_TEXT_LIMIT", 500
+        "pysl1c3r.utils.project_3mf.MODEL_STRUCTURE_TEXT_LIMIT", 500
     )
     with pytest.raises(ValueError, match="too much text"):
         inspect_3mf_structure(project)
@@ -365,7 +365,7 @@ def test_model_structure_limits_cover_all_referenced_models(
                 "</resources></model>",
             )
     assert len(inspect_3mf_structure(project).objects) == 2
-    monkeypatch.setattr(f"slicer_engine.utils.project_3mf.{limit}", value)
+    monkeypatch.setattr(f"pysl1c3r.utils.project_3mf.{limit}", value)
     with pytest.raises(ValueError, match=error):
         inspect_3mf_structure(project)
 
@@ -504,9 +504,7 @@ def test_component_placement_limit(tmp_path, monkeypatch):
             '<component objectid="1"/></components></object></resources>'
             '<build><item objectid="2"/></build></model>',
         )
-    monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf.MODEL_PLACEMENT_LIMIT", 1
-    )
+    monkeypatch.setattr("pysl1c3r.utils.project_3mf.MODEL_PLACEMENT_LIMIT", 1)
     with pytest.raises(ValueError, match="component placement limit"):
         inspect_3mf_structure(project)
     with ZipFile(project, "w") as archive:
@@ -532,12 +530,10 @@ def test_component_queue_is_limited_before_expansion(tmp_path, monkeypatch):
             + '</components></object></resources><build><item objectid="2"/>'
             "</build></model>",
         )
-    monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf.MODEL_PLACEMENT_LIMIT", 10
-    )
+    monkeypatch.setattr("pysl1c3r.utils.project_3mf.MODEL_PLACEMENT_LIMIT", 10)
 
     monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf.compose_transforms",
+        "pysl1c3r.utils.project_3mf.compose_transforms",
         Mock(side_effect=AssertionError("Component transforms were expanded")),
     )
     with pytest.raises(ValueError, match="component placement limit"):
@@ -594,7 +590,7 @@ def test_project_settings_size_limit(tmp_path, monkeypatch):
             '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>',
         )
         archive.writestr("Metadata/project_settings.config", "{}")
-    monkeypatch.setattr("slicer_engine.utils.project_3mf.XML_SIZE_LIMIT", 1)
+    monkeypatch.setattr("pysl1c3r.utils.project_3mf.XML_SIZE_LIMIT", 1)
     with pytest.raises(ValueError, match="settings exceed size limit"):
         inspect_3mf_structure(project)
 
@@ -685,7 +681,7 @@ def test_prusa_project_settings_size_limit(tmp_path, monkeypatch):
         archive.writestr(
             "Metadata/Slic3r_PE.config", "; printer_model = Prusa\n"
         )
-    monkeypatch.setattr("slicer_engine.utils.project_3mf.XML_SIZE_LIMIT", 1)
+    monkeypatch.setattr("pysl1c3r.utils.project_3mf.XML_SIZE_LIMIT", 1)
     with pytest.raises(ValueError, match="settings exceed size limit"):
         inspect_3mf_structure(project)
 
@@ -743,12 +739,12 @@ def test_shared_model_is_counted_once_toward_structure_limits(
             '<resources><object id="2"/></resources></model>',
         )
     monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf.MODEL_STRUCTURE_ELEMENT_LIMIT", 11
+        "pysl1c3r.utils.project_3mf.MODEL_STRUCTURE_ELEMENT_LIMIT", 11
     )
     with ZipFile(project) as archive:
         total = sum(info.file_size for info in archive.infolist())
     monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf.MODEL_XML_TOTAL_SIZE_LIMIT", total
+        "pysl1c3r.utils.project_3mf.MODEL_XML_TOTAL_SIZE_LIMIT", total
     )
     result = inspect_3mf_structure(project)
     assert len(result.instances[0].placed_objects) == 2

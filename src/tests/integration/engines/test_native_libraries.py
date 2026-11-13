@@ -12,13 +12,13 @@ from zipfile import ZipFile
 import pytest
 from pydantic import ValidationError
 
-from slicer_engine import (
+from pysl1c3r import (
     DragonfruitSlicer,
     OrcaSlicer,
     PrusaSlicer,
     PrusaSlicerSLA,
 )
-from slicer_engine.core import (
+from pysl1c3r.core import (
     BuildPlateExceededError,
     Export3MFError,
     LayerPreviewError,
@@ -28,54 +28,54 @@ from slicer_engine.core import (
     SliceArchiveError,
     SupportCollisionError,
 )
-from slicer_engine.engines.dragonfruit import bindings as dragonfruit_bindings
-from slicer_engine.engines.orca_slicer import orca
-from slicer_engine.engines.prusa_slicer import prusa
-from slicer_engine.schemas.engines.dragonfruit import EstimateSettings, SliceJob
-from slicer_engine.schemas.engines.dragonfruit import (
+from pysl1c3r.engines.dragonfruit import bindings as dragonfruit_bindings
+from pysl1c3r.engines.orca_slicer import orca
+from pysl1c3r.engines.prusa_slicer import prusa
+from pysl1c3r.schemas.engines.dragonfruit import EstimateSettings, SliceJob
+from pysl1c3r.schemas.engines.dragonfruit import (
     output as dragonfruit_output,
 )
-from slicer_engine.schemas.engines.dragonfruit.settings import (
+from pysl1c3r.schemas.engines.dragonfruit.settings import (
     DragonfruitSlicerSettings,
     DragonfruitSliceSettings,
 )
-from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
-from slicer_engine.schemas.engines.orca_slicer import output as orca_output
-from slicer_engine.schemas.engines.orca_slicer.input import (
+from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from pysl1c3r.schemas.engines.orca_slicer import output as orca_output
+from pysl1c3r.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaOptions,
 )
-from slicer_engine.schemas.engines.orca_slicer.options.filament_options import (
+from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
     OrcaSlicerFilamentOptions,
     TemperatureOptions,
 )
-from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
     InfillOptions as OrcaInfill,
 )
-from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
     LayersAndPerimetersOptions as OrcaLayers,
 )
-from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
     OrcaSlicerProcessOptions,
 )
-from slicer_engine.schemas.engines.orca_slicer.options.transform_options import (
+from pysl1c3r.schemas.engines.orca_slicer.options.transform_options import (
     TransformOptions as OrcaTransforms,
 )
-from slicer_engine.schemas.engines.prusa_slicer import (
+from pysl1c3r.schemas.engines.prusa_slicer import (
     PSFDMSliceSettings,
     PSSLASliceSettings,
 )
-from slicer_engine.schemas.engines.prusa_slicer import output as prusa_output
-from slicer_engine.schemas.engines.prusa_slicer.input import (
+from pysl1c3r.schemas.engines.prusa_slicer import output as prusa_output
+from pysl1c3r.schemas.engines.prusa_slicer.input import (
     PrintOptions as PrusaOptions,
 )
-from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
+from pysl1c3r.schemas.engines.prusa_slicer.options.fff_options import (
     InfillOptions,
     LayersAndPerimetersOptions,
 )
-from slicer_engine.schemas.engines.prusa_slicer.options.fff_options.bed_misc_options import (
+from pysl1c3r.schemas.engines.prusa_slicer.options.fff_options.bed_misc_options import (
     BedMiscOptions,
 )
-from slicer_engine.schemas.engines.prusa_slicer.options.transform_options import (
+from pysl1c3r.schemas.engines.prusa_slicer.options.transform_options import (
     TransformOptions as PrusaTransforms,
 )
 from tests.fixtures.meshes import box_triangles

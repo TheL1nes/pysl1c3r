@@ -2,12 +2,12 @@
 
 ## Cel
 
-Podnieść wersje natywnie używanych OrcaSlicer, PrusaSlicer i Dragonfruit do aktualnych stabilnych, zgodnych wersji źródłowych oraz sprawdzić wpływ zmian na API, schematy, wyniki i dystrybucję `slicer-engine`.
+Podnieść wersje natywnie używanych OrcaSlicer, PrusaSlicer i Dragonfruit do aktualnych stabilnych, zgodnych wersji źródłowych oraz sprawdzić wpływ zmian na API, schematy, wyniki i dystrybucję `pysl1c3r`.
 
 ## Wymagania
 
 - Dla każdego z trzech projektów ustalić i zapisać dotychczasową oraz docelową wersję i dokładną rewizję źródeł. Przed aktualizacją zweryfikować oficjalne wydanie, zgodność zależności, wspierane platformy i istotne zmiany upstream. Jeżeli najnowsze wydanie nie nadaje się do integracji, podać konkretną przyczynę i wybraną wersję.
-- Aktualizować silniki niezależnie, tak aby można było zbudować, przetestować i ocenić każdy backend osobno. Utrzymać jeden pakiet `slicer-engine` i istniejące abstrakcje, konkretne typy ustawień, wyników i ścieżki FDM/SLA.
+- Aktualizować silniki niezależnie, tak aby można było zbudować, przetestować i ocenić każdy backend osobno. Utrzymać jeden pakiet `pysl1c3r` i istniejące abstrakcje, konkretne typy ustawień, wyników i ścieżki FDM/SLA.
 - Dopasować istniejące patche, integrację bibliotek natywnych i bindingi do nowych źródeł. Usunąć patche, które przestały być potrzebne, po potwierdzeniu równoważnego działania upstream; nie maskować brakujących funkcji lub niezgodności.
 - Zaktualizować generatory zgodnie z kodem właściwych wersji slicerów i ponownie wygenerować schematy. Sprawdzić typy, wartości domyślne, ograniczenia i enumy; nie poprawiać wygenerowanych plików ręcznie ani nie zastępować znanych pól nietypowanymi danymi.
 - Zweryfikować profile maszyn, materiałów i procesów oraz ich zgodność z nowymi wersjami. Dla CORE One+ i MMU3 uwzględnić [wymagania wielomateriałowe](orca-multimaterial-multiplate.md); profil musi pochodzić z właściwych źródeł, a nie z nieoznaczonego przybliżenia innej drukarki.

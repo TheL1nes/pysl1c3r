@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from slicer_engine import OrcaSlicer
-from slicer_engine.schemas.engines.model_preview import ModelPreviewSettings
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.model_preview import ModelPreviewSettings
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []

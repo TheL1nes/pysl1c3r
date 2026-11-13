@@ -3,18 +3,18 @@ import runpy
 import pytest
 from pydantic import ValidationError
 
-from slicer_engine.schemas.engines.dragonfruit import EstimateSettings, SliceJob
-from slicer_engine.schemas.engines.dragonfruit.input import Settings, SliceJobV3
-from slicer_engine.schemas.engines.orca_slicer.output import (
+from pysl1c3r.schemas.engines.dragonfruit import EstimateSettings, SliceJob
+from pysl1c3r.schemas.engines.dragonfruit.input import Settings, SliceJobV3
+from pysl1c3r.schemas.engines.orca_slicer.output import (
     PreviewObject as OrcaPreviewObject,
 )
-from slicer_engine.schemas.engines.orca_slicer.output import (
+from pysl1c3r.schemas.engines.orca_slicer.output import (
     PreviewPart as OrcaPreviewPart,
 )
-from slicer_engine.schemas.engines.prusa_slicer.output import (
+from pysl1c3r.schemas.engines.prusa_slicer.output import (
     PreviewObject as PrusaPreviewObject,
 )
-from slicer_engine.schemas.engines.prusa_slicer.output import (
+from pysl1c3r.schemas.engines.prusa_slicer.output import (
     PreviewPart as PrusaPreviewPart,
 )
 

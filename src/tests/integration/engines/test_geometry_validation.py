@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from slicer_engine.engines.prusa_slicer import prusa
-from slicer_engine.utils.geometry_validation import (
+from pysl1c3r.engines.prusa_slicer import prusa
+from pysl1c3r.utils.geometry_validation import (
     repair_stl_geometry,
     validate_stl_geometry,
 )

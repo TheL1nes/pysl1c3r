@@ -1,12 +1,12 @@
 from pathlib import Path
 from zipfile import ZipFile
 
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPropertyKind,
     Project3MFPropertyStatus,
 )
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
-from slicer_engine.utils.project_3mf_resolved import (
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf_resolved import (
     iter_3mf_resolved_triangle_properties,
 )
 

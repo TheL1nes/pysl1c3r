@@ -9,9 +9,9 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import pytest
 from pydantic import ValidationError
 
-from slicer_engine import OrcaSlicer, PrusaSlicer
-from slicer_engine.engines.prusa_slicer import prusa
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r import OrcaSlicer, PrusaSlicer
+from pysl1c3r.engines.prusa_slicer import prusa
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFMaterialSlot,
     Project3MFNormalizationLoss,
     Project3MFObjectType,
@@ -21,20 +21,20 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFSource,
     Project3MFTransform,
 )
-from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
-from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
+from pysl1c3r.schemas.engines.prusa_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.prusa_slicer.plate_result import (
     PrusaPlateEstimate,
 )
-from slicer_engine.schemas.engines.prusa_slicer.slice_settings import (
+from pysl1c3r.schemas.engines.prusa_slicer.slice_settings import (
     PSFDMSliceSettings,
 )
-from slicer_engine.utils.project_3mf import (
+from pysl1c3r.utils.project_3mf import (
     inspect_3mf_structure,
     parse_prusa_strings,
     read_part_settings,
 )
-from slicer_engine.utils.project_3mf_geometry import iter_3mf_prusa_part_bounds
-from slicer_engine.utils.project_3mf_normalize import (
+from pysl1c3r.utils.project_3mf_geometry import iter_3mf_prusa_part_bounds
+from pysl1c3r.utils.project_3mf_normalize import (
     PrusaMeshWriter,
     normalization_losses,
     normalization_metadata_losses,
@@ -45,8 +45,8 @@ from slicer_engine.utils.project_3mf_normalize import (
     unconverted_project_settings,
     validate_paint,
 )
-from slicer_engine.utils.project_3mf_parts import iter_3mf_bambu_part_references
-from slicer_engine.utils.project_3mf_triangles import (
+from pysl1c3r.utils.project_3mf_parts import iter_3mf_bambu_part_references
+from pysl1c3r.utils.project_3mf_triangles import (
     CORE_NAMESPACE,
     iter_3mf_triangle_properties,
 )

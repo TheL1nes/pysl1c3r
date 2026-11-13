@@ -4,13 +4,13 @@ from unittest.mock import Mock
 
 import pytest
 
-from slicer_engine import OrcaSlicer
-from slicer_engine.engines.orca_slicer import orca
-from slicer_engine.schemas.engines.orca_slicer import (
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.engines.orca_slicer import orca
+from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerBBLSliceSettings,
 )
-from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
 
 __all__: list[str] = []
 

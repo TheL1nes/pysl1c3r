@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from slicer_engine.utils.gcode_thumbnail import read_gcode_thumbnails
+from pysl1c3r.utils.gcode_thumbnail import read_gcode_thumbnails
 
 __all__: list[str] = []
 
@@ -92,7 +92,7 @@ def test_rejects_thumbnail_total_over_limit(tmp_path: Path, monkeypatch):
     path.write_text(block * 2)
     size = int(block.splitlines()[0].split()[-1])
     monkeypatch.setattr(
-        "slicer_engine.utils.gcode_thumbnail.MAX_TOTAL_ENCODED_SIZE", size
+        "pysl1c3r.utils.gcode_thumbnail.MAX_TOTAL_ENCODED_SIZE", size
     )
     with pytest.raises(ValueError, match="size limit"):
         read_gcode_thumbnails(path)

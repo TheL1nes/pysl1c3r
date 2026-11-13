@@ -9,7 +9,7 @@ from zipfile import ZipFile
 
 from pydantic import ValidationError
 
-from slicer_engine.engines.uvtools import (
+from pysl1c3r.engines.uvtools import (
     InvalidArchiveError,
     UnrecognizedArchiveError,
     UnsupportedArchiveError,
@@ -20,7 +20,7 @@ from slicer_engine.engines.uvtools import (
     remove_empty_layers,
     thumbnails,
 )
-from slicer_engine.schemas.engines.uvtools import (
+from pysl1c3r.schemas.engines.uvtools import (
     ArchiveConversion,
     ArchiveDiagnostics,
     ArchiveIssueType,

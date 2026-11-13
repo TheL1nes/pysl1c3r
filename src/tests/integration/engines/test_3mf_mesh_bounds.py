@@ -7,37 +7,37 @@ from zipfile import ZipFile
 import pytest
 from pydantic import ValidationError
 
-from slicer_engine import OrcaSlicer, PrusaSlicer
-from slicer_engine.core import (
+from pysl1c3r import OrcaSlicer, PrusaSlicer
+from pysl1c3r.core import (
     InvalidSlicerSettingsError,
     PreviewInstanceNotFoundError,
     PreviewObjectNotFoundError,
 )
-from slicer_engine.engines.orca_slicer.model_info import (
+from pysl1c3r.engines.orca_slicer.model_info import (
     OrcaPlateEmptyError,
     OrcaPlateNotFoundError,
     OrcaPlateReferenceError,
 )
-from slicer_engine.schemas.engines.model_preview import ModelPreviewSettings
-from slicer_engine.schemas.engines.orca_slicer import (
+from pysl1c3r.schemas.engines.model_preview import ModelPreviewSettings
+from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerBBLSliceSettings,
 )
-from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
-from slicer_engine.schemas.engines.orca_slicer.material_assignment import (
+from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.orca_slicer.material_assignment import (
     OrcaMaterialAssignment,
 )
-from slicer_engine.schemas.engines.orca_slicer.options import TransformOptions
-from slicer_engine.schemas.engines.orca_slicer.plate_result import (
+from pysl1c3r.schemas.engines.orca_slicer.options import TransformOptions
+from pysl1c3r.schemas.engines.orca_slicer.plate_result import (
     OrcaPlateEstimate,
     OrcaPlateSliceResult,
 )
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
-from slicer_engine.utils.project_3mf_geometry import (
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf_geometry import (
     iter_3mf_mesh_bounds,
     iter_3mf_prusa_part_bounds,
 )
-from slicer_engine.utils.project_3mf_triangles import (
+from pysl1c3r.utils.project_3mf_triangles import (
     iter_3mf_triangle_properties,
 )
 from tests.fixtures.meshes import box_triangles

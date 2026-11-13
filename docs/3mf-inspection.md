@@ -5,8 +5,8 @@
 ```python
 from pathlib import Path
 
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
-from slicer_engine.utils.project_3mf_preview import read_3mf_preview
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf_preview import read_3mf_preview
 
 project = inspect_3mf_structure(Path("project.3mf"))
 print(project.application, project.unit, project.plates)

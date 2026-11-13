@@ -1,5 +1,7 @@
 # Upstream comparison for 0.6.1
 
+This report predates the `pysl1c3r` rename. Reproduce it with the scripts from the 0.6.1 checkout and the `slicer_engine` distribution used in that release.
+
 Executed on 2026-11-09 on Linux x86_64 with Python 3.12.14. **18/18 comparisons passed** with matched profiles, placement and a two-CPU reference limit. The package estimators used two native threads. This checks agreement with full slicing, not physical print accuracy.
 
 ## Method

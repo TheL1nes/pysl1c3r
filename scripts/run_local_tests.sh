@@ -2,7 +2,7 @@
 set -euo pipefail
 project_directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$project_directory"
-wheel_path="${1:?Usage: scripts/run_local_tests.sh path/to/slicer_engine.whl [pytest arguments]}"
+wheel_path="${1:?Usage: scripts/run_local_tests.sh path/to/pysl1c3r.whl [pytest arguments]}"
 [[ -f "$wheel_path" && "$wheel_path" == *.whl ]] || { echo "Expected an existing wheel: $wheel_path" >&2; exit 1; }
 wheel_path="$(cd "$(dirname "$wheel_path")" && pwd)/$(basename "$wheel_path")"
 shift
@@ -27,4 +27,4 @@ export PYTHONPATH="$suite_directory"
 export PATH="$test_environment/bin:$PATH"
 python -m pytest tests scripts/schema_generation "$@"
 python -m pyright --pythonpath "$test_environment/bin/python" \
-    "$test_environment/lib/python3.12/site-packages/slicer_engine" tests scripts/schema_generation
+    "$test_environment/lib/python3.12/site-packages/pysl1c3r" tests scripts/schema_generation

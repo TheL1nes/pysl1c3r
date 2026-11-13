@@ -3,23 +3,23 @@
 annotated-types==0.7.0
     # via pydantic
 pillow==13.0.0
-    # via slicer-engine
+    # via pysl1c3r
 pydantic==2.12.5
     # via
     #   pydantic-extra-types
-    #   slicer-engine
+    #   pysl1c3r
 pydantic-core==2.41.5
     # via pydantic
 pydantic-extra-types==2.10.6
-    # via slicer-engine
+    # via pysl1c3r
 semver==3.0.4
-    # via slicer-engine
+    # via pysl1c3r
 typing-extensions==4.15.0
     # via
     #   pydantic
     #   pydantic-core
     #   pydantic-extra-types
-    #   slicer-engine
+    #   pysl1c3r
     #   typing-inspection
 typing-inspection==0.4.2
     # via pydantic

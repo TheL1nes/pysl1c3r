@@ -2,7 +2,7 @@
 
 ## Cel
 
-Udostępnić generowanie oraz odczyt podglądów użytecznych w `slicer-engine`: miniaturek projektu lub modelu, obrazów plików i warstw druku oraz podglądu ścieżek G-code jako obrazu. Wynik ma być dostępny jako PNG do wyświetlenia lub zapisania do pliku.
+Udostępnić generowanie oraz odczyt podglądów użytecznych w `pysl1c3r`: miniaturek projektu lub modelu, obrazów plików i warstw druku oraz podglądu ścieżek G-code jako obrazu. Wynik ma być dostępny jako PNG do wyświetlenia lub zapisania do pliku.
 
 ## Stan obecny
 

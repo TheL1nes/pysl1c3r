@@ -2,7 +2,7 @@
 
 Zgłoszenie: [GitLab #5](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/work_items/5).
 
-Cel: potwierdzić, że `slicer-engine` buduje się i działa natywnie na Macu, z zachowaniem publicznego API i obsługi STEP w Prusie oraz Orce. Pomiary fizycznych wydruków nie są kryterium odbioru wrappera. Regresje geometrii i podpór Dragonfruit pozostają częścią testów.
+Cel: potwierdzić, że `pysl1c3r` buduje się i działa natywnie na Macu, z zachowaniem publicznego API i obsługi STEP w Prusie oraz Orce. Pomiary fizycznych wydruków nie są kryterium odbioru wrappera. Regresje geometrii i podpór Dragonfruit pozostają częścią testów.
 
 Apple Silicon (`arm64`) i Intel (`x86_64`) mają osobne wyniki. Na dostępnej maszynie sprawdzamy jej natywną architekturę. Drugą pozostawiamy jako niezweryfikowaną do czasu wykonania tych samych testów na odpowiednim Macu. Test na Apple Silicon uruchamiamy bez Rosetty.
 
@@ -81,7 +81,7 @@ shasum -a 256 "$macos_artifacts"/dist/* > "$macos_artifacts/checksums.txt"
 
 Skrypt testowy instaluje wheel w izolowanym środowisku i uruchamia testy poza źródłami pakietu. Obecny zestaw obejmuje wszystkie cztery klasy silników: `PrusaSlicer`, `PrusaSlicerSLA`, `OrcaSlicer`, `DragonfruitSlicer`; `info`, `estimate`, `slice`, eksport 3MF, preview SLA, błędy i odzyskanie działania po błędzie, współbieżne wywołania, nadpisywanie ustawień, STEP ze ścieżką Unicode w Prusie/Orce oraz regresje podpór Dragonfruit, w tym Sappho.
 
-Oczekiwane na obecnym kodzie: 97 testów Pythona, 100% pokrycia kodu biblioteki, Pyright bez błędów i ostrzeżeń oraz 13 testów Rust. Każdą różnicę liczby testów lub pominięty test opisać zamiast usuwać test albo obniżać próg.
+Oczekiwane są przechodzące testy Pythona i Rust, 100% pokrycia kodu biblioteki oraz Pyright bez błędów i ostrzeżeń. Każdą różnicę liczby testów lub pominięty test opisać zamiast usuwać test albo obniżać próg.
 
 ### Instalacja i zależności runtime
 
@@ -99,22 +99,22 @@ uv pip install --python "$macos_artifacts/runtime/bin/python" \
 import platform
 from importlib.metadata import version
 
-import slicer_engine
-from slicer_engine import DragonfruitSlicer, OrcaSlicer, PrusaSlicer, PrusaSlicerSLA
+import pysl1c3r
+from pysl1c3r import DragonfruitSlicer, OrcaSlicer, PrusaSlicer, PrusaSlicerSLA
 
-print(version("slicer-engine"), platform.machine(), slicer_engine.__file__)
+print(version("pysl1c3r"), platform.machine(), pysl1c3r.__file__)
 for engine_class in (PrusaSlicer, PrusaSlicerSLA, OrcaSlicer, DragonfruitSlicer):
     print(engine_class.__name__, type(engine_class()).__name__)
 PY
 ) 2>&1 | tee "$macos_artifacts/runtime.log"
 
-find "$macos_artifacts/runtime/lib/python3.12/site-packages/slicer_engine" \
+find "$macos_artifacts/runtime/lib/python3.12/site-packages/pysl1c3r" \
   -type f \( -name '*.so' -o -name '*.dylib' \) \
   -exec file {} \; > "$macos_artifacts/binaries.log"
-find "$macos_artifacts/runtime/lib/python3.12/site-packages/slicer_engine" \
+find "$macos_artifacts/runtime/lib/python3.12/site-packages/pysl1c3r" \
   -type f \( -name '*.so' -o -name '*.dylib' \) \
   -exec otool -L {} \; > "$macos_artifacts/dependencies.log"
-find "$macos_artifacts/runtime/lib/python3.12/site-packages/slicer_engine" \
+find "$macos_artifacts/runtime/lib/python3.12/site-packages/pysl1c3r" \
   -type f \( -name '*.so' -o -name '*.dylib' \) \
   -exec otool -l {} \; > "$macos_artifacts/load-commands.log"
 ```

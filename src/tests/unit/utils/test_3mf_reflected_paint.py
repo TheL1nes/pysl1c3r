@@ -3,8 +3,8 @@ from random import Random
 
 import pytest
 
-from slicer_engine.utils.project_3mf_normalize import validate_paint
-from slicer_engine.utils.project_3mf_paint import paint_plan, reflect_paint
+from pysl1c3r.utils.project_3mf_normalize import validate_paint
+from pysl1c3r.utils.project_3mf_paint import paint_plan, reflect_paint
 
 __all__: list[str] = []
 

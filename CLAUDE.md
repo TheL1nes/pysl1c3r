@@ -1,4 +1,4 @@
-# slicer-engine
+# pysl1c3r
 
 Read `AGENTS.md`. Adapt integrations to the existing library's abstractions and concrete types.
 
@@ -6,7 +6,7 @@ Prusa FDM/SLA and Orca FDM use synchronous pybind11 bindings to libslic3r. Drago
 
 Configuration uses existing profiles and grouped settings, plus explicit `PrintOptions` models. Raw JSON belongs only at the native transport boundary. Model fields, defaults, enums and bounds reflect native definitions. Python imports belong at module level; every changed module defines `__all__`.
 
-Use `src/slicer_engine`, `src/native`, `src/tests` and `scripts`. Binding extensions and declarations live beside their Python engine wrappers. AppImages, subprocess slicers and UVTools are not used at runtime.
+Use `src/pysl1c3r`, `src/native`, `src/tests` and `scripts`. Binding extensions and declarations live beside their Python engine wrappers. AppImages, subprocess slicers and UVTools are not used at runtime.
 
 Build and verify using `scripts/build_wheel.sh` and `scripts/run_local_tests.sh path/to/wheel.whl`. These commands run natively on Linux and macOS; do not introduce a Docker requirement. Windows is outside the current scope. Native macOS execution must be verified on a Mac before claiming support. Run Ruff, Pyright and import-linter as well as tests of the installed wheel. Keep the 100% coverage gate; abstract declarations are excluded.
 

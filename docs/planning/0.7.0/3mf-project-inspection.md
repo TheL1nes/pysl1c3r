@@ -2,7 +2,7 @@
 
 ## Cel
 
-Udostępnić w `slicer-engine` narzędzia do odczytu informacji zapisanych w plikach 3MF z Bambu Studio i PrusaSlicer. Wynik ma pozwalać ustalić, co zawiera projekt, jakie materiały i kolory przypisano do modelu oraz dla jakiej drukarki przygotowano ustawienia.
+Udostępnić w `pysl1c3r` narzędzia do odczytu informacji zapisanych w plikach 3MF z Bambu Studio i PrusaSlicer. Wynik ma pozwalać ustalić, co zawiera projekt, jakie materiały i kolory przypisano do modelu oraz dla jakiej drukarki przygotowano ustawienia.
 
 Odczyt ma działać bez uruchamiania slicera, cięcia modelu i eksportu G-code. Bambu Studio i PrusaSlicer zapisują metadane własnych projektów w różny sposób; interpretację należy oprzeć na rzeczywistych formatach i wersjach tych aplikacji. Tam, gdzie inne slicery używają zgodnych metadanych, zachować możliwość ich obsługi bez utożsamiania wszystkich odmian 3MF.
 

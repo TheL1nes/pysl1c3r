@@ -9,7 +9,7 @@ The library needs consistent support for 3MF projects, multiple materials and pl
 - Add 3MF project inspection and normalization, print validation and explicit model repair.
 - Extend multi-material and multi-plate handling, profiles, orientation, supports, estimates and previews.
 - Measure resource use, update native slicers and integrate UVTools in the Python process without a CLI.
-- **BREAKING**: rename the package and distribution to `pysl1c3r`; the compatibility and migration policy must be decided before the rename.
+- **BREAKING**: rename the package and distribution to `pysl1c3r`. The new distribution does not provide the old `slicer_engine` import; existing 0.6.x installations remain separate.
 
 ## Capabilities
 

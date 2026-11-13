@@ -5,14 +5,14 @@ from pathlib import Path
 
 import pytest
 
-import slicer_engine
+import pysl1c3r
 
 __all__: list[str] = []
 
 
 @pytest.mark.native_slicer
 def test_uvtools_archive_api(monkeypatch: pytest.MonkeyPatch) -> None:
-    package = Path(slicer_engine.__file__).resolve().parent
+    package = Path(pysl1c3r.__file__).resolve().parent
     if not (package / "engines/uvtools/uvtools_probe.so").is_file():
         pytest.skip("UVTools native binding is not installed")
 
@@ -39,7 +39,7 @@ def test_uvtools_archive_api(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_uvtools_missing_icu_does_not_terminate_process(
     tmp_path: Path, partial: bool
 ) -> None:
-    package = Path(slicer_engine.__file__).resolve().parent
+    package = Path(pysl1c3r.__file__).resolve().parent
     if not (package / "engines/uvtools/uvtools_probe.so").is_file():
         pytest.skip("UVTools native binding is not installed")
     if partial:
@@ -48,7 +48,7 @@ def test_uvtools_missing_icu_does_not_terminate_process(
 
     code = """\
 import sys
-from slicer_engine.engines.uvtools import IcuRuntimeError, uvtools_probe
+from pysl1c3r.engines.uvtools import IcuRuntimeError, uvtools_probe
 
 for attempt in range(2):
     try:

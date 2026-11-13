@@ -3,18 +3,18 @@ from pathlib import Path
 import pytest
 from pydantic import Field
 
-from slicer_engine.core import (
+from pysl1c3r.core import (
     BaseOrcaSlicerOptions,
     BaseOrcaSlicerProcessOptions,
     BasePrusaSlicerOptions,
 )
-from slicer_engine.schemas.engines.prusa_slicer import InputOptions
-from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
+from pysl1c3r.schemas.engines.prusa_slicer import InputOptions
+from pysl1c3r.schemas.engines.prusa_slicer.options.fff_options import (
     InfillOptions,
     LayersAndPerimetersOptions,
     SupportMaterialOptions,
 )
-from slicer_engine.utils import generate_cli_args_for_slicer
+from pysl1c3r.utils import generate_cli_args_for_slicer
 
 __all__: list[str] = []
 
