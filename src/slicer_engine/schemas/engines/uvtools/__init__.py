@@ -12,6 +12,7 @@ __all__ = [
     "ArchiveIssue",
     "ArchiveIssueType",
     "ArchiveMetadata",
+    "ArchiveRepair",
     "ArchiveThumbnail",
 ]
 
@@ -60,6 +61,19 @@ class ArchiveMetadata(BaseSlicerResult):
     milliliters: float = Field(ge=0)
     image_volume_ml: float | None = Field(ge=0)
     recalculated_material_ml: float | None = Field(ge=0)
+
+
+class ArchiveRepair(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    output_file_path: Path
+    layers_before: int = Field(ge=0)
+    layers_after: int = Field(ge=0)
+    height_before_mm: float = Field(ge=0)
+    height_after_mm: float = Field(ge=0)
+    seconds_before: float = Field(ge=0)
+    seconds_after: float = Field(ge=0)
+    other_changes: Literal["unknown"] = "unknown"
 
 
 class ArchiveThumbnail(BaseSlicerResult):

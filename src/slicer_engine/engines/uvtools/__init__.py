@@ -9,6 +9,7 @@ from slicer_engine.schemas.engines.uvtools import (
     ArchiveIssue,
     ArchiveIssueType,
     ArchiveMetadata,
+    ArchiveRepair,
     ArchiveThumbnail,
 )
 
@@ -27,6 +28,7 @@ __all__ = [
     "diagnostics",
     "metadata",
     "preview_layers",
+    "remove_empty_layers",
     "thumbnails",
 ]
 
@@ -97,6 +99,24 @@ def preview_layers(
 ) -> list[bytes]:
     return uvtools_probe.preview_layers(
         runtime_config, assembly, dotnet_root, str(file), first, end
+    )
+
+
+@validate_call
+def remove_empty_layers(
+    file: FilePath, *, output_file_path: Path
+) -> ArchiveRepair:
+    result = uvtools_probe.remove_empty_layers(
+        runtime_config, assembly, dotnet_root, str(file), str(output_file_path)
+    )
+    return ArchiveRepair(
+        output_file_path=Path(result.output),
+        layers_before=result.layers_before,
+        layers_after=result.layers_after,
+        height_before_mm=result.height_before_mm,
+        height_after_mm=result.height_after_mm,
+        seconds_before=result.seconds_before,
+        seconds_after=result.seconds_after,
     )
 
 

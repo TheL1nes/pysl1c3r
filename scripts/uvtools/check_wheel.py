@@ -15,6 +15,7 @@ from slicer_engine.engines.uvtools import (
     diagnostics,
     metadata,
     preview_layers,
+    remove_empty_layers,
     thumbnails,
 )
 from slicer_engine.schemas.engines.uvtools import (
@@ -22,6 +23,7 @@ from slicer_engine.schemas.engines.uvtools import (
     ArchiveDiagnostics,
     ArchiveIssueType,
     ArchiveMetadata,
+    ArchiveRepair,
     ArchiveThumbnail,
 )
 
@@ -134,6 +136,49 @@ with TemporaryDirectory() as directory:
         for issue in diagnostics(damaged).issues
     )
     assert damaged.read_bytes() == damaged_original
+    repaired = Path(directory) / "repaired.sl1"
+    repair = remove_empty_layers(damaged, output_file_path=repaired)
+    assert isinstance(repair, ArchiveRepair)
+    assert (
+        repair.output_file_path == repaired
+        and repair.other_changes == "unknown"
+    )
+    assert (repair.layers_before, repair.layers_after) == (45, 44)
+    assert repair.height_after_mm < repair.height_before_mm
+    assert repair.seconds_before >= 0 and repair.seconds_after >= 0
+    assert damaged.read_bytes() == damaged_original
+    assert all(
+        issue.type != ArchiveIssueType.EMPTY_LAYER
+        for issue in diagnostics(repaired).issues
+    )
+    for before, after in ((0, 0), (21, 21), (23, 22), (44, 43)):
+        assert preview_layers(
+            damaged, first=before, end=before + 1
+        ) == preview_layers(repaired, first=after, end=after + 1)
+    repaired_original = repaired.read_bytes()
+    try:
+        remove_empty_layers(damaged, output_file_path=repaired)
+    except FileExistsError:
+        pass
+    else:
+        raise AssertionError("Existing repair destination was overwritten")
+    assert repaired.read_bytes() == repaired_original
+    damaged_ctb = Path(directory) / "empty-layer.ctb"
+    convert(damaged, output_file_path=damaged_ctb)
+    damaged_ctb_original = damaged_ctb.read_bytes()
+    repaired_ctb = Path(directory) / "repaired.ctb"
+    ctb_repair = remove_empty_layers(damaged_ctb, output_file_path=repaired_ctb)
+    assert (ctb_repair.layers_before, ctb_repair.layers_after) == (45, 44)
+    assert damaged_ctb.read_bytes() == damaged_ctb_original
+    assert all(
+        issue.type != ArchiveIssueType.EMPTY_LAYER
+        for issue in diagnostics(repaired_ctb).issues
+    )
+    unchanged = remove_empty_layers(
+        args.archive, output_file_path=Path(directory) / "unchanged.sl1"
+    )
+    assert (unchanged.layers_before, unchanged.layers_after) == (45, 45)
+    assert args.archive.read_bytes() == original
     invalid = Path(directory) / "invalid.sl1"
     invalid.write_bytes(b"invalid")
     try:
