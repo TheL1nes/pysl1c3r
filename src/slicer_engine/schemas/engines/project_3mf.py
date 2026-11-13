@@ -15,6 +15,7 @@ __all__ = [
     "Project3MFInstance",
     "Project3MFMaterialSlot",
     "Project3MFMeshBounds",
+    "Project3MFMetadataLoss",
     "Project3MFNormalizationLoss",
     "Project3MFNormalizationResult",
     "Project3MFObject",
@@ -291,6 +292,7 @@ class Project3MFPart(BaseSlicerResult):
     kind: str | None = None
     role: Project3MFPartRole | None = None
     settings: Project3MFPartSettings | None = None
+    other_metadata_keys: list[str] = Field(default_factory=list)
     declared_extruder: int | None = Field(default=None, ge=0)
     first_triangle: int | None = Field(default=None, ge=0)
     last_triangle: int | None = Field(default=None, ge=0)
@@ -320,6 +322,7 @@ class Project3MFPart(BaseSlicerResult):
 class Project3MFObjectMetadata(BaseSlicerResult):
     source: Project3MFSource
     name: str | None = None
+    other_metadata_keys: list[str] = Field(default_factory=list)
     declared_extruder: int | None = Field(default=None, ge=0)
     parts: list[Project3MFPart]
 
@@ -497,6 +500,8 @@ class Project3MFNormalizationLoss(StrEnum):
     SOURCE_METADATA = "source metadata and slicer-specific settings"
     PLATES = "plate assignments"
     PLATE_NAMES = "plate names"
+    OBJECT_METADATA = "object metadata"
+    PART_METADATA = "part metadata"
     MATERIALS = "material profiles and other material settings"
     MATERIAL_COLORS = "material colors"
     MATERIAL_TYPES = "material types"
@@ -506,9 +511,18 @@ class Project3MFNormalizationLoss(StrEnum):
     ESTIMATES = "saved estimates"
 
 
+class Project3MFMetadataLoss(BaseSlicerResult):
+    model_path: str
+    object_id: int = Field(ge=1)
+    part_index: int | None = Field(default=None, ge=0)
+    part_id: int | None = Field(default=None, ge=1)
+    keys: list[str] = Field(min_length=1)
+
+
 class Project3MFNormalizationResult(BaseSlicerResult):
     output_file_path: FilePath
     object_count: int = Field(ge=0)
     part_count: int = Field(ge=0)
     bed_shape_mm: list[tuple[float, float]] | None = None
     losses: list[Project3MFNormalizationLoss]
+    metadata_losses: list[Project3MFMetadataLoss] = Field(default_factory=list)
