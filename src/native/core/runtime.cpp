@@ -362,6 +362,15 @@ bool fits_prusa_build_volume(const std::string& file, const std::string& options
     return fits;
 }
 #else
+std::map<std::string, std::string> validate_orca_configuration(
+    const std::string& options_json, const std::vector<std::string>& profiles, size_t filament_count)
+{
+    std::lock_guard<std::mutex> guard(mutex);
+    auto config = load_configuration("fdm", profiles, options_json, filament_count);
+    config.normalize_fdm();
+    return config.validate();
+}
+
 bool fits_orca_build_volume(const std::string& file, const std::string& options_json,
                             const std::vector<std::string>& profiles, size_t filament_count,
                             const std::string& transforms_json, int plate_id)

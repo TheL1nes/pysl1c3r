@@ -32,7 +32,8 @@ def test_prusa_configuration_validation_without_slicing(
         )
     )
     assert not invalid_fdm.valid
-    assert invalid_fdm.error and "layer-height" in invalid_fdm.error
+    assert len(invalid_fdm.errors) == 1
+    assert "layer-height" in invalid_fdm.errors[0].message
     assert invalid_fdm.skipped == ("model", "profile_compatibility")
 
     invalid_sla = sla.validate_configuration(
@@ -41,6 +42,7 @@ def test_prusa_configuration_validation_without_slicing(
         )
     )
     assert not invalid_sla.valid
-    assert invalid_sla.error and "Exposition time" in invalid_sla.error
+    assert len(invalid_sla.errors) == 1
+    assert "Exposition time" in invalid_sla.errors[0].message
     assert invalid_sla.skipped == ("model", "profile_compatibility")
     assert sla.validate_configuration().valid

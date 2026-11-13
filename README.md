@@ -132,7 +132,7 @@ The report identifies open edges, edges shared by more than two faces, inconsist
 
 Prusa FDM, Prusa SLA, Orca and Dragonfruit can check a model against the configured bed without slicing: `slicer.validate_build_volume(model, settings=settings)`. Prusa and Orca also check maximum height and can select a project plate; Orca checks excluded areas against the model's projection. Both apply the configured scale, rotations and `ensure_on_bed` setting before checking; Orca also supports auto-orientation. Dragonfruit checks width and depth including its support-base margin, but has no maximum-height setting. The returned report identifies the checks performed and skipped. Prusa and Orca reject arrangement in this check.
 
-Prusa FDM and SLA expose `slicer.validate_configuration(settings=settings)` to run the native configuration checks without slicing. The result contains the first reported error, or `valid=True` when those checks pass. It does not validate a model or profile compatibility; use `validate_build_volume` separately for model dimensions.
+Prusa FDM, Prusa SLA and Orca expose `slicer.validate_configuration(settings=settings)` to run their native configuration checks without slicing. The result contains typed errors, or `valid=True` when those checks pass. Prusa reports its first native error; Orca reports each setting returned by its validator. These checks do not validate a model or profile compatibility; use `validate_build_volume` separately for model dimensions.
 
 ## DragonFruit SLA
 

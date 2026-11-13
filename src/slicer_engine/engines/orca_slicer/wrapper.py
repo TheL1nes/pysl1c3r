@@ -4,6 +4,9 @@ from slicer_engine.engines.base import BaseFDMSlicerEngine
 from slicer_engine.schemas.engines.build_volume_validation import (
     BuildVolumeValidation,
 )
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
 from slicer_engine.schemas.engines.model_preview import (
     ModelPreview,
     ModelPreviewObject,
@@ -77,6 +80,11 @@ class OrcaSlicer(
         self, file: Path, *, settings: OrcaSlicerSliceSettingsType | None = None
     ) -> BuildVolumeValidation:
         return self.slicer.validate_build_volume(file, settings=settings)
+
+    def validate_configuration(
+        self, *, settings: OrcaSlicerSliceSettingsType | None = None
+    ) -> ConfigurationValidation:
+        return self.slicer.validate_configuration(settings=settings)
 
     def prepare_mesh(
         self,

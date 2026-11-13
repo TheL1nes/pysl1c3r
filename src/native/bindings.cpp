@@ -88,6 +88,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     m.def("fits_orca_build_volume", &fits_orca_build_volume, py::arg("file"), py::arg("options_json"),
           py::arg("profiles"), py::arg("filament_count"), py::arg("transforms_json") = "{}",
           py::arg("plate_id") = 0, py::pos_only(), py::call_guard<py::gil_scoped_release>());
+    m.def("validate_orca_configuration", &validate_orca_configuration, py::call_guard<py::gil_scoped_release>());
     m.def("prepare_mesh", &prepare_mesh, py::call_guard<py::gil_scoped_release>());
     py::class_<PreviewObject>(m, "PreviewObject", py::module_local())
         .def_readonly("object_index", &PreviewObject::object_index)
@@ -127,6 +128,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.push_back("OrcaConfigurationError");
     exports.push_back("info_plate");
     exports.push_back("fits_orca_build_volume");
+    exports.push_back("validate_orca_configuration");
     exports.push_back("PreparedMesh");
     exports.push_back("prepare_mesh");
     exports.push_back("render_model_pixels");

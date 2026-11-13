@@ -28,6 +28,7 @@ __all__ = [
     "prepare_mesh",
     "render_model_pixels",
     "run",
+    "validate_orca_configuration",
 ]
 
 class PlacementError(Exception): ...
@@ -62,6 +63,9 @@ def run(
 ) -> Result: ...
 def info(file: str, /) -> ModelInfo: ...
 def info_plate(file: str, plate_id: int, /) -> ModelInfo: ...
+def validate_orca_configuration(
+    options_json: str, profiles: list[str], filament_count: int, /
+) -> dict[str, str]: ...
 def fits_orca_build_volume(
     file: str,
     options_json: str,
