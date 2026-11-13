@@ -1,6 +1,7 @@
 import re
 from io import BytesIO
 from pathlib import Path
+from xml.etree import ElementTree
 from xml.parsers import expat
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -11,12 +12,22 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFNormalizationLoss,
     Project3MFObjectType,
     Project3MFPartRole,
+    Project3MFPlateReferenceStatus,
     Project3MFTransform,
+)
+from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
+    PrusaPlateEstimate,
+)
+from slicer_engine.schemas.engines.prusa_slicer.slice_settings import (
+    PSFDMSliceSettings,
 )
 from slicer_engine.utils.project_3mf import inspect_3mf_structure
 from slicer_engine.utils.project_3mf_normalize import (
     PrusaMeshWriter,
+    normalization_losses,
     normalize_3mf_for_prusa,
+    prusa_plate_translations,
     resolve_prusa_part,
     validate_paint,
 )
@@ -58,7 +69,8 @@ def test_normalize_bambu_preserves_printable_geometry_roles_and_extruders(
             Project3MFPartRole.MODIFIER,
         ]
         assert [part.declared_extruder for part in parts] == [index, index]
-    assert Project3MFNormalizationLoss.PLATES in result.losses
+    assert Project3MFNormalizationLoss.PLATES not in result.losses
+    assert result.bed_shape_mm == [(0, 0), (350, 0), (350, 320), (0, 320)]
     assert Project3MFNormalizationLoss.MATERIALS in result.losses
     assert Project3MFNormalizationLoss.SOURCE_METADATA in result.losses
     assert FIXTURE.read_bytes() == source
@@ -377,3 +389,192 @@ def test_normalization_rejects_invalid_paint(tmp_path: Path, paint: bytes):
         normalize_3mf_for_prusa(source, output_file_path=output)
     assert not output.exists()
     assert source.read_bytes() == before
+
+
+@pytest.mark.parametrize("plate_count", [2, 4])
+def test_multiple_bambu_plates_remain_selectable_in_prusa(
+    tmp_path: Path, plate_count: int
+):
+    source = tmp_path / "two-plates.3mf"
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "3D/3dmodel.model":
+                root = ElementTree.fromstring(data)
+                ElementTree.register_namespace("", CORE_NAMESPACE)
+                ElementTree.register_namespace(
+                    "p",
+                    "http://schemas.microsoft.com/3dmanufacturing/production/2015/06",
+                )
+                build = root.find(f"{{{CORE_NAMESPACE}}}build")
+                assert build is not None
+                for index, child in enumerate(build):
+                    plate = index // (8 // plate_count)
+                    row, col = divmod(plate, 2)
+                    values = child.attrib["transform"].split()
+                    values[9] = str(float(values[9]) + col * 420)
+                    values[10] = str(float(values[10]) - row * 384)
+                    child.set("transform", " ".join(values))
+                data = ElementTree.tostring(
+                    root, encoding="utf-8", xml_declaration=True
+                )
+            elif item.filename == "Metadata/model_settings.config":
+                root = ElementTree.fromstring(data)
+                plate = root.find("plate")
+                assert plate is not None
+                instances = plate.findall("model_instance")
+                root.remove(plate)
+                per_plate = len(instances) // plate_count
+                for plate_index in range(plate_count):
+                    copy = ElementTree.fromstring(ElementTree.tostring(plate))
+                    for index, instance in enumerate(
+                        copy.findall("model_instance")
+                    ):
+                        if index // per_plate != plate_index:
+                            copy.remove(instance)
+                    next(
+                        item
+                        for item in copy.findall("metadata")
+                        if item.get("key") == "plater_id"
+                    ).set("value", str(plate_index + 1))
+                    root.append(copy)
+                data = ElementTree.tostring(
+                    root, encoding="utf-8", xml_declaration=True
+                )
+            target.writestr(item, data)
+    before = source.read_bytes()
+    output = tmp_path / "prusa.3mf"
+    result = normalize_3mf_for_prusa(source, output_file_path=output)
+    assert result.bed_shape_mm is not None
+    assert Project3MFNormalizationLoss.PLATES not in result.losses
+    source_project = inspect_3mf_structure(source)
+    output_project = inspect_3mf_structure(output)
+    assert len(output_project.printers) == 1
+    assert output_project.printers[0].bed_shape_mm == result.bed_shape_mm
+    for index, (original, converted) in enumerate(
+        zip(source_project.instances, output_project.instances, strict=True)
+    ):
+        row, col = divmod(index // (8 // plate_count), 2)
+        assert converted.transform.values[9] == pytest.approx(
+            original.transform.values[9] + 30 * col
+        )
+        assert converted.transform.values[10] == pytest.approx(
+            original.transform.values[10] + 804 * row
+        )
+    engine = PrusaSlicer()
+    results = [
+        engine.estimate(
+            output,
+            settings=PSFDMSliceSettings(
+                output=tmp_path,
+                plate_id=i,
+                options=PrintOptions(bed_shape=result.bed_shape_mm),
+            ),
+        )
+        for i in range(1, plate_count + 1)
+    ]
+    volumes = []
+    for plate_id, estimate in enumerate(results, 1):
+        assert isinstance(estimate, PrusaPlateEstimate)
+        assert estimate.plate_id == plate_id
+        assert estimate.model_material_ml is not None
+        assert estimate.model_material_ml > 0
+        volumes.append(estimate.model_material_ml)
+    assert sum(volumes) == pytest.approx(0.061326416, rel=1e-5)
+    assert source.read_bytes() == before
+
+
+def test_plate_mapping_is_not_guessed_for_incomplete_metadata():
+    project = inspect_3mf_structure(FIXTURE)
+    assert project.plates and project.printers
+    plate = project.plates[0]
+    printer = project.printers[0]
+    assert prusa_plate_translations(project) is not None
+    incompatible = [
+        project.model_copy(update={"plates": None}),
+        project.model_copy(update={"printers": []}),
+        project.model_copy(
+            update={"plates": [plate.model_copy(update={"plate_id": 2})]}
+        ),
+        project.model_copy(
+            update={"plates": [plate.model_copy(update={"instances": []})]}
+        ),
+        project.model_copy(
+            update={
+                "plates": [
+                    plate.model_copy(update={"plate_id": i})
+                    for i in range(1, 11)
+                ]
+            }
+        ),
+        project.model_copy(
+            update={
+                "printers": [
+                    printer.model_copy(
+                        update={"bed_shape_mm": [(0, 0), (0, 2)]}
+                    )
+                ]
+            }
+        ),
+        project.model_copy(
+            update={
+                "printers": [
+                    printer.model_copy(
+                        update={"bed_shape_mm": [(0, 0), (1.5, 2)]}
+                    )
+                ]
+            }
+        ),
+        project.model_copy(
+            update={
+                "plates": [
+                    plate.model_copy(update={"instances": plate.instances[:-1]})
+                ]
+            }
+        ),
+        project.model_copy(
+            update={
+                "plates": [
+                    plate.model_copy(
+                        update={
+                            "instances": [plate.instances[0]]
+                            * len(plate.instances)
+                        }
+                    )
+                ]
+            }
+        ),
+        project.model_copy(
+            update={
+                "plates": [
+                    plate.model_copy(
+                        update={
+                            "instances": [
+                                plate.instances[0].model_copy(
+                                    update={
+                                        "status": Project3MFPlateReferenceStatus.MISSING,
+                                        "build_item_index": None,
+                                    }
+                                )
+                            ]
+                        }
+                    )
+                ]
+            }
+        ),
+    ]
+    for invalid in incompatible:
+        assert prusa_plate_translations(invalid) is None
+        if invalid.plates:
+            assert Project3MFNormalizationLoss.PLATES in normalization_losses(
+                invalid, None
+            )
+    named = project.model_copy(
+        update={"plates": [plate.model_copy(update={"name": "Plate name"})]}
+    )
+    assert Project3MFNormalizationLoss.PLATE_NAMES in normalization_losses(
+        named, prusa_plate_translations(named)
+    )

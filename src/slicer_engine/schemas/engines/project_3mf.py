@@ -132,6 +132,8 @@ class Project3MFSettings(BaseModel):
     printer_model: str | None = None
     printer_settings_id: str | None = None
     nozzle_diameter: list[float | None] = Field(default_factory=list)
+    printable_area: list[str] = Field(default_factory=list)
+    bed_shape: str | None = None
 
     @field_validator(
         "filament_colour",
@@ -176,6 +178,7 @@ class Project3MFPrinter(BaseSlicerResult):
     nozzle_diameters_mm: list[Annotated[float, Field(gt=0)] | None] = Field(
         default_factory=list
     )
+    bed_shape_mm: list[tuple[float, float]] | None = None
 
 
 class Project3MFBaseMaterial(BaseSlicerResult):
@@ -434,6 +437,7 @@ class Project3MF(BaseSlicerResult):
 class Project3MFNormalizationLoss(StrEnum):
     SOURCE_METADATA = "source metadata and slicer-specific settings"
     PLATES = "plate assignments"
+    PLATE_NAMES = "plate names"
     MATERIALS = "material profiles and colors"
     PREVIEWS = "previews"
     ESTIMATES = "saved estimates"
@@ -443,4 +447,5 @@ class Project3MFNormalizationResult(BaseSlicerResult):
     output_file_path: FilePath
     object_count: int = Field(ge=0)
     part_count: int = Field(ge=0)
+    bed_shape_mm: list[tuple[float, float]] | None = None
     losses: list[Project3MFNormalizationLoss]

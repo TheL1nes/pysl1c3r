@@ -123,9 +123,9 @@ Each resolved `placed_object` carries `component_indices`: zero-based indices in
 
 ## 3MF normalization
 
-`normalize_3mf_for_prusa(source, output_file_path=...)` in `slicer_engine.utils.project_3mf_normalize` converts Bambu projects with part metadata into a separate Prusa project. It retains component geometry, placement transforms, part roles and declared extruders. The result reports omitted source metadata and settings, plate assignments, material profiles and colors, previews and saved estimates when present. The destination must not already exist.
+`normalize_3mf_for_prusa(source, output_file_path=...)` in `slicer_engine.utils.project_3mf_normalize` converts Bambu projects with part metadata into a separate Prusa project. It retains component geometry, placement transforms, part roles and declared extruders. For up to nine fully mapped plates with a known bed shape, it converts their positions to Prusa's plate layout and returns `bed_shape_mm`. Use this bed shape in Prusa's print settings when selecting a plate. The result reports omitted source metadata and settings, unsupported plate assignments or plate names, material profiles and colors, previews and saved estimates when present. The destination must not already exist.
 
-The converter preserves Bambu color, support and seam paint using Prusa-compatible triangle annotations. It currently rejects material-assigned triangles, mesh part ranges, unresolved or unknown part roles, reflected component transforms and non-printable build items. Plate assignments and material profiles are not converted, so verify the resulting project and apply the correct printer and material settings before slicing. Normalization is not a lossless round trip.
+The converter preserves Bambu color, support and seam paint using Prusa-compatible triangle annotations. It currently rejects material-assigned triangles, mesh part ranges, unresolved or unknown part roles, reflected component transforms and non-printable build items. Material profiles are not converted, so verify the resulting project and apply the correct printer and material settings before slicing. Normalization is not a lossless round trip.
 
 ## STL geometry validation
 
