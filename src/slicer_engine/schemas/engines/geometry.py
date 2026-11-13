@@ -1,10 +1,11 @@
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from slicer_engine.core import BaseSlicerResult
 
 __all__ = [
+    "BuildPlateInspection",
     "GeometryCheck",
     "GeometryCounts",
     "GeometryFinding",
@@ -26,6 +27,17 @@ class GeometryCheck(StrEnum):
 class GeometrySeverity(StrEnum):
     ERROR = "error"
     WARNING = "warning"
+
+
+class BuildPlateInspection(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    model_width_mm: float = Field(ge=0)
+    model_depth_mm: float = Field(ge=0)
+    support_margin_mm: float = Field(ge=0)
+    build_width_mm: float = Field(gt=0)
+    build_depth_mm: float = Field(gt=0)
+    fits_xy: bool
 
 
 class GeometryCounts(BaseModel):

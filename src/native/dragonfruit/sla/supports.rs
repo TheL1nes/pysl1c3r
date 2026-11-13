@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use crate::core_io::{compute_bbox, load_binary_stl, read_positions_bin, write_binary_stl};
+use crate::core_io::{compute_bbox, load_binary_stl, read_positions_bin, write_binary_stl, BBox};
 use crate::layers::{self, TriangleSweep};
 use dragonfruit_slicing_engine::geometry::{parse_triangles, Triangle};
 use serde::{Deserialize, Serialize};
@@ -54,7 +54,7 @@ pub struct Settings {
 }
 
 impl Settings {
-    fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), String> {
         for (name, value) in [
             ("material_density_g_ml", self.material_density_g_ml),
             ("exposure_time_s", self.exposure_time_s),
@@ -1214,20 +1214,38 @@ pub fn load_inputs(inputs: &[PathBuf], settings: &Settings) -> Result<Vec<f32>, 
     Ok(scene)
 }
 
+#[derive(Serialize)]
+pub struct BuildPlateInspection {
+    pub model_width_mm: f64,
+    pub model_depth_mm: f64,
+    pub support_margin_mm: f64,
+    pub build_width_mm: f64,
+    pub build_depth_mm: f64,
+    pub fits_xy: bool,
+}
+
+pub fn inspect_build_plate(bbox: &BBox, settings: &Settings) -> BuildPlateInspection {
+    let model_width_mm = (bbox.max_x - bbox.min_x) as f64;
+    let model_depth_mm = (bbox.max_y - bbox.min_y) as f64;
+    let support_margin_mm = if settings.auto_supports { settings.support_base_diameter_mm } else { 0.0 };
+    BuildPlateInspection {
+        model_width_mm,
+        model_depth_mm,
+        support_margin_mm,
+        build_width_mm: settings.build_width_mm,
+        build_depth_mm: settings.build_depth_mm,
+        fits_xy: model_width_mm + support_margin_mm <= settings.build_width_mm
+            && model_depth_mm + support_margin_mm <= settings.build_depth_mm,
+    }
+}
+
 pub fn prepare(inputs: &[PathBuf], settings: &Settings, output_mesh: Option<&PathBuf>, include_support_mesh: bool) -> Result<(Vec<f32>, Estimate), DragonfruitError> {
     let started = Instant::now();
     settings.validate().map_err(DragonfruitError::InvalidSettings)?;
     let mut flat = load_inputs(inputs, settings).map_err(DragonfruitError::ModelRead)?;
     let model_triangle_count = flat.len() / 9;
     let bbox = compute_bbox(&parse_triangles(&flat));
-    let margin = if settings.auto_supports {
-        settings.support_base_diameter_mm
-    } else {
-        0.0
-    };
-    if (bbox.max_x - bbox.min_x) as f64 + margin > settings.build_width_mm
-        || (bbox.max_y - bbox.min_y) as f64 + margin > settings.build_depth_mm
-    {
+    if !inspect_build_plate(&bbox, settings).fits_xy {
         return Err(DragonfruitError::BuildPlateExceeded("Model and support bases do not fit the configured build plate".into()));
     }
     let elevation = if settings.auto_supports {

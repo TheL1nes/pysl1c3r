@@ -818,6 +818,48 @@ def test_dragonfruit_geometry_inspection(tmp_path):
         engine.inspect_geometry(positions)
 
 
+def test_dragonfruit_build_plate_inspection(tmp_path):
+    file = tmp_path / "model.stl"
+    file.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (5, 5, 5))
+    )
+    engine = DragonfruitSlicer(
+        slicer_settings=DragonfruitSlicerSettings(
+            build_width_mm=8, build_depth_mm=8
+        )
+    )
+    result = engine.inspect_build_plate(file)
+    assert result.fits_xy
+    assert (
+        result.model_width_mm,
+        result.model_depth_mm,
+        result.support_margin_mm,
+    ) == pytest.approx((5, 5, 3))
+
+    settings = DragonfruitSliceSettings(
+        estimate=EstimateSettings(build_width_mm=7.9)
+    )
+    assert not engine.inspect_build_plate(file, settings=settings).fits_xy
+    with pytest.raises(BuildPlateExceededError):
+        engine.estimate(file, settings=settings)
+
+    settings = DragonfruitSliceSettings(
+        estimate=EstimateSettings(
+            auto_supports=False, build_width_mm=5, build_depth_mm=5
+        )
+    )
+    result = engine.inspect_build_plate(file, settings=settings)
+    assert result.fits_xy
+    assert result.support_margin_mm == 0
+
+    settings = DragonfruitSliceSettings(job=SliceJob(build_depth_mm=7.9))
+    assert not engine.inspect_build_plate(file, settings=settings).fits_xy
+    with pytest.raises(ValueError, match="Not allowed"):
+        engine.inspect_build_plate(tmp_path / "model.obj")
+    with pytest.raises(ModelReadError):
+        engine.inspect_build_plate(tmp_path / "missing.stl")
+
+
 def test_dragonfruit_supports_for_disconnected_islands(tmp_path):
     file = tmp_path / "nearby islands.stl"
     file.write_bytes(

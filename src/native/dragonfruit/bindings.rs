@@ -104,6 +104,19 @@ fn info(py: Python<'_>, file: PathBuf) -> PyResult<String> {
 }
 
 #[pyfunction]
+fn inspect_build_plate(py: Python<'_>, file: PathBuf, settings_json: String) -> PyResult<String> {
+    py.detach(move || {
+        let settings: supports::Settings = serde_json::from_str(&settings_json)
+            .map_err(|error| InvalidSlicerSettingsError::new_err(error.to_string()))?;
+        settings.validate().map_err(InvalidSlicerSettingsError::new_err)?;
+        let flat = supports::load_inputs(&[file], &settings).map_err(ModelReadError::new_err)?;
+        let bbox = core_io::compute_bbox(&dragonfruit_slicing_engine::geometry::parse_triangles(&flat));
+        serde_json::to_string(&supports::inspect_build_plate(&bbox, &settings))
+            .map_err(|error| EstimateSerializationError::new_err(error.to_string()))
+    })
+}
+
+#[pyfunction]
 fn inspect_geometry(py: Python<'_>, file: PathBuf) -> PyResult<String> {
     py.detach(move || {
         let flat = if file.extension().and_then(|s| s.to_str()).is_some_and(|s| s.eq_ignore_ascii_case("bin")) {
@@ -156,8 +169,9 @@ fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(slice, m)?)?;
     m.add_function(wrap_pyfunction!(info, m)?)?;
     m.add_function(wrap_pyfunction!(inspect_geometry, m)?)?;
+    m.add_function(wrap_pyfunction!(inspect_build_plate, m)?)?;
     m.add_function(wrap_pyfunction!(export_project, m)?)?;
     m.add_function(wrap_pyfunction!(preview_layers, m)?)?;
-    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "estimate", "export_project", "info", "inspect_geometry", "preview_layers", "slice"])?;
+    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "estimate", "export_project", "info", "inspect_build_plate", "inspect_geometry", "preview_layers", "slice"])?;
     Ok(())
 }

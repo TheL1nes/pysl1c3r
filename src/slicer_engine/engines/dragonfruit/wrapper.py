@@ -8,7 +8,10 @@ from slicer_engine.schemas.engines.dragonfruit import (
     ModelInfo,
     SliceResult,
 )
-from slicer_engine.schemas.engines.geometry import GeometryInspection
+from slicer_engine.schemas.engines.geometry import (
+    BuildPlateInspection,
+    GeometryInspection,
+)
 
 from .model_info import DragonfruitModelInfo
 from .model_validator import DragonfruitModelValidator
@@ -53,6 +56,13 @@ class DragonfruitSlicer(
 
     def inspect_geometry(self, file: Path) -> GeometryInspection:
         return self.model_validator.inspect_geometry(file)
+
+    def inspect_build_plate(
+        self, file: Path, *, settings: DragonfruitSliceSettings | None = None
+    ) -> BuildPlateInspection:
+        return self.model_validator.inspect_build_plate(
+            file, self.slicer.configuration(settings)
+        )
 
     def estimate(
         self,

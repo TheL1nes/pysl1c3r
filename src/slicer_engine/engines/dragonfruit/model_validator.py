@@ -3,9 +3,11 @@ from pathlib import Path
 from slicer_engine.engines.common import CommonModelValidator
 from slicer_engine.schemas.engines.dragonfruit import (
     DragonfruitSlicerSettings,
+    EstimateSettings,
     ModelInfo,
 )
 from slicer_engine.schemas.engines.geometry import (
+    BuildPlateInspection,
     GeometryCheck,
     GeometryCounts,
     GeometryFinding,
@@ -23,6 +25,17 @@ class DragonfruitModelValidator(
     CommonModelValidator[ModelInfo, DragonfruitSlicerSettings]
 ):
     allowed_mesh_files = (".stl", ".bin")
+
+    def inspect_build_plate(
+        self, file: Path, settings: EstimateSettings
+    ) -> BuildPlateInspection:
+        if file.suffix.lower() not in self.allowed_mesh_files:
+            raise ValueError(f"Not allowed model format: {file.suffix}")
+        with dragonfruit_errors():
+            result = bindings.inspect_build_plate(
+                file.resolve(), settings.model_dump_json()
+            )
+        return BuildPlateInspection.model_validate_json(result)
 
     def inspect_geometry(self, file: Path) -> GeometryInspection:
         if file.suffix.lower() not in self.allowed_mesh_files:
