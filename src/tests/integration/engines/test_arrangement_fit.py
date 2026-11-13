@@ -145,3 +145,32 @@ def test_prusa_arrangement_rejects_excessive_height(
                     transform_options=PrusaTransforms(merge=True),
                 ),
             )
+
+
+@pytest.mark.native_slicer
+def test_orca_arrangement_rejects_excessive_height(tmp_path: Path):
+    model = tmp_path / "tall.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 20))
+    )
+    original = model.read_bytes()
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        options=OrcaOptions(
+            printable_area=[(0, 0), (40, 0), (40, 40), (0, 40)],
+            printable_height=10,
+            bed_exclude_area=[],
+            skirt_loops=0,
+        ),
+        transform_options=OrcaTransforms(arrange=1),
+    )
+    engine = OrcaSlicer()
+    with pytest.raises(BuildPlateExceededError, match=r"tall\.stl"):
+        engine.estimate(model, settings=settings)
+    with pytest.raises(BuildPlateExceededError):
+        engine.slice(model, settings=settings)
+    assert model.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [model]
+    assert settings.options is not None
+    settings.options.printable_height = 30
+    assert engine.estimate(model, settings=settings).model_material_g > 0
