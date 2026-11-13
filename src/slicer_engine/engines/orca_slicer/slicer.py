@@ -96,12 +96,10 @@ class OrcaSlicerSlicer(
     def validate_build_volume(
         self, file: Path, *, settings: OrcaSlicerSliceSettingsType | None = None
     ) -> BuildVolumeValidation:
-        self._model_validator.validate(file)
         effective = self.resolve_settings(settings)
         if effective.plate_id is not None:
-            raise ValueError(
-                "Build volume validation does not support plate selection"
-            )
+            validate_orca_plate(file, effective.plate_id)
+        self._model_validator.validate(file)
         transforms = native_transforms(effective.transform_options)
         if effective.transform_options and effective.transform_options.arrange:
             raise ValueError(
@@ -115,6 +113,7 @@ class OrcaSlicerSlicer(
                     [str(profile.resolve()) for profile in profiles if profile],
                     sum(profile is not None for profile in profiles[2:]),
                     transforms,
+                    effective.plate_id or 0,
                 )
         return BuildVolumeValidation(
             fits=fits,

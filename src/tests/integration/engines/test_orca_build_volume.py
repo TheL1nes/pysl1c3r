@@ -68,7 +68,7 @@ def test_orca_build_volume_without_slicing(tmp_path: Path):
     assert engine.validate_build_volume(file, settings=settings).fits
     settings.transform_options = TransformOptions()
     settings.plate_id = 1
-    with pytest.raises(ValueError, match="plate selection"):
+    with pytest.raises(ValueError, match="3MF project"):
         engine.validate_build_volume(file, settings=settings)
 
 
