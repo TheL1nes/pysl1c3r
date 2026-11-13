@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use crate::core_io::{compute_bbox, load_binary_stl, read_positions_bin, write_binary_stl};
+use crate::core_io::{compute_bbox, load_binary_stl, read_positions_bin, write_binary_stl, BBox};
 use crate::layers::{self, TriangleSweep};
 use dragonfruit_slicing_engine::geometry::{parse_triangles, Triangle};
 use serde::{Deserialize, Serialize};
@@ -1214,20 +1214,25 @@ pub fn load_inputs(inputs: &[PathBuf], settings: &Settings) -> Result<Vec<f32>, 
     Ok(scene)
 }
 
+fn fits_bbox(bbox: &BBox, settings: &Settings) -> bool {
+    let margin = if settings.auto_supports { settings.support_base_diameter_mm } else { 0.0 };
+    (bbox.max_x - bbox.min_x) as f64 + margin <= settings.build_width_mm
+        && (bbox.max_y - bbox.min_y) as f64 + margin <= settings.build_depth_mm
+}
+
+pub fn fits_build_volume(inputs: &[PathBuf], settings: &Settings) -> Result<bool, DragonfruitError> {
+    settings.validate().map_err(DragonfruitError::InvalidSettings)?;
+    let flat = load_inputs(inputs, settings).map_err(DragonfruitError::ModelRead)?;
+    Ok(fits_bbox(&compute_bbox(&parse_triangles(&flat)), settings))
+}
+
 pub fn prepare(inputs: &[PathBuf], settings: &Settings, output_mesh: Option<&PathBuf>, include_support_mesh: bool) -> Result<(Vec<f32>, Estimate), DragonfruitError> {
     let started = Instant::now();
     settings.validate().map_err(DragonfruitError::InvalidSettings)?;
     let mut flat = load_inputs(inputs, settings).map_err(DragonfruitError::ModelRead)?;
     let model_triangle_count = flat.len() / 9;
     let bbox = compute_bbox(&parse_triangles(&flat));
-    let margin = if settings.auto_supports {
-        settings.support_base_diameter_mm
-    } else {
-        0.0
-    };
-    if (bbox.max_x - bbox.min_x) as f64 + margin > settings.build_width_mm
-        || (bbox.max_y - bbox.min_y) as f64 + margin > settings.build_depth_mm
-    {
+    if !fits_bbox(&bbox, settings) {
         return Err(DragonfruitError::BuildPlateExceeded("Model and support bases do not fit the configured build plate".into()));
     }
     let elevation = if settings.auto_supports {

@@ -1,6 +1,9 @@
 from pathlib import Path
 
 from slicer_engine.engines.base import BaseSLASlicerEngine
+from slicer_engine.schemas.engines.build_volume_validation import (
+    BuildVolumeValidation,
+)
 from slicer_engine.schemas.engines.dragonfruit import (
     DragonfruitSlicerSettings,
     DragonfruitSliceSettings,
@@ -49,6 +52,11 @@ class DragonfruitSlicer(
 
     def info(self, *files: Path) -> list[ModelInfo]:
         return self.model_info.info(*files)
+
+    def validate_build_volume(
+        self, file: Path, *, settings: DragonfruitSliceSettings | None = None
+    ) -> BuildVolumeValidation:
+        return self.slicer.validate_build_volume(file, settings=settings)
 
     def estimate(
         self,

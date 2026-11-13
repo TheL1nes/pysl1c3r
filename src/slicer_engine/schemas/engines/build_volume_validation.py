@@ -14,8 +14,12 @@ class BuildVolumeValidation(BaseModel):
         "max_print_height",
     )
     skipped: tuple[
-        Literal["geometry"],
-        Literal["supports"],
-        Literal["material"],
-        Literal["arrangement"],
+        Literal[
+            "geometry",
+            "supports",
+            "material",
+            "arrangement",
+            "max_print_height",
+        ],
+        ...,
     ] = ("geometry", "supports", "material", "arrangement")

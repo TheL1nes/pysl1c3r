@@ -17,6 +17,7 @@ __all__ = [
     "SupportScanTooLargeError",
     "estimate",
     "export_project",
+    "fits_build_volume",
     "info",
     "preview_layers",
     "slice",
@@ -44,6 +45,7 @@ def slice(
     files: list[Path], settings_json: str, job_json: str, output: Path
 ) -> str: ...
 def info(file: Path) -> str: ...
+def fits_build_volume(files: list[Path], settings_json: str) -> bool: ...
 def export_project(
     files: list[Path], settings_json: str, output: Path
 ) -> None: ...
