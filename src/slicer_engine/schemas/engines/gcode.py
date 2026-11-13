@@ -2,7 +2,17 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-__all__ = ["GCodeMove"]
+from slicer_engine.core import BaseSlicerResult
+
+__all__ = ["GCodeMove", "GCodeThumbnail"]
+
+
+class GCodeThumbnail(BaseSlicerResult):
+    source: Literal["embedded"] = "embedded"
+    format: Literal["PNG", "JPEG", "QOI"]
+    width: int = Field(gt=0, le=4096)
+    height: int = Field(gt=0, le=4096)
+    data: bytes
 
 
 class GCodeMove(BaseModel):
