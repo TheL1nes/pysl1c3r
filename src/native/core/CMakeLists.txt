@@ -79,6 +79,10 @@ pybind11_add_module(${module} NO_EXTRAS "${binding_root}/bindings.cpp" runtime.c
 if(SLICER_ENGINE_BACKEND STREQUAL "prusa")
     target_sources(${module} PRIVATE "${binding_root}/sla/print.cpp")
     target_compile_definitions(${module} PRIVATE PRUSA)
+    if(APPLE)
+        # Match libslic3r RTTI visibility for std::any across translation units.
+        set_target_properties(${module} PROPERTIES CXX_VISIBILITY_PRESET default)
+    endif()
     if(TARGET OCCTWrapper)
         add_dependencies(${module} OCCTWrapper)
         set_target_properties(OCCTWrapper PROPERTIES INSTALL_RPATH "${native_rpath}")
