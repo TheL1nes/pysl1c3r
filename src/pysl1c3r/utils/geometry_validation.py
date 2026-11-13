@@ -124,8 +124,26 @@ def validate_model_geometry(
     file: FilePath, *, check_self_intersections: bool = True
 ) -> ModelGeometryReport:
     suffix = file.suffix.lower()
+    if suffix == STL_SUFFIX:
+        return ModelGeometryReport(
+            source_format="stl",
+            parts=[
+                ModelGeometryPart(
+                    object_index=0,
+                    object_name=file.stem,
+                    part_index=0,
+                    part_name=file.stem,
+                    geometry=validate_stl_geometry(
+                        file, check_self_intersections=check_self_intersections
+                    ),
+                )
+            ],
+            skipped=[],
+        )
     if suffix not in (THREE_MF_SUFFIX, ".obj", ".step", ".stp"):
-        raise ValueError("Geometry validation requires a 3MF, OBJ or STEP file")
+        raise ValueError(
+            "Geometry validation requires an STL, 3MF, OBJ or STEP file"
+        )
     if suffix == THREE_MF_SUFFIX:
         source_format: Literal["3mf", "obj", "step"] = "3mf"
         inspect_3mf_structure(file)
@@ -154,6 +172,7 @@ def validate_model_geometry(
             "non_model_parts",
             "plate_selection",
             *(["cad_topology"] if suffix in (".step", ".stp") else []),
+            *(["unloaded_resources"] if suffix == THREE_MF_SUFFIX else []),
         ],
     )
 

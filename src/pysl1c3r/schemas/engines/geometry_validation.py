@@ -54,7 +54,7 @@ class ModelGeometryPart(BaseSlicerResult):
 
 
 class ModelGeometryReport(BaseSlicerResult):
-    source_format: Literal["3mf", "obj", "step"]
+    source_format: Literal["stl", "3mf", "obj", "step"]
     parts: list[ModelGeometryPart]
     skipped: list[
         Literal[
@@ -63,6 +63,7 @@ class ModelGeometryReport(BaseSlicerResult):
             "non_model_parts",
             "plate_selection",
             "cad_topology",
+            "unloaded_resources",
         ]
     ]
 

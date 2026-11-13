@@ -30,6 +30,7 @@ def test_validate_model_geometry_reports_open_part(tmp_path: Path) -> None:
     assert len(valid.parts) == 1
     assert valid.parts[0].geometry.findings == []
     assert "instance_transforms" in valid.skipped
+    assert "unloaded_resources" in valid.skipped
     damaged = tmp_path / "open.3mf"
     with ZipFile(original) as source, ZipFile(damaged, "w") as destination:
         for entry in source.infolist():
@@ -94,6 +95,17 @@ def test_validate_real_3mf_model_parts(filename: str) -> None:
 
 @pytest.mark.native_slicer
 def test_validate_obj_and_step_geometry(tmp_path: Path) -> None:
+    stl = tmp_path / "cube.stl"
+    stl.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 8))
+    )
+    stl_report = validate_model_geometry(stl, check_self_intersections=False)
+    assert stl_report.source_format == "stl"
+    assert len(stl_report.parts) == 1
+    assert stl_report.parts[0].geometry == validate_stl_geometry(
+        stl, check_self_intersections=False
+    )
+
     obj = tmp_path / "open.obj"
     obj.write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
     report = validate_model_geometry(obj)
