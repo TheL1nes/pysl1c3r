@@ -127,6 +127,10 @@ Layers are zero-based. Extrusion colors distinguish tool indices; travel moves a
 
 Inspection rejects unsafe archive paths, duplicate entries, DTDs and invalid model references. The limits on retained model structure apply across all referenced model files; component expansion is also limited. Mesh vertices and triangles are streamed rather than retained by structure inspection. These limits do not cap the total decompressed mesh size or parsing time. Inspection does not verify mesh printability; use geometry validation separately.
 
+## 3MF triangle properties
+
+`inspect_3mf_structure(path)` in `slicer_engine.utils.project_3mf` reads the project structure. `iter_3mf_triangle_properties(project, model_path)` in `slicer_engine.utils.project_3mf_triangles` streams explicit triangle properties, including Bambu color, support and seam paint and Prusa multimaterial, support, seam and fuzzy-skin paint. Paint values are the source's serialized strings; they are not decoded into colors or material assignments. Both variants are retained if a triangle contains both. Pass `include_unassigned=True` to include triangles without these properties.
+
 ## STL geometry validation
 
 ```python

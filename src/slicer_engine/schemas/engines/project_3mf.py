@@ -307,6 +307,13 @@ class Project3MFTriangleProperty(BaseSlicerResult):
     first_property_index: int | None = Field(default=None, ge=0)
     second_property_index: int | None = Field(default=None, ge=0)
     third_property_index: int | None = Field(default=None, ge=0)
+    bambu_paint_color: str | None = None
+    bambu_paint_supports: str | None = None
+    bambu_paint_seam: str | None = None
+    prusa_mmu_segmentation: str | None = None
+    prusa_custom_supports: str | None = None
+    prusa_custom_seam: str | None = None
+    prusa_fuzzy_skin: str | None = None
 
 
 class Project3MFBoundingBox(BaseSlicerResult):

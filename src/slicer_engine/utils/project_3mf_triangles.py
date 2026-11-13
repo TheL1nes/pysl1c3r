@@ -10,6 +10,7 @@ from slicer_engine.schemas.engines.project_3mf import (
 __all__ = ["iter_3mf_triangle_properties"]
 
 CORE_NAMESPACE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+PRUSA_NAMESPACE = "http://schemas.slic3r.org/3mf/2017/06"
 MODEL_TAG = f"{CORE_NAMESPACE}}}model"
 OBJECT_TAG = f"{CORE_NAMESPACE}}}object"
 MESH_TAG = f"{CORE_NAMESPACE}}}mesh"
@@ -52,7 +53,20 @@ class TrianglePropertyReader:
         ]:
             return
         if self.include_unassigned or any(
-            key in attrs for key in ("pid", "p1", "p2", "p3")
+            key in attrs
+            for key in (
+                "pid",
+                "p1",
+                "p2",
+                "p3",
+                "paint_color",
+                "paint_supports",
+                "paint_seam",
+                f"{PRUSA_NAMESPACE}}}mmu_segmentation",
+                f"{PRUSA_NAMESPACE}}}custom_supports",
+                f"{PRUSA_NAMESPACE}}}custom_seam",
+                f"{PRUSA_NAMESPACE}}}fuzzy_skin",
+            )
         ):
             self.properties.append(
                 Project3MFTriangleProperty.model_validate(
@@ -64,6 +78,21 @@ class TrianglePropertyReader:
                         "first_property_index": attrs.get("p1"),
                         "second_property_index": attrs.get("p2"),
                         "third_property_index": attrs.get("p3"),
+                        "bambu_paint_color": attrs.get("paint_color"),
+                        "bambu_paint_supports": attrs.get("paint_supports"),
+                        "bambu_paint_seam": attrs.get("paint_seam"),
+                        "prusa_mmu_segmentation": attrs.get(
+                            f"{PRUSA_NAMESPACE}}}mmu_segmentation"
+                        ),
+                        "prusa_custom_supports": attrs.get(
+                            f"{PRUSA_NAMESPACE}}}custom_supports"
+                        ),
+                        "prusa_custom_seam": attrs.get(
+                            f"{PRUSA_NAMESPACE}}}custom_seam"
+                        ),
+                        "prusa_fuzzy_skin": attrs.get(
+                            f"{PRUSA_NAMESPACE}}}fuzzy_skin"
+                        ),
                     }
                 )
             )
