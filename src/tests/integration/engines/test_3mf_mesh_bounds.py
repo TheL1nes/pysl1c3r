@@ -420,7 +420,12 @@ def test_orca_material_assignment(
         printer="Bambu Lab P1P 0.4 nozzle",
         process="0.20mm Standard @BBL P1P",
         filaments=["Generic PLA @BBL P1P", "Generic PETG @BBL P1P"],
-        options=PrintOptions(curr_bed_type="Textured PEI Plate"),
+        options=PrintOptions(
+            curr_bed_type="Textured PEI Plate",
+            nozzle_temperature=[230, 230],
+            nozzle_temperature_range_low=[190, 190],
+            nozzle_temperature_range_high=[260, 260],
+        ),
         material_assignments=[
             OrcaMaterialAssignment(
                 object_index=0, part_index=part_index, filament_slot=2
@@ -606,6 +611,9 @@ def test_orca_multimaterial_estimates_for_each_plate(tmp_path: Path):
                 enable_prime_tower=True,
                 skirt_loops=0,
                 curr_bed_type="Textured PEI Plate",
+                nozzle_temperature=[230, 230],
+                nozzle_temperature_range_low=[190, 190],
+                nozzle_temperature_range_high=[260, 260],
             ),
         )
         estimate = engine.estimate(project, settings=settings)
@@ -662,7 +670,12 @@ def test_orca_plate_material_assignments(
             printer="Bambu Lab P1P 0.4 nozzle",
             process="0.20mm Standard @BBL P1P",
             filaments=["Generic PLA @BBL P1P", "Generic PETG @BBL P1P"],
-            options=PrintOptions(curr_bed_type="Textured PEI Plate"),
+            options=PrintOptions(
+                curr_bed_type="Textured PEI Plate",
+                nozzle_temperature=[230, 230],
+                nozzle_temperature_range_low=[190, 190],
+                nozzle_temperature_range_high=[260, 260],
+            ),
         )
         estimate = engine.estimate(project, settings=settings)
         result = engine.slice(project, settings=settings)

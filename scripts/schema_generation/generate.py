@@ -41,6 +41,8 @@ type NativeKind = Literal[
     "float_or_percent",
     "point2",
     "point3",
+    "point2_group",
+    "int_group",
     "bool",
     "enum",
 ]
@@ -52,6 +54,8 @@ SCALARS = {
     "float_or_percent": "float | Annotated[str, Field(pattern=r'^[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?%$')]",
     "point2": "Annotated[tuple[float, float], Field(strict=False)]",
     "point3": "Annotated[tuple[float, float, float], Field(strict=False)]",
+    "point2_group": "list[Annotated[tuple[float, float], Field(strict=False)]]",
+    "int_group": "list[int]",
     "bool": "bool",
     "enum": "str",
 }
@@ -203,6 +207,13 @@ def cpp_models(
     metadata: dict[str, NativeOption], header: str, engine: str
 ) -> tuple[list[str], list[str]]:
     fields: list[FieldDefinition] = []
+    point_defaults = {
+        ("point2", False): TypeAdapter(tuple[float, ...]),
+        ("point2", True): TypeAdapter(list[tuple[float, ...]]),
+        ("point3", False): TypeAdapter(tuple[float, ...]),
+        ("point3", True): TypeAdapter(list[tuple[float, ...]]),
+        ("point2_group", True): TypeAdapter(list[list[tuple[float, float]]]),
+    }
     for name, option in sorted(metadata.items()):
         annotation = SCALARS[option.kind]
         bounds = ", ".join(
@@ -228,16 +239,11 @@ def cpp_models(
                 else f" | {alternate}"
             )
         default = repr(option.default) if option.has_default else "None"
-        if option.has_default and (option.default_kind or option.kind) in (
-            "point2",
-            "point3",
-        ):
-            point_default = (
-                TypeAdapter(list[tuple[float, ...]])
-                if option.default_vector
-                else TypeAdapter(tuple[float, ...])
-            ).validate_python(option.default)
-            default = repr(point_default)
+        adapter = point_defaults.get(
+            (option.default_kind or option.kind, option.default_vector)
+        )
+        if option.has_default and adapter is not None:
+            default = repr(adapter.validate_python(option.default))
         # ConfigDef shortcuts without defaults are optional overrides.
         if not option.has_default or (
             option.default is None and not option.nullable

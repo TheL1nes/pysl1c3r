@@ -254,6 +254,25 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
             throw OrcaConfigurationError("At least one filament colour is required");
         colours->resize(diameters->size());
     }
+    auto* matrix = config.option<ConfigOptionFloats>("flush_volumes_matrix");
+    const auto* multiplier = config.option<ConfigOptionFloats>("flush_multiplier");
+    const auto* matrix_definition = config.def()->get("flush_volumes_matrix");
+    const auto* default_matrix = static_cast<const ConfigOptionFloats*>(matrix_definition->default_value.get());
+    if (colours && matrix && multiplier && default_matrix &&
+        matrix->values == default_matrix->values && !multiplier->empty()) {
+        const size_t count = colours->size();
+        const size_t old_count = size_t(std::sqrt(matrix->size()));
+        if (old_count * old_count == matrix->size() && count <= old_count &&
+            matrix->size() != count * count * multiplier->size()) {
+            std::vector<double> resized(count * count * multiplier->size());
+            for (size_t head = 0; head < multiplier->size(); ++head)
+                for (size_t from = 0; from < count; ++from)
+                    for (size_t to = 0; to < count; ++to)
+                        resized[head * count * count + from * count + to] =
+                            matrix->values[from * old_count + to];
+            matrix->values = std::move(resized);
+        }
+    }
 #endif
     return config;
 }
@@ -294,13 +313,15 @@ static bool model_fits_build_volume(const Model& model, const DynamicPrintConfig
 #endif
     );
     if (!bed || bed->values.empty()) throw std::invalid_argument("A build plate is required");
-    BuildVolume volume(bed->values, config.opt_float(
 #ifdef PRUSA
-        "max_print_height"
+    BuildVolume volume(bed->values, config.opt_float("max_print_height"));
 #else
-        "printable_height"
+    const auto* areas = config.option<ConfigOptionPointsGroups>("extruder_printable_area");
+    const auto* heights = config.option<ConfigOptionFloats>("extruder_printable_height");
+    BuildVolume volume(bed->values, config.opt_float("printable_height"),
+        areas ? areas->values : std::vector<std::vector<Vec2d>>{},
+        heights ? heights->values : std::vector<double>{});
 #endif
-    ));
     if (!volume.valid()) throw std::invalid_argument("Invalid build plate shape");
     TriangleMesh mesh;
     for (const auto* object : model.objects) {
@@ -586,7 +607,11 @@ bool fits_orca_build_volume(const std::string& file, const std::string& options_
     auto config = load_configuration("fdm", profiles, options_json, filament_count);
     const auto* bed = config.option<ConfigOptionPoints>("printable_area");
     if (!bed || bed->values.empty()) throw std::invalid_argument("A build plate is required");
-    BuildVolume volume(bed->values, config.opt_float("printable_height"));
+    const auto* areas = config.option<ConfigOptionPointsGroups>("extruder_printable_area");
+    const auto* heights = config.option<ConfigOptionFloats>("extruder_printable_height");
+    BuildVolume volume(bed->values, config.opt_float("printable_height"),
+        areas ? areas->values : std::vector<std::vector<Vec2d>>{},
+        heights ? heights->values : std::vector<double>{});
     if (!volume.valid()) throw std::invalid_argument("Invalid build plate shape");
     auto model = load({file}, plate_id);
     model.add_default_instances();

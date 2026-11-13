@@ -19,6 +19,10 @@ static std::string kind(ConfigOptionType type) {
     case coPoint3: return "point3";
     case coBool: return "bool";
     case coEnum: return "enum";
+#if !defined(PRUSA) && !defined(SCHEMA_PRUSA)
+    case int(coPointsGroups) & ~coVectorType: return "point2_group";
+    case int(coIntsGroups) & ~coVectorType: return "int_group";
+#endif
     default: throw std::runtime_error("Unsupported ConfigOptionType");
     }
 }

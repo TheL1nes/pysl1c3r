@@ -5,9 +5,17 @@ from pydantic import ValidationError
 
 from slicer_engine.schemas.engines.dragonfruit import EstimateSettings, SliceJob
 from slicer_engine.schemas.engines.dragonfruit.input import Settings, SliceJobV3
+from slicer_engine.schemas.engines.orca_slicer.output import (
+    PreviewObject as OrcaPreviewObject,
+)
+from slicer_engine.schemas.engines.orca_slicer.output import (
+    PreviewPart as OrcaPreviewPart,
+)
 from slicer_engine.schemas.engines.prusa_slicer.output import (
-    PreviewObject,
-    PreviewPart,
+    PreviewObject as PrusaPreviewObject,
+)
+from slicer_engine.schemas.engines.prusa_slicer.output import (
+    PreviewPart as PrusaPreviewPart,
 )
 
 from .generate import (
@@ -25,7 +33,16 @@ from .generate import (
 __all__: list[str] = []
 
 
-def test_cpp_output_types_match_native_header(tmp_path):
+@pytest.mark.parametrize(
+    ("object_model", "part_model"),
+    [
+        (PrusaPreviewObject, PrusaPreviewPart),
+        (OrcaPreviewObject, OrcaPreviewPart),
+    ],
+)
+def test_cpp_output_types_match_native_header(
+    tmp_path, object_model, part_model
+):
     header = (ROOT / "src/native/api.hpp").read_text()
     output = tmp_path / "output.py"
     write_models(output, cpp_outputs(header))
@@ -43,8 +60,8 @@ def test_cpp_output_types_match_native_header(tmp_path):
         models["GCodeMove"](
             layer=0, tool=0, extrusion=True, start=(0, 0), end=(0, 0, 0)
         )
-    part = PreviewPart(part_index=0, name="none", role="none")
-    item = PreviewObject(
+    part = part_model(part_index=0, name="none", role="none")
+    item = object_model(
         object_index=0, name="none", instance_count=1, parts=[part]
     )
     assert item.name == item.parts[0].name == item.parts[0].role == "none"
@@ -89,6 +106,22 @@ def test_cpp_registry_defaults_bounds_vectors_and_literal_none(
             default=[[1, 2]],
             default_vector=True,
         ),
+        "areas": NativeOption(
+            kind="point2_group",
+            vector=True,
+            nullable=False,
+            has_default=True,
+            default=[[[0, 0], [10, 0], [10, 10]]],
+            default_vector=True,
+        ),
+        "groups": NativeOption(
+            kind="int_group",
+            vector=True,
+            nullable=False,
+            has_default=True,
+            default=[[1, 2], [3]],
+            default_vector=True,
+        ),
         "retraction": NativeOption(
             kind="float",
             vector=True,
@@ -110,6 +143,8 @@ def test_cpp_registry_defaults_bounds_vectors_and_literal_none(
     assert settings.height == 0.2
     assert settings.profile == "none"
     assert settings.offsets == [(1, 2)]
+    assert settings.areas == [[(0, 0), (10, 0), (10, 10)]]
+    assert settings.groups == [[1, 2], [3]]
     assert settings.retraction == [None]
     for invalid in (
         {"height": -1},

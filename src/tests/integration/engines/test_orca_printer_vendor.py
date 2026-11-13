@@ -153,6 +153,24 @@ def test_orca_bambu_uses_two_filaments(tmp_path: Path):
 
 
 @pytest.mark.native_slicer
+def test_orca_preserves_extruder_printable_area(tmp_path: Path):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 2))
+    )
+    area = [[(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)]]
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        options=PrintOptions(
+            extruder_printable_area=area, extruder_printable_height=[100.0]
+        ),
+    )
+    result = OrcaSlicer().slice(model, settings=settings)
+    assert result.settings.extruder_printable_area == area
+    assert result.settings.extruder_printable_height == [100.0]
+
+
+@pytest.mark.native_slicer
 @pytest.mark.parametrize("export", [False, True])
 def test_orca_reports_gcode_template_errors(tmp_path: Path, export: bool):
     model = tmp_path / "box.stl"
@@ -197,7 +215,7 @@ def test_orca_reports_unprintable_object(tmp_path: Path, export: bool):
         else:
             engine.estimate(model, thin, settings=settings)
     assert error.value.detail is not None
-    assert "empty initial layer" in error.value.detail
+    assert "empty first layer" in error.value.detail
     assert error.value.__cause__ is not None
 
 
@@ -247,6 +265,9 @@ def test_orca_uses_each_filament_profile(
             enable_prime_tower=True,
             skirt_loops=0,
             curr_bed_type="Textured PEI Plate",
+            nozzle_temperature=[230, 230],
+            nozzle_temperature_range_low=[190, 190],
+            nozzle_temperature_range_high=[260, 260],
         ),
     )
     engine = OrcaSlicer()

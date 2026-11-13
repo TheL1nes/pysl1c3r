@@ -99,20 +99,29 @@ if [[ "$backend" != dragonfruit ]]; then
             -DCMAKE_BUILD_TYPE=Release \
             "${dependency_settings[@]}" "${platform_settings[@]}"
         cmake --build "$build_directory/prusa-deps" --parallel 1
-        if [[ "$platform" == Darwin && "$backend" != prusa ]]; then
-            cmake -S "$project_directory/src/native/deps" -B "$build_directory/orca-extra-deps" -G Ninja \
-                -DSLICER_ENGINE_PRUSA_SOURCE="$prusa_source" \
-                -DSLICER_ENGINE_ORCA_SOURCE="$orca_source" \
-                -DSLICER_ENGINE_DEPS_PREFIX="$build_directory/prusa-deps/destdir/usr/local" \
-                -DCMAKE_BUILD_TYPE=Release \
-                "${platform_settings[@]}"
-            cmake --build "$build_directory/orca-extra-deps" \
-                --target dep_libnoise dep_GLFW dep_FREETYPE --parallel 1
-        fi
     fi
     prusa_deps_prefix="${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-$build_directory/prusa-deps/destdir/usr/local}"
     prusa_deps_prefix="$(cd "$prusa_deps_prefix" && pwd)"
     settings+=(-C "cmake.define.CMAKE_PREFIX_PATH=$prusa_deps_prefix${prefix_path:+;$prefix_path}")
+    if [[ "$backend" != prusa ]]; then
+        orca_deps_prefix="${SLICER_ENGINE_ORCA_DEPS_PREFIX:-$build_directory/orca-deps}"
+        if [[ -z "${SLICER_ENGINE_ORCA_DEPS_PREFIX:-}" ]]; then
+            cmake -S "$project_directory/src/native/deps" -B "$build_directory/orca-extra-deps" -G Ninja \
+                -DSLICER_ENGINE_PRUSA_SOURCE="$prusa_source" \
+                -DSLICER_ENGINE_ORCA_SOURCE="$orca_source" \
+                -DSLICER_ENGINE_DEPS_PREFIX="$orca_deps_prefix" \
+                -DCMAKE_BUILD_TYPE=Release \
+                "${platform_settings[@]}"
+            orca_dependency_targets=(dep_Eigen dep_Draco)
+            if [[ "$platform" == Darwin ]]; then
+                orca_dependency_targets+=(dep_libnoise dep_GLFW dep_FREETYPE)
+            fi
+            cmake --build "$build_directory/orca-extra-deps" \
+                --target "${orca_dependency_targets[@]}" --parallel 1
+        fi
+        orca_deps_prefix="$(cd "$orca_deps_prefix" && pwd)"
+        settings+=(-C "cmake.define.SLICER_ENGINE_ORCA_DEPS_PREFIX=$orca_deps_prefix")
+    fi
     if [[ "$backend" != orca ]]; then
         settings+=(-C "cmake.define.SLICER_ENGINE_PRUSA_SOURCE=$prusa_source")
     fi

@@ -77,6 +77,16 @@ inline json option_json(const ConfigOptionDef &definition, const ConfigOption &v
             const auto &point = static_cast<const ConfigOptionVector<Vec2d>&>(value).values[index];
             result.push_back(json::array({point.x(), point.y()})); break;
         }
+#if !defined(PRUSA) && !defined(SCHEMA_PRUSA)
+        case coPointsGroups: {
+            json points = json::array();
+            for (const auto &point : static_cast<const ConfigOptionPointsGroups&>(value).values[index])
+                points.push_back(json::array({point.x(), point.y()}));
+            result.push_back(points); break;
+        }
+        case coIntsGroups:
+            result.push_back(static_cast<const ConfigOptionIntsGroups&>(value).values[index]); break;
+#endif
         case coFloatsOrPercents: {
             const auto &number = static_cast<const ConfigOptionVector<FloatOrPercent>&>(value).values[index];
             result.push_back(number.percent ? json(vector.vserialize()[index]) : json(number.value)); break;
@@ -105,6 +115,24 @@ inline void apply_json(Slic3r::DynamicPrintConfig& config, const std::string& in
         const auto* definition = config.def()->get(key);
         if (!definition) throw std::invalid_argument("Unknown print setting: " + key);
         std::string text;
+#if !defined(PRUSA) && !defined(SCHEMA_PRUSA)
+        if (definition->type == Slic3r::coPointsGroups) {
+            std::vector<Vec2ds> groups;
+            for (const auto& group : value) {
+                Vec2ds points;
+                for (const auto& point : group)
+                    points.emplace_back(point.at(0).get<double>(), point.at(1).get<double>());
+                groups.push_back(std::move(points));
+            }
+            config.option<ConfigOptionPointsGroups>(key, true)->values = std::move(groups);
+            continue;
+        }
+        if (definition->type == Slic3r::coIntsGroups) {
+            config.option<ConfigOptionIntsGroups>(key, true)->values =
+                value.get<std::vector<std::vector<int>>>();
+            continue;
+        }
+#endif
         if (definition->type == Slic3r::coString) {
             text = Slic3r::escape_string_cstyle(value.get<std::string>());
         } else if (definition->type == Slic3r::coStrings && value.is_array()) {

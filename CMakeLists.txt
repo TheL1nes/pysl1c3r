@@ -50,10 +50,15 @@ if(cpp_engines)
     if(NOT build_jobs)
         set(build_jobs 1)
     endif()
-    string(REPLACE ";" "|" dependency_prefix "${CMAKE_PREFIX_PATH}")
+    set(SLICER_ENGINE_ORCA_DEPS_PREFIX "" CACHE PATH "Orca-specific dependency prefix")
     foreach(engine IN LISTS cpp_engines)
         string(TOUPPER "${engine}" ENGINE)
         set(SLICER_ENGINE_${ENGINE}_SOURCE "" CACHE PATH "Pinned ${engine} source checkout")
+        set(engine_prefix "${CMAKE_PREFIX_PATH}")
+        if(engine STREQUAL "orca" AND SLICER_ENGINE_ORCA_DEPS_PREFIX)
+            list(PREPEND engine_prefix "${SLICER_ENGINE_ORCA_DEPS_PREFIX}")
+        endif()
+        string(REPLACE ";" "|" dependency_prefix "${engine_prefix}")
         ExternalProject_Add(${engine}
             LIST_SEPARATOR "|"
             SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/native/core"
