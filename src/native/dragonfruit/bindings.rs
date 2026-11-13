@@ -104,6 +104,25 @@ fn info(py: Python<'_>, file: PathBuf) -> PyResult<String> {
 }
 
 #[pyfunction]
+fn repair_stl(py: Python<'_>, file: PathBuf, output: PathBuf) -> PyResult<usize> {
+    py.detach(move || {
+        let flat = core_io::load_binary_stl(&file).map_err(ModelReadError::new_err)?;
+        if flat.is_empty() || flat.iter().any(|value| !value.is_finite()) {
+            return Err(InvalidModelGeometryError::new_err("Invalid triangle coordinates"));
+        }
+        let repaired: Vec<f32> = flat.chunks_exact(9)
+            .filter(|triangle| !supports::degenerate_triangle(triangle))
+            .flatten().copied().collect();
+        if repaired.is_empty() {
+            return Err(InvalidModelGeometryError::new_err("Mesh has no non-degenerate triangles"));
+        }
+        let removed = (flat.len() - repaired.len()) / 9;
+        core_io::write_new_binary_stl(&output, &repaired).map_err(ModelWriteError::new_err)?;
+        Ok(removed)
+    })
+}
+
+#[pyfunction]
 fn inspect_build_plate(py: Python<'_>, file: PathBuf, settings_json: String) -> PyResult<String> {
     py.detach(move || {
         let settings: supports::Settings = serde_json::from_str(&settings_json)
@@ -170,8 +189,9 @@ fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(info, m)?)?;
     m.add_function(wrap_pyfunction!(inspect_geometry, m)?)?;
     m.add_function(wrap_pyfunction!(inspect_build_plate, m)?)?;
+    m.add_function(wrap_pyfunction!(repair_stl, m)?)?;
     m.add_function(wrap_pyfunction!(export_project, m)?)?;
     m.add_function(wrap_pyfunction!(preview_layers, m)?)?;
-    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "estimate", "export_project", "info", "inspect_build_plate", "inspect_geometry", "preview_layers", "slice"])?;
+    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "estimate", "export_project", "info", "inspect_build_plate", "inspect_geometry", "preview_layers", "repair_stl", "slice"])?;
     Ok(())
 }

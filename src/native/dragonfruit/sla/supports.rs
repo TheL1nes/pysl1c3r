@@ -1910,15 +1910,19 @@ pub struct GeometryInspection {
     pub components: usize,
 }
 
+pub fn degenerate_triangle(triangle: &[f32]) -> bool {
+    let u = [0, 1, 2].map(|i| triangle[i + 3] as f64 - triangle[i] as f64);
+    let v = [0, 1, 2].map(|i| triangle[i + 6] as f64 - triangle[i] as f64);
+    let cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    cross.iter().all(|value| *value == 0.0)
+}
+
 pub fn inspect_geometry(flat: &[f32]) -> GeometryInspection {
     let mut edges: HashMap<(Vertex, Vertex), (usize, i64)> = HashMap::new();
     let mut valid = Vec::with_capacity(flat.len());
     let mut degenerate_triangles = 0;
     for triangle in flat.chunks_exact(9) {
-        let u = [0, 1, 2].map(|i| triangle[i + 3] as f64 - triangle[i] as f64);
-        let v = [0, 1, 2].map(|i| triangle[i + 6] as f64 - triangle[i] as f64);
-        let cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-        if cross.iter().all(|value| *value == 0.0) {
+        if degenerate_triangle(triangle) {
             degenerate_triangles += 1;
             continue;
         }

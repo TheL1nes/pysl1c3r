@@ -101,7 +101,7 @@ pub fn compute_bbox(triangles: &[Triangle]) -> BBox {
     bb
 }
 
-pub fn write_binary_stl(path: &Path, positions: &[f32]) -> Result<(), String> {
+fn binary_stl_data(positions: &[f32]) -> Result<Vec<u8>, String> {
     if positions.len() % 9 != 0 {
         return Err(format!(
             "Position count {} is not a multiple of 9",
@@ -154,7 +154,20 @@ pub fn write_binary_stl(path: &Path, positions: &[f32]) -> Result<(), String> {
         buf.extend_from_slice(&0u16.to_le_bytes());
     }
 
-    std::fs::write(path, &buf).map_err(|e| format!("Failed to write STL: {e}"))
+    Ok(buf)
+}
+
+pub fn write_binary_stl(path: &Path, positions: &[f32]) -> Result<(), String> {
+    let data = binary_stl_data(positions)?;
+    std::fs::write(path, data).map_err(|e| format!("Failed to write STL: {e}"))
+}
+
+pub fn write_new_binary_stl(path: &Path, positions: &[f32]) -> Result<(), String> {
+    use std::io::Write;
+    let data = binary_stl_data(positions)?;
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(path)
+        .map_err(|e| format!("Failed to create STL: {e}"))?;
+    file.write_all(&data).map_err(|e| format!("Failed to write STL: {e}"))
 }
 
 pub fn write_3mf(path: &Path, positions: &[f32]) -> Result<(), String> {

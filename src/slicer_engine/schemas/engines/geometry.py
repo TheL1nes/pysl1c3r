@@ -1,6 +1,6 @@
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, FilePath
 
 from slicer_engine.core import BaseSlicerResult
 
@@ -10,6 +10,7 @@ __all__ = [
     "GeometryCounts",
     "GeometryFinding",
     "GeometryInspection",
+    "GeometryRepairResult",
     "GeometrySeverity",
 ]
 
@@ -59,3 +60,9 @@ class GeometryInspection(BaseSlicerResult):
     findings: list[GeometryFinding]
     checked: list[GeometryCheck]
     skipped: list[GeometryCheck]
+
+
+class GeometryRepairResult(BaseSlicerResult):
+    output_path: FilePath
+    removed_degenerate_triangles: int = Field(ge=0)
+    remaining: GeometryInspection

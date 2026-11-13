@@ -12,6 +12,7 @@ from slicer_engine.schemas.engines.geometry import (
     GeometryCounts,
     GeometryFinding,
     GeometryInspection,
+    GeometryRepairResult,
     GeometrySeverity,
 )
 
@@ -25,6 +26,23 @@ class DragonfruitModelValidator(
     CommonModelValidator[ModelInfo, DragonfruitSlicerSettings]
 ):
     allowed_mesh_files = (".stl", ".bin")
+
+    def repair(
+        self, file: Path, *, output_file_path: Path
+    ) -> GeometryRepairResult:
+        if (
+            file.suffix.lower() != ".stl"
+            or output_file_path.suffix.lower() != ".stl"
+        ):
+            raise ValueError("Repair requires binary STL input and output")
+        output = output_file_path.absolute()
+        with dragonfruit_errors():
+            removed = bindings.repair_stl(file.resolve(), output)
+        return GeometryRepairResult(
+            output_path=output,
+            removed_degenerate_triangles=removed,
+            remaining=self.inspect_geometry(output),
+        )
 
     def inspect_build_plate(
         self, file: Path, settings: EstimateSettings

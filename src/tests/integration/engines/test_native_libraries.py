@@ -860,6 +860,52 @@ def test_dragonfruit_build_plate_inspection(tmp_path):
         engine.inspect_build_plate(tmp_path / "missing.stl")
 
 
+def test_dragonfruit_repair_preserves_original_and_reports_remaining_damage(
+    tmp_path,
+):
+    file = tmp_path / "damaged.stl"
+    output = tmp_path / "repaired.stl"
+    original = (
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (1, 1, 1))[50:]
+        + bytes(50)
+    )
+    file.write_bytes(original)
+    engine = DragonfruitSlicer()
+    result = engine.repair(file, output_file_path=output)
+    assert file.read_bytes() == original
+    assert result.output_path == output
+    assert result.removed_degenerate_triangles == 1
+    assert result.remaining.counts.degenerate_triangles == 0
+    assert result.remaining.counts.boundary_edges == 3
+    assert result.remaining.findings[0].check == GeometryCheck.BOUNDARY_EDGES
+    assert struct.unpack_from("<I", output.read_bytes(), 80)[0] == 11
+
+    before = output.read_bytes()
+    with pytest.raises(ModelWriteError):
+        engine.repair(file, output_file_path=output)
+    with pytest.raises(ModelWriteError):
+        engine.repair(file, output_file_path=file)
+    link = tmp_path / "link.stl"
+    link.symlink_to(tmp_path / "missing-target.stl")
+    with pytest.raises(ModelWriteError):
+        engine.repair(file, output_file_path=link)
+    assert not (tmp_path / "missing-target.stl").exists()
+    assert file.read_bytes() == original
+    assert output.read_bytes() == before
+    with pytest.raises(ValueError, match="binary STL"):
+        engine.repair(file, output_file_path=tmp_path / "output.obj")
+    with pytest.raises(ModelReadError):
+        engine.repair(
+            tmp_path / "missing.stl", output_file_path=tmp_path / "new.stl"
+        )
+    file.write_bytes(bytes(80) + struct.pack("<I", 1) + bytes(50))
+    with pytest.raises(InvalidModelGeometryError):
+        engine.repair(file, output_file_path=tmp_path / "empty.stl")
+    assert not (tmp_path / "empty.stl").exists()
+
+
 def test_dragonfruit_supports_for_disconnected_islands(tmp_path):
     file = tmp_path / "nearby islands.stl"
     file.write_bytes(

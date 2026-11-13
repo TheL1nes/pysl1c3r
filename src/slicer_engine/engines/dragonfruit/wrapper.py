@@ -11,6 +11,7 @@ from slicer_engine.schemas.engines.dragonfruit import (
 from slicer_engine.schemas.engines.geometry import (
     BuildPlateInspection,
     GeometryInspection,
+    GeometryRepairResult,
 )
 
 from .model_info import DragonfruitModelInfo
@@ -56,6 +57,13 @@ class DragonfruitSlicer(
 
     def inspect_geometry(self, file: Path) -> GeometryInspection:
         return self.model_validator.inspect_geometry(file)
+
+    def repair(
+        self, file: Path, *, output_file_path: Path
+    ) -> GeometryRepairResult:
+        return self.model_validator.repair(
+            file, output_file_path=output_file_path
+        )
 
     def inspect_build_plate(
         self, file: Path, *, settings: DragonfruitSliceSettings | None = None
