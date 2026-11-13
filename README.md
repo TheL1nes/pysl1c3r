@@ -135,6 +135,8 @@ Each resolved `placed_object` carries `component_indices`: zero-based indices in
 
 `Project3MFPart.volume_matrix` preserves the optional 4×4 row-major matrix stored in Prusa or Bambu part metadata. It is distinct from the 3MF component and build transforms; consumers should not apply it a second time to geometry that is already positioned in the model.
 
+`Project3MFPart.kind` retains the original subtype or volume type; `role` identifies known model, negative, modifier, support-enforcer and support-blocker roles across Prusa and Bambu, including Prusa's legacy modifier flag. Unknown or absent roles remain `None` instead of being treated as printable parts.
+
 ## STL geometry validation
 
 ```python

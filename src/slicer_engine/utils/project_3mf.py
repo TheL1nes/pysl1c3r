@@ -14,6 +14,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFObject,
     Project3MFObjectMetadata,
     Project3MFPart,
+    Project3MFPartRole,
     Project3MFPlacedObject,
     Project3MFPlate,
     Project3MFPlateInstance,
@@ -50,6 +51,24 @@ XML_SIZE_LIMIT = 64 * 1024 * 1024
 MODEL_STRUCTURE_ELEMENT_LIMIT = 100_000
 MODEL_STRUCTURE_TEXT_LIMIT = 16 * 1024 * 1024
 MODEL_PLACEMENT_LIMIT = 100_000
+PART_ROLES = {
+    Project3MFSource.BAMBU_COMPATIBLE: {
+        "normal_part": Project3MFPartRole.MODEL,
+        "negative_part": Project3MFPartRole.NEGATIVE,
+        "modifier_part": Project3MFPartRole.MODIFIER,
+        "support_enforcer": Project3MFPartRole.SUPPORT_ENFORCER,
+        "support_blocker": Project3MFPartRole.SUPPORT_BLOCKER,
+    },
+    Project3MFSource.PRUSA: {
+        "ModelPart": Project3MFPartRole.MODEL,
+        "NegativeVolume": Project3MFPartRole.NEGATIVE,
+        "ParameterModifier": Project3MFPartRole.MODIFIER,
+        "SupportEnforcer": Project3MFPartRole.SUPPORT_ENFORCER,
+        "SupportBlocker": Project3MFPartRole.SUPPORT_BLOCKER,
+        "0": Project3MFPartRole.MODEL,
+        "1": Project3MFPartRole.MODIFIER,
+    },
+}
 UNIT_IN_MM = {
     Project3MFUnit.MICRON: 0.001,
     Project3MFUnit.MILLIMETER: 1.0,
@@ -359,6 +378,21 @@ def read_prusa_project_settings(
     return printer, slots, vendor or None
 
 
+def prusa_part_role(
+    part: ElementTree.Element, default: Project3MFPartRole | None
+) -> Project3MFPartRole | None:
+    role = default
+    for entry in part.findall("metadata"):
+        key, value = entry.get("key"), entry.get("value")
+        if key == "volume_type":
+            role = (
+                PART_ROLES[Project3MFSource.PRUSA].get(value) if value else None
+            )
+        elif key == "modifier" and value == "1":
+            role = Project3MFPartRole.MODIFIER
+    return role
+
+
 def read_object_metadata(
     archive: ZipFile, objects: list[Project3MFObject], root_model_path: str
 ) -> None:
@@ -396,14 +430,20 @@ def read_object_metadata(
                     for entry in part.findall("metadata")
                 }
                 matrix = values.get("matrix")
+                kind = part.get("subtype") or values.get("volume_type")
+                role = (
+                    PART_ROLES[source].get(kind) if kind is not None else None
+                )
+                if source == Project3MFSource.PRUSA:
+                    role = prusa_part_role(part, role)
                 parts.append(
                     Project3MFPart.model_validate(
                         {
                             "part_id": part.get("id"),
                             "name": values.get("name"),
                             "declared_extruder": values.get("extruder") or None,
-                            "kind": part.get("subtype")
-                            or values.get("volume_type"),
+                            "kind": kind,
+                            "role": role,
                             "first_triangle": part.get("firstid"),
                             "last_triangle": part.get("lastid"),
                             "volume_matrix": matrix.split()
