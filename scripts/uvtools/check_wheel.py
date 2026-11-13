@@ -1,18 +1,24 @@
 import argparse
+import struct
 import sys
+import zlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 from pydantic import ValidationError
 
 from slicer_engine.engines.uvtools import (
     InvalidArchiveError,
     UnsupportedArchiveError,
+    diagnostics,
     metadata,
     preview_layers,
     thumbnails,
 )
 from slicer_engine.schemas.engines.uvtools import (
+    ArchiveDiagnostics,
+    ArchiveIssueType,
     ArchiveMetadata,
     ArchiveThumbnail,
 )
@@ -25,6 +31,15 @@ parser.add_argument("ctb", type=Path)
 args = parser.parse_args()
 original = args.archive.read_bytes()
 ctb_original = args.ctb.read_bytes()
+report = diagnostics(args.archive)
+assert isinstance(report, ArchiveDiagnostics)
+assert any(
+    issue.type == ArchiveIssueType.ISLAND
+    and issue.first_layer == issue.last_layer == 35
+    and (issue.x, issue.y, issue.width, issue.height, issue.pixels)
+    == (25, 25, 14, 14, 196)
+    for issue in report.issues
+)
 info = metadata(args.archive, full=True)
 assert isinstance(info, ArchiveMetadata)
 assert info.layers == 45 and info.seconds > 0
@@ -64,6 +79,30 @@ assert all(
 assert args.archive.read_bytes() == original
 assert args.ctb.read_bytes() == ctb_original
 with TemporaryDirectory() as directory:
+    damaged = Path(directory) / "empty-layer.sl1"
+    with ZipFile(args.archive) as source, ZipFile(damaged, "w") as target:
+        for entry in source.infolist():
+            data = source.read(entry)
+            if entry.filename.endswith("00022.png"):
+                width, height = struct.unpack_from(">II", data, 16)
+                header = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+                pixels = zlib.compress((b"\0" * (width + 1)) * height)
+                data = b"\x89PNG\r\n\x1a\n"
+                for name, content in (
+                    (b"IHDR", header),
+                    (b"IDAT", pixels),
+                    (b"IEND", b""),
+                ):
+                    data += struct.pack(">I", len(content)) + name + content
+                    data += struct.pack(">I", zlib.crc32(name + content))
+            target.writestr(entry, data)
+    damaged_original = damaged.read_bytes()
+    assert any(
+        issue.type == ArchiveIssueType.EMPTY_LAYER
+        and issue.first_layer <= 22 <= issue.last_layer
+        for issue in diagnostics(damaged).issues
+    )
+    assert damaged.read_bytes() == damaged_original
     invalid = Path(directory) / "invalid.sl1"
     invalid.write_bytes(b"invalid")
     try:

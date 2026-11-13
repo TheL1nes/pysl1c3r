@@ -4,6 +4,9 @@ from typing import Annotated
 from pydantic import Field, FilePath, validate_call
 
 from slicer_engine.schemas.engines.uvtools import (
+    ArchiveDiagnostics,
+    ArchiveIssue,
+    ArchiveIssueType,
     ArchiveMetadata,
     ArchiveThumbnail,
 )
@@ -14,6 +17,7 @@ from .uvtools_probe import InvalidArchiveError, UnsupportedArchiveError
 __all__ = [
     "InvalidArchiveError",
     "UnsupportedArchiveError",
+    "diagnostics",
     "metadata",
     "preview_layers",
     "thumbnails",
@@ -23,6 +27,29 @@ runtime_directory = Path(__file__).resolve().parent
 runtime_config = str(runtime_directory / "Probe.runtimeconfig.json")
 assembly = str(runtime_directory / "Probe.dll")
 dotnet_root = str(runtime_directory / "dotnet")
+
+
+@validate_call
+def diagnostics(file: FilePath) -> ArchiveDiagnostics:
+    report = uvtools_probe.diagnostics(
+        runtime_config, assembly, dotnet_root, str(file)
+    )
+    return ArchiveDiagnostics(
+        print_height_checked=report.print_height_checked,
+        issues=[
+            ArchiveIssue(
+                type=ArchiveIssueType[issue.type.name],
+                first_layer=issue.first_layer,
+                last_layer=issue.last_layer,
+                x=issue.x,
+                y=issue.y,
+                width=issue.width,
+                height=issue.height,
+                pixels=issue.pixels,
+            )
+            for issue in report.issues
+        ],
+    )
 
 
 @validate_call
