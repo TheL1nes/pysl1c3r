@@ -366,8 +366,22 @@ ModelInfo info(const std::string& file)
 }
 
 #ifndef PRUSA
+std::vector<PreviewObject> list_preview_objects(const std::string& file, int plate_id)
+{
+    if (plate_id < 0 || (plate_id > 0 && !boost::algorithm::iends_with(file, ".3mf")))
+        throw std::invalid_argument("Plate selection requires a 3MF project");
+    std::lock_guard<std::mutex> guard(mutex);
+    Model model = load({file}, plate_id);
+    model.add_default_instances();
+    std::vector<PreviewObject> objects;
+    for (size_t index = 0; index < model.objects.size(); ++index)
+        objects.push_back({index, model.objects[index]->name, model.objects[index]->instances.size()});
+    return objects;
+}
+
 std::string render_model_pixels(const std::string& file, int width, int height,
-                                const std::string& view, const std::array<int, 4>& background, int plate_id)
+                                const std::string& view, const std::array<int, 4>& background, int plate_id,
+                                std::optional<size_t> object_index, std::optional<size_t> instance_index)
 {
     if (width < 32 || width > 4096 || height < 32 || height > 4096)
         throw std::invalid_argument("Invalid preview dimensions");
@@ -379,7 +393,17 @@ std::string render_model_pixels(const std::string& file, int width, int height,
     std::lock_guard<std::mutex> guard(mutex);
     Model model = load({file}, plate_id);
     model.add_default_instances();
-    const auto mesh = model.mesh();
+    if (instance_index && !object_index) throw std::invalid_argument("Instance selection requires an object");
+    TriangleMesh mesh;
+    if (object_index) {
+        if (*object_index >= model.objects.size()) throw PreviewObjectNotFoundError("Preview object not found");
+        const auto* object = model.objects[*object_index];
+        if (instance_index) {
+            if (*instance_index >= object->instances.size()) throw PreviewInstanceNotFoundError("Preview instance not found");
+            mesh = object->raw_mesh();
+            object->instances[*instance_index]->transform_mesh(&mesh);
+        } else mesh = object->mesh();
+    } else mesh = model.mesh();
     if (mesh.its.vertices.empty() || mesh.its.indices.empty()) throw std::invalid_argument("Empty model geometry");
     std::vector<Vec3d> projected;
     projected.reserve(mesh.its.vertices.size());

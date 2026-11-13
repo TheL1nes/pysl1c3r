@@ -1,11 +1,11 @@
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from slicer_engine.core import BaseSlicerResult
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 
-__all__ = ["ModelPreview", "ModelPreviewSettings"]
+__all__ = ["ModelPreview", "ModelPreviewObject", "ModelPreviewSettings"]
 
 ColorChannel = Annotated[int, Field(ge=0, le=255)]
 
@@ -16,6 +16,8 @@ class ModelPreviewSettings(BaseSlicerSchema):
     height: int = Field(default=512, ge=32, le=4096)
     view: Literal["isometric", "top"] = "isometric"
     plate_id: int | None = Field(default=None, ge=1, le=2147483647)
+    object_index: int | None = Field(default=None, ge=0, le=2147483647)
+    instance_index: int | None = Field(default=None, ge=0, le=2147483647)
     background: tuple[
         ColorChannel, ColorChannel, ColorChannel, ColorChannel
     ] = (
@@ -25,6 +27,18 @@ class ModelPreviewSettings(BaseSlicerSchema):
         255,
     )
 
+    @model_validator(mode="after")
+    def validate_selection(self) -> "ModelPreviewSettings":
+        if self.instance_index is not None and self.object_index is None:
+            raise ValueError("Instance selection requires an object")
+        return self
+
+
+class ModelPreviewObject(BaseSlicerResult):
+    object_index: int = Field(ge=0)
+    name: str
+    instance_count: int = Field(ge=1)
+
 
 class ModelPreview(BaseSlicerResult):
     source: Literal["generated"] = "generated"
@@ -33,5 +47,7 @@ class ModelPreview(BaseSlicerResult):
     height: int = Field(ge=32, le=4096)
     view: Literal["isometric", "top"]
     plate_id: int | None = Field(default=None, ge=1, le=2147483647)
+    object_index: int | None = Field(default=None, ge=0, le=2147483647)
+    instance_index: int | None = Field(default=None, ge=0, le=2147483647)
     material_colors: Literal["not_rendered"] = "not_rendered"
     data: bytes

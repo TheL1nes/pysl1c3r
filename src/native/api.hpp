@@ -9,6 +9,8 @@ namespace slicer_engine {
 struct PlacementError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct PlateNotFoundError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct PlateArrangementUnsupportedError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct PreviewObjectNotFoundError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct PreviewInstanceNotFoundError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct Estimate {
     double material_g = 0, material_ml = 0, estimated_print_time = 0;
     double model_material_g = 0, model_material_ml = 0;
@@ -30,6 +32,11 @@ struct PreparedMesh {
     ModelInfo info;
     std::array<std::array<double, 4>, 4> transform;
 };
+struct PreviewObject {
+    size_t object_index;
+    std::string name;
+    size_t instance_count;
+};
 struct GCodeMove {
     unsigned int layer;
     unsigned int tool;
@@ -44,7 +51,9 @@ ModelInfo info(const std::string& file);
 ModelInfo info_plate(const std::string& file, int plate_id);
 PreparedMesh prepare_mesh(const std::string& file, const std::string& output_path, bool auto_orient, double rotate_z);
 std::string render_model_pixels(const std::string& file, int width, int height,
-                                const std::string& view, const std::array<int, 4>& background, int plate_id);
+                                const std::string& view, const std::array<int, 4>& background, int plate_id,
+                                std::optional<size_t> object_index, std::optional<size_t> instance_index);
+std::vector<PreviewObject> list_preview_objects(const std::string& file, int plate_id);
 void export_project(const std::vector<std::string>& files, const std::string& output_path);
 std::vector<GCodeMove> read_gcode_moves(const std::string& file, std::optional<unsigned int> layer);
 }

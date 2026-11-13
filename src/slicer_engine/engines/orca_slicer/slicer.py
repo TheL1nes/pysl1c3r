@@ -69,6 +69,8 @@ class OrcaSlicerSlicer(
                 settings.view,
                 settings.background,
                 settings.plate_id or 0,
+                settings.object_index,
+                settings.instance_index,
             )
         image = Image.frombytes(
             "RGBA", (settings.width, settings.height), pixels
@@ -80,6 +82,8 @@ class OrcaSlicerSlicer(
             height=settings.height,
             view=settings.view,
             plate_id=settings.plate_id,
+            object_index=settings.object_index,
+            instance_index=settings.instance_index,
             data=output.getvalue(),
         )
 

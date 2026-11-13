@@ -7,20 +7,31 @@ __all__ = [
     "ModelInfo",
     "PlacementError",
     "PreparedMesh",
+    "PreviewInstanceNotFoundError",
+    "PreviewObject",
+    "PreviewObjectNotFoundError",
     "Result",
     "export_project",
     "info",
     "info_plate",
+    "list_preview_objects",
     "prepare_mesh",
     "render_model_pixels",
     "run",
 ]
 
 class PlacementError(Exception): ...
+class PreviewObjectNotFoundError(Exception): ...
+class PreviewInstanceNotFoundError(Exception): ...
 
 class PreparedMesh:
     info: ModelInfo
     transform: list[list[float]]
+
+class PreviewObject:
+    object_index: int
+    name: str
+    instance_count: int
 
 def run(
     files: list[str],
@@ -47,6 +58,11 @@ def render_model_pixels(
     view: Literal["isometric", "top"],
     background: tuple[int, int, int, int],
     plate_id: int,
+    object_index: int | None,
+    instance_index: int | None,
     /,
 ) -> bytes: ...
+def list_preview_objects(
+    file: str, plate_id: int, /
+) -> list[PreviewObject]: ...
 def export_project(files: list[str], output_path: str, /) -> None: ...

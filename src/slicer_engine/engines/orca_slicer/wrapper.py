@@ -4,6 +4,7 @@ from slicer_engine.engines.base import BaseFDMSlicerEngine
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.model_preview import (
     ModelPreview,
+    ModelPreviewObject,
     ModelPreviewSettings,
 )
 from slicer_engine.schemas.engines.orca_slicer import (
@@ -62,6 +63,11 @@ class OrcaSlicer(
         self, file: Path, *, settings: ModelPreviewSettings | None = None
     ) -> ModelPreview:
         return self.slicer.preview_model(file, settings=settings)
+
+    def list_preview_objects(
+        self, file: Path, *, plate_id: int | None = None
+    ) -> list[ModelPreviewObject]:
+        return self.model_info.list_preview_objects(file, plate_id=plate_id)
 
     def prepare_mesh(
         self,
