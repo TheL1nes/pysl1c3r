@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory, gettempdir
 from uuid import uuid4
 
 from PIL import Image
-from pydantic import TypeAdapter
+from pydantic import FilePath, TypeAdapter, validate_call
 
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 from slicer_engine.engines.base import BaseSlicer
@@ -54,16 +54,17 @@ class OrcaSlicerSlicer(
         OrcaSlicerModelValidator,
     ]
 ):
+    @validate_call
     def preview_model(
-        self, file: Path, *, settings: ModelPreviewSettings | None = None
+        self, file: FilePath, *, settings: ModelPreviewSettings | None = None
     ) -> ModelPreview:
-        files, _ = self._before_slice(file)
+        self._model_validator.model_info.info(file)
         settings = settings or ModelPreviewSettings()
         if settings.plate_id is not None:
-            validate_orca_plate(files[0], settings.plate_id)
+            validate_orca_plate(file, settings.plate_id)
         with orca_errors():
             pixels = orca.render_model_pixels(
-                str(files[0].resolve()),
+                str(file.resolve()),
                 settings.width,
                 settings.height,
                 settings.view,

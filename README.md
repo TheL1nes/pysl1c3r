@@ -45,6 +45,8 @@ The output is a new binary STL, centered at XY zero and placed on Z zero. `prepa
 
 `OrcaSlicer().preview_model(model, settings=ModelPreviewSettings(...))` renders model geometry as PNG without slicing. Import `ModelPreviewSettings` from `slicer_engine.schemas.engines.model_preview` to choose image size, an isometric or top view and an RGBA background. For supported multi-plate 3MF projects, `plate_id` selects a one-based plate. `list_preview_objects(model, plate_id=...)` lists Orca's loaded objects and instance counts; use their zero-based `object_index` and an optional zero-based `instance_index` in preview settings. These indices refer to Orca's loaded model for the same file and plate, not to 3MF resource IDs. The result records the selection, identifies the image as generated and reports that material colors are not rendered. STL, OBJ, 3MF and STEP are supported. Project colors and paint are not reproduced.
 
+Previewing checks that the model can be read, but does not require the minimum volume used by slicing validation. An image of an open or very small mesh does not indicate that it is printable.
+
 ## Structure
 
 Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `slicer-engine` distribution.
