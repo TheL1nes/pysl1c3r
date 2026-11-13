@@ -6,6 +6,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Event
 from zipfile import ZipFile
 
 import pytest
@@ -481,22 +482,47 @@ def test_concurrent_estimates_keep_results_and_errors_independent(
 ):
     invalid = tmp_path / "broken.stl"
     invalid.write_bytes(b"not an STL")
+    other = tmp_path / "other.stl"
+    other.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (12, 9, 5))
+    )
+    second_engine = type(case.engine)(
+        slicer_settings=case.engine.slicer_settings.model_copy(deep=True)
+    )
     expected = case.engine.estimate(model, settings=case.settings)
+    expected_other = second_engine.estimate(other, settings=case.settings)
+    assert expected_other.material_g > expected.material_g
     with ThreadPoolExecutor(max_workers=3) as pool:
         good = [
-            pool.submit(case.engine.estimate, model, settings=case.settings)
-            for _ in range(3)
+            (
+                pool.submit(
+                    case.engine.estimate, model, settings=case.settings
+                ),
+                expected,
+            ),
+            (
+                pool.submit(
+                    second_engine.estimate, other, settings=case.settings
+                ),
+                expected_other,
+            ),
+            (
+                pool.submit(
+                    second_engine.estimate, model, settings=case.settings
+                ),
+                expected,
+            ),
         ]
         bad = pool.submit(case.engine.estimate, invalid, settings=case.settings)
         with pytest.raises(ModelReadError):
             bad.result(timeout=30)
-        for result in good:
+        for result, reference in good:
             estimate = result.result(timeout=30)
             assert estimate.material_g == pytest.approx(
-                expected.material_g, rel=1e-6
+                reference.material_g, rel=1e-6
             )
             assert estimate.estimated_print_time == pytest.approx(
-                expected.estimated_print_time,
+                reference.estimated_print_time,
                 rel=1e-3,
                 abs=0.01,
             )
@@ -517,6 +543,37 @@ def test_native_thread_settings(case, model):
     assert parallel.estimated_print_time == pytest.approx(
         single.estimated_print_time, rel=1e-5
     )
+
+
+def test_timeout_does_not_cancel_started_estimate(case, model, monkeypatch):
+    if isinstance(case.engine, DragonfruitSlicer):
+        binding, name = dragonfruit_bindings, "estimate"
+    elif isinstance(case.engine, OrcaSlicer):
+        binding, name = orca, "run"
+    else:
+        binding, name = prusa, "run"
+    original = getattr(binding, name)
+    entered, release = Event(), Event()
+
+    def controlled(*args, **kwargs):
+        entered.set()
+        if not release.wait(timeout=30):
+            raise TimeoutError("Test did not release the native call")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(binding, name, controlled)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(
+            lambda: case.engine.estimate(model, settings=case.settings)
+        )
+        try:
+            assert entered.wait(timeout=30)
+            with pytest.raises(TimeoutError):
+                future.result(timeout=0)
+            assert not future.cancel()
+        finally:
+            release.set()
+        assert future.result(timeout=30).material_g > 0
 
 
 @pytest.mark.parametrize(
