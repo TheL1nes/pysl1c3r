@@ -2,6 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.IO;
 using System.Text;
+using Emgu.CV;
 using UVtools.Core.FileFormats;
 
 public static class Probe
@@ -82,15 +83,20 @@ public static class Probe
             {
                 var copy = Path.Combine(directory.FullName, Path.GetFileName(path));
                 File.Copy(path, copy);
-                using var archive = FileFormat.Open(copy, FileFormat.FileDecodeType.Full);
+                var partialDecode = first == end || FileFormat.FindByExtensionOrFilePath(copy) is ChituboxFile;
+                using var archive = FileFormat.Open(copy, partialDecode ? FileFormat.FileDecodeType.Partial : FileFormat.FileDecodeType.Full);
                 if (archive is null) return (int)Status.UnsupportedFormat;
                 if (end > archive.LayerCount) return (int)Status.LayerOutOfRange;
+                if (first == end) return (int)Status.Success;
+                using var input = archive is ChituboxFile ? File.OpenRead(copy) : null;
                 using var stream = new MemoryStream();
                 using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
                 {
                     for (uint index = first; index < end; index++)
                     {
-                        using var image = archive.Layers[index].LayerMat;
+                        using var image = archive is ChituboxFile ctb
+                            ? DecodeChituboxLayer(ctb, input!, index)
+                            : archive.Layers[index].LayerMat;
                         var png = FileFormat.EncodeImage(FileFormat.DATATYPE_PNG, image);
                         writer.Write(png.Length);
                         writer.Write(png);
@@ -114,6 +120,23 @@ public static class Probe
             }
             return ErrorStatus(exception, error);
         }
+    }
+
+    static Mat DecodeChituboxLayer(ChituboxFile archive, FileStream input, uint index)
+    {
+        var definitions = archive.LayerDefinitions ?? throw new InvalidDataException("Missing layer definitions");
+        for (int plane = 0; plane < definitions.GetLength(0); plane++)
+        {
+            var layer = definitions[plane, index];
+            ulong offset = (ulong)layer.PageNumber * (ulong)ChituboxFile.PageSize + layer.DataAddress;
+            ulong fileLength = (ulong)input.Length;
+            if (layer.DataSize > int.MaxValue || offset > fileLength || layer.DataSize > fileLength - offset)
+                throw new InvalidDataException("Layer data exceeds archive bounds");
+            layer.EncodedRle = new byte[(int)layer.DataSize];
+            input.Position = (long)offset;
+            input.ReadExactly(layer.EncodedRle);
+        }
+        return definitions[0, index].Decode(index);
     }
 
     [UnmanagedCallersOnly(EntryPoint = "uv_free")]
