@@ -43,6 +43,7 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
         "src/native/fdm",
         "src/native/core",
         "src/native/deps",
+        "src/native/licenses/orca",
         ":(exclude)src/native/core/prusa*.patch",
     ),
     "dragonfruit": ("src/native/dragonfruit", "rust-toolchain.toml"),
@@ -119,6 +120,8 @@ def is_native_file(name: str, backend: Backend) -> bool:
         if backend == "dragonfruit"
         else name == f"slicer_engine/licenses/{backend}-LICENSE"
     )
+    if backend == "orca" and ".." not in PurePosixPath(name).parts:
+        license_file |= name.startswith("slicer_engine/licenses/orca/")
     return license_file or (
         name.startswith(
             (f"slicer_engine/engines/{folder}/", "slicer_engine/engines/lib/")
