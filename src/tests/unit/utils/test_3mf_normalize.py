@@ -278,7 +278,7 @@ def test_part_resolution_rejects_ambiguous_or_unsupported_data():
         )
 
 
-@pytest.mark.parametrize("invalid", ["reflection", "empty"])
+@pytest.mark.parametrize("invalid", ["singular", "empty"])
 def test_normalization_rejects_unusable_component_mesh(
     tmp_path: Path, invalid: str
 ):
@@ -289,11 +289,11 @@ def test_normalization_rejects_unusable_component_mesh(
     ):
         for item in original.infolist():
             data = original.read(item.filename)
-            if invalid == "reflection" and item.filename == "3D/3dmodel.model":
+            if invalid == "singular" and item.filename == "3D/3dmodel.model":
                 before = b'transform="3.12499995 0 0 0 0.0156249998'
                 assert before in data
                 data = data.replace(
-                    before, b'transform="-3.12499995 0 0 0 0.0156249998', 1
+                    before, b'transform="0 0 0 0 0.0156249998', 1
                 )
             if (
                 invalid == "empty"
@@ -304,7 +304,7 @@ def test_normalization_rejects_unusable_component_mesh(
                 )
                 assert count == 12
             target.writestr(item, data)
-    with pytest.raises(ValueError, match=r"Reflected|no mesh"):
+    with pytest.raises(ValueError, match=r"Singular|no mesh"):
         normalize_3mf_for_prusa(
             source, output_file_path=tmp_path / "output.3mf"
         )
@@ -1164,3 +1164,78 @@ def test_project_loss_report_does_not_confuse_source_and_target_names():
     assert unconverted_project_settings(project, bed_shape, config_lines) == []
     project.project_setting_keys = None
     assert unconverted_project_settings(project, None, config_lines) == []
+
+
+def test_reflected_component_matches_orca_and_keeps_paint(tmp_path: Path):
+    source = tmp_path / "reflected.3mf"
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "3D/3dmodel.model":
+                before = b'transform="3.12499995 0 0 0 0.0156249998'
+                assert before in data
+                data = data.replace(
+                    before, b'transform="-3.12499995 0 0 0 0.0156249998', 1
+                )
+            elif item.filename == "3D/Objects/object_1.model":
+                data = data.replace(
+                    b"<triangle ",
+                    b'<triangle paint_color="0C" paint_supports="4" paint_seam="4" ',
+                    1,
+                )
+            target.writestr(item, data)
+    original_bytes = source.read_bytes()
+    normalized = tmp_path / "normalized.3mf"
+    normalize_3mf_for_prusa(source, output_file_path=normalized)
+    before = OrcaSlicer().info(source)[0]
+    after = PrusaSlicer().info(normalized)[0]
+    assert after.number_of_facets == before.number_of_facets
+    unreflected = OrcaSlicer().info(FIXTURE)[0]
+    assert after.volume == pytest.approx(unreflected.volume, rel=1e-6)
+    assert before.volume < unreflected.volume
+    for field in ("min_x", "min_y", "min_z", "max_x", "max_y", "max_z"):
+        assert getattr(after, field) == pytest.approx(
+            getattr(before, field), abs=1e-5
+        )
+    output = tmp_path / "round-trip.3mf"
+    PrusaSlicer().export_project(normalized, output_file_path=output)
+    project = inspect_3mf_structure(output)
+    paint = list(iter_3mf_triangle_properties(project, project.root_model_path))
+    assert [item.prusa_mmu_segmentation for item in paint] == ["0C"] * 8
+    assert [item.prusa_custom_supports for item in paint] == ["4"] * 8
+    assert [item.prusa_custom_seam for item in paint] == ["4"] * 8
+    assert source.read_bytes() == original_bytes
+
+
+def test_reflected_subdivided_paint_is_rejected_without_changing_source(
+    tmp_path: Path,
+):
+    source = tmp_path / "reflected-paint.3mf"
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "3D/3dmodel.model":
+                before = b'transform="3.12499995 0 0 0 0.0156249998'
+                assert before in data
+                data = data.replace(
+                    before, b'transform="-3.12499995 0 0 0 0.0156249998', 1
+                )
+            elif item.filename == "3D/Objects/object_1.model":
+                data = data.replace(
+                    b"<triangle ", b'<triangle paint_color="841" ', 1
+                )
+            target.writestr(item, data)
+    before = source.read_bytes()
+    output = tmp_path / "output.3mf"
+    with pytest.raises(
+        ValueError, match="Subdivided paint on a reflected triangle"
+    ):
+        normalize_3mf_for_prusa(source, output_file_path=output)
+    assert not output.exists()
+    assert source.read_bytes() == before
