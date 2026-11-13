@@ -48,6 +48,53 @@ PRUSA_ROLES = {
 }
 
 
+BAMBU_PAINT_ATTRIBUTES = {
+    "paint_color": ("paint_color", 15),
+    "paint_supports": ("slic3rpe:custom_supports", 2),
+    "paint_seam": ("slic3rpe:custom_seam", 2),
+}
+
+
+def validate_paint(value: str, max_state: int) -> None:
+    if any(char not in "0123456789ABCDEF" for char in value):
+        raise ValueError("Invalid 3MF paint encoding")
+    codes = iter(reversed(value))
+    pending = int(bool(value))
+    while pending:
+        digit = next(codes, None)
+        if digit is None:
+            raise ValueError("Incomplete 3MF paint encoding")
+        code = int(digit, 16)
+        split = code & 3
+        pending -= 1
+        if split:
+            special_side = code >> 2
+            if special_side == 3 or (split == 3 and special_side != 0):
+                raise ValueError("Invalid 3MF paint subdivision")
+            pending += split + 1
+        else:
+            state = code >> 2
+            if state == 3:
+                extra = next(codes, None)
+                if extra is None:
+                    raise ValueError("Incomplete 3MF paint encoding")
+                state += int(extra, 16)
+            if state > max_state:
+                raise ValueError("Unsupported 3MF paint state")
+    if next(codes, None) is not None:
+        raise ValueError("Trailing 3MF paint encoding")
+
+
+def format_paint_attributes(attrs: dict[str, str]) -> str:
+    result = ""
+    for source_name, (target_name, max_state) in BAMBU_PAINT_ATTRIBUTES.items():
+        if source_name in attrs:
+            value = attrs[source_name]
+            validate_paint(value, max_state)
+            result += f" {target_name}={quoteattr(value)}"
+    return result
+
+
 class PrusaMeshWriter:
     def __init__(
         self,
@@ -102,18 +149,19 @@ class PrusaMeshWriter:
             f"{CORE_NAMESPACE}}}triangles",
             f"{CORE_NAMESPACE}}}triangle",
         ]:
-            if set(attrs) != {"v1", "v2", "v3"}:
-                raise ValueError(
-                    "Triangle properties and paint are not yet supported by normalization"
-                )
+            if set(attrs) - {"v1", "v2", "v3", *BAMBU_PAINT_ATTRIBUTES}:
+                raise ValueError("Unsupported 3MF triangle properties")
             indices = tuple(int(attrs[key]) for key in ("v1", "v2", "v3"))
             if any(
                 index < 0 or index >= self.vertex_count for index in indices
             ):
                 raise ValueError("Invalid 3MF triangle vertex index")
             a, b, c = (index + self.vertex_offset for index in indices)
+            paint_attributes = format_paint_attributes(attrs)
             self.triangles.write(
-                (f'<triangle v1="{a}" v2="{b}" v3="{c}"/>').encode()
+                (
+                    f'<triangle v1="{a}" v2="{b}" v3="{c}"{paint_attributes}/>'
+                ).encode()
             )
             self.triangle_count += 1
 
