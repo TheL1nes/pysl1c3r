@@ -12,7 +12,7 @@ set(patches "${CMAKE_CURRENT_SOURCE_DIR}/${SLICER_ENGINE_BACKEND}.patch")
 if(SLICER_ENGINE_BACKEND STREQUAL "prusa")
     list(APPEND patches "${CMAKE_CURRENT_SOURCE_DIR}/prusa-step.patch" "${CMAKE_CURRENT_SOURCE_DIR}/prusa-stl-detection.patch")
 else()
-    list(APPEND patches "${CMAKE_CURRENT_SOURCE_DIR}/orca-headless.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-plate.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-orient.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-stl-detection.patch")
+    list(APPEND patches "${CMAKE_CURRENT_SOURCE_DIR}/orca-headless.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-plate.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-orient.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-stl-detection.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-exclusion.patch")
 endif()
 foreach(patch IN LISTS patches)
     execute_process(COMMAND git -c safe.directory=${SLICER_ENGINE_SOURCE} -C "${SLICER_ENGINE_SOURCE}" apply --reverse --check "${patch}"

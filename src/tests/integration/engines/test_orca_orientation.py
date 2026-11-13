@@ -157,3 +157,33 @@ def test_orca_arranges_around_excluded_areas(tmp_path: Path):
     options.bed_exclude_area = bed
     with pytest.raises(BuildPlateExceededError):
         engine.estimate(model, settings=settings)
+
+
+@pytest.mark.native_slicer
+def test_orca_arranges_between_multiple_excluded_areas(tmp_path: Path):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 2))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        options=PrintOptions(
+            printable_area=[(0, 0), (40, 0), (40, 40), (0, 40)],
+            bed_exclude_area=[
+                (0, 0),
+                (10, 0),
+                (10, 40),
+                (0, 40),
+                (30, 0),
+                (40, 0),
+                (40, 40),
+                (30, 40),
+            ],
+            skirt_loops=0,
+        ),
+        transform_options=TransformOptions(arrange=1),
+    )
+    result = OrcaSlicer().slice(model, settings=settings)
+    points = first_outer_wall(result.output_path.read_text())
+    assert points
+    assert all(10 < x < 30 for x, _ in points)
