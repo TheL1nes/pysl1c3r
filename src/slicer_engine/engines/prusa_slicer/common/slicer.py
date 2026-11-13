@@ -14,6 +14,9 @@ from slicer_engine.engines.configuration import (
 from slicer_engine.schemas.engines.build_volume_validation import (
     BuildVolumeValidation,
 )
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
 from slicer_engine.schemas.engines.prusa_slicer.options import TransformOptions
 from slicer_engine.schemas.engines.prusa_slicer.slice_settings import (
@@ -50,6 +53,26 @@ class PSCommonSlicer(
     def validate_build_volume(
         self, file: Path, *, settings: SliceSettingsType | None = None
     ) -> BuildVolumeValidation: ...
+
+    @abstractmethod
+    def validate_configuration(
+        self, *, settings: SliceSettingsType | None = None
+    ) -> ConfigurationValidation: ...
+
+    def check_configuration(
+        self,
+        *,
+        settings: SliceSettingsType | None,
+        technology: Literal["fdm", "sla"],
+    ) -> ConfigurationValidation:
+        profiles, options = self.configuration(settings)
+        with prusa_errors():
+            error = prusa.validate_prusa_configuration(
+                options,
+                [str(profile.resolve()) for profile in profiles],
+                technology,
+            )
+        return ConfigurationValidation(valid=not error, error=error or None)
 
     def check_build_volume(
         self,

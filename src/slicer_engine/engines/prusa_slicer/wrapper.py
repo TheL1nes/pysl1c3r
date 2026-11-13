@@ -12,6 +12,9 @@ from slicer_engine.engines.base import (
 from slicer_engine.schemas.engines.build_volume_validation import (
     BuildVolumeValidation,
 )
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
@@ -72,6 +75,11 @@ class BasePrusaSlicer(
         self, file: Path, *, settings: SliceSettingsType | None = None
     ) -> BuildVolumeValidation:
         return self.slicer.validate_build_volume(file, settings=settings)
+
+    def validate_configuration(
+        self, *, settings: SliceSettingsType | None = None
+    ) -> ConfigurationValidation:
+        return self.slicer.validate_configuration(settings=settings)
 
     def estimate(
         self, *files: Path, settings: SliceSettingsType | None = None

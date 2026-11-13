@@ -25,6 +25,7 @@ __all__ = [
     "read_gcode_moves",
     "repair_stl",
     "run",
+    "validate_prusa_configuration",
 ]
 
 class PlacementError(Exception): ...
@@ -90,6 +91,9 @@ def inspect_stl(
     file: str, check_self_intersections: bool = True
 ) -> STLDiagnostics: ...
 def repair_stl(file: str, output: str, /) -> STLRepairStats: ...
+def validate_prusa_configuration(
+    options_json: str, profiles: list[str], technology: Literal["fdm", "sla"], /
+) -> str: ...
 def fits_prusa_build_volume(
     file: str,
     options_json: str,

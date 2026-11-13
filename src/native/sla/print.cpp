@@ -1,6 +1,15 @@
 #include "../core/print.hpp"
 #include "libslic3r/SLAPrint.hpp"
 namespace slicer_engine {
+std::string validate_sla_configuration(Slic3r::DynamicPrintConfig& config)
+{
+    Slic3r::Model model;
+    Slic3r::SLAPrint print;
+    print.set_status_silent();
+    print.apply(model, config);
+    return print.validate();
+}
+
 Estimate sla(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std::string& output)
 {
     using namespace Slic3r;
