@@ -139,6 +139,8 @@ result = slicer.slice(model, settings=settings)
 previews = slicer.preview_layers(result.output_path, range(1, 4))
 ```
 
+`preview_layers` returns PNG bytes keyed by one-based layer number, in the requested range order. Empty ranges return an empty mapping; zero or negative layer numbers raise `ValueError` and layers beyond the archive raise `LayerPreviewError`. The Dragonfruit decoder supports `.ctb`, `.azf`, `.goo`, `.lumen` and `.nanodlp` layer previews. Its `.aff` encoder does not provide layer decoding and raises `LayerPreviewError` for previews.
+
 Estimation generates column supports automatically and reports total, model and support usage in grams and ml. Print time uses configured exposure, waits and motion. `output_mesh=Path("supported.stl")` optionally exports the supported mesh. Models are centered and normalized in Z before slicing. Support detection compares vector cross-sections at the configured layer height and keeps only the current and previous model layer in memory. `scan_pixel_size_mm` is retained for API compatibility and no longer controls support detection. Contacts may share an existing support footprint; every new island must overlap the previous model layer or a generated support. Straight and inclined columns are checked for model collisions. If the search cannot find a valid support with the configured dimensions, `SupportCollisionError` reports the island height. Native calls release the GIL.
 
 When the support generator cannot place a collision-free column with the configured dimensions, estimation raises `SupportCollisionError`.
