@@ -20,6 +20,7 @@ def test_validate_stl_geometry(tmp_path: Path):
     assert report.checked == [
         "open_edges",
         "non_manifold_edges",
+        "inconsistent_winding",
         "degenerate_faces",
         "disconnected_components",
     ]
@@ -49,6 +50,16 @@ def test_validate_stl_geometry(tmp_path: Path):
     )
     assert all(f.code != "open_edges" for f in report.findings)
     assert "disconnected_components" in report.skipped
+
+    flipped = bytearray(cube)
+    flipped[24:36], flipped[36:48] = flipped[36:48], flipped[24:36]
+    file.write_bytes(bytes(80) + struct.pack("<I", 12) + flipped)
+    report = validate_stl_geometry(file)
+    assert any(
+        f.code == "inconsistent_winding" and f.count == 3
+        for f in report.findings
+    )
+    assert "orientation" in report.skipped
 
     collinear = struct.pack("<12fH", 0, 0, 0, 20, 0, 0, 21, 0, 0, 22, 0, 0, 0)
     file.write_bytes(bytes(80) + struct.pack("<I", 13) + cube + collinear)
