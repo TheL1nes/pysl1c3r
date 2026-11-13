@@ -65,6 +65,18 @@ struct ConversionResult {
     std::optional<std::uint32_t> max_difference;
 };
 
+enum class IssueType { Island, Overhang, ResinTrap, SuctionCup, TouchingBound, PrintHeight, EmptyLayer, Debug };
+struct Issue {
+    IssueType type;
+    std::uint32_t first_layer, last_layer;
+    std::int32_t x, y, width, height;
+    std::uint32_t pixels;
+};
+struct Diagnostics {
+    bool print_height_checked;
+    std::vector<Issue> issues;
+};
+
 void* load_method(const std::string& runtime_config, const std::string& assembly,
                   const std::string& dotnet_root, const char* method) {
     static std::mutex mutex;
@@ -144,6 +156,51 @@ ConversionResult convert(const std::string& runtime_config, const std::string& a
     return {output, layers, compared ? std::optional<std::uint32_t>(changed_layers) : std::nullopt,
             compared ? std::optional<std::uint64_t>(changed_pixels) : std::nullopt,
             compared ? std::optional<std::uint32_t>(max_difference) : std::nullopt};
+}
+
+Diagnostics diagnostics(const std::string& runtime_config, const std::string& assembly,
+                        const std::string& dotnet_root, const std::string& file) {
+    using Read = int (*)(const char*, unsigned char**, int*, unsigned char**);
+    using Free = void (*)(unsigned char*);
+    auto read = reinterpret_cast<Read>(load_method(runtime_config, assembly, dotnet_root, "Diagnostics"));
+    auto free = reinterpret_cast<Free>(load_method(runtime_config, assembly, dotnet_root, "Free"));
+    unsigned char *raw = nullptr, *raw_error = nullptr;
+    int length = 0;
+    Status status;
+    {
+        pybind11::gil_scoped_release release;
+        status = static_cast<Status>(read(file.c_str(), &raw, &length, &raw_error));
+    }
+    std::unique_ptr<unsigned char, Free> data(raw, free), error(raw_error, free);
+    raise_archive_error(status, file, raw_error);
+    if (length < 5 || !raw || raw[0] > 1) raise_runtime_error("Invalid diagnostic data");
+    std::size_t offset = 1;
+    auto next = [&]() -> std::uint32_t {
+        if (static_cast<std::size_t>(length) - offset < 4) raise_runtime_error("Truncated diagnostic data");
+        const auto value = static_cast<std::uint32_t>(raw[offset]) |
+            (static_cast<std::uint32_t>(raw[offset + 1]) << 8) |
+            (static_cast<std::uint32_t>(raw[offset + 2]) << 16) |
+            (static_cast<std::uint32_t>(raw[offset + 3]) << 24);
+        offset += 4;
+        return value;
+    };
+    Diagnostics result{raw[0] != 0, {}};
+    auto count = next();
+    if (count != (static_cast<std::size_t>(length) - offset) / 32 ||
+        (static_cast<std::size_t>(length) - offset) % 32) raise_runtime_error("Invalid diagnostic count");
+    for (std::uint32_t index = 0; index < count; ++index) {
+        auto type = next();
+        if (type > 7) raise_runtime_error("Unknown diagnostic type");
+        auto first = next(), last = next();
+        auto x = next(), y = next(), width = next(), height = next();
+        auto pixels = next();
+        if (x > INT32_MAX || y > INT32_MAX || width > INT32_MAX || height > INT32_MAX)
+            raise_runtime_error("Invalid diagnostic bounds");
+        result.issues.push_back({static_cast<IssueType>(type), first, last,
+            static_cast<std::int32_t>(x), static_cast<std::int32_t>(y),
+            static_cast<std::int32_t>(width), static_cast<std::int32_t>(height), pixels});
+    }
+    return result;
 }
 
 std::vector<Thumbnail> thumbnails(const std::string& runtime_config, const std::string& assembly,
@@ -227,6 +284,19 @@ PYBIND11_MODULE(uvtools_probe, m) {
     pybind11::register_exception<UnsupportedArchiveError>(m, "UnsupportedArchiveError", PyExc_ValueError);
     pybind11::register_exception<InvalidArchiveError>(m, "InvalidArchiveError", PyExc_ValueError);
     pybind11::register_exception<UnsupportedConversionError>(m, "UnsupportedConversionError", PyExc_ValueError);
+    pybind11::enum_<IssueType>(m, "IssueType")
+      .value("ISLAND", IssueType::Island).value("OVERHANG", IssueType::Overhang)
+      .value("RESIN_TRAP", IssueType::ResinTrap).value("SUCTION_CUP", IssueType::SuctionCup)
+      .value("TOUCHING_BOUND", IssueType::TouchingBound).value("PRINT_HEIGHT", IssueType::PrintHeight)
+      .value("EMPTY_LAYER", IssueType::EmptyLayer).value("DEBUG", IssueType::Debug);
+    pybind11::class_<Issue>(m, "Issue")
+      .def_readonly("type", &Issue::type).def_readonly("first_layer", &Issue::first_layer)
+      .def_readonly("last_layer", &Issue::last_layer).def_readonly("x", &Issue::x)
+      .def_readonly("y", &Issue::y).def_readonly("width", &Issue::width)
+      .def_readonly("height", &Issue::height).def_readonly("pixels", &Issue::pixels);
+    pybind11::class_<Diagnostics>(m, "Diagnostics")
+      .def_readonly("print_height_checked", &Diagnostics::print_height_checked)
+      .def_readonly("issues", &Diagnostics::issues);
     pybind11::class_<Metadata>(m, "Metadata")
       .def_readonly("layers", &Metadata::layers)
       .def_readonly("seconds", &Metadata::seconds)
@@ -252,5 +322,6 @@ PYBIND11_MODULE(uvtools_probe, m) {
     m.def("preview_layers", &preview_layers);
     m.def("thumbnails", &thumbnails);
     m.def("convert", &convert);
-    m.attr("__all__") = pybind11::make_tuple("ConversionResult", "InvalidArchiveError", "Metadata", "Thumbnail", "UnsupportedArchiveError", "UnsupportedConversionError", "convert", "metadata", "preview_layers", "thumbnails");
+    m.def("diagnostics", &diagnostics);
+    m.attr("__all__") = pybind11::make_tuple("ConversionResult", "Diagnostics", "Issue", "IssueType", "InvalidArchiveError", "Metadata", "Thumbnail", "UnsupportedArchiveError", "UnsupportedConversionError", "convert", "diagnostics", "metadata", "preview_layers", "thumbnails");
 }

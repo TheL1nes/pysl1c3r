@@ -150,6 +150,65 @@ public static class Probe
         catch (Exception exception) { return ErrorStatus(exception, error); }
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "uv_diagnostics")]
+    public static unsafe int Diagnostics(byte* file, byte** output, int* length, byte** error)
+    {
+        lock (Sync) return ReadDiagnostics(file, output, length, error);
+    }
+
+    static unsafe int ReadDiagnostics(byte* file, byte** output, int* length, byte** error)
+    {
+        if (error is not null) *error = null;
+        try
+        {
+            var path = Marshal.PtrToStringUTF8((nint)file);
+            if (path is null || output is null || length is null || error is null) return (int)Status.InvalidArgument;
+            *output = null;
+            *length = 0;
+            var directory = Directory.CreateTempSubdirectory("slicer-uvtools-");
+            try
+            {
+                var copy = Path.Combine(directory.FullName, Path.GetFileName(path));
+                File.Copy(path, copy);
+                using var archive = FileFormat.Open(copy, FileFormat.FileDecodeType.Full);
+                if (archive is null) return (int)Status.UnsupportedFormat;
+                var issues = archive.IssueManager.DetectIssues();
+                using var stream = new MemoryStream();
+                using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+                {
+                    writer.Write(archive.MachineZ > 0);
+                    writer.Write(issues.Count);
+                    foreach (var issue in issues)
+                    {
+                        writer.Write((int)issue.Type);
+                        writer.Write(issue.StartLayerIndex);
+                        writer.Write(issue.EndLayerIndex);
+                        writer.Write(issue.BoundingRectangle.X);
+                        writer.Write(issue.BoundingRectangle.Y);
+                        writer.Write(issue.BoundingRectangle.Width);
+                        writer.Write(issue.BoundingRectangle.Height);
+                        writer.Write(issue.PixelCount);
+                    }
+                }
+                var data = stream.ToArray();
+                *output = (byte*)Marshal.AllocHGlobal(data.Length);
+                Marshal.Copy(data, 0, (nint)(*output), data.Length);
+                *length = data.Length;
+                return (int)Status.Success;
+            }
+            finally { directory.Delete(true); }
+        }
+        catch (Exception exception)
+        {
+            if (output is not null && *output is not null)
+            {
+                Marshal.FreeHGlobal((nint)(*output));
+                *output = null;
+            }
+            return ErrorStatus(exception, error);
+        }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "uv_thumbnails")]
     public static unsafe int Thumbnails(byte* file, byte** output, int* length, byte** error)
     {
