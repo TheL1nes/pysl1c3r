@@ -486,6 +486,7 @@ class Project3MF(BaseSlicerResult):
     prusa_filament_vendor: str | None = None
     material_slots: list[Project3MFMaterialSlot] | None = None
     print_settings: Project3MFPrintSettings | None = None
+    project_setting_keys: list[str] | None = None
     previews: list[Project3MFPreview] = Field(default_factory=list)
     saved_estimates: list[Project3MFSavedEstimate] | None = None
     base_material_groups: list[Project3MFBaseMaterialGroup] = Field(
@@ -499,6 +500,7 @@ class Project3MF(BaseSlicerResult):
 
 class Project3MFNormalizationLoss(StrEnum):
     SOURCE_METADATA = "source metadata and slicer-specific settings"
+    PROJECT_SETTINGS = "project settings"
     PLATES = "plate assignments"
     PLATE_NAMES = "plate names"
     OBJECT_METADATA = "object metadata"
@@ -529,3 +531,4 @@ class Project3MFNormalizationResult(BaseSlicerResult):
     losses: list[Project3MFNormalizationLoss]
     metadata_losses: list[Project3MFMetadataLoss] = Field(default_factory=list)
     omitted_objects: list[Project3MFObject] = Field(default_factory=list)
+    project_setting_losses: list[str] = Field(default_factory=list)

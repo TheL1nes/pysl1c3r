@@ -522,6 +522,45 @@ def prusa_print_settings(project: Project3MF) -> list[str]:
     return result
 
 
+BAMBU_PROJECT_TO_PRUSA = {
+    "printable_area": "bed_shape",
+    "filament_colour": "filament_colour",
+    "filament_type": "filament_type",
+    "filament_density": "filament_density",
+    "filament_diameter": "filament_diameter",
+    "layer_height": "layer_height",
+    "initial_layer_print_height": "first_layer_height",
+    "wall_loops": "perimeters",
+    "top_shell_layers": "top_solid_layers",
+    "bottom_shell_layers": "bottom_solid_layers",
+    "top_shell_thickness": "top_solid_min_thickness",
+    "bottom_shell_thickness": "bottom_solid_min_thickness",
+    "sparse_infill_density": "fill_density",
+    "wall_generator": "perimeter_generator",
+}
+
+
+def unconverted_project_settings(
+    project: Project3MF,
+    bed_shape: list[tuple[float, float]] | None,
+    config_lines: list[str],
+) -> list[str]:
+    emitted = {
+        line.removeprefix("; ").split(" = ", 1)[0] for line in config_lines
+    }
+    if bed_shape:
+        emitted.add("bed_shape")
+    source_keys = project.project_setting_keys or []
+    mapping = dict(BAMBU_PROJECT_TO_PRUSA)
+    if "printable_area" not in source_keys:
+        mapping["bed_shape"] = "bed_shape"
+    return [
+        key
+        for key in source_keys
+        if key not in mapping or mapping[key] not in emitted
+    ]
+
+
 def write_prusa_settings(
     archive: ZipFile,
     bed_shape: list[tuple[float, float]] | None,
@@ -599,12 +638,15 @@ def normalization_losses(
     *,
     metadata_losses: list[Project3MFMetadataLoss] | None = None,
     omitted_objects: list[Project3MFObject] | None = None,
+    project_setting_losses: list[str] | None = None,
 ) -> list[Project3MFNormalizationLoss]:
     if metadata_losses is None:
         metadata_losses = normalization_metadata_losses(project)
     if omitted_objects is None:
         omitted_objects = unreferenced_objects(project)
     losses = [Project3MFNormalizationLoss.SOURCE_METADATA]
+    if project_setting_losses:
+        losses.append(Project3MFNormalizationLoss.PROJECT_SETTINGS)
     if omitted_objects:
         losses.append(Project3MFNormalizationLoss.UNREFERENCED_OBJECTS)
     if any(item.part_index is None for item in metadata_losses):
@@ -677,14 +719,18 @@ def normalize_3mf_for_prusa(
     )
     metadata_losses = normalization_metadata_losses(project)
     omitted_objects = unreferenced_objects(project)
+    config_lines, material_losses = prusa_material_settings(project)
+    config_lines.extend(prusa_print_settings(project))
+    project_setting_losses = unconverted_project_settings(
+        project, bed_shape, config_lines
+    )
     losses = normalization_losses(
         project,
         translations,
         metadata_losses=metadata_losses,
         omitted_objects=omitted_objects,
+        project_setting_losses=project_setting_losses,
     )
-    config_lines, material_losses = prusa_material_settings(project)
-    config_lines.extend(prusa_print_settings(project))
     losses.extend(material_losses)
     part_count = 0
     with TemporaryDirectory(dir=output_file_path.parent) as directory:
@@ -784,4 +830,5 @@ def normalize_3mf_for_prusa(
         losses=losses,
         metadata_losses=metadata_losses,
         omitted_objects=omitted_objects,
+        project_setting_losses=project_setting_losses,
     )

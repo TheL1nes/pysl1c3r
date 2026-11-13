@@ -1,3 +1,4 @@
+import json
 import re
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
@@ -207,13 +208,17 @@ def read_bambu_project_settings(
     Project3MFPrinter | None,
     list[Project3MFMaterialSlot] | None,
     Project3MFPrintSettings | None,
+    list[str] | None,
 ]:
     if BAMBU_PROJECT_SETTINGS_PATH not in archive.namelist():
-        return None, None, None
+        return None, None, None, None
     info = archive.getinfo(BAMBU_PROJECT_SETTINGS_PATH)
     if info.file_size > XML_SIZE_LIMIT:
         raise ValueError("3MF project settings exceed size limit")
-    settings = Project3MFSettings.model_validate_json(archive.read(info))
+    data = json.loads(archive.read(info))
+    settings = Project3MFSettings.model_validate(data)
+    keys = sorted(data)
+    del data
     printer, slots = project_settings_result(
         settings, Project3MFSource.BAMBU_COMPATIBLE
     )
@@ -229,7 +234,7 @@ def read_bambu_project_settings(
         "wall_generator",
     }
     if not settings.model_fields_set & print_fields:
-        return printer, slots, None
+        return printer, slots, None, keys
     print_settings = Project3MFPrintSettings(
         layer_height_mm=settings.layer_height,
         first_layer_height_mm=settings.initial_layer_print_height,
@@ -241,7 +246,7 @@ def read_bambu_project_settings(
         fill_density_percent=settings.sparse_infill_density,
         perimeter_generator=settings.wall_generator,
     )
-    return printer, slots, print_settings
+    return printer, slots, print_settings, keys
 
 
 def project_settings_result(
@@ -844,7 +849,7 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             objects, instances, Project3MFUnit(root.get("unit", "millimeter"))
         )
         application = root.find("core:metadata[@name='Application']", namespace)
-        bambu_printer, bambu_slots, bambu_print_settings = (
+        bambu_printer, bambu_slots, bambu_print_settings, bambu_setting_keys = (
             read_bambu_project_settings(archive)
         )
         prusa_printer, prusa_slots, prusa_vendor = read_prusa_project_settings(
@@ -867,6 +872,7 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             prusa_filament_vendor=prusa_vendor,
             material_slots=material_slots,
             print_settings=bambu_print_settings,
+            project_setting_keys=bambu_setting_keys,
             previews=previews,
             saved_estimates=read_saved_estimates(archive),
             base_material_groups=material_groups,
