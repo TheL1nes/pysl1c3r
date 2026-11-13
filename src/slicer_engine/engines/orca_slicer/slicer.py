@@ -1,10 +1,12 @@
 import json
 import math
 import os
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory, gettempdir
 from uuid import uuid4
 
+from PIL import Image
 from pydantic import TypeAdapter
 
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
@@ -15,6 +17,10 @@ from slicer_engine.engines.configuration import (
 )
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.model_info import ModelInfo
+from slicer_engine.schemas.engines.model_preview import (
+    ModelPreview,
+    ModelPreviewSettings,
+)
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaPreparedMesh,
     OrcaSlicerSlicerSettingsType,
@@ -48,6 +54,31 @@ class OrcaSlicerSlicer(
         OrcaSlicerModelValidator,
     ]
 ):
+    def preview_model(
+        self, file: Path, *, settings: ModelPreviewSettings | None = None
+    ) -> ModelPreview:
+        files, _ = self._before_slice(file)
+        settings = settings or ModelPreviewSettings()
+        with orca_errors():
+            pixels = orca.render_model_pixels(
+                str(files[0].resolve()),
+                settings.width,
+                settings.height,
+                settings.view,
+                settings.background,
+            )
+        image = Image.frombytes(
+            "RGBA", (settings.width, settings.height), pixels
+        )
+        output = BytesIO()
+        image.save(output, format="PNG")
+        return ModelPreview(
+            width=settings.width,
+            height=settings.height,
+            view=settings.view,
+            data=output.getvalue(),
+        )
+
     def prepare_mesh(
         self,
         file: Path,

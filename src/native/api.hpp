@@ -43,6 +43,8 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
 ModelInfo info(const std::string& file);
 ModelInfo info_plate(const std::string& file, int plate_id);
 PreparedMesh prepare_mesh(const std::string& file, const std::string& output_path, bool auto_orient, double rotate_z);
+std::string render_model_pixels(const std::string& file, int width, int height,
+                                const std::string& view, const std::array<int, 4>& background);
 void export_project(const std::vector<std::string>& files, const std::string& output_path);
 std::vector<GCodeMove> read_gcode_moves(const std::string& file, std::optional<unsigned int> layer);
 }

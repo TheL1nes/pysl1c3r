@@ -1,3 +1,5 @@
+from typing import Literal
+
 from slicer_engine.schemas.engines.bindings import Estimate, ModelInfo, Result
 
 __all__ = [
@@ -10,6 +12,7 @@ __all__ = [
     "info",
     "info_plate",
     "prepare_mesh",
+    "render_model_pixels",
     "run",
 ]
 
@@ -37,4 +40,12 @@ def info_plate(file: str, plate_id: int, /) -> ModelInfo: ...
 def prepare_mesh(
     file: str, output_path: str, auto_orient: bool, rotate_z: float, /
 ) -> PreparedMesh: ...
+def render_model_pixels(
+    file: str,
+    width: int,
+    height: int,
+    view: Literal["isometric", "top"],
+    background: tuple[int, int, int, int],
+    /,
+) -> bytes: ...
 def export_project(files: list[str], output_path: str, /) -> None: ...

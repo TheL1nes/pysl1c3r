@@ -2,6 +2,10 @@ from pathlib import Path
 
 from slicer_engine.engines.base import BaseFDMSlicerEngine
 from slicer_engine.schemas.engines.estimate import PrintEstimate
+from slicer_engine.schemas.engines.model_preview import (
+    ModelPreview,
+    ModelPreviewSettings,
+)
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaPreparedMesh,
     OrcaSlicerBBLSlicerSettings,
@@ -53,6 +57,11 @@ class OrcaSlicer(
 
     def info(self, *files: Path) -> list[OrcaSlicerModelInfomation]:
         return self.model_info.info(*files)
+
+    def preview_model(
+        self, file: Path, *, settings: ModelPreviewSettings | None = None
+    ) -> ModelPreview:
+        return self.slicer.preview_model(file, settings=settings)
 
     def prepare_mesh(
         self,
