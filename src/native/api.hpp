@@ -37,6 +37,11 @@ struct GCodeMove {
     std::array<float, 3> start;
     std::array<float, 3> end;
 };
+struct STLDiagnostics {
+    size_t open_edges;
+    size_t degenerate_faces;
+    bool disconnected;
+};
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
            const std::string& output_path, const std::string& resources, int threads, bool release_memory, int plate_id);
@@ -45,4 +50,5 @@ ModelInfo info_plate(const std::string& file, int plate_id);
 PreparedMesh prepare_mesh(const std::string& file, const std::string& output_path, bool auto_orient, double rotate_z);
 void export_project(const std::vector<std::string>& files, const std::string& output_path);
 std::vector<GCodeMove> read_gcode_moves(const std::string& file, std::optional<unsigned int> layer);
+STLDiagnostics inspect_stl(const std::string& file);
 }

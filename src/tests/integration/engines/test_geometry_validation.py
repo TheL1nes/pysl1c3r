@@ -1,0 +1,55 @@
+import struct
+from pathlib import Path
+
+import pytest
+
+from slicer_engine.utils.geometry_validation import validate_stl_geometry
+from tests.fixtures.meshes import box_triangles
+
+__all__: list[str] = []
+
+
+@pytest.mark.native_slicer
+def test_validate_stl_geometry(tmp_path: Path):
+    file = tmp_path / "model.stl"
+    cube = box_triangles((0, 0, 0), (8, 8, 8))
+    file.write_bytes(bytes(80) + struct.pack("<I", 12) + cube)
+    original = file.read_bytes()
+    report = validate_stl_geometry(file)
+    assert report.findings == []
+    assert report.checked == [
+        "open_edges",
+        "degenerate_faces",
+        "disconnected_components",
+    ]
+    assert report.skipped == [
+        "non_manifold_edges",
+        "orientation",
+        "self_intersections",
+    ]
+    assert file.read_bytes() == original
+
+    file.write_bytes(bytes(80) + struct.pack("<I", 11) + cube[:-50])
+    report = validate_stl_geometry(file)
+    assert any(f.code == "open_edges" and f.count == 3 for f in report.findings)
+
+    other = box_triangles((20, 0, 0), (28, 8, 8))
+    file.write_bytes(bytes(80) + struct.pack("<I", 24) + cube + other)
+    report = validate_stl_geometry(file)
+    assert any(f.code == "disconnected_components" for f in report.findings)
+
+    degenerate = struct.pack("<12fH", *([0.0] * 12), 0)
+    file.write_bytes(bytes(80) + struct.pack("<I", 13) + cube + degenerate)
+    report = validate_stl_geometry(file)
+    assert any(
+        f.code == "degenerate_faces" and f.count == 1 for f in report.findings
+    )
+
+    other_file = tmp_path / "model.obj"
+    other_file.touch()
+    with pytest.raises(ValueError, match="STL"):
+        validate_stl_geometry(other_file)
+
+    file.write_text("not a mesh")
+    with pytest.raises(ValueError, match="Could not read STL"):
+        validate_stl_geometry(file)
