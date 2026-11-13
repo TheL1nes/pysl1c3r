@@ -1,0 +1,13 @@
+__all__ = ["Metadata", "metadata"]
+
+class Metadata:
+    @property
+    def layers(self) -> int: ...
+    @property
+    def seconds(self) -> float: ...
+    @property
+    def milliliters(self) -> float: ...
+
+def metadata(
+    runtime_config: str, assembly: str, dotnet_root: str, file: str
+) -> Metadata: ...

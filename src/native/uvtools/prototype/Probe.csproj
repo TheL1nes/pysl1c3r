@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(UvtoolsSource)/UVtools.Core/UVtools.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PreserveDynamicTypes)' == 'true'">
+    <TrimmerRootAssembly Include="BinarySerializer" />
+    <TrimmerRootAssembly Include="UVtools.Core" />
+  </ItemGroup>
+</Project>
