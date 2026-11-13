@@ -36,8 +36,8 @@
 
 ## 6. 3MF normalization
 
-- [ ] 6.1 Normalize supported Bambu projects for target slicers, preserving geometry, transforms, assignments and settings where supported; test real projects.
-- [ ] 6.2 Report unsupported and lost data, preserve the source and document conversion limitations; test round trips and loss reporting.
+- [x] 6.1 Normalize supported Bambu projects for target slicers, preserving geometry, transforms, assignments and settings where supported; test real projects.
+- [x] 6.2 Report unsupported and lost data, preserve the source and document conversion limitations; test round trips and loss reporting.
 
 ## 7. Native versions and UVTools
 
