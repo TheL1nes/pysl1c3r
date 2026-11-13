@@ -1,0 +1,281 @@
+import re
+from io import BytesIO
+from pathlib import Path
+from xml.parsers import expat
+from zipfile import ZIP_DEFLATED, ZipFile
+
+import pytest
+
+from slicer_engine import OrcaSlicer, PrusaSlicer
+from slicer_engine.schemas.engines.project_3mf import (
+    Project3MFNormalizationLoss,
+    Project3MFObjectType,
+    Project3MFPartRole,
+    Project3MFTransform,
+)
+from slicer_engine.utils.project_3mf import inspect_3mf_structure
+from slicer_engine.utils.project_3mf_normalize import (
+    PrusaMeshWriter,
+    normalize_3mf_for_prusa,
+    resolve_prusa_part,
+)
+from slicer_engine.utils.project_3mf_parts import iter_3mf_bambu_part_references
+from slicer_engine.utils.project_3mf_triangles import CORE_NAMESPACE
+
+__all__: list[str] = []
+
+FIXTURE = (
+    Path(__file__).parents[2]
+    / "test_data/models/three_mf/bambu-auto-pa-line-dual.3mf"
+)
+
+
+def test_normalize_bambu_preserves_printable_geometry_roles_and_extruders(
+    tmp_path: Path,
+):
+    source = FIXTURE.read_bytes()
+    output = tmp_path / "converted.3mf"
+    result = normalize_3mf_for_prusa(FIXTURE, output_file_path=output)
+    before = OrcaSlicer().info(FIXTURE)[0]
+    after = PrusaSlicer().info(output)[0]
+    assert after.number_of_facets == before.number_of_facets == 96
+    assert after.volume == pytest.approx(before.volume)
+    for field in ("min_x", "min_y", "min_z", "max_x", "max_y", "max_z"):
+        assert getattr(after, field) == pytest.approx(
+            getattr(before, field), abs=1e-6
+        )
+    converted = inspect_3mf_structure(output)
+    assert result.object_count == 8
+    assert result.part_count == 16
+    for index, obj in enumerate(converted.objects, 1):
+        parts = obj.slicer_metadata[0].parts
+        assert [part.role for part in parts] == [
+            Project3MFPartRole.MODEL,
+            Project3MFPartRole.MODIFIER,
+        ]
+        assert [part.declared_extruder for part in parts] == [index, index]
+    assert Project3MFNormalizationLoss.PLATES in result.losses
+    assert Project3MFNormalizationLoss.MATERIALS in result.losses
+    assert Project3MFNormalizationLoss.SOURCE_METADATA in result.losses
+    assert FIXTURE.read_bytes() == source
+
+
+def test_normalization_rejects_painted_mesh_without_overwriting_source(
+    tmp_path: Path,
+):
+    source = tmp_path / "painted.3mf"
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "3D/Objects/object_1.model":
+                data = data.replace(
+                    b"<triangle ", b'<triangle paint_color="1" ', 1
+                )
+            target.writestr(item, data)
+    before = source.read_bytes()
+    output = tmp_path / "result.3mf"
+    with pytest.raises(ValueError, match="Triangle properties and paint"):
+        normalize_3mf_for_prusa(source, output_file_path=output)
+    assert source.read_bytes() == before
+    assert not output.exists()
+    with pytest.raises(FileExistsError):
+        normalize_3mf_for_prusa(source, output_file_path=source)
+
+
+@pytest.mark.parametrize(
+    ("element", "message"),
+    [
+        ('<vertex x="nan" y="0" z="0"/>', "Non-finite"),
+        ('<triangle v1="5" v2="0" v3="0"/>', "vertex index"),
+    ],
+)
+def test_mesh_writer_rejects_invalid_geometry(element: str, message: str):
+    vertices = BytesIO()
+    triangles = BytesIO()
+    writer = PrusaMeshWriter(1, Project3MFTransform(), vertices, triangles, 0)
+    parser = expat.ParserCreate(namespace_separator="}")
+    parser.StartElementHandler = writer.start
+    parser.EndElementHandler = writer.end
+    xml = (
+        f'<model xmlns="{CORE_NAMESPACE}"><resources><object id="1"><mesh>'
+        f"<vertices>{element if element.startswith('<vertex') else ''}</vertices>"
+        f"<triangles>{element if element.startswith('<triangle') else ''}</triangles>"
+        "</mesh></object></resources></model>"
+    )
+    with pytest.raises(ValueError, match=message):
+        parser.Parse(xml, True)
+
+
+def test_normalization_refuses_existing_destination_and_wrong_extension(
+    tmp_path: Path,
+):
+    output = tmp_path / "existing.3mf"
+    output.write_text("existing")
+    with pytest.raises(FileExistsError):
+        normalize_3mf_for_prusa(FIXTURE, output_file_path=output)
+    assert output.read_text() == "existing"
+    with pytest.raises(ValueError, match="3MF file"):
+        normalize_3mf_for_prusa(
+            FIXTURE, output_file_path=tmp_path / "wrong.stl"
+        )
+
+
+@pytest.mark.parametrize(
+    ("entry", "before", "after", "message"),
+    [
+        (
+            "Metadata/model_settings.config",
+            b'<part id="1" subtype="normal_part">',
+            b'<part id="999" subtype="normal_part">',
+            "part references",
+        ),
+        (
+            "Metadata/model_settings.config",
+            b'subtype="normal_part"',
+            b'subtype="unknown_part"',
+            "part role",
+        ),
+        (
+            "3D/3dmodel.model",
+            b'printable="1"',
+            b'printable="0"',
+            "printable build items",
+        ),
+    ],
+)
+def test_normalization_rejects_unrepresentable_projects(
+    tmp_path: Path, entry: str, before: bytes, after: bytes, message: str
+):
+    source = tmp_path / "input.3mf"
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == entry:
+                assert before in data
+                data = data.replace(before, after, 1)
+            target.writestr(item, data)
+    output = tmp_path / "output.3mf"
+    with pytest.raises(ValueError, match=message):
+        normalize_3mf_for_prusa(source, output_file_path=output)
+    assert not output.exists()
+
+
+def test_normalization_rejects_non_bambu_project(tmp_path: Path):
+    source = FIXTURE.parent / "prusa-fdm-roundtrip.3mf"
+    with pytest.raises(ValueError, match="Bambu projects"):
+        normalize_3mf_for_prusa(
+            source, output_file_path=tmp_path / "output.3mf"
+        )
+
+
+def test_mesh_writer_rejects_duplicate_objects_and_dtd():
+    writer = PrusaMeshWriter(1, Project3MFTransform(), BytesIO(), BytesIO(), 0)
+    parser = expat.ParserCreate(namespace_separator="}")
+    parser.StartElementHandler = writer.start
+    parser.EndElementHandler = writer.end
+    parser.StartDoctypeDeclHandler = writer.doctype
+    duplicate = (
+        f'<model xmlns="{CORE_NAMESPACE}"><resources>'
+        '<object id="1"/><object id="1"/>'
+        "</resources></model>"
+    )
+    with pytest.raises(ValueError, match="Duplicate"):
+        parser.Parse(duplicate, True)
+    parser = expat.ParserCreate(namespace_separator="}")
+    parser.StartDoctypeDeclHandler = writer.doctype
+    with pytest.raises(ValueError, match="DTD"):
+        parser.Parse("<!DOCTYPE model><model/>", True)
+
+
+def test_part_resolution_rejects_ambiguous_or_unsupported_data():
+    project = inspect_3mf_structure(FIXTURE)
+    objects = {(obj.model_path, obj.object_id): obj for obj in project.objects}
+    instance = project.instances[0]
+    root = objects[(instance.model_path, instance.object_id)]
+    placement = instance.placed_objects[0]
+    refs = list(iter_3mf_bambu_part_references(project))
+    parts = {
+        (ref.model_path, ref.object_id, ref.component_index): ref.part
+        for ref in refs
+    }
+    with pytest.raises(ValueError, match="role is missing"):
+        resolve_prusa_part(objects, {}, project, root, placement)
+    direct = placement.model_copy(update={"component_indices": ()})
+    with pytest.raises(ValueError, match="part ranges"):
+        resolve_prusa_part(objects, parts, project, root, direct)
+    direct_root = root.model_copy(update={"slicer_metadata": []})
+    assert (
+        resolve_prusa_part(objects, parts, project, direct_root, direct)[3]
+        == Project3MFPartRole.MODEL
+    )
+    other_root = direct_root.model_copy(
+        update={"object_type": Project3MFObjectType.OTHER}
+    )
+    with pytest.raises(ValueError, match="object role"):
+        resolve_prusa_part(objects, parts, project, other_root, direct)
+    leaf_key = (placement.model_path, placement.object_id)
+    material_leaf = objects[leaf_key].model_copy(
+        update={"property_group_id": 1}
+    )
+    with pytest.raises(ValueError, match="Object materials"):
+        resolve_prusa_part(
+            {**objects, leaf_key: material_leaf},
+            parts,
+            project,
+            root,
+            placement,
+        )
+    child = objects[leaf_key]
+    nested_child = child.model_copy(update={"components": [root.components[0]]})
+    nested = placement.model_copy(update={"component_indices": (0, 0)})
+    root_key = (root.model_path, root.object_id, 0)
+    nested_parts = {
+        **parts,
+        (child.model_path, child.object_id, 0): parts[root_key],
+    }
+    with pytest.raises(ValueError, match="Nested part metadata"):
+        resolve_prusa_part(
+            {**objects, leaf_key: nested_child},
+            nested_parts,
+            project,
+            root,
+            nested,
+        )
+
+
+@pytest.mark.parametrize("invalid", ["reflection", "empty"])
+def test_normalization_rejects_unusable_component_mesh(
+    tmp_path: Path, invalid: str
+):
+    source = tmp_path / "input.3mf"
+    with (
+        ZipFile(FIXTURE) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if invalid == "reflection" and item.filename == "3D/3dmodel.model":
+                before = b'transform="3.12499995 0 0 0 0.0156249998'
+                assert before in data
+                data = data.replace(
+                    before, b'transform="-3.12499995 0 0 0 0.0156249998', 1
+                )
+            if (
+                invalid == "empty"
+                and item.filename == "3D/Objects/object_1.model"
+            ):
+                data, count = re.subn(
+                    rb"<triangle\s[^>]+/>", b"", data, count=12
+                )
+                assert count == 12
+            target.writestr(item, data)
+    with pytest.raises(ValueError, match=r"Reflected|no mesh"):
+        normalize_3mf_for_prusa(
+            source, output_file_path=tmp_path / "output.3mf"
+        )
