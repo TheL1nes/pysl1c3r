@@ -15,6 +15,7 @@ from slicer_engine.schemas.engines.uvtools import (
 
 from . import uvtools_probe
 from .uvtools_probe import (
+    IcuRuntimeError,
     InvalidArchiveError,
     UnrecognizedArchiveError,
     UnsupportedArchiveError,
@@ -22,6 +23,7 @@ from .uvtools_probe import (
 )
 
 __all__ = [
+    "IcuRuntimeError",
     "InvalidArchiveError",
     "UnrecognizedArchiveError",
     "UnsupportedArchiveError",

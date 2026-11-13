@@ -30,7 +30,7 @@ cp -R "$DOTNET_ROOT/shared/Microsoft.NETCore.App/$runtime_version" "$output/dotn
 if [[ -d "$build/runtimes/$rid/native" ]]; then
     cp -R "$build/runtimes/$rid/native" "$output/runtimes/$rid/"
 fi
-for file in "$build"/*.dll "$build"/*.json "$build"/*.so "$build"/*.dylib; do
+for file in "$build"/*.dll "$build"/*.json "$build"/*.so "$build"/*.so.* "$build"/*.dylib; do
     if [[ -f "$file" ]]; then cp "$file" "$output/"; fi
 done
 cp "$UVTOOLS_SOURCE/LICENSE" "$output/licenses/UVtools-LICENSE"
