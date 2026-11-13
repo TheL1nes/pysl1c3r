@@ -437,6 +437,20 @@ def test_concurrent_estimates_keep_results_and_errors_independent(
     ).material_g == pytest.approx(expected.material_g)
 
 
+def test_native_thread_settings(case, model):
+    settings_type = type(case.engine.slicer_settings)
+    with pytest.raises(ValidationError):
+        settings_type(threads=0)
+    case.engine.slicer_settings.threads = 1
+    single = case.engine.estimate(model, settings=case.settings)
+    case.engine.slicer_settings.threads = 2
+    parallel = case.engine.estimate(model, settings=case.settings)
+    assert parallel.material_g == pytest.approx(single.material_g, rel=1e-5)
+    assert parallel.estimated_print_time == pytest.approx(
+        single.estimated_print_time, rel=1e-5
+    )
+
+
 @pytest.mark.parametrize(
     "case", ["prusa-fdm", "prusa-sla", "orca-fdm"], indirect=True
 )
