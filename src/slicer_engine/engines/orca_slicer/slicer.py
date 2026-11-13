@@ -64,6 +64,8 @@ class OrcaSlicerSlicer(
     ) -> ModelPreview:
         files, _ = self._before_slice(file)
         settings = settings or ModelPreviewSettings()
+        if settings.plate_id is not None:
+            validate_orca_plate(files[0], settings.plate_id)
         with orca_errors():
             pixels = orca.render_model_pixels(
                 str(files[0].resolve()),
@@ -71,6 +73,7 @@ class OrcaSlicerSlicer(
                 settings.height,
                 settings.view,
                 settings.background,
+                settings.plate_id or 0,
             )
         image = Image.frombytes(
             "RGBA", (settings.width, settings.height), pixels
@@ -81,6 +84,7 @@ class OrcaSlicerSlicer(
             width=settings.width,
             height=settings.height,
             view=settings.view,
+            plate_id=settings.plate_id,
             data=output.getvalue(),
         )
 

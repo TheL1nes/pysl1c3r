@@ -80,11 +80,11 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     m.def("fits_orca_build_volume", &fits_orca_build_volume, py::call_guard<py::gil_scoped_release>());
     m.def("prepare_mesh", &prepare_mesh, py::call_guard<py::gil_scoped_release>());
     m.def("render_model_pixels", [](const std::string& file, int width, int height,
-                                    const std::string& view, const std::array<int, 4>& background) {
+                                    const std::string& view, const std::array<int, 4>& background, int plate_id) {
         std::string pixels;
         {
             py::gil_scoped_release release;
-            pixels = render_model_pixels(file, width, height, view, background);
+            pixels = render_model_pixels(file, width, height, view, background, plate_id);
         }
         return py::bytes(pixels);
     });

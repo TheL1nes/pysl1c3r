@@ -68,6 +68,19 @@ def test_render_real_step_and_project(file: Path):
 
 
 @pytest.mark.native_slicer
+def test_render_real_bambu_project_plate():
+    file = MODELS / "three_mf" / "bambu-auto-pa-line-dual.3mf"
+    before = file.read_bytes()
+    engine = OrcaSlicer()
+    result = engine.preview_model(
+        file, settings=ModelPreviewSettings(plate_id=1)
+    )
+    assert result.plate_id == 1
+    assert result.data == engine.preview_model(file).data
+    assert file.read_bytes() == before
+
+
+@pytest.mark.native_slicer
 def test_render_obj(tmp_path: Path):
     file = tmp_path / "triangle.obj"
     file.write_text(

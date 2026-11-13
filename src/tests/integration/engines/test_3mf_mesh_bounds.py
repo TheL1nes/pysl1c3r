@@ -13,6 +13,7 @@ from slicer_engine.engines.orca_slicer.model_info import (
     OrcaPlateNotFoundError,
     OrcaPlateReferenceError,
 )
+from slicer_engine.schemas.engines.model_preview import ModelPreviewSettings
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerBBLSliceSettings,
@@ -210,6 +211,33 @@ def test_orca_plate_info_selects_only_requested_objects(
     assert orca_plate_project.read_bytes() == original
     with pytest.raises(OrcaPlateNotFoundError):
         engine.info_plate(orca_plate_project, plate_id=3)
+
+
+@pytest.mark.native_slicer
+def test_orca_model_preview_selects_requested_plate(orca_plate_project: Path):
+    engine = OrcaSlicer()
+    original = orca_plate_project.read_bytes()
+    for plate_id, name in ((1, "small"), (2, "large")):
+        result = engine.preview_model(
+            orca_plate_project, settings=ModelPreviewSettings(plate_id=plate_id)
+        )
+        expected = engine.preview_model(
+            orca_plate_project.parent / f"{name}.stl"
+        )
+        assert result.plate_id == plate_id
+        assert result.data == expected.data
+    with pytest.raises(OrcaPlateNotFoundError):
+        engine.preview_model(
+            orca_plate_project, settings=ModelPreviewSettings(plate_id=3)
+        )
+    with pytest.raises(ValidationError):
+        ModelPreviewSettings(plate_id=0)
+    with pytest.raises(ValueError, match="3MF"):
+        engine.preview_model(
+            orca_plate_project.parent / "small.stl",
+            settings=ModelPreviewSettings(plate_id=1),
+        )
+    assert orca_plate_project.read_bytes() == original
 
 
 @pytest.mark.native_slicer

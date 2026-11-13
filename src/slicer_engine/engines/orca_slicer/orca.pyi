@@ -63,6 +63,7 @@ def render_model_pixels(
     height: int,
     view: Literal["isometric", "top"],
     background: tuple[int, int, int, int],
+    plate_id: int,
     /,
 ) -> bytes: ...
 def export_project(files: list[str], output_path: str, /) -> None: ...
