@@ -45,6 +45,13 @@ def test_validate_stl_geometry(tmp_path: Path):
         f.code == "degenerate_faces" and f.count == 1 for f in report.findings
     )
 
+    collinear = struct.pack("<12fH", 0, 0, 0, 20, 0, 0, 21, 0, 0, 22, 0, 0, 0)
+    file.write_bytes(bytes(80) + struct.pack("<I", 13) + cube + collinear)
+    report = validate_stl_geometry(file)
+    assert any(
+        f.code == "degenerate_faces" and f.count == 1 for f in report.findings
+    )
+
     other_file = tmp_path / "model.obj"
     other_file.touch()
     with pytest.raises(ValueError, match="STL"):
