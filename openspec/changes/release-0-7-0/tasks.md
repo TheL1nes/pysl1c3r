@@ -45,6 +45,7 @@
 
 - [ ] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
   - OrcaSlicer 2.5.0 is pinned with regenerated settings and rebased patches. Schema generation produced identical Python models on Linux and macOS. STEP, painted supports and model validation have been tested. Six estimates agreed with full G-code exports from the official 2.5.0 release within footer rounding: `docs/orca-2.5.0-estimate-comparison.md`. Further configurations and the full license audit remain open.
+  - Linux builds associate bundled shared libraries with installed packages and include their copyright files and common license texts. A locally built Orca wheel and its native archive retained the notices. The audit of static dependencies, macOS and final release artifacts remains open: [issue #8](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/8).
 - [ ] 7.2 Build and test backend-specific artifacts on Linux x86_64 and macOS arm64; document reproducible builds.
   - App-local ICU passed an initial clean Ubuntu test for [issue #7](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/7). A locally assembled macOS 27 wheel passed installation tests, but its license set is incomplete; verify the release artifacts and other supported environments.
   - A later locally assembled macOS 27 arm64 test wheel with Orca 2.5.0 passed 501 tests (two Linux-only tests skipped), with 100% Python coverage. It is not a release artifact or a substitute for the outstanding license audit.

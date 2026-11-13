@@ -108,6 +108,15 @@ endforeach()
 if(NOT APPLE)
     configure_file(src/native/core/install_dependencies.cmake.in install_dependencies.cmake @ONLY)
     install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/install_dependencies.cmake" COMPONENT python)
+    foreach(engine IN LISTS SLICER_ENGINE_BACKENDS)
+        install(CODE "
+            execute_process(COMMAND \"${Python_EXECUTABLE}\"
+                \"${CMAKE_CURRENT_SOURCE_DIR}/scripts/linux_native_notices.py\"
+                \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/slicer_engine/engines/lib\"
+                \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/slicer_engine/licenses/${engine}/system-linux\"
+                COMMAND_ERROR_IS_FATAL ANY)
+        " COMPONENT python)
+    endforeach()
 endif()
 install(FILES LICENSE DESTINATION slicer_engine/licenses COMPONENT python)
 if(build_dragonfruit)

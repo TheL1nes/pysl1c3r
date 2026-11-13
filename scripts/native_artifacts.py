@@ -34,6 +34,7 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
         "src/native/fdm",
         "src/native/sla",
         "src/native/core",
+        "scripts/linux_native_notices.py",
         ":(exclude)src/native/core/orca*",
         ":(exclude)src/native/core/nanosvg.cpp",
     ),
@@ -44,9 +45,14 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
         "src/native/core",
         "src/native/deps",
         "src/native/licenses/orca",
+        "scripts/linux_native_notices.py",
         ":(exclude)src/native/core/prusa*.patch",
     ),
-    "dragonfruit": ("src/native/dragonfruit", "rust-toolchain.toml"),
+    "dragonfruit": (
+        "src/native/dragonfruit",
+        "rust-toolchain.toml",
+        "scripts/linux_native_notices.py",
+    ),
     "uvtools": (
         "src/native/uvtools",
         ":(exclude)src/native/uvtools/prototype/aot_bindings.cpp",
@@ -119,13 +125,10 @@ def is_native_file(name: str, backend: Backend) -> bool:
             ".dylibs",
         }
     folder = BINDINGS[backend].split("/")[0]
-    license_file = (
-        name.startswith("slicer_engine/licenses/dragonfruit/")
-        if backend == "dragonfruit"
-        else name == f"slicer_engine/licenses/{backend}-LICENSE"
+    license_file = ".." not in PurePosixPath(name).parts and (
+        name == f"slicer_engine/licenses/{backend}-LICENSE"
+        or name.startswith(f"slicer_engine/licenses/{backend}/")
     )
-    if backend == "orca" and ".." not in PurePosixPath(name).parts:
-        license_file |= name.startswith("slicer_engine/licenses/orca/")
     return license_file or (
         name.startswith(
             (f"slicer_engine/engines/{folder}/", "slicer_engine/engines/lib/")

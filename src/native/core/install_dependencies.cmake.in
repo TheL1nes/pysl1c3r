@@ -3,7 +3,7 @@ foreach(engine IN ITEMS @cpp_engines@)
     file(GLOB engine_modules "@CMAKE_CURRENT_BINARY_DIR@/stage/slicer_engine/engines/${engine}_slicer/*@CMAKE_SHARED_MODULE_SUFFIX@")
     list(APPEND modules ${engine_modules})
 endforeach()
-if(@build_dragonfruit@)
+if("@build_dragonfruit@" STREQUAL "ON")
     list(APPEND modules "@rust_library@")
 endif()
 file(GET_RUNTIME_DEPENDENCIES
