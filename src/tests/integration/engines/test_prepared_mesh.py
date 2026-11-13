@@ -63,6 +63,13 @@ def test_prepare_orca_mesh_for_dragonfruit(tmp_path: Path):
     assert len(actual) == len(expected)
     for actual_point, expected_point in zip(actual, expected, strict=True):
         assert actual_point == pytest.approx(expected_point, abs=1e-5)
+    oriented = engine.prepare_mesh(
+        source, output_file_path=tmp_path / "oriented.stl", rotate_z=0
+    )
+    diagonal = math.sqrt(0.5)
+    for x, y, z in vertices(oriented.output_path.read_bytes()):
+        rotated = (diagonal * (x - y), diagonal * (x + y), z)
+        assert any(math.dist(rotated, point) < 1e-5 for point in actual)
     assert DragonfruitSlicer().estimate(
         result.output_path
     ).model_material_ml == pytest.approx(1.2, rel=1e-5)
