@@ -15,6 +15,8 @@ __all__ = [
     "Project3MFInstance",
     "Project3MFMaterialSlot",
     "Project3MFMeshBounds",
+    "Project3MFNormalizationLoss",
+    "Project3MFNormalizationResult",
     "Project3MFObject",
     "Project3MFObjectMetadata",
     "Project3MFObjectType",
@@ -427,3 +429,18 @@ class Project3MF(BaseSlicerResult):
     objects: list[Project3MFObject]
     instances: list[Project3MFInstance]
     plates: list[Project3MFPlate] | None = None
+
+
+class Project3MFNormalizationLoss(StrEnum):
+    SOURCE_METADATA = "source metadata and slicer-specific settings"
+    PLATES = "plate assignments"
+    MATERIALS = "material profiles and colors"
+    PREVIEWS = "previews"
+    ESTIMATES = "saved estimates"
+
+
+class Project3MFNormalizationResult(BaseSlicerResult):
+    output_file_path: FilePath
+    object_count: int = Field(ge=0)
+    part_count: int = Field(ge=0)
+    losses: list[Project3MFNormalizationLoss]

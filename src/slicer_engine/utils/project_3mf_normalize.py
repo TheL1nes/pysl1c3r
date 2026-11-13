@@ -1,0 +1,400 @@
+from math import isfinite
+from os import link
+from pathlib import Path
+from shutil import copyfileobj
+from tempfile import TemporaryDirectory, TemporaryFile
+from typing import BinaryIO
+from xml.parsers import expat
+from xml.sax.saxutils import quoteattr
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from pydantic import FilePath, validate_call
+
+from slicer_engine.schemas.engines.project_3mf import (
+    Project3MF,
+    Project3MFNormalizationLoss,
+    Project3MFNormalizationResult,
+    Project3MFObject,
+    Project3MFObjectType,
+    Project3MFPart,
+    Project3MFPartReferenceStatus,
+    Project3MFPartRole,
+    Project3MFPlacedObject,
+    Project3MFSource,
+    Project3MFTransform,
+)
+from slicer_engine.utils.project_3mf import (
+    compose_transforms,
+    inspect_3mf_structure,
+    transform_between_units,
+)
+from slicer_engine.utils.project_3mf_parts import iter_3mf_bambu_part_references
+from slicer_engine.utils.project_3mf_triangles import (
+    CORE_NAMESPACE,
+    READ_CHUNK_SIZE,
+)
+
+__all__ = [
+    "normalize_3mf_for_prusa",
+]
+
+PRUSA_NAMESPACE = "http://schemas.slic3r.org/3mf/2017/06"
+PRUSA_ROLES = {
+    Project3MFPartRole.MODEL: "ModelPart",
+    Project3MFPartRole.NEGATIVE: "NegativeVolume",
+    Project3MFPartRole.MODIFIER: "ParameterModifier",
+    Project3MFPartRole.SUPPORT_ENFORCER: "SupportEnforcer",
+    Project3MFPartRole.SUPPORT_BLOCKER: "SupportBlocker",
+}
+
+
+class PrusaMeshWriter:
+    def __init__(
+        self,
+        object_id: int,
+        transform: Project3MFTransform,
+        vertices: BinaryIO,
+        triangles: BinaryIO,
+        vertex_offset: int,
+    ) -> None:
+        self.object_id = object_id
+        self.transform = transform.values
+        self.vertices = vertices
+        self.triangles = triangles
+        self.vertex_offset = vertex_offset
+        self.vertex_count = 0
+        self.triangle_count = 0
+        self.elements: list[str] = []
+        self.active = False
+        self.found = False
+
+    def start(self, tag: str, attrs: dict[str, str]) -> None:
+        self.elements.append(tag)
+        if tag == f"{CORE_NAMESPACE}}}object":
+            self.active = int(attrs["id"]) == self.object_id
+            if self.active:
+                if self.found:
+                    raise ValueError("Duplicate 3MF object ID")
+                self.found = True
+        if not self.active:
+            return
+        if self.elements[-3:] == [
+            f"{CORE_NAMESPACE}}}mesh",
+            f"{CORE_NAMESPACE}}}vertices",
+            f"{CORE_NAMESPACE}}}vertex",
+        ]:
+            coords = tuple(float(attrs[key]) for key in ("x", "y", "z"))
+            values = tuple(
+                sum(coords[j] * self.transform[j * 3 + i] for j in range(3))
+                + self.transform[9 + i]
+                for i in range(3)
+            )
+            if not all(isfinite(value) for value in values):
+                raise ValueError("Non-finite 3MF vertex")
+            self.vertices.write(
+                (
+                    f'<vertex x="{values[0]}" y="{values[1]}" z="{values[2]}"/>'
+                ).encode()
+            )
+            self.vertex_count += 1
+        if self.elements[-3:] == [
+            f"{CORE_NAMESPACE}}}mesh",
+            f"{CORE_NAMESPACE}}}triangles",
+            f"{CORE_NAMESPACE}}}triangle",
+        ]:
+            if set(attrs) != {"v1", "v2", "v3"}:
+                raise ValueError(
+                    "Triangle properties and paint are not yet supported by normalization"
+                )
+            indices = tuple(int(attrs[key]) for key in ("v1", "v2", "v3"))
+            if any(
+                index < 0 or index >= self.vertex_count for index in indices
+            ):
+                raise ValueError("Invalid 3MF triangle vertex index")
+            a, b, c = (index + self.vertex_offset for index in indices)
+            self.triangles.write(
+                (f'<triangle v1="{a}" v2="{b}" v3="{c}"/>').encode()
+            )
+            self.triangle_count += 1
+
+    def end(self, tag: str) -> None:
+        if tag == f"{CORE_NAMESPACE}}}object":
+            self.active = False
+        self.elements.pop()
+
+    def doctype(
+        self,
+        name: str,
+        system_id: str | None,
+        public_id: str | None,
+        internal: int,
+    ) -> None:
+        raise ValueError("DTD is not permitted in 3MF XML")
+
+
+def resolve_prusa_part(
+    objects: dict[tuple[str, int], Project3MFObject],
+    parts: dict[tuple[str, int, int | None], Project3MFPart],
+    project: Project3MF,
+    root: Project3MFObject,
+    placement: Project3MFPlacedObject,
+) -> tuple[
+    Project3MFObject,
+    Project3MFTransform,
+    Project3MFPart | None,
+    Project3MFPartRole,
+]:
+    current = root
+    transform = transform_between_units(
+        Project3MFTransform(), root.unit, project.unit
+    )
+    part = None
+    for index in placement.component_indices:
+        component = current.components[index]
+        candidate = parts.get((current.model_path, current.object_id, index))
+        if candidate is not None:
+            if part is not None:
+                raise ValueError(
+                    "Nested part metadata is not yet supported by normalization"
+                )
+            part = candidate
+        child = objects[(component.model_path, component.object_id)]
+        transform = compose_transforms(
+            transform_between_units(
+                component.transform, child.unit, current.unit
+            ),
+            transform,
+        )
+        current = child
+    if placement.component_indices and part is None:
+        raise ValueError("Component role is missing from Bambu metadata")
+    if not placement.component_indices and any(
+        metadata.parts for metadata in root.slicer_metadata
+    ):
+        raise ValueError(
+            "Mesh part ranges are not yet supported by normalization"
+        )
+    if part is None:
+        if current.object_type != Project3MFObjectType.MODEL:
+            raise ValueError("Unsupported 3MF object role")
+        role = Project3MFPartRole.MODEL
+    elif part.role is None:
+        raise ValueError("Unsupported Bambu part role")
+    else:
+        role = part.role
+    if current.property_group_id is not None:
+        raise ValueError(
+            "Object materials are not yet supported by normalization"
+        )
+    return current, transform, part, role
+
+
+def write_prusa_part(
+    archive: ZipFile,
+    objects: dict[tuple[str, int], Project3MFObject],
+    parts: dict[tuple[str, int, int | None], Project3MFPart],
+    project: Project3MF,
+    root: Project3MFObject,
+    placement: Project3MFPlacedObject,
+    vertices: BinaryIO,
+    triangles: BinaryIO,
+    config: BinaryIO,
+    vertex_offset: int,
+    triangle_offset: int,
+) -> tuple[int, int]:
+    current, transform, part, role = resolve_prusa_part(
+        objects, parts, project, root, placement
+    )
+    matrix = transform.values
+    determinant = (
+        matrix[0] * (matrix[4] * matrix[8] - matrix[5] * matrix[7])
+        - matrix[1] * (matrix[3] * matrix[8] - matrix[5] * matrix[6])
+        + matrix[2] * (matrix[3] * matrix[7] - matrix[4] * matrix[6])
+    )
+    if determinant <= 0:
+        raise ValueError(
+            "Reflected or singular components are not yet supported by normalization"
+        )
+    reader = PrusaMeshWriter(
+        current.object_id, transform, vertices, triangles, vertex_offset
+    )
+    parser = expat.ParserCreate(namespace_separator="}")
+    parser.StartElementHandler = reader.start
+    parser.EndElementHandler = reader.end
+    parser.StartDoctypeDeclHandler = reader.doctype
+    with archive.open(current.model_path) as stream:
+        while chunk := stream.read(READ_CHUNK_SIZE):
+            parser.Parse(chunk, False)
+        parser.Parse(b"", True)
+    if not reader.found or not reader.vertex_count or not reader.triangle_count:
+        raise ValueError("3MF part has no mesh")
+    config.write(
+        f'<volume firstid="{triangle_offset}" lastid="{triangle_offset + reader.triangle_count - 1}">'
+        f'<metadata type="volume" key="volume_type" value={quoteattr(PRUSA_ROLES[role])}/>'.encode()
+    )
+    if part and part.name:
+        config.write(
+            f'<metadata type="volume" key="name" value={quoteattr(part.name)}/>'.encode()
+        )
+    extruder = part.declared_extruder if part else None
+    if extruder is None:
+        extruder = next(
+            (
+                metadata.declared_extruder
+                for metadata in root.slicer_metadata
+                if metadata.source == Project3MFSource.BAMBU_COMPATIBLE
+            ),
+            None,
+        )
+    if extruder is not None:
+        config.write(
+            f'<metadata type="volume" key="extruder" value="{extruder}"/>'.encode()
+        )
+    config.write(b"</volume>")
+    return reader.vertex_count, reader.triangle_count
+
+
+@validate_call
+def normalize_3mf_for_prusa(
+    source: FilePath, *, output_file_path: Path
+) -> Project3MFNormalizationResult:
+    project = inspect_3mf_structure(source)
+    if output_file_path.exists():
+        raise FileExistsError(output_file_path)
+    if output_file_path.suffix.lower() != ".3mf":
+        raise ValueError("Output must be a 3MF file")
+    objects = {(obj.model_path, obj.object_id): obj for obj in project.objects}
+    references = list(iter_3mf_bambu_part_references(project))
+    if not references:
+        raise ValueError(
+            "Only Bambu projects with part metadata are currently supported"
+        )
+    if any(
+        ref.status != Project3MFPartReferenceStatus.RESOLVED
+        for ref in references
+    ):
+        raise ValueError("Cannot resolve Bambu part references")
+    part_lookup = {
+        (ref.model_path, ref.object_id, ref.component_index): ref.part
+        for ref in references
+    }
+    losses = [Project3MFNormalizationLoss.SOURCE_METADATA]
+    if project.plates:
+        losses.append(Project3MFNormalizationLoss.PLATES)
+    if (
+        project.material_slots
+        or project.color_groups
+        or project.base_material_groups
+    ):
+        losses.append(Project3MFNormalizationLoss.MATERIALS)
+    losses.extend(
+        loss
+        for available, loss in (
+            (project.previews, Project3MFNormalizationLoss.PREVIEWS),
+            (project.saved_estimates, Project3MFNormalizationLoss.ESTIMATES),
+        )
+        if available
+    )
+    part_count = 0
+    with TemporaryDirectory(dir=output_file_path.parent) as directory:
+        staged = Path(directory) / "normalized.3mf"
+        with (
+            ZipFile(source) as original,
+            ZipFile(staged, "w", ZIP_DEFLATED) as target,
+        ):
+            target.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="application/xml"/></Types>',
+            )
+            target.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="r1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>',
+            )
+            with (
+                TemporaryFile() as build,
+                TemporaryFile() as config,
+                TemporaryFile() as model,
+            ):
+                model.write(
+                    (
+                        f'<?xml version="1.0"?><model xmlns="{CORE_NAMESPACE}" xmlns:slic3rpe="{PRUSA_NAMESPACE}" unit={quoteattr(project.unit.value)}><metadata name="slic3rpe:Version3mf">1</metadata><resources>'
+                    ).encode()
+                )
+                config.write(b"<config>")
+                for output_id, instance in enumerate(project.instances, 1):
+                    root = objects[(instance.model_path, instance.object_id)]
+                    if not instance.printable or not instance.placed_objects:
+                        raise ValueError(
+                            "Normalization requires printable build items with meshes"
+                        )
+                    model.write(
+                        f'<object id="{output_id}" type="model"><mesh><vertices>'.encode()
+                    )
+                    config.write(f'<object id="{output_id}">'.encode())
+                    object_name = next(
+                        (
+                            metadata.name
+                            for metadata in root.slicer_metadata
+                            if metadata.name
+                        ),
+                        root.name or "",
+                    )
+                    config.write(
+                        f'<metadata type="object" key="name" value={quoteattr(object_name)}/>'.encode()
+                    )
+                    vertex_offset = 0
+                    triangle_offset = 0
+                    with (
+                        TemporaryFile() as vertices,
+                        TemporaryFile() as triangles,
+                    ):
+                        for placement in instance.placed_objects:
+                            vertex_count, triangle_count = write_prusa_part(
+                                original,
+                                objects,
+                                part_lookup,
+                                project,
+                                root,
+                                placement,
+                                vertices,
+                                triangles,
+                                config,
+                                vertex_offset,
+                                triangle_offset,
+                            )
+                            vertex_offset += vertex_count
+                            triangle_offset += triangle_count
+                            part_count += 1
+                        vertices.seek(0)
+                        copyfileobj(vertices, model)
+                        model.write(b"</vertices><triangles>")
+                        triangles.seek(0)
+                        copyfileobj(triangles, model)
+                    model.write(b"</triangles></mesh></object>")
+                    config.write(b"</object>")
+                    transform_values = " ".join(
+                        map(str, instance.transform.values)
+                    )
+                    build.write(
+                        f'<item objectid="{output_id}" transform={quoteattr(transform_values)}/>'.encode()
+                    )
+                model.write(b"</resources><build>")
+                build.seek(0)
+                copyfileobj(build, model)
+                model.write(b"</build></model>")
+                model.seek(0)
+                with target.open("3D/3dmodel.model", "w") as output_model:
+                    copyfileobj(model, output_model)
+                config.write(b"</config>")
+                config.seek(0)
+                with target.open(
+                    "Metadata/Slic3r_PE_model.config", "w"
+                ) as metadata:
+                    copyfileobj(config, metadata)
+        link(staged, output_file_path)
+    return Project3MFNormalizationResult(
+        output_file_path=output_file_path,
+        object_count=len(project.instances),
+        part_count=part_count,
+        losses=losses,
+    )
