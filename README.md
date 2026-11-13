@@ -95,6 +95,8 @@ Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and 
 
 Building requires Python 3.12, CMake 3.25 or newer, Ninja, a C++17 compiler, Rust 1.97.0 or newer, and uv. Native development dependencies are installed with `scripts/install_build_dependencies.sh` (Homebrew on macOS, apt as root on Ubuntu 24.04). On macOS, install Xcode Command Line Tools first with `xcode-select --install`. The build script prepares pinned upstream checkouts and dependencies, then invokes CMake to compile the bindings. Builds disable GUI and localization targets while preserving STEP support. OpenCV is excluded: Orca uses it for GUI color quantization. Build, tests and runtime do not require Docker.
 
+The Prusa backend uses PrusaSlicer 2.9.7. Its SLA estimate calculates material and time statistics without rasterizing layers.
+
 ```bash
 bash scripts/build_wheel.sh dist
 bash scripts/run_local_tests.sh dist/*.whl
