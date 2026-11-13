@@ -1,6 +1,8 @@
 # UVTools in-process prototype
 
-This is an experiment, not part of the installed package or its public API. It pins UVtools 7.1.2 source revision [`c2d984c50a80409ec9ca11775e3687e9f3719caa`](https://github.com/sn4k3/UVtools/tree/c2d984c50a80409ec9ca11775e3687e9f3719caa) and uses .NET 10.0.15. It reads metadata, thumbnails and layer PNGs and prototypes diagnostics, conversion and empty-layer removal; it does not provide error reporting suitable for the library. A reported zero is the value returned by UVTools, not proof that material or time is known.
+The UVTools integration is experimental and included only in wheels built with its native bundle. It pins UVtools 7.1.2 source revision [`c2d984c50a80409ec9ca11775e3687e9f3719caa`](https://github.com/sn4k3/UVtools/tree/c2d984c50a80409ec9ca11775e3687e9f3719caa) and uses .NET 10.0.15. It exposes metadata, thumbnails, layers, diagnostics, conversion and empty-layer removal; error classification and distribution are not yet complete. A reported zero is the value returned by UVTools, not proof that material or time is known.
+
+The selected approach is an in-process .NET host using `hostfxr` and pybind11. The unmodified Native AOT builds tested below could not open archives because required dynamic serialization was unavailable. The wheel bundle supplies `hostfxr`, CoreCLR, UVTools and its managed and native dependencies; users do not need a separate .NET SDK or CLI. Linux also needs compatible system libraries, including glibc, libstdc++, zlib, ICU and OpenSSL; macOS uses system libraries and frameworks required by Emgu CV. The integration was exercised with CPython 3.12 on Linux x86_64 and macOS 27 arm64. These tests do not establish a minimum OS version or compatibility with every distribution; release CI and the dependency license review remain outstanding.
 
 Build with a checkout at the pinned revision, a .NET 10 SDK, Python, pybind11, Pydantic, a C++ compiler and platform dependencies for Emgu CV:
 
@@ -70,7 +72,7 @@ UVTools may sanitize and save an archive while opening it. Each prototype read t
 
 `scripts/uvtools/check_source_preservation.py` creates a modified copy of the included SL1 fixture that triggers UVTools' automatic sanitization, then checks that partial metadata, full metadata and layer previews leave that input byte-for-byte unchanged. Pass the runtime configuration, managed assembly, .NET root and fixture path as for `check_prototype.py`.
 
-Place the output directory on `PYTHONPATH`. On Linux the OpenCV runtime and its system libraries must also be available to the dynamic loader. The tested UVtools build includes Emgu CV, image codecs, compression and many other dependencies. The prototype relies on a compatible .NET runtime and has not been integrated into wheel builds. Its exception handling, concurrency, runtime lifetime, supported formats, licensing and deployment need further work before production use.
+For the standalone prototype, place its output directory on `PYTHONPATH` and supply paths to a compatible .NET runtime. The experimental wheel instead bundles the runtime and native libraries. Exception handling, cancellation, supported formats, licensing and release deployment need further work before production use.
 
 `scripts/uvtools/check_prototype.py` exercises partial and full metadata, two PNG layers, an empty range and an out-of-range request against a supplied archive. Pass the runtime configuration, managed assembly, .NET root, archive path and expected layer count; place the built module on `PYTHONPATH`.
 
