@@ -23,3 +23,18 @@ The Linux x86_64 wheel SHA-256 was `e6af0598074902384ea4e9c574eedb0fe07009d7bd0e
 The macOS 27 arm64 wheel SHA-256 was `b42bfb3b980962db3895ce8d50504c74d2e98a82e5ebccb4814ff182dd3f25f8`. Installed in a separate Python 3.12 environment on the available Mac, it passed 516 tests with 100% measured Python coverage; two Linux-only ICU tests were skipped. This was not a clean-system or macOS 26 test, and this wheel was not independently delocated for release.
 
 The wheels were assembled from local binaries rather than rebuilt as a single release artifact. Their tests do not complete the static-dependency license audit, establish compatibility with other systems, or resolve the branching support variability tracked in [issue #9](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/9).
+
+## Combined draft validation after geometry and profile changes
+
+A further local integration checked the unmerged changes from !196 and !203–!210 together. It used integration base `a19e41b`, the geometry and CORE One branches, and temporary applications of the remaining draft diffs. Conflicts in documentation and the Prusa license test fixture were resolved only in the local test checkout; no merge request was merged. The tested source and test tree was `56511e9232588c023586d33ba083ef46a8e9207d`. The rebased !196 and !203 retain the tested changes, and !204 gained an unsupported-format regression during this check.
+
+The wheels were assembled locally from separately built components: the combined Orca binding, Prusa with the geometry binding, Dragonfruit and UVTools. They included the staged license notices. These are test wheels, not release artifacts:
+
+| Host | Wheel SHA-256 | Python | Test result |
+|---|---|---|---|
+| Linux x86_64, Ubuntu 26.04.1 | `321b42a72af1fc30f5474c5b162eb0418872229547eaf805ee9b742cb1c49c01` | 3.12.14 | 533 distinct tests passed; 100% Python coverage |
+| macOS 27.0 arm64 | `567ad5b2571c4341dc6f5fa76cc57193fda5c33f11e7d894e06b78c67d84f043` | 3.12.16 | 531 distinct tests passed, two skipped; 100% Python coverage |
+
+The initial `src/tests` run passed 527 tests on Linux and 525 on macOS, with two skips on macOS. A subsequent run including `scripts/schema_generation` initially failed six tests on both hosts because `ruff` was absent from the test process `PATH`. The geometry validator's unsupported-format branch was also uncovered. After adding that regression and putting the environment's `ruff` on `PATH`, the six generator tests and the updated geometry test passed on both hosts. The reported coverage combines the original and retry runs with `--cov-append`; it was not obtained from a single uninterrupted run. Pyright reported zero errors and 16 missing-module-source warnings when pointed at the installed Linux wheel.
+
+These results do not establish clean-system compatibility, validate a macOS 26 wheel, complete the dependency license review, or replace release-pipeline artifacts. The unresolved Prusa branching behavior and manufacturer-profile limitations still apply.
