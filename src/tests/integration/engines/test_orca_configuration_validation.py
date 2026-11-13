@@ -86,3 +86,15 @@ def test_orca_unevaluable_profile_condition_is_skipped(tmp_path: Path) -> None:
     )
     assert not result.checked
     assert not result.errors
+
+    Path(paths[1]).write_text('{"type":"process","name":"Process"}')
+    Path(paths[2]).write_text(
+        '{"type":"filament","name":"Filament","compatible_prints":["Other"]}'
+    )
+    result = orca.check_orca_profile_compatibility(
+        "{}", paths, "Printer", "Process", ["Filament"]
+    )
+    assert result.checked
+    assert result.errors == [
+        ("filaments[0]", "Filament is incompatible with the selected process")
+    ]
