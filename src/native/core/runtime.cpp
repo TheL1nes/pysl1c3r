@@ -27,7 +27,7 @@ namespace slicer_engine {
 using namespace Slic3r;
 static std::mutex mutex;
 
-static Model load(const std::vector<std::string>& files)
+static Model load(const std::vector<std::string>& files, int plate_id = 0)
 {
     if (files.empty()) throw std::invalid_argument("At least one model is required");
 #ifndef PRUSA
@@ -37,6 +37,7 @@ static Model load(const std::vector<std::string>& files)
     for (const auto& file : files) {
         if (!std::filesystem::is_regular_file(file)) throw std::invalid_argument("Model does not exist: " + file);
 #ifdef PRUSA
+        if (plate_id != 0) throw std::invalid_argument("Prusa plate selection is unavailable");
         Model part = FileReader::load_model(file);
 #else
         constexpr double step_linear_deflection_mm = 0.003;
@@ -45,7 +46,8 @@ static Model load(const std::vector<std::string>& files)
         Model part = boost::algorithm::iends_with(file, ".step") || boost::algorithm::iends_with(file, ".stp")
             ? Model::read_from_step(file, strategy, nullptr, nullptr, nullptr,
                 step_linear_deflection_mm, step_angular_deflection_rad, false)
-            : Model::read_from_file(file, nullptr, nullptr, strategy);
+            : Model::read_from_file(file, nullptr, nullptr, strategy, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr, plate_id);
 #endif
         for (const auto* object : part.objects) model.add_object(*object);
     }
@@ -189,15 +191,29 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
     return result;
 }
 
-ModelInfo info(const std::string& file)
+static ModelInfo model_info(const Model& model)
 {
-    std::lock_guard<std::mutex> guard(mutex);
-    Model model = load({file});
     TriangleMesh mesh = model.mesh();
     const auto box = mesh.bounding_box();
     return {box.min.x(), box.min.y(), box.min.z(), box.max.x(), box.max.y(), box.max.z(),
             mesh.volume(), mesh.facets_count(), mesh.stats().number_of_parts, mesh.stats().manifold()};
 }
+
+ModelInfo info(const std::string& file)
+{
+    std::lock_guard<std::mutex> guard(mutex);
+    return model_info(load({file}));
+}
+
+#ifndef PRUSA
+ModelInfo info_plate(const std::string& file, int plate_id)
+{
+    if (plate_id <= 0) throw std::invalid_argument("Plate number must be positive");
+    if (!boost::algorithm::iends_with(file, ".3mf")) throw std::invalid_argument("Plate selection requires a 3MF project");
+    std::lock_guard<std::mutex> guard(mutex);
+    return model_info(load({file}, plate_id));
+}
+#endif
 
 void export_project(const std::vector<std::string>& files, const std::string& output_path)
 {

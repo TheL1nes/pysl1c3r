@@ -1,0 +1,49 @@
+diff --git a/src/libslic3r/Format/bbs_3mf.cpp b/src/libslic3r/Format/bbs_3mf.cpp
+--- a/src/libslic3r/Format/bbs_3mf.cpp
++++ b/src/libslic3r/Format/bbs_3mf.cpp
+@@ -1926,6 +1926,10 @@
+                 current_plate_data = it->second;
+             }
+         }
++        if (plate_id > 0 && !current_plate_data) {
++            add_error("requested plate not found");
++            return false;
++        }
+         for (const IdToModelObjectMap::value_type& object : m_objects) {
+             if (object.second >= int(m_model->objects.size())) {
+                 add_error("invalid object, id: "+std::to_string(object.first.second));
+@@ -2205,11 +2209,25 @@
+         }
+ 
+         if ((plate_id > 0) && (plate_id <= m_plater_data.size())) {
++            const auto& assigned = m_plater_data.at(plate_id)->objects_and_instances;
++            const std::set<std::pair<int, int>> selected(assigned.begin(), assigned.end());
++            for (const auto& entry : m_objects) {
++                if (entry.second < 0 || entry.second >= int(m_model->objects.size()))
++                    continue;
++                ModelObject* object = m_model->objects[entry.second];
++                if (object->volumes.empty())
++                    continue;
++                for (size_t index = object->instances.size(); index-- > 0;) {
++                    const auto key = std::make_pair(entry.first.second, int(index));
++                    if (selected.find(key) == selected.end())
++                        object->delete_instance(index);
++                }
++            }
+             //remove the no need objects
+             std::vector<size_t> delete_ids;
+             for (int index = 0; index < m_model->objects.size(); index++) {
+                 ModelObject* obj =  m_model->objects[index];
+-                if (obj->volumes.size() == 0) {
++                if (obj->volumes.empty() || obj->instances.empty()) {
+                     //remove this model objects
+                     delete_ids.push_back(index);
+                 }
+@@ -4408,6 +4426,7 @@
+             return true;
+         }
+ 
++        m_curr_plater->objects_and_instances.emplace_back(m_curr_instance.object_id, m_curr_instance.instance_id);
+         m_curr_plater->obj_inst_map.emplace(m_curr_instance.object_id, std::make_pair(m_curr_instance.instance_id, m_curr_instance.identify_id));
+         m_curr_instance.object_id = m_curr_instance.instance_id = -1;
+         m_curr_instance.identify_id = 0;

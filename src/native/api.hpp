@@ -24,5 +24,6 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
            const std::string& output_path, const std::string& resources, int threads, bool release_memory);
 ModelInfo info(const std::string& file);
+ModelInfo info_plate(const std::string& file, int plate_id);
 void export_project(const std::vector<std::string>& files, const std::string& output_path);
 }

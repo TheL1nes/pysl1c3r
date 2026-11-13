@@ -25,7 +25,13 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("number_of_parts", &ModelInfo::number_of_parts).def_readonly("manifold", &ModelInfo::manifold);
     m.def("run", &run, py::call_guard<py::gil_scoped_release>());
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
+#ifndef PRUSA
+    m.def("info_plate", &info_plate, py::call_guard<py::gil_scoped_release>());
+#endif
     m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());
-    m.attr("__all__") = std::vector<std::string>{
-        "Estimate", "ModelInfo", "Result", "export_project", "info", "run"};
+    std::vector<std::string> exports{"Estimate", "ModelInfo", "Result", "export_project", "info", "run"};
+#ifndef PRUSA
+    exports.push_back("info_plate");
+#endif
+    m.attr("__all__") = exports;
 }

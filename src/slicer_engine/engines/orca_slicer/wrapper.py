@@ -5,6 +5,7 @@ from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerModelInfomation,
+    OrcaSlicerPlateModelInformation,
     OrcaSlicerSlicerSettingsType,
     OrcaSlicerSliceSettingsType,
 )
@@ -51,6 +52,11 @@ class OrcaSlicer(
 
     def info(self, *files: Path) -> list[OrcaSlicerModelInfomation]:
         return self.model_info.info(*files)
+
+    def info_plate(
+        self, file: Path, *, plate_id: int
+    ) -> OrcaSlicerPlateModelInformation:
+        return self.model_info.info_plate(file, plate_id=plate_id)
 
     def estimate(
         self,

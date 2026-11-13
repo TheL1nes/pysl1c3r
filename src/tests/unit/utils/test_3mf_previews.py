@@ -65,6 +65,33 @@ def test_relative_object_thumbnail(tmp_path):
     assert read_3mf_preview(project, preview) == b"\xff\xd8\xffrest"
 
 
+def test_missing_preview_references_are_not_reported_as_images(tmp_path):
+    path = tmp_path / "missing-previews.3mf"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1" thumbnail="missing-object.png"/></resources>'
+            '<build><item objectid="1"/></build></model>',
+        )
+        archive.writestr(
+            "_rels/.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            f'<Relationship Type="{RELATIONSHIP}" Target="/missing-project.png"/>'
+            "</Relationships>",
+        )
+        archive.writestr(
+            "Metadata/model_settings.config",
+            '<config><plate><metadata key="plater_id" value="1"/>'
+            '<metadata key="thumbnail_file" value="missing-plate.png"/>'
+            "</plate></config>",
+        )
+    project = inspect_3mf_structure(path)
+    assert project.previews == []
+    assert project.plates is not None
+    assert project.plates[0].thumbnail_path == "missing-plate.png"
+
+
 @pytest.mark.parametrize(
     "path",
     [

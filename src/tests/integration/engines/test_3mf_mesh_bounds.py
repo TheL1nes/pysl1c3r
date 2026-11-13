@@ -1,17 +1,87 @@
+import copy
+import struct
 from pathlib import Path
+from xml.etree import ElementTree
+from zipfile import ZipFile
 
 import pytest
+from pydantic import ValidationError
 
 from slicer_engine import OrcaSlicer, PrusaSlicer
+from slicer_engine.engines.orca_slicer.model_info import (
+    OrcaPlateEmptyError,
+    OrcaPlateNotFoundError,
+    OrcaPlateReferenceError,
+)
 from slicer_engine.utils.project_3mf import inspect_3mf_structure
 from slicer_engine.utils.project_3mf_geometry import (
     iter_3mf_mesh_bounds,
     iter_3mf_prusa_part_bounds,
 )
+from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
 
 FIXTURES = Path(__file__).parents[2] / "test_data" / "models" / "three_mf"
+CORE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+MODEL_PATH = "3D/3dmodel.model"
+SETTINGS_PATH = "Metadata/model_settings.config"
+
+
+def replace_archive_entries(
+    source: Path, target: Path, changes: dict[str, bytes]
+):
+    with ZipFile(source) as archive, ZipFile(target, "w") as output:
+        for info in archive.infolist():
+            output.writestr(
+                info, changes.get(info.filename, archive.read(info))
+            )
+
+
+@pytest.fixture
+def orca_plate_project(tmp_path: Path) -> Path:
+    files = []
+    for name, size in (("small", 5), ("large", 8)):
+        file = tmp_path / f"{name}.stl"
+        file.write_bytes(
+            bytes(80)
+            + struct.pack("<I", 12)
+            + box_triangles((0, 0, 0), (size, size, 5))
+        )
+        files.append(file)
+    source = OrcaSlicer().export_project(
+        *files, output_file_path=tmp_path / "source.3mf"
+    )
+    destination = tmp_path / "plates.3mf"
+    with ZipFile(source) as archive, ZipFile(destination, "w") as output:
+        model = ElementTree.fromstring(archive.read(MODEL_PATH))
+        build = model.find(f"{{{CORE}}}build")
+        assert build is not None
+        object_ids = [item.attrib["objectid"] for item in build]
+        assert len(object_ids) == 2
+        for info in archive.infolist():
+            data = archive.read(info)
+            if info.filename == SETTINGS_PATH:
+                settings = ElementTree.fromstring(data)
+                for plate_id, object_id in enumerate(object_ids, start=1):
+                    plate = ElementTree.SubElement(settings, "plate")
+                    ElementTree.SubElement(
+                        plate, "metadata", key="plater_id", value=str(plate_id)
+                    )
+                    instance = ElementTree.SubElement(plate, "model_instance")
+                    for key, value in (
+                        ("object_id", object_id),
+                        ("instance_id", "0"),
+                        ("identify_id", str(plate_id)),
+                    ):
+                        ElementTree.SubElement(
+                            instance, "metadata", key=key, value=value
+                        )
+                data = ElementTree.tostring(
+                    settings, encoding="utf-8", xml_declaration=True
+                )
+            output.writestr(info, data)
+    return destination
 
 
 @pytest.mark.native_slicer
@@ -76,3 +146,163 @@ def test_prusa_model_part_bounds_match_native_mesh():
     assert tuple(
         max(item.max_mm[axis] for item in bounds) for axis in range(3)
     ) == pytest.approx((native.max_x, native.max_y, native.max_z), abs=0.001)
+
+
+@pytest.mark.native_slicer
+def test_orca_plate_info_selects_only_requested_objects(
+    orca_plate_project: Path,
+):
+    engine = OrcaSlicer()
+    original = orca_plate_project.read_bytes()
+    first = engine.info_plate(orca_plate_project, plate_id=1)
+    second = engine.info_plate(orca_plate_project, plate_id=2)
+    assert (
+        first.plate_id,
+        first.volume,
+        first.number_of_parts,
+    ) == pytest.approx((1, 125, 1))
+    assert (
+        second.plate_id,
+        second.volume,
+        second.number_of_parts,
+    ) == pytest.approx((2, 320, 1))
+    assert engine.info(orca_plate_project)[0].volume == pytest.approx(445)
+    assert orca_plate_project.read_bytes() == original
+    with pytest.raises(OrcaPlateNotFoundError):
+        engine.info_plate(orca_plate_project, plate_id=3)
+
+
+@pytest.mark.native_slicer
+def test_orca_plate_info_selects_individual_copies(
+    orca_plate_project: Path, tmp_path: Path
+):
+    output = tmp_path / "shared-object.3mf"
+    ElementTree.register_namespace("", CORE)
+    with ZipFile(orca_plate_project) as archive, ZipFile(output, "w") as target:
+        model = ElementTree.fromstring(archive.read(MODEL_PATH))
+        build = model.find(f"{{{CORE}}}build")
+        assert build is not None
+        items = list(build)
+        first_id, second_id = (item.attrib["objectid"] for item in items)
+        build.remove(items[1])
+        second = copy.deepcopy(items[0])
+        second.set("transform", "1 0 0 0 1 0 0 0 1 20 0 0")
+        build.append(second)
+        settings = ElementTree.fromstring(archive.read(SETTINGS_PATH))
+        for obj in settings.findall("object"):
+            if obj.get("id") == second_id:
+                settings.remove(obj)
+        second_plate = settings.findall("plate")[1]
+        instance = second_plate.find("model_instance")
+        assert instance is not None
+        for item in instance.findall("metadata"):
+            if item.get("key") == "object_id":
+                item.set("value", first_id)
+            if item.get("key") == "instance_id":
+                item.set("value", "1")
+        for info in archive.infolist():
+            data = archive.read(info)
+            if info.filename == MODEL_PATH:
+                data = ElementTree.tostring(
+                    model, encoding="utf-8", xml_declaration=True
+                )
+            if info.filename == SETTINGS_PATH:
+                data = ElementTree.tostring(
+                    settings, encoding="utf-8", xml_declaration=True
+                )
+            target.writestr(info, data)
+    engine = OrcaSlicer()
+    first = engine.info_plate(output, plate_id=1)
+    second = engine.info_plate(output, plate_id=2)
+    assert (first.volume, first.min_x, first.max_x) == pytest.approx(
+        (125, 0, 5)
+    )
+    assert (second.volume, second.min_x, second.max_x) == pytest.approx(
+        (125, 20, 25)
+    )
+    combined = tmp_path / "same-plate.3mf"
+    with ZipFile(output) as archive:
+        settings = ElementTree.fromstring(archive.read(SETTINGS_PATH))
+    first_plate, second_plate = settings.findall("plate")
+    instance = second_plate.find("model_instance")
+    assert instance is not None
+    second_plate.remove(instance)
+    first_plate.append(instance)
+    replace_archive_entries(
+        output,
+        combined,
+        {
+            SETTINGS_PATH: ElementTree.tostring(
+                settings, encoding="utf-8", xml_declaration=True
+            )
+        },
+    )
+    both = engine.info_plate(combined, plate_id=1)
+    assert (both.volume, both.number_of_parts, both.max_x) == pytest.approx(
+        (250, 2, 25)
+    )
+
+
+@pytest.mark.native_slicer
+def test_orca_plate_info_matches_bambu_project():
+    path = FIXTURES / "bambu-auto-pa-line-dual.3mf"
+    engine = OrcaSlicer()
+    plate = engine.info_plate(path, plate_id=1)
+    all_objects = engine.info(path)[0]
+    assert plate.volume == pytest.approx(all_objects.volume)
+    assert plate.number_of_parts == all_objects.number_of_parts == 8
+
+
+@pytest.mark.parametrize(
+    ("case", "error"),
+    [
+        ("duplicate_id", OrcaPlateReferenceError),
+        ("nonconsecutive", OrcaPlateReferenceError),
+        ("empty", OrcaPlateEmptyError),
+        ("missing_instance", OrcaPlateReferenceError),
+        ("repeated_instance", OrcaPlateReferenceError),
+        ("shared_instance", OrcaPlateReferenceError),
+    ],
+)
+def test_orca_plate_info_rejects_invalid_references(
+    orca_plate_project: Path, tmp_path: Path, case: str, error: type[ValueError]
+):
+    output = tmp_path / f"{case}.3mf"
+    with ZipFile(orca_plate_project) as archive, ZipFile(output, "w") as target:
+        settings = ElementTree.fromstring(archive.read(SETTINGS_PATH))
+        first, second = settings.findall("plate")
+        item = first.find("model_instance")
+        assert item is not None
+        if case in ("duplicate_id", "nonconsecutive"):
+            metadata = second.find("metadata[@key='plater_id']")
+            assert metadata is not None
+            metadata.set("value", "1" if case == "duplicate_id" else "3")
+        elif case == "empty":
+            first.remove(item)
+        elif case == "missing_instance":
+            metadata = item.find("metadata[@key='instance_id']")
+            assert metadata is not None
+            metadata.set("value", "99")
+        elif case == "repeated_instance":
+            first.append(copy.deepcopy(item))
+        else:
+            second.append(copy.deepcopy(item))
+        for info in archive.infolist():
+            data = archive.read(info)
+            if info.filename == SETTINGS_PATH:
+                data = ElementTree.tostring(
+                    settings, encoding="utf-8", xml_declaration=True
+                )
+            target.writestr(info, data)
+    with pytest.raises(error):
+        OrcaSlicer().info_plate(output, plate_id=1)
+
+
+def test_orca_plate_info_validates_inputs(
+    orca_plate_project: Path, tmp_path: Path
+):
+    engine = OrcaSlicer()
+    with pytest.raises(ValidationError):
+        engine.info_plate(orca_plate_project, plate_id=0)
+    with pytest.raises(ValueError, match="3MF"):
+        engine.info_plate(tmp_path / "small.stl", plate_id=1)

@@ -2,7 +2,7 @@ from pydantic import Field
 
 from slicer_engine.core import BaseModelInfomation
 
-__all__ = ["OrcaSlicerModelInfomation"]
+__all__ = ["OrcaSlicerModelInfomation", "OrcaSlicerPlateModelInformation"]
 
 
 class OrcaSlicerModelInfomation(BaseModelInfomation):
@@ -20,3 +20,7 @@ class OrcaSlicerModelInfomation(BaseModelInfomation):
     open_edges: int | None = Field(default=None, ge=0)
     number_of_parts: int
     warnings: str | None = None
+
+
+class OrcaSlicerPlateModelInformation(OrcaSlicerModelInfomation):
+    plate_id: int = Field(ge=1)
