@@ -19,6 +19,8 @@ fixture = (
     Path(__file__).resolve().parents[2]
     / "src/tests/test_data/models/sla/prusa-native-estimate.sl1"
 )
+ctb_fixture = fixture.with_name("cube-80-layers.ctb")
+ctb_fixture_original = ctb_fixture.read_bytes()
 runtime = (
     str(args.runtime_config.resolve(strict=True)),
     str(args.assembly.resolve(strict=True)),
@@ -97,9 +99,38 @@ with TemporaryDirectory() as directory:
     else:
         raise AssertionError("Dangling symlink destination was accepted")
     assert link.is_symlink() and not (Path(directory) / "absent.sl1").exists()
+    ctb = Path(directory) / "empty-layer.ctb"
+    repaired_ctb = Path(directory) / "repaired.ctb"
+    uvtools_probe.convert(*runtime, str(damaged), str(ctb))
+    ctb_original = ctb.read_bytes()
+    ctb_report = uvtools_probe.diagnostics(*runtime, str(ctb))
+    assert any(
+        issue.type == uvtools_probe.IssueType.EMPTY_LAYER
+        and issue.first_layer <= 22 <= issue.last_layer
+        for issue in ctb_report.issues
+    )
+    ctb_result = uvtools_probe.remove_empty_layers(
+        *runtime, str(ctb), str(repaired_ctb)
+    )
+    assert (ctb_result.layers_before, ctb_result.layers_after) == (45, 44)
+    assert ctb_result.height_after_mm < ctb_result.height_before_mm
+    assert ctb.read_bytes() == ctb_original
+    assert uvtools_probe.metadata(*runtime, str(repaired_ctb)).layers == 44
+    for before, after in ((0, 0), (21, 21), (23, 22), (44, 43)):
+        assert uvtools_probe.preview_layers(
+            *runtime, str(ctb), before, before + 1
+        ) == uvtools_probe.preview_layers(
+            *runtime, str(repaired_ctb), after, after + 1
+        )
+    assert all(
+        issue.type != uvtools_probe.IssueType.EMPTY_LAYER
+        for issue in uvtools_probe.diagnostics(
+            *runtime, str(repaired_ctb)
+        ).issues
+    )
     try:
         uvtools_probe.remove_empty_layers(
-            *runtime, str(damaged), str(Path(directory) / "repaired.ctb")
+            *runtime, str(damaged), str(Path(directory) / "wrong-format.ctb")
         )
     except uvtools_probe.UnsupportedArchiveError:
         pass
@@ -113,6 +144,20 @@ with TemporaryDirectory() as directory:
         45,
         45,
     )
+    unchanged_ctb = Path(directory) / "unchanged.ctb"
+    unchanged_ctb_result = uvtools_probe.remove_empty_layers(
+        *runtime, str(ctb_fixture), str(unchanged_ctb)
+    )
+    assert (
+        unchanged_ctb_result.layers_before,
+        unchanged_ctb_result.layers_after,
+    ) == (80, 80)
+    for index in (0, 40, 79):
+        assert uvtools_probe.preview_layers(
+            *runtime, str(ctb_fixture), index, index + 1
+        ) == uvtools_probe.preview_layers(
+            *runtime, str(unchanged_ctb), index, index + 1
+        )
     try:
         uvtools_probe.remove_empty_layers(
             *runtime,
@@ -125,6 +170,7 @@ with TemporaryDirectory() as directory:
         raise AssertionError("Missing source was accepted")
     assert not list(Path(directory).glob(".slicer-uvtools-*"))
 assert fixture.read_bytes() == original
+assert ctb_fixture.read_bytes() == ctb_fixture_original
 sys.stdout.write(
-    "UVTools removed one empty layer from a separate SL1 archive\n"
+    "UVTools removed an empty layer from separate SL1 and CTB archives\n"
 )
