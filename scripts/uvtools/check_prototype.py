@@ -23,6 +23,18 @@ paths = (
     str(args.dotnet_root.resolve(strict=True)),
     str(args.archive.resolve(strict=True)),
 )
+with TemporaryDirectory() as directory:
+    try:
+        uvtools_probe.metadata(
+            paths[0],
+            paths[1],
+            str(Path(directory) / "missing-dotnet"),
+            paths[3],
+        )
+    except RuntimeError as error:
+        assert str(error) == "hostfxr not found"
+    else:
+        raise AssertionError("Missing hostfxr was accepted")
 partial = uvtools_probe.metadata(*paths)
 full = uvtools_probe.metadata(*paths, full=True)
 assert partial.layers == full.layers == args.expected_layers

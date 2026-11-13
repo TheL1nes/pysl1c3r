@@ -16,6 +16,11 @@ enum class Status { Success, InvalidArgument, UnsupportedFormat, Failure, LayerO
 struct UnsupportedArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct InvalidArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
 
+[[noreturn]] void raise_runtime_error(const std::string& detail) {
+    PyErr_SetString(PyExc_RuntimeError, detail.c_str());
+    throw pybind11::error_already_set();
+}
+
 void raise_archive_error(Status status, const std::string& file, const unsigned char* error) {
     const std::string detail = error ? reinterpret_cast<const char*>(error) : "";
     switch (status) {
@@ -27,9 +32,9 @@ void raise_archive_error(Status status, const std::string& file, const unsigned 
             throw pybind11::error_already_set();
         case Status::InvalidArchive: throw InvalidArchiveError(detail);
         case Status::Success: return;
-        case Status::Failure: throw std::runtime_error("UVTools: " + detail);
+        case Status::Failure: raise_runtime_error("UVTools: " + detail);
     }
-    throw std::runtime_error("Unknown UVTools status");
+    raise_runtime_error("Unknown UVTools status");
 }
 
 struct Metadata {
@@ -46,29 +51,29 @@ void* load_method(const std::string& runtime_config, const std::string& assembly
     std::lock_guard<std::mutex> lock(mutex);
     get_hostfxr_parameters options{sizeof(get_hostfxr_parameters), nullptr, dotnet_root.c_str()};
     std::vector<char> path(4096); size_t size = path.size();
-    if (get_hostfxr_path(path.data(), &size, &options) != 0) throw std::runtime_error("hostfxr not found");
+    if (get_hostfxr_path(path.data(), &size, &options) != 0) raise_runtime_error("hostfxr not found");
     static void* lib = nullptr;
     static std::string loaded_path;
-    if (lib && loaded_path != path.data()) throw std::runtime_error("a different hostfxr is already loaded");
+    if (lib && loaded_path != path.data()) raise_runtime_error("a different hostfxr is already loaded");
     if (!lib) {
         lib = dlopen(path.data(), RTLD_NOW | RTLD_LOCAL);
         if (lib) loaded_path = path.data();
     }
-    if (!lib) throw std::runtime_error(dlerror());
+    if (!lib) raise_runtime_error(dlerror());
     auto init = reinterpret_cast<hostfxr_initialize_for_runtime_config_fn>(dlsym(lib, "hostfxr_initialize_for_runtime_config"));
     auto get_delegate = reinterpret_cast<hostfxr_get_runtime_delegate_fn>(dlsym(lib, "hostfxr_get_runtime_delegate"));
     auto close = reinterpret_cast<hostfxr_close_fn>(dlsym(lib, "hostfxr_close"));
-    if (!init || !get_delegate || !close) throw std::runtime_error("hostfxr exports missing");
+    if (!init || !get_delegate || !close) raise_runtime_error("hostfxr exports missing");
     hostfxr_handle context = nullptr;
     auto init_status = init(runtime_config.c_str(), nullptr, &context);
-    if (init_status < 0 || !context) throw std::runtime_error("runtime initialization failed");
+    if (init_status < 0 || !context) raise_runtime_error("runtime initialization failed");
     load_assembly_and_get_function_pointer_fn load = nullptr;
     auto status = get_delegate(context, hdt_load_assembly_and_get_function_pointer, reinterpret_cast<void**>(&load));
     close(context);
-    if (status != 0 || !load) throw std::runtime_error("runtime delegate unavailable");
+    if (status != 0 || !load) raise_runtime_error("runtime delegate unavailable");
     void* result = nullptr;
     status = load(assembly.c_str(), "Probe, Probe", method, UNMANAGEDCALLERSONLY_METHOD, nullptr, &result);
-    if (status != 0 || !result) throw std::runtime_error("managed entry point unavailable");
+    if (status != 0 || !result) raise_runtime_error("managed entry point unavailable");
     return result;
 }
 
@@ -116,21 +121,21 @@ pybind11::list preview_layers(const std::string& runtime_config, const std::stri
     std::unique_ptr<unsigned char, Free> data(raw, free);
     std::unique_ptr<unsigned char, Free> error(raw_error, free);
     raise_archive_error(status, file, raw_error);
-    if (length < 0 || (length > 0 && !raw)) throw std::runtime_error("Invalid preview data");
+    if (length < 0 || (length > 0 && !raw)) raise_runtime_error("Invalid preview data");
     std::size_t offset = 0;
     pybind11::list images;
     for (std::uint32_t index = first; index < end; ++index) {
-        if (static_cast<std::size_t>(length) - offset < 4) throw std::runtime_error("Truncated preview data");
+        if (static_cast<std::size_t>(length) - offset < 4) raise_runtime_error("Truncated preview data");
         std::uint32_t size = static_cast<std::uint32_t>(raw[offset]) |
             (static_cast<std::uint32_t>(raw[offset + 1]) << 8) |
             (static_cast<std::uint32_t>(raw[offset + 2]) << 16) |
             (static_cast<std::uint32_t>(raw[offset + 3]) << 24);
         offset += 4;
-        if (size > static_cast<std::size_t>(length) - offset) throw std::runtime_error("Truncated preview image");
+        if (size > static_cast<std::size_t>(length) - offset) raise_runtime_error("Truncated preview image");
         images.append(pybind11::bytes(reinterpret_cast<const char*>(raw + offset), size));
         offset += size;
     }
-    if (offset != static_cast<std::size_t>(length)) throw std::runtime_error("Unexpected preview data");
+    if (offset != static_cast<std::size_t>(length)) raise_runtime_error("Unexpected preview data");
     return images;
 }
 PYBIND11_MODULE(uvtools_probe, m) {
