@@ -41,4 +41,17 @@ The same two diagnostic builds were then run once each with their thread setting
 
 To isolate a parallel step, another diagnostic build changed only `DefaultSupportTree::routing_to_model()` from its parallel `execution::for_each` to a sequential loop over the same indices, preserving the branch order. The rest of slicing remained configured for two threads. Two binding runs and two independent CLI exports of `cap.stl` each produced the same 452 ordered support points at nine significant digits, the same tree and pad aggregates as the single-threaded pair above, and exactly the same model, support and time statistics. The fast and rasterized values also matched in both binding runs. The binding and CLI SHA-256 values were `ef68570cdcd60caaab9c5a5266f56b03aaec363ad537c31b0bec26d1da6e2d1d` and `5bf37482eac97671319944153378a4af60e07bc0a61fda3595148f851f6d13ee`. This links the observed variability to that step for this case, but does not establish its exact mechanism or whether serializing it is a suitable production fix. These experimental changes were not applied to the production library.
 
+The `routing_to_model()` step processes 164 of the 452 support points in the diagnostic `cap.stl` run. The proposed binding applies the existing sequential execution policy to that step only, retaining the configured thread count for other work. The benchmark below uses the earlier experimental sequential loop, which visits the same indices in the same order; it does not measure the final binding directly. On Linux x86_64, these exploratory measurements timed `estimate()` without export in fresh processes restricted to the same two CPUs. Peak RSS covers the entire process. The `cap.stl` order was parallel, sequential, sequential, parallel; other models were measured once per variant.
+
+| Model | Variant | Elapsed seconds | Peak RSS MiB | Support ml |
+|---|---|---:|---:|---:|
+| cap.stl | Parallel | 55.159 / 55.963 | 954.9 / 883.2 | 8.798245166 / 8.798245166 |
+| cap.stl | Sequential routing | 56.058 / 55.985 | 976.1 / 934.4 | 8.764697903 / 8.764697903 |
+| CaliCat_Platform.stl | Parallel | 1.645 | 188.9 | 1.505525262 |
+| CaliCat_Platform.stl | Sequential routing | 1.632 | 187.9 | 1.505525262 |
+| 75mm_frances (1).stl | Parallel | 18.749 | 279.3 | 1.978778536 |
+| 75mm_frances (1).stl | Sequential routing | 18.574 | 271.8 | 1.976537858 |
+
+These are a few local samples, not a general performance or memory bound. The two strategies can generate different valid support trees; agreement with a single-threaded run does not establish physical print quality.
+
 Reproduce a case with `scripts/compare_upstream.py` and an independently built reference executable, as described in the 0.6.1 report. This executable is used only for comparison and is not a runtime dependency of the package. OrcaSlicer 2.4.2 and DragonFruit comparisons against independent references remain outstanding.
