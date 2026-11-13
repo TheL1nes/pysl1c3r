@@ -1,12 +1,14 @@
 import struct
+from io import BytesIO
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from slicer_engine import OrcaSlicer, PrusaSlicer
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
 from slicer_engine.schemas.engines.prusa_slicer import PSFDMSliceSettings
-from slicer_engine.utils.gcode import read_gcode_moves
+from slicer_engine.utils.gcode import read_gcode_moves, render_gcode_layer
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
@@ -62,3 +64,30 @@ def test_read_slicer_gcode(
     assert len({move.layer for move in extrusion}) > 1
     assert max(move.end[2] for move in extrusion) == pytest.approx(2, abs=0.05)
     assert any(move.kind == "travel" for move in moves)
+    image = Image.open(BytesIO(render_gcode_layer(output.output_path, layer=0)))
+    assert image.format == "PNG"
+    colors = image.getcolors()
+    assert colors is not None and len(colors) > 1
+
+
+@pytest.mark.native_slicer
+def test_render_gcode_layer(tmp_path: Path):
+    file = tmp_path / "model.gcode"
+    file.write_text(
+        "G90\nM83\n;LAYER_CHANGE\nG1 Z0.2 F1200\nG1 X1 Y2\n"
+        "G1 X11 Y2 E1\nT1\nG1 X11 Y12 E1\nG1 X1 Y12\n"
+    )
+    image = Image.open(
+        BytesIO(render_gcode_layer(file, layer=0, width=96, height=64))
+    )
+    assert image.format == "PNG"
+    assert image.size == (96, 64)
+    colors = image.getcolors()
+    assert colors is not None
+    assert len(colors) >= 4
+    with pytest.raises(ValueError, match="no printable or travel moves"):
+        render_gcode_layer(file, layer=2)
+
+    file.write_text("G1 X1 Y2 F1200\n")
+    image = Image.open(BytesIO(render_gcode_layer(file, layer=0)))
+    assert image.size == (512, 512)
