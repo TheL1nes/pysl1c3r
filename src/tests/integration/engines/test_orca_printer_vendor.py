@@ -4,13 +4,77 @@ from pathlib import Path
 import pytest
 
 from slicer_engine import OrcaSlicer
-from slicer_engine.core import GCodeTemplateError, SlicingObjectsError
+from slicer_engine.core import (
+    GCodeTemplateError,
+    InvalidSlicerSettingsError,
+    SlicingObjectsError,
+)
 from slicer_engine.core.types import OrcaSlcierBBLFilamentProfileType
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
 from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("export", [False, True])
+def test_orca_validates_purge_matrix(tmp_path: Path, export: bool):
+    model = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/bambu-auto-pa-line-dual.3mf"
+    )
+    options = PrintOptions(
+        enable_prime_tower=True,
+        skirt_loops=0,
+        detect_thin_wall=True,
+        layer_height=0.1,
+        initial_layer_print_height=0.1,
+        filament_colour=[
+            "#FF0000",
+            "#00FF00",
+            "#0000FF",
+            "#FFFF00",
+            "#FF00FF",
+            "#00FFFF",
+            "#222222",
+            "#FFFFFF",
+        ],
+    )
+    filaments: list[OrcaSlcierBBLFilamentProfileType] = [
+        "Generic PLA @BBL P1P"
+    ] * 8
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=filaments,
+        plate_id=1,
+        options=options,
+        outputdir=tmp_path,
+    )
+    engine = OrcaSlicer()
+    for matrix in (None, [0.0, 1.0, 2.0]):
+        if matrix is not None:
+            options.flush_volumes_matrix = matrix
+        with pytest.raises(InvalidSlicerSettingsError, match="matrix"):
+            if export:
+                engine.slice(model, settings=settings)
+            else:
+                engine.estimate(model, settings=settings)
+
+    options.flush_volumes_matrix = [
+        0 if source == target else 280
+        for source in range(8)
+        for target in range(8)
+    ]
+    result = (
+        engine.slice(model, settings=settings).estimate
+        if export
+        else engine.estimate(model, settings=settings)
+    )
+    assert [filament.extruder for filament in result.filaments] == list(
+        range(8)
+    )
 
 
 @pytest.mark.native_slicer

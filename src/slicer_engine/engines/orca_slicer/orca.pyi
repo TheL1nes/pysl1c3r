@@ -10,6 +10,7 @@ __all__ = [
     "FilamentUsage",
     "GCodeTemplateError",
     "ModelInfo",
+    "OrcaConfigurationError",
     "PlacementError",
     "PreparedMesh",
     "Result",
@@ -25,6 +26,7 @@ __all__ = [
 class PlacementError(Exception): ...
 class GCodeTemplateError(Exception): ...
 class SlicingObjectsError(Exception): ...
+class OrcaConfigurationError(Exception): ...
 
 class PreparedMesh:
     info: ModelInfo

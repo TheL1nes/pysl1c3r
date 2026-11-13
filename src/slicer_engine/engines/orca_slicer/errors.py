@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from slicer_engine.core import (
     BuildPlateExceededError,
     GCodeTemplateError,
+    InvalidSlicerSettingsError,
     NativeSlicerError,
     SlicingObjectsError,
 )
@@ -25,3 +26,5 @@ def orca_errors() -> Iterator[None]:
         raise GCodeTemplateError(None, str(error), [], {}) from error
     except orca.SlicingObjectsError as error:
         raise SlicingObjectsError(None, str(error), [], {}) from error
+    except orca.OrcaConfigurationError as error:
+        raise InvalidSlicerSettingsError(None, str(error), [], {}) from error
