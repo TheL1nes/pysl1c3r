@@ -130,7 +130,7 @@ The report identifies open edges, edges shared by more than two faces, inconsist
 
 `repair_stl_geometry(Path("model.stl"), output_path=Path("repaired.stl"))` explicitly applies Prusa's STL import repair and returns its repair counts together with validation reports from before and after repair. It creates a separate binary STL and refuses to overwrite an existing destination. Prusa may merge nearby edges, remove degenerate or unconnected facets and reverse faces; it does not fill holes. Check the returned findings and skipped checks before using the result.
 
-Prusa FDM, Prusa SLA, Orca and Dragonfruit can check a centered model against the configured bed without slicing: `slicer.validate_build_volume(model, settings=settings)`. Prusa and Orca also check maximum height; Orca checks excluded areas against the model's projection. Dragonfruit checks width and depth including its support-base margin, but has no maximum-height setting. The returned report identifies the checks performed and skipped. The Prusa and Orca checks reject selected project plates and transform settings.
+Prusa FDM, Prusa SLA, Orca and Dragonfruit can check a centered model against the configured bed without slicing: `slicer.validate_build_volume(model, settings=settings)`. Prusa and Orca also check maximum height; Orca checks excluded areas against the model's projection. Prusa applies the configured scale, rotations and `ensure_on_bed` setting before checking. Dragonfruit checks width and depth including its support-base margin, but has no maximum-height setting. The returned report identifies the checks performed and skipped. Prusa and Orca reject selected project plates; Prusa rejects arrangement and Orca rejects transform settings in this check.
 
 ## DragonFruit SLA
 

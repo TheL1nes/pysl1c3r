@@ -95,6 +95,7 @@ def fits_prusa_build_volume(
     options_json: str,
     profiles: list[str],
     technology: Literal["fdm", "sla"],
+    transforms_json: str = "{}",
     /,
 ) -> bool: ...
 def read_gcode_moves(file: str, layer: int | None, /) -> list[GCodeMove]: ...

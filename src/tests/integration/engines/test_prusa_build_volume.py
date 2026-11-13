@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from slicer_engine import PrusaSlicer, PrusaSlicerSLA
+from slicer_engine.core import NativeSlicerError
 from slicer_engine.schemas.engines.build_volume_validation import (
     BuildVolumeValidation,
 )
@@ -67,10 +68,57 @@ def test_prusa_build_volume_without_slicing(
     assert file.read_bytes() == original
     assert list(tmp_path.iterdir()) == [file]
 
-    with pytest.raises(ValueError, match="transforms"):
-        validate_volume(engine, file, options, TransformOptions(scale=2))
+    options.bed_shape = bed
+    assert not validate_volume(
+        engine, file, options, TransformOptions(scale=2)
+    ).fits
+    options.max_print_height = 10
+    assert validate_volume(
+        engine, file, options, TransformOptions(rotate_x=90)
+    ).fits
+    assert validate_volume(
+        engine, file, options, TransformOptions(rotate_y=90)
+    ).fits
+    assert not validate_volume(
+        engine, file, options, TransformOptions(rotate=90)
+    ).fits
+    with pytest.raises(NativeSlicerError, match="Invalid scale"):
+        validate_volume(engine, file, options, TransformOptions(scale=0))
+    with pytest.raises(ValueError, match="arrangement"):
+        validate_volume(engine, file, options, TransformOptions(merge=True))
+    assert validate_volume(
+        engine,
+        file,
+        options,
+        TransformOptions(merge=True, dont_arrange=True, scale=0.4),
+    ).fits
     with pytest.raises(ValueError, match="plate selection"):
         validate_volume(engine, file, options, plate_id=1)
+    options.max_print_height = 30
+    engine.slicer_settings.transform_options = TransformOptions(scale=2)
+    assert not validate_volume(engine, file, options).fits
+    assert validate_volume(
+        engine, file, options, TransformOptions(scale=0.5)
+    ).fits
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("engine_type", [PrusaSlicer, PrusaSlicerSLA])
+def test_prusa_build_volume_respects_ensure_on_bed(
+    engine_type: type[PrusaSlicer] | type[PrusaSlicerSLA], tmp_path: Path
+):
+    file = tmp_path / "box.stl"
+    file.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, -5), (8, 8, 5))
+    )
+    options = PrintOptions(
+        bed_shape=[(0, 0), (40, 0), (40, 40), (0, 40)], max_print_height=30
+    )
+    engine = engine_type()
+    assert validate_volume(engine, file, options).fits
+    assert not validate_volume(
+        engine, file, options, TransformOptions(ensure_on_bed=False)
+    ).fits
 
 
 @pytest.mark.native_slicer
