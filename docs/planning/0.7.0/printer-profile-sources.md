@@ -8,14 +8,16 @@ Source check: 2026-11-13. These observations are inputs to task 4.1, not complet
 - [Prusa's MMU3 compatibility page](https://help.prusa3d.com/article/mmu3-compatibility_470808?product=mmu3) lists CORE One/+ as compatible with MMU3. This does not provide the Orca multi-material profile, purge settings or tool assignments.
 - [Prusa's PLA guide](https://help.prusa3d.com/article/pla_2062?product=mk3-5) recommends 215 °C for the first layer, 210 °C for subsequent layers and a 60 °C bed. It is a general PLA guide, not a complete CORE One+ Prusament PLA process profile.
 
-A pinned source for the actual CORE One+ and Prusament PLA slicer profiles, their inheritance, process settings and nozzle variant is still needed. Do not substitute another printer's profile and describe it as equivalent.
+[PrusaSlicer 2.9.7's pinned manufacturer profiles](https://github.com/prusa3d/PrusaSlicer/blob/450d70dd81c9b8990bc6bc8e690e31f82ddceb11/resources/profiles/PrusaResearch.ini) identify `COREONE` as “CORE One && CORE One+” and also list the MMU3 variant. They provide separate printer, filament and process sections, including `Prusa CORE One 0.4 nozzle`, `Prusament PLA @COREONE` and `0.20mm SPEED @COREONE 0.4`; the filament and process sections inherit other settings. Resolve that inheritance before using their values.
+
+[OrcaSlicer 2.5.0's pinned 0.4 mm machine profile](https://github.com/OrcaSlicer/OrcaSlicer/blob/40ecc66f78ed72dc368e0c1ebe40d77f00cc8a19/resources/profiles/Prusa/machine/Prusa%20CORE%20One%200.4%20nozzle.json) selects Orca's `Prusament PLA @CORE One` and `0.20mm SPEED @CORE One 0.4` presets. It names the printer CORE One, without explicitly claiming CORE One+ or equivalence to the PrusaSlicer presets. Verify that mapping and the resolved settings before presenting an Orca configuration as manufacturer-equivalent.
 
 ## Photon Mono M7 Max and Anycubic Standard Resin
 
 - [Anycubic's product listing](https://store.anycubic.com/collections/new-arrivals-for-fans) gives a 298 × 164 × 300 mm print volume.
 - [Anycubic's resin settings](https://wiki.anycubic.com/en/filament-and-resin/resin-settings) list a standard-speed M7 Max profile for Standard Resin: 2 s exposure, 30 s bottom exposure, five bottom layers, 8 mm lift, 6 mm/s lift and retract speeds, and 0.5 s light-off time. They also list a different high-speed profile. The selected process and resin version must be identified explicitly.
 
-The source calls the 0.5 s value light-off time; it must not be equated to a particular wait-before-exposure field without verifying the printer and slicer timing semantics. The table alone does not establish the selected grey resin's density or a complete profile. The requested 0.05 mm layer height is a project requirement and must be checked against the selected source profile.
+The source calls the 0.5 s value light-off time; it must not be equated to a particular wait-before-exposure field without verifying the printer and slicer timing semantics. The table alone does not establish the selected grey resin's density or a complete profile. The [manufacturer table](https://store.anycubic.com/blogs/news/resin-settings-for-anycubic-3d-printers) lists a 0.05 mm layer height for the standard-speed Standard Resin profile.
 
 ## Sonic Mega 8K V2 and Anycubic resin
 
