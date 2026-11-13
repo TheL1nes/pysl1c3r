@@ -4,6 +4,9 @@ from slicer_engine.engines.base import BaseSLASlicerEngine
 from slicer_engine.schemas.engines.build_volume_validation import (
     BuildVolumeValidation,
 )
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
 from slicer_engine.schemas.engines.dragonfruit import (
     DragonfruitSlicerSettings,
     DragonfruitSliceSettings,
@@ -57,6 +60,18 @@ class DragonfruitSlicer(
         self, file: Path, *, settings: DragonfruitSliceSettings | None = None
     ) -> BuildVolumeValidation:
         return self.slicer.validate_build_volume(file, settings=settings)
+
+    def validate_configuration(
+        self, *, settings: DragonfruitSliceSettings | None = None
+    ) -> ConfigurationValidation:
+        return self.slicer.validate_configuration(settings=settings)
+
+    def validate_model_configuration(
+        self, *files: Path, settings: DragonfruitSliceSettings | None = None
+    ) -> ConfigurationValidation:
+        return self.slicer.validate_model_configuration(
+            *files, settings=settings
+        )
 
     def estimate(
         self,

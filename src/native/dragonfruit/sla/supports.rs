@@ -54,7 +54,7 @@ pub struct Settings {
 }
 
 impl Settings {
-    fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), String> {
         for (name, value) in [
             ("material_density_g_ml", self.material_density_g_ml),
             ("exposure_time_s", self.exposure_time_s),

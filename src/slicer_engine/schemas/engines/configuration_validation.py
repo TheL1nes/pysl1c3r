@@ -13,6 +13,9 @@ type ConfigurationSkippedCheck = Literal[
     "geometry",
     "profile_compatibility",
     "profile_vendor",
+    "supports",
+    "max_print_height",
+    "layer_count",
 ]
 
 
