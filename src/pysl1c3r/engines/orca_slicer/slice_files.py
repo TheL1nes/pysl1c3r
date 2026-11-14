@@ -45,6 +45,7 @@ def apply_filament_overrides(
     common = (
         slicer_settings.filament_options.to_dict()
         if slicer_settings.filament_options is not None
+        and slicer_settings.filament_options.has_overrides
         else {}
     )
     result = []
