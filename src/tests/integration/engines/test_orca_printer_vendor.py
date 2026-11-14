@@ -330,3 +330,43 @@ def test_orca_uses_each_filament_profile(
         item.material_g for item in result.estimate.filaments
     ] == pytest.approx(actual, abs=0.02)
     assert result.model_dump()["estimate"]["filaments"]
+
+
+@pytest.mark.native_slicer
+def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
+    model = tmp_path / "centered-overhang.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((126, 126, 0), (130, 130, 5))
+        + box_triangles((118, 118, 5), (138, 138, 7))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Bambu PLA Basic @BBL P1P", "Generic PLA @BBL P1P"],
+        options=PrintOptions(
+            enable_support=True,
+            support_filament=2,
+            support_interface_filament=2,
+            enable_prime_tower=True,
+            skirt_loops=0,
+            curr_bed_type="Textured PEI Plate",
+            nozzle_temperature=[230, 230],
+            nozzle_temperature_range_low=[190, 190],
+            nozzle_temperature_range_high=[260, 260],
+            independent_support_layer_height=False,
+            flush_volumes_matrix=[0, 280, 280, 0],
+            filament_long_retractions_when_cut=[False, False],
+            filament_retraction_distances_when_cut=[18, 18],
+        ),
+    )
+    estimate = OrcaSlicer().estimate(model, settings=settings)
+    assert [item.material_g for item in estimate.filaments] == pytest.approx(
+        [3.88, 3.03], abs=0.0051
+    )
+    assert [item.material_ml for item in estimate.filaments] == pytest.approx(
+        [3.08, 2.44], abs=0.0051
+    )
+    assert estimate.estimated_print_time == pytest.approx(2886, abs=1.01)
+    assert estimate.filaments[1].support_material_g > 0

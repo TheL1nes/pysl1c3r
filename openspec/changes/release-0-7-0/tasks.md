@@ -17,6 +17,7 @@
 
 - [ ] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
   - An official Orca 2.5 comparison of the painted multi-plate fixture remains inconclusive: the original project is rejected by the CLI, and a modified copy produced different effective settings. See `docs/orca-2.5.0-estimate-comparison.md`.
+  - A separate two-filament overhang with supports assigned to the second slot matches official Orca 2.5 G-code totals and time after explicitly aligning purge and retraction settings. Painted object assignments and the real multi-plate comparison remain open.
 - [x] 3.2 Implement Orca plate selection and per-plate and per-material results; test multi-plate and single-plate regressions.
 - [x] 3.3 Implement Prusa plate selection within actual FDM and SLA capabilities; test supported paths and explicit unsupported errors.
 - [x] 3.4 Document material and plate support and verify examples against the public API.
