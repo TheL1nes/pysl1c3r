@@ -48,6 +48,7 @@
 ## 7. Native versions and UVTools
 
 - [ ] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
+  - Added notices for the Expat, libpng, Qhull and libjpeg-turbo versions selected by the pinned macOS dependency recipe, including IJG attribution and Qhull source location. Other versions and static dependencies still require review.
   - Prusa and Orca macOS artifacts also include the pinned Boost 1.83.0 license and oneTBB 2021.5.0 license and third-party notices. Local backend wheels and native archives retained the source-matched files. Individual Boost copyright notices and other static dependencies remain under review.
   - Prusa and Orca macOS artifacts now include notices for OCCT 7.6.1 and the pinned Prusa OpenVDB fork; local backend wheels and native archives retained the source-matched files. Custom dependency versions, other static libraries and source obligations still require review.
   - OrcaSlicer 2.5.0 is pinned with regenerated settings and rebased patches. Schema generation produced identical Python models on Linux and macOS. STEP, painted supports and model validation have been tested. Six estimates agreed with full G-code exports from the official 2.5.0 release within footer rounding: `docs/orca-2.5.0-estimate-comparison.md`. Further configurations and the full license audit remain open.

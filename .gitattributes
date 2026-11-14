@@ -6,4 +6,9 @@ src/native/licenses/*/occt-7.6.1/LICENSE_LGPL_21.txt -whitespace
 src/native/licenses/*/boost-1.83.0/LICENSE_1_0.txt -text -whitespace
 src/native/licenses/*/onetbb-2021.5.0/LICENSE.txt -text -whitespace
 src/native/licenses/*/onetbb-2021.5.0/third-party-programs.txt -text -whitespace
+src/native/licenses/*/expat-2.4.3/COPYING -text -whitespace
+src/native/licenses/*/libpng-1.6.35/LICENSE -text -whitespace
+src/native/licenses/*/qhull-8.1-alpha3/COPYING.txt -text -whitespace
+src/native/licenses/*/libjpeg-turbo-3.0.1/LICENSE.md -text -whitespace
+src/native/licenses/*/libjpeg-turbo-3.0.1/README.ijg -text -whitespace
 *.AppImage filter=lfs diff=lfs merge=lfs -text

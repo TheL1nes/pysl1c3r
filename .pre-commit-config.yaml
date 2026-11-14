@@ -3,7 +3,7 @@ repos:
       rev: v6.0.0 # Use the ref you want to point at
       hooks:
           - id: trailing-whitespace
-            exclude: ^src/native/(.*\.patch|licenses/(prusa|orca)/(occt-7\.6\.1/LICENSE_LGPL_21\.txt|boost-1\.83\.0/LICENSE_1_0\.txt|onetbb-2021\.5\.0/(LICENSE|third-party-programs)\.txt))$
+            exclude: ^src/native/(.*\.patch|licenses/(prusa|orca)/[^/]+/(LICENSE[^/]*|COPYING[^/]*|third-party-programs\.txt|README\.ijg|OCCT_LGPL_EXCEPTION\.txt))$
           - id: check-ast
           - id: check-yaml
           - id: check-case-conflict
@@ -19,7 +19,7 @@ repos:
           - id: no-commit-to-branch
             args: [--branch, staging, --branch, main, --branch, development]
           - id: trailing-whitespace
-            exclude: ^src/native/(.*\.patch|licenses/(prusa|orca)/(occt-7\.6\.1/LICENSE_LGPL_21\.txt|boost-1\.83\.0/LICENSE_1_0\.txt|onetbb-2021\.5\.0/(LICENSE|third-party-programs)\.txt))$
+            exclude: ^src/native/(.*\.patch|licenses/(prusa|orca)/[^/]+/(LICENSE[^/]*|COPYING[^/]*|third-party-programs\.txt|README\.ijg|OCCT_LGPL_EXCEPTION\.txt))$
 
     - repo: https://github.com/astral-sh/ruff-pre-commit
       # Ruff version.
