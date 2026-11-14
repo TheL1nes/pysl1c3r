@@ -138,7 +138,7 @@ Prusa and Orca were subsequently rebuilt from the pinned sources for macOS 26 ar
 
 The combined wheel passed delocate's architecture and deployment-target checks. Its SHA-256 was `54e3bdd1827a9ce34b526ba5aa65f599d7f6f713b0f44291135520c157ee9303`. Inspection of all 24 Mach-O files found eight declaring minimum macOS 26.0, two declaring 15.0 and 14 declaring 12.0. It installed offline in a new virtual environment on macOS 27.0 arm64, where estimates from all four slicers ran successfully.
 
-The selected native, geometry, Orca, Prusa, CTB and UVTools integration tests produced 149 passes and five Linux-only skips. One UVTools test initially failed because the isolated test directory lacked its helper script; after adding the script to that directory, the test passed separately. This wheel is experimental: it has not run on macOS 26, undergone the complete license and source-obligation audit, or been published.
+The selected native, geometry, Orca, Prusa, CTB and UVTools integration tests produced 149 passes and five Linux-only skips. One UVTools test initially failed because the isolated test directory lacked its helper script; after adding the script to that directory, the test passed separately. A subsequent run of the full integration directory against the installed wheel passed 263 tests, with five Linux-only skips. This wheel is experimental: it has not run on macOS 26, undergone the complete license and source-obligation audit, or been published.
 
 ## Prusa SLA comparison with the official macOS release
 
