@@ -4,7 +4,10 @@ __all__ = ["photon_mono_m7_max_standard_resin", "sonic_mega_8k_v2"]
 
 
 def photon_mono_m7_max_standard_resin(
-    *, material_density_g_ml: float, wait_before_exposure_s: float
+    *,
+    material_density_g_ml: float,
+    wait_before_exposure_s: float,
+    wait_after_exposure_s: float,
 ) -> DragonfruitSlicerSettings:
     return DragonfruitSlicerSettings(
         build_width_mm=298,
@@ -19,6 +22,7 @@ def photon_mono_m7_max_standard_resin(
         lift_speed_mm_min=360,
         retract_speed_mm_min=360,
         wait_before_exposure_s=wait_before_exposure_s,
+        wait_after_exposure_s=wait_after_exposure_s,
     )
 
 

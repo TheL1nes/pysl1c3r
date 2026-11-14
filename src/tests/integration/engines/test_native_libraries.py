@@ -39,6 +39,9 @@ from pysl1c3r.schemas.engines.dragonfruit import (
 from pysl1c3r.schemas.engines.dragonfruit import (
     output as dragonfruit_output,
 )
+from pysl1c3r.schemas.engines.dragonfruit.profiles import (
+    photon_mono_m7_max_standard_resin,
+)
 from pysl1c3r.schemas.engines.dragonfruit.settings import (
     DragonfruitSlicerSettings,
     DragonfruitSliceSettings,
@@ -90,6 +93,31 @@ from tests.fixtures.meshes import box_triangles
 __all__: list[str] = []
 
 pytestmark = pytest.mark.native_slicer
+
+
+def test_photon_profile_after_exposure_wait_affects_estimate(tmp_path: Path):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (2, 2, 2))
+    )
+    before = photon_mono_m7_max_standard_resin(
+        material_density_g_ml=1.13,
+        wait_before_exposure_s=0.5,
+        wait_after_exposure_s=0,
+    )
+    after = photon_mono_m7_max_standard_resin(
+        material_density_g_ml=1.13,
+        wait_before_exposure_s=0.5,
+        wait_after_exposure_s=1.25,
+    )
+    baseline = DragonfruitSlicer(slicer_settings=before).estimate(model)
+    result = DragonfruitSlicer(slicer_settings=after).estimate(model)
+    assert result.layers == baseline.layers
+    assert result.material_g == pytest.approx(baseline.material_g)
+    assert (
+        result.estimated_print_time - baseline.estimated_print_time
+        == pytest.approx(result.layers * 1.25)
+    )
 
 
 @pytest.mark.parametrize("backend", ["prusa-fdm", "prusa-sla", "orca"])
