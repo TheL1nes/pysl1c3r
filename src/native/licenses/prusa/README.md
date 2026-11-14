@@ -16,7 +16,7 @@ The PrusaSlicer 2.9.7 build links the following libraries statically:
 - GLU tessellation: `glu-libtess/LICENSE` extracted from `bundled_deps/glu-libtess/src/mesh.c`.
 - Anti-Grain Geometry 2.4: `agg/LICENSE` and `agg/AUTHORS` from the bundled source.
 - libnest2d: `libnest2d/LICENSE` from the bundled source; the accompanying GPL version 3 text is `cgal/LICENSE.GPL`.
-- libigl: `libigl/LICENSE.MPL2` is the MPL 2.0 text referenced by the majority of bundled libigl files used in the Linux build. `libigl/PLY-NOTICE` is extracted from the bundled `igl/ply.h`, which is included while compiling `MeshBoolean.cpp` and states a condition concerning sale. No `igl::ply`, `igl::readPLY`, `igl::writePLY` or `guess_extension` symbols were found in the local object or dynamic symbol table; this does not establish whether any of that header's code is present in a final binary. Review the applicable terms and the remaining libigl files before release.
+- libigl: `libigl/LICENSE.MPL2` is the MPL 2.0 text referenced by the majority of bundled libigl files used in the Linux build. `libigl/PLY-NOTICE` is extracted from the bundled `igl/ply.h`, which states a condition concerning sale. A patch excludes the debug-only PLY writer from release builds; the header remains in the source distribution and debug builds. Review the applicable terms and the remaining libigl files before release.
 - QOI: `qoi/LICENSE` extracted from `bundled_deps/qoi/qoi.h`.
 - ankerl::unordered_dense: `unordered-dense/LICENSE` extracted from `bundled_deps/ankerl/ankerl/unordered_dense.h`.
 

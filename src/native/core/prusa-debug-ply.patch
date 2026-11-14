@@ -1,0 +1,28 @@
+--- a/bundled_deps/libigl/igl/copyleft/cgal/propagate_winding_numbers.cpp
++++ b/bundled_deps/libigl/igl/copyleft/cgal/propagate_winding_numbers.cpp
+@@ -13,7 +13,9 @@
+ #include "../../unique_edge_map.h"
+ #include "../../piecewise_constant_winding_number.h"
+ #include "../../writeOBJ.h"
++#ifndef NDEBUG
+ #include "../../writePLY.h"
++#endif
+ #include "../../get_seconds.h"
+ #include "../../LinSpaced.h"
+ #include "order_facets_around_edge.h"
+@@ -134,6 +136,7 @@
+   log_time("cell_connectivity");
+ #endif
+ 
++#ifndef NDEBUG
+   auto save_cell = [&](const std::string& filename, size_t cell_id) -> void{
+     std::vector<size_t> faces;
+     for (size_t i=0; i<num_patches; i++) {
+@@ -154,7 +157,6 @@
+     writePLY(filename, vertices, cell_faces);
+   };
+ 
+-#ifndef NDEBUG
+   {
+     // Check for odd cycle.
+     Eigen::VectorXi cell_labels(num_cells);
