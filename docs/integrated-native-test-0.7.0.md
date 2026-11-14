@@ -65,3 +65,9 @@ On 2026-11-14, a temporary local checkout combined !196, !203–!219 and the ear
 | macOS 27.0 arm64 | 3.12.16 | 540 passed, two skipped; 100% Python coverage |
 
 Each result is from a single run covering `src/tests` and `scripts/schema_generation`. On macOS, `--import-mode=importlib` was needed to load the locally assembled package rather than the source directory without bindings. Both hosts used existing Orca, Dragonfruit and UVTools binaries and a locally relinked Prusa binding containing the sequential default-tree routing and local branching random generator. The macOS binding was not rebuilt with the debug-only PLY include change. The Orca filament-flow regression passed on both hosts. These runs do not verify newly built release artifacts, macOS 26 compatibility, all static dependency licenses, or physical support quality.
+
+## Linux wheel with combined Prusa changes
+
+A later local test linked the Prusa binding with both the sequential and locally seeded support changes and the release build's PLY include restriction. Twenty-seven selected Prusa support, geometry, plate and settings tests passed against that binding. A wheel and sdist were then assembled from the locally staged components with `scripts/build_wheel.sh`; their SHA-256 values were `48594a57d56e8867619ca2139478fcc308588cf89ddef189bad00fb30c24e961` and `ad48ea4c8fd4f6938f228180bb0c0761184990903e9b90484f70644834116a2f`, respectively. This was a relink and assembly of existing objects, not a clean native rebuild.
+
+The wheel passed the Ubuntu 24.04 clean-container smoke test described above, including all four estimate and export paths, both STEP readers, Orca CORE One, geometry validation and UVTools archive diagnostics. The container had no network or system ICU. This result does not replace a release build or complete the license review.
