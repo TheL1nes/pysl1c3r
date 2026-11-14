@@ -12,7 +12,10 @@ from pysl1c3r.core import (
     SlicingObjectsError,
 )
 from pysl1c3r.core.types import OrcaSlcierBBLFilamentProfileType
-from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from pysl1c3r.schemas.engines.orca_slicer import (
+    OrcaSlicerBBLSlicerSettings,
+    OrcaSlicerBBLSliceSettings,
+)
 from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
 from pysl1c3r.utils.gcode import read_gcode_moves, render_gcode_layer
 from tests.fixtures.meshes import box_triangles
@@ -370,3 +373,36 @@ def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
     )
     assert estimate.estimated_print_time == pytest.approx(2886, abs=1.01)
     assert estimate.filaments[1].support_material_g > 0
+
+
+@pytest.mark.native_slicer
+def test_orca_real_plate_materials_match_official_export():
+    project = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        plate_id=1,
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=[
+            "Generic PLA @BBL P1P",
+            "Generic PLA @BBL P1P",
+            "Generic PLA @BBL P1P",
+            "Generic PLA @BBL P1P",
+        ],
+        options=PrintOptions(
+            curr_bed_type="Textured PEI Plate",
+            enable_prime_tower=True,
+            wipe_tower_x=[15],
+            wipe_tower_y=[150],
+        ),
+    )
+    engine = OrcaSlicer(slicer_settings=OrcaSlicerBBLSlicerSettings(threads=2))
+    estimate = engine.estimate(project, settings=settings)
+    assert [item.material_g for item in estimate.filaments] == pytest.approx(
+        [5.65, 4.81, 2.74, 2.55], abs=0.0051
+    )
+    assert [item.material_ml for item in estimate.filaments] == pytest.approx(
+        [4.55, 3.88, 2.21, 2.06], abs=0.0051
+    )
