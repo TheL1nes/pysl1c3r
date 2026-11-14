@@ -71,6 +71,36 @@ def native_material_assignments(
     ]
 
 
+def filament_slot_errors(
+    options: PrintOptions | None, filament_count: int
+) -> list[ConfigurationError]:
+    if options is None:
+        return []
+    if "filament_diameter" in options.model_fields_set:
+        filament_count = len(options.filament_diameter)
+    if filament_count == 0:
+        return []
+    selections = (
+        ("support_filament", options.support_filament),
+        ("support_interface_filament", options.support_interface_filament),
+        ("inner_wall_filament_id", options.inner_wall_filament_id),
+        ("outer_wall_filament_id", options.outer_wall_filament_id),
+        ("bottom_surface_filament_id", options.bottom_surface_filament_id),
+        ("top_surface_filament_id", options.top_surface_filament_id),
+        ("internal_solid_filament_id", options.internal_solid_filament_id),
+        ("sparse_infill_filament_id", options.sparse_infill_filament_id),
+        ("wipe_tower_filament", options.wipe_tower_filament),
+    )
+    return [
+        ConfigurationError(
+            setting=name,
+            message=f"Filament slot {slot} exceeds {filament_count} profiles",
+        )
+        for name, slot in selections
+        if slot > filament_count
+    ]
+
+
 class OrcaSlicerSlicer(
     BaseSlicer[
         OrcaSlicerSlicerSettingsType,
@@ -143,13 +173,20 @@ class OrcaSlicerSlicer(
         self, *, settings: OrcaSlicerSliceSettingsType | None = None
     ) -> ConfigurationValidation:
         effective = self.resolve_settings(settings)
+        options_json = self.options_configuration(
+            settings, validate_slots=False
+        )
+        slot_errors = filament_slot_errors(
+            PrintOptions.model_validate_json(options_json),
+            len(effective.filaments or []),
+        )
         with generate_orca_slicer_slice_files(effective) as profiles:
             profile_paths = [
                 str(profile.resolve()) for profile in profiles if profile
             ]
             with orca_errors():
                 native_errors = orca.validate_orca_configuration(
-                    self.options_configuration(settings),
+                    options_json,
                     profile_paths,
                     sum(profile is not None for profile in profiles[2:]),
                 )
@@ -161,13 +198,13 @@ class OrcaSlicerSlicer(
                     and effective.filaments
                 ):
                     compatibility = orca.check_orca_profile_compatibility(
-                        self.options_configuration(settings),
+                        options_json,
                         profile_paths,
                         effective.printer,
                         effective.process,
                         [str(filament) for filament in effective.filaments],
                     )
-        errors = [
+        errors = slot_errors + [
             ConfigurationError(setting=setting, message=message)
             for setting, message in native_errors.items()
         ]
@@ -389,7 +426,10 @@ class OrcaSlicerSlicer(
         return result_data
 
     def options_configuration(
-        self, settings: OrcaSlicerSliceSettingsType | None
+        self,
+        settings: OrcaSlicerSliceSettingsType | None,
+        *,
+        validate_slots: bool = True,
     ) -> str:
         excluded = set(BaseSlicerSchema.model_fields)
         if settings is not None:
@@ -412,6 +452,16 @@ class OrcaSlicerSlicer(
                 )
             )
         effective = self.resolve_settings(settings)
+        if validate_slots and (
+            slot_errors := filament_slot_errors(
+                PrintOptions.model_validate(options),
+                len(effective.filaments or []),
+            )
+        ):
+            error = slot_errors[0]
+            raise InvalidSlicerSettingsError(
+                None, f"{error.setting}: {error.message}", [], {}
+            )
         if effective.slot_filament_options is not None:
             for slot in effective.slot_filament_options:
                 if slot is not None:

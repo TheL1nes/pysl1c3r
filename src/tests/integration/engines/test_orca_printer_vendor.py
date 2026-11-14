@@ -31,6 +31,49 @@ __all__: list[str] = []
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    "field",
+    [
+        "support_filament",
+        "support_interface_filament",
+        "inner_wall_filament_id",
+        "outer_wall_filament_id",
+        "bottom_surface_filament_id",
+        "top_surface_filament_id",
+        "internal_solid_filament_id",
+        "sparse_infill_filament_id",
+        "wipe_tower_filament",
+    ],
+)
+def test_orca_rejects_unavailable_filament(tmp_path: Path, field: str):
+    model = tmp_path / "model.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((126, 126, 0), (130, 130, 5))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Bambu PLA Basic @BBL P1P", "Generic PLA @BBL P1P"],
+        options=PrintOptions.model_validate({field: 3}),
+    )
+    engine = OrcaSlicer()
+    report = engine.validate_configuration(settings=settings)
+    assert not report.valid
+    assert any(error.setting == field for error in report.errors)
+    for operation in (engine.estimate, engine.slice):
+        with pytest.raises(InvalidSlicerSettingsError, match=field):
+            operation(model, settings=settings)
+    settings.options = PrintOptions.model_validate(
+        {field: 2, "filament_diameter": [1.75]}
+    )
+    report = engine.validate_model_configuration(model, settings=settings)
+    assert not report.valid
+    assert any(error.setting == field for error in report.errors)
+
+
+@pytest.mark.native_slicer
 @pytest.mark.parametrize("export", [False, True])
 def test_orca_validates_purge_matrix(tmp_path: Path, export: bool):
     model = (

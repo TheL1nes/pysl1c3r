@@ -16,6 +16,7 @@
 ## 3. Materials and plates
 
 - [ ] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
+  - Explicit filament selections are checked against configured profiles or the supplied diameter list before slicing and in configuration validation. Selections loaded solely from presets or projects remain unchecked.
   - Common per-filament option lists now map values to profiles in order; real two-filament estimates and G-code verify densities and nozzle temperatures on Linux and macOS 27.
   - Per-slot filament options override common options without changing other profiles. A two-filament estimate checks that changing only the second density changes its weight while preserving the first slot and second-slot volume; see the README example.
   - An official Orca 2.5 comparison of the painted multi-plate fixture remains inconclusive: the original project is rejected by the CLI, and a modified copy produced different effective settings. See `docs/orca-2.5.0-estimate-comparison.md`.
