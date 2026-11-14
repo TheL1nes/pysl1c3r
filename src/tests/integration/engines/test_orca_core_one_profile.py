@@ -16,9 +16,58 @@ from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerPrusaSlicerSettings,
     OrcaSlicerPrusaSliceSettings,
 )
+from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.orca_slicer.material_assignment import (
+    OrcaMaterialAssignment,
+)
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
+
+
+@pytest.mark.native_slicer
+def test_core_one_mmu3_assigns_two_materials(tmp_path: Path) -> None:
+    files = []
+    for index in range(2):
+        model = tmp_path / f"box-{index}.stl"
+        model.write_bytes(
+            bytes(80)
+            + struct.pack("<I", 12)
+            + box_triangles((index * 20, 0, 0), (index * 20 + 10, 10, 5))
+        )
+        files.append(model)
+    settings = OrcaSlicerPrusaSliceSettings(
+        outputdir=tmp_path,
+        printer="Prusa CORE One MMU3 0.4 nozzle",
+        process="0.20mm SPEED @COREONE0.4 + MMU3",
+        filaments=["Prusament PLA @CORE One", "Prusament PLA @CORE One"],
+        material_assignments=[
+            OrcaMaterialAssignment(object_index=1, filament_slot=2)
+        ],
+        options=PrintOptions(
+            filament_colour=["#FFFFFF", "#000000"],
+            flush_volumes_matrix=[0, 100, 100, 0],
+            enable_prime_tower=True,
+            wipe_tower_x=[190],
+            wipe_tower_y=[150],
+        ),
+    )
+    engine = OrcaSlicer(
+        slicer_settings=OrcaSlicerPrusaSlicerSettings(threads=2)
+    )
+    assert engine.validate_configuration(settings=settings).valid
+    estimate = engine.estimate(*files, settings=settings)
+    assert [filament.extruder for filament in estimate.filaments] == [0, 1]
+    assert all(filament.model_material_g > 0 for filament in estimate.filaments)
+    assert all(
+        filament.wipe_tower_material_g > 0 for filament in estimate.filaments
+    )
+    result = engine.slice(*files, settings=settings)
+    assert result.settings.single_extruder_multi_material
+    assert {"T0", "T1"} <= set(result.output_path.read_text().splitlines())
+    assert result.estimate.material_g == pytest.approx(
+        estimate.material_g, rel=1e-5
+    )
 
 
 @pytest.mark.native_slicer

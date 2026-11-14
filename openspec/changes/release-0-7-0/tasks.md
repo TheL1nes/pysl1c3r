@@ -32,6 +32,7 @@
 ## 4. Profiles, orientation and supports
 
 - [ ] 4.1 Verify manufacturer sources and implement explicit CORE One+, Prusament PLA, Photon Mono M7 Max and Sonic Mega 8K V2 profiles; test values and provenance.
+  - Orca's CORE One MMU3 0.4 mm, MMU3 0.20 mm SPEED and Prusament PLA presets passed a two-object, two-filament estimate and export regression on Linux and macOS 27. The output includes both tool changes and wipe-tower usage; equivalence to Prusa's CORE One+ profile and physical printer behavior remain unverified.
   - Pinned Prusa and Orca profile sources are recorded in `docs/planning/0.7.0/printer-profile-sources.md`; equivalence and unavailable resin parameters still need verification.
   - The Orca 2.5.0 CORE One 0.4 mm, Prusament PLA and 0.20 mm SPEED profiles are generated with its native resolver. One overhang estimate matched the official CLI; manufacturer equivalence and the resin profiles remain unverified.
   - A comparison of selected resolved Prusa and Orca settings found matching dimensions and temperatures but different infill patterns; see `docs/core-one-profile-comparison.md`. Complete profile equivalence remains unverified.

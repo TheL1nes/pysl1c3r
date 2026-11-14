@@ -98,6 +98,8 @@ Object and part indices are zero-based in Orca's loaded model after plate select
 
 The purge matrix is row-major, with one row and column per filament slot; the example volumes are illustrative and must be chosen for the materials and printer. Choose a tower position that fits the plate and avoids the model; Orca 2.5 checks the tower footprint. These settings configure slicing slots and tool changes. Physical AMS slot mapping and printer connections are not configured by this API.
 
+The Orca presets also include `Prusa CORE One MMU3 0.4 nozzle`, `0.20mm SPEED @COREONE0.4 + MMU3` and `Prusament PLA @CORE One`. A two-material assignment with these presets produces MMU tool changes and a wipe tower. For this preset, the separate `flush_material_*` values are zero while `wipe_tower_material_*` includes material extruded on the tower; the latter is not limited to purge material. These are Orca presets, not a claim of equivalence to Prusa's profile or a physical printer test.
+
 For a multi-plate 3MF, set the one-based `plate_id` in Orca or Prusa FDM/SLA slice settings to estimate or slice one plate; the returned result carries that ID. Run one call per plate for individual results. Orca requires a project with resolvable plate references. Prusa uses its native virtual-bed layout and the configured bed shape. Plate selection requires a single 3MF input, and arranging a selected Prusa plate is unsupported.
 
 Dragonfruit applies instance settings, explicitly supplied `estimate` fields, then explicitly supplied job dimensions and layer height. Job defaults do not override instance settings. A job's material timing metadata is derived from those effective estimate settings.
