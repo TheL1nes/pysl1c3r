@@ -153,6 +153,8 @@ On the same Mac, `scripts/benchmark_runtime.py` ran 30 estimates per backend in 
 
 These are local measurements of one small model without CPU isolation, not general performance or memory bounds. The first and last RSS values do not establish whether the SLA increase is retained memory, a leak or a stable plateau; longer and varied workloads are needed. The run did not exercise error recovery or macOS 26 execution.
 
+A follow-up ran 200 consecutive Prusa SLA estimates in one process on macOS 27, alternating that CaliCat and an 8 × 8 × 5 mm box (SHA-256 `c22013f4f47918018ee46a8e9eabf621a46d1fd72c09ce0d9443c80908f2201d`). It used two threads and memory release; there were no errors and peak RSS was 239.09 MiB. Median RSS after each group of 20 estimates was 214.66, 215.09, 215.52, 215.63, 215.97, 214.64, 214.69, 209.25, 209.26 and 214.91 MiB. For this short two-model workload, RSS fluctuated rather than increasing monotonically after the initial rise. This does not rule out leaks with larger or longer workloads.
+
 ## Prusa SLA comparison with the official macOS release
 
 On macOS 27.0 arm64, the combined wheel's existing Prusa binding was compared with the signed official PrusaSlicer 2.9.7 macOS executable. The comparison used two threads, the bundled profiles, supports and pad enabled, and a 256 × 256 SLA display. The reference exported SL1 archives; the binding estimated without exporting. Each pair used the same input and settings. The executable SHA-256 was `3cd83fba86b4e4f1293412e907f4deede8bbe01600de0dde0a165bb57327495d` and the binding SHA-256 was `d649bbf13c36b7569f549cec3c90db396f49a6296e4a33a9bf276ce5e39b053c`.
