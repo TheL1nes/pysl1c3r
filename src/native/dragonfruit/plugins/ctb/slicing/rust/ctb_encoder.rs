@@ -453,12 +453,23 @@ fn write_layer_def_ex(
     if matches!(layout, LayerDefLayout::Encrypted) { push_u32(out, 0); }
 }
 
-fn compute_print_time_seconds(prepared_count: usize, timing: CtbTimingModel) -> u32 {
-    let mut total = 0.0_f32;
-    for i in 0..prepared_count {
-        let is_bottom = (i as u32) < timing.bottom_layer_count;
+fn compute_print_time_seconds(prepared: &[CtbPreparedLayer], timing: CtbTimingModel) -> u32 {
+    let mut total = 0.0_f64;
+    let travel = |distance: f32, speed: f32| {
+        if speed > 0.0 {
+            60.0 * distance as f64 / speed as f64
+        } else {
+            0.0
+        }
+    };
+    for layer in prepared {
+        let is_bottom = (layer.index as u32) < timing.bottom_layer_count;
         let exposure = if is_bottom {
             timing.bottom_exposure_sec
+        } else if (layer.index as u32)
+            < timing.bottom_layer_count.saturating_add(timing.transition_layer_count)
+        {
+            interpolate_transition_layer_exposure(layer, &timing)
         } else {
             timing.normal_exposure_sec
         };
@@ -468,10 +479,33 @@ fn compute_print_time_seconds(prepared_count: usize, timing: CtbTimingModel) -> 
             timing.light_off_delay_sec
         };
 
-        total += exposure.max(0.0)
-            + light_off.max(0.0)
-            + timing.lift_distance_mm.max(0.0)
-            + timing.retract_speed_mm_min.max(0.0) * 0.0;
+        let (lift1, lift2, lift_speed1, lift_speed2, retract_speed1, retract_speed2) = if is_bottom {
+            (
+                timing.bottom_lift_distance_mm, timing.bottom_lift_distance2_mm,
+                timing.bottom_lift_speed_mm_min, timing.bottom_lift_speed2_mm_min,
+                timing.bottom_retract_speed_mm_min, timing.bottom_retract_speed2_mm_min,
+            )
+        } else {
+            (
+                timing.lift_distance_mm, timing.lift_distance2_mm,
+                timing.lift_speed_mm_min, timing.lift_speed2_mm_min,
+                timing.retract_speed_mm_min, timing.retract_speed2_mm_min,
+            )
+        };
+        let retract2 = timing.retract_distance2_mm.min(lift1 + lift2);
+        let motor = travel(lift1, lift_speed1) + travel(lift2, lift_speed2)
+            + travel(lift1 + lift2 - retract2, retract_speed1)
+            + travel(retract2, retract_speed2);
+        let waits = if (layer.index as u32) < timing.wait_time_bottom_layer_count {
+            timing.bottom_wait_time_before_cure_sec
+                + timing.bottom_wait_time_after_cure_sec
+                + timing.bottom_wait_time_after_lift_sec
+        } else {
+            timing.wait_time_before_cure_sec
+                + timing.wait_time_after_cure_sec
+                + timing.wait_time_after_lift_sec
+        };
+        total += exposure.max(0.0) as f64 + waits as f64 + motor.max(light_off as f64);
     }
     total.round().max(0.0) as u32
 }
@@ -546,7 +580,7 @@ pub(super) fn build_ctb_container_bytes_with_progress(
     let mut layer_defs_data = Vec::with_capacity(prepared.len() * CTB_LAYER_DEF_EX_SIZE as usize);
     let mut layer_payload_data = Vec::new();
 
-    let print_time_sec = compute_print_time_seconds(prepared.len(), timing);
+    let print_time_sec = compute_print_time_seconds(prepared, timing);
 
     let preview_offsets = CtbPreviewOffsets {
         large_record_offset: large_preview_record_offset,
@@ -830,7 +864,7 @@ pub(super) fn build_ctb_encrypted_container_bytes_with_progress(
     let (key, iv) = ctb_default_key_iv();
 
     let layer_count = prepared.len() as u32;
-    let print_time_sec = compute_print_time_seconds(prepared.len(), timing);
+    let print_time_sec = compute_print_time_seconds(prepared, timing);
     let machine_name_bytes = build.machine_name.as_bytes().to_vec();
     let machine_name_size = machine_name_bytes.len() as u32;
 

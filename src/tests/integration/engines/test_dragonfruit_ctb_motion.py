@@ -59,17 +59,28 @@ def test_ctb_single_stage_motion_matches_estimate(
     assert uvtools.metadata(
         result.output_path
     ).stored_milliliters == pytest.approx(result.estimate.material_ml)
+    assert uvtools.metadata(result.output_path).stored_seconds == pytest.approx(
+        result.estimate.estimated_print_time, abs=0.5
+    )
     assert result.estimate.layers == (108 if auto_supports else 8)
     if auto_supports:
         assert result.estimate.support_material_ml is not None
         assert result.estimate.support_material_ml > 0
-    for version in ("v2", "v3", "v4"):
+    for version in ("v2", "v3", "v4", "v5", "v5enc"):
         settings.job.format_version = version
         archive = DragonfruitSlicer().slice(model, settings=settings)
         report = uvtools.metadata(archive.output_path)
-        assert report.stored_milliliters == pytest.approx(
-            archive.estimate.material_ml
-        )
+        if version != "v5enc":
+            assert report.stored_milliliters == pytest.approx(
+                archive.estimate.material_ml
+            )
+            assert report.stored_seconds == pytest.approx(
+                archive.estimate.estimated_print_time, abs=0.5
+            )
+        else:
+            assert report.seconds == pytest.approx(
+                archive.estimate.estimated_print_time + 300, abs=0.5
+            )
     settings.job.format_version = None
     # UVTools adds a fixed five-minute overhead to its calculated print time.
     assert uvtools.metadata(result.output_path).seconds == pytest.approx(
@@ -84,3 +95,20 @@ def test_ctb_single_stage_motion_matches_estimate(
     parameters = struct.unpack_from("<I", data, 84)[0]
     normal_lift = struct.unpack_from("<f", data, parameters + 8)[0]
     assert normal_lift == pytest.approx(settings.estimate.lift_distance_mm + 3)
+    report = uvtools.metadata(two_stage.output_path)
+    assert report.stored_seconds == pytest.approx(report.seconds - 300, abs=0.5)
+
+    settings.job.metadata_json = json.dumps(
+        {
+            "ctb": {
+                "bottomLayerCount": 2,
+                "transitionLayerCount": 2,
+                "bottomExposureSec": 20,
+                "normalExposureSec": 4,
+                "lightOffDelaySec": 40,
+            }
+        }
+    )
+    transition = DragonfruitSlicer().slice(model, settings=settings)
+    report = uvtools.metadata(transition.output_path)
+    assert report.stored_seconds == pytest.approx(report.seconds - 300, abs=0.5)

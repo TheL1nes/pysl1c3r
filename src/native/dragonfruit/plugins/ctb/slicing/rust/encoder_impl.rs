@@ -1448,6 +1448,9 @@ mod tests {
                 "normalExposureSec": 2.0,
                 "bottomExposureSec": 20.0,
                 "bottomLayerCount": 2,
+                "bottomLiftDistanceMm": 1.0,
+                "bottomLiftSpeedMmMin": 60.0,
+                "bottomRetractSpeedMmMin": 150.0,
                 "retractDistance2Mm": 1.0,
                 "retractSpeed2MmMin": 60.0
             },
@@ -1484,7 +1487,7 @@ mod tests {
         };
 
         // Global print-parameter lift heights store TOTAL heights (stage1 + stage2).
-        assert!((read_f32(84) - 4.0).abs() < f32::EPSILON); // bottom total = 0 + 4 (no bottom stage1 provided)
+        assert!((read_f32(84) - 5.0).abs() < f32::EPSILON); // bottom total = 1 + 4
         assert!((read_f32(92) - 5.0).abs() < f32::EPSILON); // normal total = 1 + 4
 
         // SlicerSettings fields 33..39 in UVTools mapping.
@@ -1495,6 +1498,8 @@ mod tests {
         assert!((read_f32(148) - 1.0).abs() < f32::EPSILON); // RetractHeight2
         assert!((read_f32(152) - 60.0).abs() < f32::EPSILON); // RetractSpeed2
         assert!((read_f32(156) - 0.75).abs() < f32::EPSILON); // RestTimeAfterLift
+        let print_time = u32::from_le_bytes(settings[76..80].try_into().unwrap());
+        assert_eq!(print_time, 25);
     }
 
     #[test]
