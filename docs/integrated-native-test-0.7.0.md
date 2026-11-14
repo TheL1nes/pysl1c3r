@@ -25,6 +25,23 @@ three estimate-result model modules with bytes matching the checkout.
 Rust notices were generated for each target: Linux lists 126 crates and
 macOS lists 130. The Mac also passed all 22 Rust library tests.
 
+The installed-wheel JUnit reports on both hosts include the Sappho geometry
+and Dragonfruit support/export regressions, FDM painted-support enforcers and
+blockers in Prusa and Orca, Prusa SLA nearby islands with both tree types,
+and Dragonfruit support collision detection and recovery. They also cover
+the real painted multi-plate Orca project, Prusa plate selection, CORE One
+profiles and an Orca two-filament MMU3 estimate and export. These tests use
+the combined checkout, including independent support-test and notice MRs;
+they do not imply those branches have been merged. The later native-artifact
+validation change in !285 was tested separately and is absent from the wheels.
+
+Known differences remain: the second plate of the Orca reference has a
+documented wipe-path/time difference; Prusa SLA branching supports are not
+fully deterministic; and the Mac sandbox uses the same host OS rather than a
+fresh machine. See the Orca comparison and Prusa branching reports for scope
+and tolerances. These regressions verify task 9.1; package and licensing
+acceptance remains tracked by task 9.2.
+
 The Linux package passed the offline Ubuntu 24.04 smoke check described below.
 The Mac package passed the same operations while a sandbox denied network
 access and reads from `/opt/homebrew`, Command Line Tools, original CI SDK
