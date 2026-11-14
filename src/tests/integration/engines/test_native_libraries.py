@@ -1011,6 +1011,23 @@ def support_tip_distances(
     return distances
 
 
+def test_dragonfruit_alien_support_tips_reach_model(tmp_path):
+    model = Path(__file__).parents[2] / "test_data/raw_data/fdm_stls/Alien.stl"
+    supported = tmp_path / "supported.stl"
+    estimate = DragonfruitSlicer().estimate(model, output_mesh=supported)
+    assert estimate.support_count > 1000
+    assert (
+        max(
+            support_tip_distances(
+                supported.read_bytes(),
+                estimate.model_triangle_count,
+                estimate.support_count,
+            )
+        )
+        < 0.002
+    )
+
+
 def test_dragonfruit_sappho_supports_estimate_and_export_agree(tmp_path):
     fixture = (
         Path(__file__).parents[2]
