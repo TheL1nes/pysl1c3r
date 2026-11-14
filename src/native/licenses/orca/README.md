@@ -18,6 +18,7 @@ Additional notices for the pinned 2.5.0 source and the inspected Linux build:
 - Anti-Grain Geometry 2.4: `agg/LICENSE` and `agg/AUTHORS` are copied from Orca's bundled source.
 - semver.c: `semver/NOTICE` is extracted from the bundled source; `semver/LICENSE` is the MIT text from semver.c revision `bd1db234a68f305ed10268bd023df1ad672061d7`.
 - fast_float and ankerl::unordered_dense 4.5.0: notices are extracted from their bundled headers.
+- libigl: `libigl/LICENSE.MPL2` is the Mozilla Public License 2.0 referenced by 119 of the 130 bundled files listed in the inspected Linux compiler dependency log. `libigl/TINYPLY-NOTICE` is extracted from the bundled tinyply 2.3.2 header, also listed in that log. Ten listed files have no license header in their first 35 lines and require separate review. Orca's bundled PLY implementation is tinyply; it does not contain the `igl/ply.h` reviewed in the Prusa dependency audit. This does not establish the terms of every libigl file or complete the source-distribution review.
 - zlib 1.2.13: `zlib/NOTICE` from the Assimp vendored source used for the inspected Linux static archive. Other builds may select a different source or version.
 
 The copied and extracted notices have normalized trailing whitespace and final newlines. This directory does not replace the OrcaSlicer license or a review of the other bundled dependencies.
