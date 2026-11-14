@@ -1,5 +1,30 @@
 # Integrated native test for 0.7.0
 
+## Display and support bounds: combined Linux check
+
+On 2026-11-14, a temporary checkout based on `161f384` combined the existing
+notice changes from `fix/macos-blosc-z3-notices`, `fix/orca-shiny-stb-notices`
+and `fix/prusa-static-notices`, and the island/contact/clearance tests from
+`test/dragonfruit-support-clearance`. Its staged Git tree was
+`2c7fc28c7c4e322a14e2cfdc7256792c06ee2d5c`. No MR was merged.
+
+In the local Ubuntu build container, `python3 -m pytest --no-cov -q
+src/tests scripts/schema_generation` passed 577 tests; one permission test was
+skipped because the container ran as root. The container had no network access.
+It used a native overlay with the new Prusa display/support checks and the
+other three backends from the previously tested native artifacts. The Prusa
+binding was linked locally against the 2.9.7 build with sequential default
+support routing. This was not an installed-wheel, clean-system, macOS or
+coverage check.
+
+The new support-bound regression failed against the previous Prusa binding:
+an 8 × 8 mm model on a 10 × 10 mm display succeeded despite clipped support
+layers. With the change, both estimate and export reject the placement, with
+or without the pad, and no archive is created. A 20 × 20 mm display succeeds,
+with matching estimated/exported support usage and nonzero layer pixels
+strictly inside the image boundaries. This checks the tested placement; it
+does not establish mechanical support quality or complete task 4.4.
+
 On 2026-11-13, an integration wheel was assembled on Linux x86_64 from locally built PrusaSlicer 2.9.7, OrcaSlicer 2.4.2, DragonFruit 0.2.2 and UVTools bindings. It was built from the `fix/installed-wheel-ascii-stl-test` branch using a locally assembled native directory. The package still reports version 0.6.5: it is a test build, not a 0.7.0 release artifact.
 
 The wheel was 158 MiB and its SHA-256 was `e0a501658e21fd1e64efb419a30be7bc70077f3a63133c19c64269a584cbe4e7`. Installing it into a separate Python 3.12 environment and running `scripts/run_local_tests.sh` passed 496 tests with 100% Python coverage and no Pyright errors. This included the UVTools archive test. The test script excluded the large raw STL directories; small project and archive fixtures were included. `ldd` resolved the four extension modules without missing libraries on this host; this does not prove compatibility with other Linux distributions.
