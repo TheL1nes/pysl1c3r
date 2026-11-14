@@ -260,6 +260,33 @@ def test_native_artifact_requires_backend_license(
         )
 
 
+@pytest.mark.parametrize("backend", ("prusa", "orca", "dragonfruit"))
+def test_download_rejects_archive_without_binding(
+    native_wheel: Path, tmp_path: Path, monkeypatch, backend: Backend
+):
+    complete = tmp_path / "complete.tar.gz"
+    incomplete = tmp_path / "incomplete.tar.gz"
+    pack_native(native_wheel, complete, backend)
+    with (
+        tarfile.open(complete) as source,
+        tarfile.open(incomplete, "w:gz") as target,
+    ):
+        for member in source:
+            if member.name != BINARY_PATHS[backend]:
+                target.addfile(member, source.extractfile(member))
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda request, timeout: BytesIO(incomplete.read_bytes()),
+    )
+    with pytest.raises(ValueError, match="missing native binding"):
+        download_native(
+            urllib.request.Request("http://localhost/native"),
+            tmp_path / "downloaded",
+            backend,
+        )
+
+
 def test_native_archive_rejects_old_package_layout(tmp_path: Path):
     wheel = tmp_path / "old.whl"
     with ZipFile(wheel, "w") as archive:

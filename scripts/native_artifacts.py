@@ -280,6 +280,12 @@ def download_native(
         validate_uvtools_files(names)
     if LICENSES[backend] not in names:
         raise ValueError(f"Artifact is missing {backend} license")
+    binding = BINDINGS[backend]
+    if not any(
+        f"pysl1c3r/engines/{binding}{suffix}" in names
+        for suffix in EXTENSION_SUFFIXES
+    ):
+        raise ValueError(f"Artifact is missing native binding: {binding}")
 
 
 def artifact_request(
