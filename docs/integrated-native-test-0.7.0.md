@@ -156,6 +156,8 @@ The thresholds were 0.00001 ml and 0.00001 s. A second independent `cap.stl` com
 
 An additional `cap.stl` comparison kept supports enabled and disabled the pad in both paths. The binding estimated 62.396654792 ml; the official SL1 recorded 62.410489 ml, a difference of -0.013834208 ml, with a time difference of +0.000000236 s. The volume difference remained nearly identical to the supported run with the pad enabled. This narrows the observed case but does not prove the cause of the discrepancy. The comparison used a temporary copy of `scripts/compare_upstream.py` with `pad_enable=False` and `--pad-enable=0`; the official executable was a new copy with the same SHA-256.
 
+With the same support and no-pad settings but one thread in both paths, the binding again estimated 62.396654792 ml and the official SL1 recorded 62.396655 ml. The difference was -0.000000208 ml and +0.000000236 s, within the existing tolerances. This single-threaded result is consistent with the previously observed sensitivity of upstream support-tree routing to parallel execution; it does not prove the exact mechanism or bound differences for other models. The temporary comparison script set the binding and official `--threads` to one; the official executable retained the same SHA-256. One earlier reference attempt timed out during startup and produced no comparison result.
+
 With both supports and pad disabled, a further comparison used the same three models and thresholds:
 
 | Model | Estimate ml | Official SL1 ml | Difference ml | Time difference s | Within tolerance |
