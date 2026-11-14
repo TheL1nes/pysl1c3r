@@ -428,6 +428,34 @@ def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
     assert [
         item.flush_material_ml for item in estimate.filaments
     ] == pytest.approx([1.25772686, 1.25772686], abs=0.00001)
+    settings.filament_options = OrcaSlicerFilamentOptions(
+        filament_properties=FilamentPropertiesOptions(
+            filament_density=[1.3, 2.0]
+        )
+    )
+    common = OrcaSlicer().estimate(model, settings=settings)
+    assert [item.material_g for item in common.filaments] == pytest.approx(
+        [3.081586 * 1.3, 2.442585 * 2.0]
+    )
+    assert settings.options is not None
+    settings.options = PrintOptions.model_validate(
+        settings.options.model_dump(
+            exclude_unset=True, exclude={"nozzle_temperature"}
+        )
+    )
+    assert settings.filament_options is not None
+    settings.filament_options.temperature = TemperatureOptions(
+        nozzle_temperature=[210, 245]
+    )
+    settings.outputdir = tmp_path
+    common_slice = OrcaSlicer().slice(model, settings=settings)
+    assert common_slice.settings.nozzle_temperature == [210, 245]
+    assert re.search(
+        r"^M10[49] S245(?:\s|$)",
+        common_slice.output_path.read_text(),
+        re.MULTILINE,
+    )
+    settings.filament_options = None
     settings.slot_filament_options = [
         None,
         OrcaSlicerFilamentOptions(

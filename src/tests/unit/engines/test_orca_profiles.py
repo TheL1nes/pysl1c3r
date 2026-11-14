@@ -81,11 +81,13 @@ def test_overrides_merge_without_mutating_profiles(overrides):
     assert apply_filament_overrides(filaments, overrides) == [
         {
             **filament,
-            "nozzle_temperature": ["210", "220"],
+            "nozzle_temperature": [temperature],
             "fan_max_speed": "80",
-            "filament_wipe": ["1", "0"],
+            "filament_wipe": [wipe],
         }
-        for filament in filaments
+        for filament, temperature, wipe in zip(
+            filaments, ("210", "220"), ("1", "0"), strict=True
+        )
     ]
     assert (process, filaments) == original
 
@@ -102,7 +104,7 @@ def test_per_slot_filament_overrides_take_precedence(overrides):
         ),
     ]
     result = apply_filament_overrides(filaments, overrides)
-    assert result[0]["nozzle_temperature"] == ["210", "220"]
+    assert result[0]["nozzle_temperature"] == ["210"]
     assert "filament_density" not in result[0]
     assert result[1]["nozzle_temperature"] == ["240"]
     assert result[1]["filament_density"] == ["2.0"]
@@ -110,6 +112,19 @@ def test_per_slot_filament_overrides_take_precedence(overrides):
         {"filament_type": ["PLA"]},
         {"filament_type": ["PETG"]},
     ]
+    assert overrides.filament_options is not None
+    assert overrides.filament_options.temperature is not None
+    overrides.filament_options.temperature.nozzle_temperature = [230]
+    assert [
+        item["nozzle_temperature"]
+        for item in apply_filament_overrides(filaments, overrides)
+    ] == [["230"], ["240"]]
+    overrides.filament_options.temperature.nozzle_temperature = [200, 210, 220]
+    with pytest.raises(
+        InvalidSlicerSettingsError, match="one value per filament profile"
+    ):
+        apply_filament_overrides(filaments, overrides)
+    overrides.filament_options.temperature.nozzle_temperature = [210, 220]
     overrides.slot_filament_options = [None]
     with pytest.raises(
         InvalidSlicerSettingsError, match="number of filament profiles"

@@ -48,8 +48,28 @@ def apply_filament_overrides(
         and slicer_settings.filament_options.has_overrides
         else {}
     )
+    if len(filament_dicts) > 1:
+        for name, value in common.items():
+            if isinstance(value, list) and len(value) not in (
+                1,
+                len(filament_dicts),
+            ):
+                raise InvalidSlicerSettingsError(
+                    None,
+                    f"{name} requires one value or one value per filament profile",
+                    [],
+                    {},
+                )
     result = []
     for index, filament in enumerate(filament_dicts):
+        common_slot = {
+            name: [value[index]]
+            if len(filament_dicts) > 1
+            and isinstance(value, list)
+            and len(value) > 1
+            else value
+            for name, value in common.items()
+        }
         options = slot_options[index] if slot_options is not None else None
         slot = options.to_dict() if options else {}
         for name, value in slot.items():
@@ -60,7 +80,7 @@ def apply_filament_overrides(
                     [],
                     {},
                 )
-        result.append({**filament, **common, **slot})
+        result.append({**filament, **common_slot, **slot})
     return result
 
 
