@@ -9,6 +9,40 @@ from scripts.macos_native_notices import copy_notices
 __all__ = []
 
 
+def test_homebrew_library_notices(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = tmp_path / "brew/Cellar/xz/5.8.4"
+    library = package / "lib/liblzma.dylib"
+    library.parent.mkdir(parents=True)
+    library.write_bytes(b"library")
+    (package / "COPYING").write_text("license")
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(
+            args, 0, str(library)
+        ),
+    )
+    monkeypatch.setattr(
+        subprocess,
+        "check_output",
+        lambda *args, **kwargs: str(tmp_path / "brew"),
+    )
+
+    output = tmp_path / "output"
+    copy_notices(tmp_path, output)
+
+    assert (output / "xz/5.8.4/COPYING").read_text() == "license"
+    assert json.loads((output / "libraries.json").read_text()) == {
+        library.name: "xz/5.8.4"
+    }
+
+    (package / "COPYING").unlink()
+    with pytest.raises(ValueError, match="No license files found for xz"):
+        copy_notices(tmp_path, output)
+
+
 def test_external_library_notices(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
