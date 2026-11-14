@@ -169,7 +169,7 @@ def test_ctb_single_stage_motion_matches_estimate(
 @pytest.mark.native_slicer
 @pytest.mark.parametrize("version", ["v4", "v5", "v3enc", "v4enc", "v5enc"])
 @pytest.mark.parametrize(
-    ("bottom_retract", "expected_seconds"), [(1, 238.1), (3, 244.1)]
+    ("bottom_retract", "expected_seconds"), [(1, 253.1), (3, 259.1)]
 )
 def test_ctb_bottom_retract_distance(
     tmp_path: Path, version: str, bottom_retract: int, expected_seconds: float
@@ -197,6 +197,7 @@ def test_ctb_bottom_retract_distance(
                         "settingsMode": "twostage",
                         "liftDistance2Mm": 3,
                         "bottomLiftDistance2Mm": 3,
+                        "bottomLiftSpeed2MmMin": 60,
                         "retractDistance2Mm": 1,
                         "bottomRetractHeight2Mm": bottom_retract,
                         "retractSpeed2MmMin": 60,
@@ -229,3 +230,82 @@ def test_ctb_bottom_retract_distance(
                 + CTB_RETRACT_HEIGHT_2_FIELD,
             )[0]
             assert retract_distance == pytest.approx(expected)
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    "version", ["v2", "v3", "v4", "v5", "v3enc", "v4enc", "v5enc"]
+)
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"liftSpeedMmMin": 0},
+        {"bottomLiftSpeedMmMin": 0},
+        {
+            "retractSpeedMmMin": 0,
+            "bottomRetractSpeedMmMin": 0,
+            "retractSpeed2MmMin": 0,
+            "bottomRetractSpeed2MmMin": 0,
+        },
+    ],
+)
+def test_ctb_rejects_zero_speed_for_motion(
+    tmp_path: Path, version: str, override: dict[str, int]
+) -> None:
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (3, 3, 0.4))
+    )
+    settings = DragonfruitSliceSettings(
+        output=tmp_path,
+        estimate=EstimateSettings(
+            auto_supports=False, wait_before_exposure_s=0
+        ),
+        job=SliceJob(
+            format_version=version,
+            source_width_px=64,
+            source_height_px=64,
+            width_px=64,
+            height_px=64,
+            build_width_mm=20,
+            build_depth_mm=20,
+            metadata_json=json.dumps({"ctb": override}),
+        ),
+    )
+    with pytest.raises(
+        UnsupportedCtbTimingError, match="positive motion speed"
+    ):
+        DragonfruitSlicer().slice(model, settings=settings)
+    assert not list(tmp_path.glob("*.ctb"))
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("version", ["v5", "v5enc"])
+def test_ctb_allows_unused_normal_speed(tmp_path: Path, version: str) -> None:
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (3, 3, 0.2))
+    )
+    settings = DragonfruitSliceSettings(
+        output=tmp_path,
+        estimate=EstimateSettings(
+            auto_supports=False, wait_before_exposure_s=0
+        ),
+        job=SliceJob(
+            format_version=version,
+            source_width_px=64,
+            source_height_px=64,
+            width_px=64,
+            height_px=64,
+            build_width_mm=20,
+            build_depth_mm=20,
+            metadata_json=json.dumps({"ctb": {"liftSpeedMmMin": 0}}),
+        ),
+    )
+    result = DragonfruitSlicer().slice(model, settings=settings)
+    assert result.estimate.layers == 4
+    assert result.output_path.is_file()
