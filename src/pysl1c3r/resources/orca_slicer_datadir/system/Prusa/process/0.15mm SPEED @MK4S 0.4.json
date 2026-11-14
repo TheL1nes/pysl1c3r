@@ -1,18 +1,50 @@
 {
-    "bridge_speed": "45",
+    "bottom_shell_layers": "4",
+    "bridge_speed": [
+        "45"
+    ],
     "compatible_printers_condition": "printer_notes=~/.*MK4S.*/ and nozzle_diameter[0]==0.4 and printer_notes!~/.*HF_NOZZLE.*/",
-    "default_acceleration": "3000",
-    "from": "system",
-    "inherits": "process_common_mk4s",
-    "inner_wall_acceleration": "3500",
-    "instantiation": "true",
-    "internal_solid_infill_acceleration": "3500",
+    "initial_layer_infill_speed": [
+        "45"
+    ],
+    "initial_layer_speed": [
+        "40"
+    ],
+    "inner_wall_acceleration": [
+        "3500"
+    ],
+    "internal_solid_infill_acceleration": [
+        "3500"
+    ],
     "layer_height": "0.15",
     "name": "0.15mm SPEED @MK4S 0.4",
-    "outer_wall_acceleration": "2500",
-    "support_interface_speed": "50",
+    "outer_wall_acceleration": [
+        "2500"
+    ],
+    "overhang_3_4_speed": [
+        "25"
+    ],
+    "sparse_infill_acceleration": [
+        "4000"
+    ],
+    "support_interface_speed": [
+        "50"
+    ],
+    "support_interface_top_layers": "5",
+    "support_threshold_angle": "40",
     "support_top_z_distance": "0.17",
     "top_shell_layers": "6",
-    "top_surface_acceleration": "1500",
-    "type": "process"
+    "top_surface_acceleration": [
+        "1500"
+    ],
+    "travel_acceleration": [
+        "4000"
+    ],
+    "travel_speed": [
+        "300"
+    ],
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "M60DxnrVmUqbwINv",
+    "inherits": "Orca 2.5 Prusa process base"
 }

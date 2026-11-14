@@ -1,0 +1,85 @@
+{
+    "bottom_shell_layers": "4",
+    "bridge_acceleration": [
+        "1000"
+    ],
+    "bridge_speed": [
+        "30"
+    ],
+    "brim_object_gap": "0",
+    "compatible_printers": [
+        "Prusa CORE One MMU3 0.3 nozzle"
+    ],
+    "compatible_printers_condition": "",
+    "elefant_foot_compensation": "0",
+    "filename_format": "{input_filename_base}_{layer_height}mm_{filament_type[0]}-{filament_type[1]}-{filament_type[2]}-{filament_type[3]}-{filament_type[4]}_COREONE_MMU3_{print_time}.gcode",
+    "gap_infill_speed": [
+        "50"
+    ],
+    "infill_anchor": "1",
+    "initial_layer_infill_speed": [
+        "60"
+    ],
+    "initial_layer_line_width": "0.4",
+    "inner_wall_acceleration": [
+        "2000"
+    ],
+    "inner_wall_line_width": "0.34",
+    "inner_wall_speed": [
+        "70"
+    ],
+    "internal_solid_infill_acceleration": [
+        "2500"
+    ],
+    "internal_solid_infill_line_width": "0.34",
+    "line_width": "0.34",
+    "name": "0.20mm STRUCTURAL @COREONE0.3 + MMU3",
+    "outer_wall_acceleration": [
+        "1500"
+    ],
+    "outer_wall_line_width": "0.34",
+    "outer_wall_speed": [
+        "50"
+    ],
+    "overhang_3_4_speed": [
+        "25"
+    ],
+    "prime_tower_brim_width": "2",
+    "raft_contact_distance": "0.18",
+    "raft_first_layer_density": "90%",
+    "small_perimeter_speed": [
+        "50"
+    ],
+    "sparse_infill_acceleration": [
+        "6000"
+    ],
+    "sparse_infill_line_width": "0.34",
+    "sparse_infill_speed": [
+        "120"
+    ],
+    "support_base_pattern_spacing": "1",
+    "support_interface_speed": [
+        "52.5"
+    ],
+    "support_line_width": "0.3",
+    "support_object_xy_distance": "0.34",
+    "support_speed": [
+        "70"
+    ],
+    "support_threshold_angle": "40",
+    "top_surface_acceleration": [
+        "1500"
+    ],
+    "top_surface_line_width": "0.3",
+    "top_surface_speed": [
+        "40"
+    ],
+    "wall_loops": "3",
+    "wipe_tower_cone_angle": "25",
+    "wipe_tower_extra_flow": "250%",
+    "wipe_tower_extra_spacing": "110%",
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "3GXAe0t8hNMloSsA",
+    "inherits": "Orca 2.5 Prusa process base"
+}

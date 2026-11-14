@@ -3,8 +3,20 @@ from copy import deepcopy
 from pathlib import Path
 
 import pytest
+from pydantic import TypeAdapter
 
-from pysl1c3r.core import ORCA_SLICER_SAFE_PROCESS_DEFAULTS
+from pysl1c3r.core import (
+    ORCA_SLICER_SAFE_PROCESS_DEFAULTS,
+    ORCA_SLICER_SYSTEM_PATH,
+    OrcaSlicerProfileEnum,
+    generate_inherits_system_file,
+    get_orca_slicer_system_files,
+)
+from pysl1c3r.core.types.orca_slicer.prusa import (
+    OrcaSlicerPrusaFilemantProfileType,
+    OrcaSlicerPrusaPrinterProfileType,
+    OrcaSlicerPrusaProcessProfileType,
+)
 from pysl1c3r.engines.orca_slicer.slice_files import (
     apply_filament_overrides,
     apply_process_overrides,
@@ -139,3 +151,40 @@ def test_partial_profiles_use_safe_process_defaults(enabled):
             }
         else:
             assert process is None
+
+
+def test_generated_prusa_profiles_resolve_and_have_typed_names() -> None:
+    system = get_orca_slicer_system_files()[OrcaSlicerProfileEnum.PRUSA]
+    root = Path(ORCA_SLICER_SYSTEM_PATH, "Prusa")
+    cases = (
+        (
+            "machine",
+            system.map_name_machine_path,
+            TypeAdapter(OrcaSlicerPrusaPrinterProfileType),
+            69,
+        ),
+        (
+            "filament",
+            system.map_name_filament_path,
+            TypeAdapter(OrcaSlicerPrusaFilemantProfileType),
+            332,
+        ),
+        (
+            "process",
+            system.map_name_process_path,
+            TypeAdapter(OrcaSlicerPrusaProcessProfileType),
+            357,
+        ),
+    )
+    for kind, mapping, adapter, expected in cases:
+        checked = 0
+        for name, path in mapping.items():
+            profile = json.loads((root / path).read_text())
+            if profile.get("inherits") != f"Orca 2.5 Prusa {kind} base":
+                continue
+            resolved = generate_inherits_system_file(root, path, mapping)
+            assert resolved["name"] == name
+            assert "inherits" not in resolved
+            assert adapter.validate_python(name) == name
+            checked += 1
+        assert checked == expected

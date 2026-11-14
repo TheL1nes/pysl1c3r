@@ -3,6 +3,7 @@ import argparse
 import json
 from hashlib import sha256
 from pathlib import Path
+from typing import Literal, TypedDict
 
 from pysl1c3r.engines.orca_slicer import orca
 
@@ -13,16 +14,99 @@ SYSTEM = ROOT / "src/pysl1c3r/resources/orca_slicer_datadir/system"
 SOURCE_DIGEST = (
     "284af56850bdfa43f878fcde8a03664ae061ffa10e1d1fb67149b1b310736da9"
 )
-PROFILES = {
-    "machine": "Prusa CORE One 0.4 nozzle",
-    "filament": "Prusament PLA @CORE One",
-    "process": "0.20mm SPEED @CORE One 0.4",
-}
-TYPES = {
+type ProfileKind = Literal["machine", "filament", "process"]
+
+
+class ProfileEntry(TypedDict):
+    name: str
+    sub_path: str
+
+
+TYPES: dict[ProfileKind, str] = {
     "machine": "OrcaSlicerPrusaPrinterProfileType",
     "filament": "OrcaSlicerPrusaFilemantProfileType",
     "process": "OrcaSlicerPrusaProcessProfileType",
 }
+BASE_PROFILES: dict[ProfileKind, str] = {
+    "machine": "Prusa CORE One 0.4 nozzle",
+    "filament": "Prusament PLA @CORE One",
+    "process": "0.20mm SPEED @CORE One 0.4",
+}
+
+
+def resolve_profile(source_path: Path, kind: ProfileKind) -> str:
+    metadata = json.loads(source_path.read_text())
+    resolved = json.loads(orca.resolve_orca_preset(str(source_path), kind))
+    for key in ("type", "instantiation", "setting_id", "filament_id"):
+        if key in metadata:
+            resolved[key] = metadata[key]
+    resolved.pop("inherits", None)
+    return json.dumps(resolved, indent=4, ensure_ascii=False) + "\n"
+
+
+def generate_kind(
+    source: Path,
+    kind: ProfileKind,
+    entries: list[ProfileEntry],
+    upstream_entries: list[ProfileEntry],
+) -> None:
+    existing = {entry["name"]: entry for entry in entries}
+    base_name = f"Orca 2.5 Prusa {kind} base"
+    base_entry: ProfileEntry = {
+        "name": base_name,
+        "sub_path": f"{kind}/{base_name}.json",
+    }
+    entries[:] = [entry for entry in entries if entry["name"] != base_name]
+    metadata_keys = {
+        "name",
+        "type",
+        "instantiation",
+        "setting_id",
+        "filament_id",
+    }
+    base_source = source / "Prusa" / kind / f"{BASE_PROFILES[kind]}.json"
+    base_resolved = json.loads(resolve_profile(base_source, kind))
+    base = {
+        key: value
+        for key, value in base_resolved.items()
+        if key not in metadata_keys
+    }
+    base_profile = {
+        "name": base_name,
+        "type": kind,
+        "instantiation": "false",
+        **base,
+    }
+    (SYSTEM / "Prusa" / base_entry["sub_path"]).write_text(
+        json.dumps(base_profile, indent=4, ensure_ascii=False) + "\n"
+    )
+    for entry in upstream_entries:
+        name = entry["name"]
+        source_path = source / "Prusa" / entry["sub_path"]
+        metadata = json.loads(source_path.read_text())
+        if metadata.get("instantiation") != "true":
+            continue
+        resolved = json.loads(resolve_profile(source_path, kind))
+        values = {
+            key: value
+            for key, value in resolved.items()
+            if key not in metadata_keys
+        }
+        if values.keys() != base.keys():
+            raise ValueError(f"Unexpected fields in {source_path}")
+        profile = {
+            key: value
+            for key, value in resolved.items()
+            if key in metadata_keys or value != base[key]
+        }
+        profile["inherits"] = base_name
+        destination = existing.get(name, entry)
+        (SYSTEM / "Prusa" / destination["sub_path"]).write_text(
+            json.dumps(profile, indent=4, ensure_ascii=False) + "\n"
+        )
+        if name not in existing:
+            entries.append(entry)
+    entries.append(base_entry)
 
 
 def main() -> None:
@@ -46,21 +130,12 @@ def main() -> None:
         )
     manifest_path = SYSTEM / "Prusa.json"
     manifest = json.loads(manifest_path.read_text())
-    for kind, name in PROFILES.items():
-        source_path = source / "Prusa" / kind / f"{name}.json"
-        metadata = json.loads(source_path.read_text())
-        resolved = json.loads(orca.resolve_orca_preset(str(source_path), kind))
-        for key in ("type", "instantiation", "setting_id", "filament_id"):
-            if key in metadata:
-                resolved[key] = metadata[key]
-        resolved.pop("inherits", None)
-        destination = Path(kind) / f"{name}.json"
-        (SYSTEM / "Prusa" / destination).write_text(
-            json.dumps(resolved, indent=4, ensure_ascii=False) + "\n"
+    upstream = json.loads((source / "Prusa.json").read_text())
+    manifest["version"] = upstream["version"]
+    for kind in TYPES:
+        generate_kind(
+            source, kind, manifest[f"{kind}_list"], upstream[f"{kind}_list"]
         )
-        entries = manifest[f"{kind}_list"]
-        if not any(entry["name"] == name for entry in entries):
-            entries.append({"name": name, "sub_path": destination.as_posix()})
     manifest_path.write_text(
         json.dumps(manifest, indent=4, ensure_ascii=False) + "\n"
     )

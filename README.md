@@ -44,7 +44,9 @@ engine = OrcaSlicer(
 estimate = engine.estimate(Path("model.stl"))
 ```
 
-These are OrcaSlicer's profiles. PrusaSlicer identifies CORE One and CORE One+ together, but the Orca profile does not establish exact equivalence to Prusa's profile. The three bundled presets are resolved from the pinned Orca source with `scripts/orcaslicer/generate_prusa_profiles <source>/resources/profiles`; existing presets are retained.
+These are OrcaSlicer's profiles. PrusaSlicer identifies CORE One and CORE One+ together, but the Orca profile does not establish exact equivalence to Prusa's profile. Prusa presets from the pinned Orca source are resolved with `scripts/orcaslicer/generate_prusa_profiles <source>/resources/profiles`. Existing profile names removed upstream remain available with their earlier settings; names still present use the Orca 2.5.0 values. Bambu Lab and Elegoo presets have not yet been fully updated.
+
+The upstream CORE One L 0.6 mm machine preset points to a process and filament that the native compatibility check rejects for that printer. Use `validate_configuration()` on a selected profile combination before slicing.
 
 For Orca, each selected filament profile supplies the corresponding material slot in the order given by `filaments`. `estimate.filaments` reports total, model, support, flush and wipe-tower consumption for each used slot, with zero-based `extruder` indices. Other auxiliary extrusion remains included in the total. Project material assignments are not yet reported by this interface.
 

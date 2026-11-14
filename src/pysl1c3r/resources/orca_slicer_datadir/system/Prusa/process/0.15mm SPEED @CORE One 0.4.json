@@ -1,0 +1,17 @@
+{
+    "bottom_shell_layers": "4",
+    "bridge_speed": [
+        "45"
+    ],
+    "layer_height": "0.15",
+    "name": "0.15mm SPEED @CORE One 0.4",
+    "support_interface_speed": [
+        "50"
+    ],
+    "support_top_z_distance": "0.17",
+    "top_shell_layers": "6",
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "VzCIZcLeFkrR4e3N",
+    "inherits": "Orca 2.5 Prusa process base"
+}

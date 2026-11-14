@@ -1,13 +1,59 @@
 {
+    "bottom_shell_layers": "4",
+    "bridge_speed": [
+        "45"
+    ],
     "compatible_printers_condition": "printer_notes=~/.*MK4S.*/ and nozzle_diameter[0]==0.4 and printer_notes=~/.*HF_NOZZLE.*/",
-    "from": "system",
-    "inherits": "0.15mm SPEED @MK4S 0.4",
-    "inner_wall_speed": "250",
-    "instantiation": "true",
-    "internal_solid_infill_speed": "250",
+    "initial_layer_infill_speed": [
+        "45"
+    ],
+    "initial_layer_speed": [
+        "40"
+    ],
+    "inner_wall_acceleration": [
+        "3500"
+    ],
+    "inner_wall_speed": [
+        "250"
+    ],
+    "internal_solid_infill_acceleration": [
+        "3500"
+    ],
+    "internal_solid_infill_speed": [
+        "250"
+    ],
+    "layer_height": "0.15",
     "name": "0.15mm SPEED @MK4S HF0.4",
-    "outer_wall_speed": "200",
-    "sparse_infill_speed": "250",
-    "top_surface_acceleration": "2000",
-    "type": "process"
+    "outer_wall_acceleration": [
+        "2500"
+    ],
+    "outer_wall_speed": [
+        "200"
+    ],
+    "overhang_3_4_speed": [
+        "25"
+    ],
+    "sparse_infill_acceleration": [
+        "4000"
+    ],
+    "sparse_infill_speed": [
+        "250"
+    ],
+    "support_interface_speed": [
+        "50"
+    ],
+    "support_interface_top_layers": "5",
+    "support_threshold_angle": "40",
+    "support_top_z_distance": "0.17",
+    "top_shell_layers": "6",
+    "travel_acceleration": [
+        "4000"
+    ],
+    "travel_speed": [
+        "300"
+    ],
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "Q3tvcNm32wcuelzj",
+    "inherits": "Orca 2.5 Prusa process base"
 }

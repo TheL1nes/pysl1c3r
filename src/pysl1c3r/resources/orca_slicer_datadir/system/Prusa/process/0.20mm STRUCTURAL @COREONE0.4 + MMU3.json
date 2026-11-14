@@ -1,0 +1,57 @@
+{
+    "bottom_shell_layers": "4",
+    "compatible_printers": [
+        "Prusa CORE One MMU3 0.4 nozzle"
+    ],
+    "compatible_printers_condition": "",
+    "filename_format": "{input_filename_base}_{layer_height}mm_{filament_type[0]}-{filament_type[1]}-{filament_type[2]}-{filament_type[3]}-{filament_type[4]}_COREONE_MMU3_{print_time}.gcode",
+    "gap_infill_speed": [
+        "60"
+    ],
+    "inner_wall_acceleration": [
+        "2500"
+    ],
+    "inner_wall_speed": [
+        "80"
+    ],
+    "internal_solid_infill_acceleration": [
+        "4000"
+    ],
+    "internal_solid_infill_speed": [
+        "140"
+    ],
+    "name": "0.20mm STRUCTURAL @COREONE0.4 + MMU3",
+    "outer_wall_acceleration": [
+        "1500"
+    ],
+    "outer_wall_speed": [
+        "45"
+    ],
+    "overhang_3_4_speed": [
+        "45"
+    ],
+    "prime_tower_brim_width": "2",
+    "small_perimeter_speed": [
+        "45"
+    ],
+    "sparse_infill_acceleration": [
+        "6000"
+    ],
+    "sparse_infill_speed": [
+        "120"
+    ],
+    "support_interface_speed": [
+        "50"
+    ],
+    "support_threshold_angle": "40",
+    "top_surface_speed": [
+        "80"
+    ],
+    "wipe_tower_cone_angle": "25",
+    "wipe_tower_extra_flow": "250%",
+    "wipe_tower_extra_spacing": "110%",
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "elSJkPZlFi4sWveY",
+    "inherits": "Orca 2.5 Prusa process base"
+}

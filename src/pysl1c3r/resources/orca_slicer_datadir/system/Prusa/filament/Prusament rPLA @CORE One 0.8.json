@@ -1,0 +1,33 @@
+{
+    "compatible_printers": [
+        "Prusa CORE One 0.8 nozzle",
+        "Prusa CORE One HF 0.8 nozzle"
+    ],
+    "filament_cost": [
+        "37.49"
+    ],
+    "filament_max_volumetric_speed": [
+        "14"
+    ],
+    "filament_unloading_speed": [
+        "40"
+    ],
+    "filament_unloading_speed_start": [
+        "30"
+    ],
+    "name": "Prusament rPLA @CORE One 0.8",
+    "nozzle_temperature": [
+        "205"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "205"
+    ],
+    "slow_down_layer_time": [
+        "17"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "dNK9a3tZOFeUZm60",
+    "filament_id": "OFWRITFw",
+    "inherits": "Orca 2.5 Prusa filament base"
+}

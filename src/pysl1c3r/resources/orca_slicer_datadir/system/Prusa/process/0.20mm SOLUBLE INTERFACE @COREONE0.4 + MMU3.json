@@ -1,0 +1,68 @@
+{
+    "bottom_shell_layers": "4",
+    "compatible_printers": [
+        "Prusa CORE One MMU3 0.4 nozzle"
+    ],
+    "compatible_printers_condition": "",
+    "enable_support": "1",
+    "filename_format": "{input_filename_base}_{layer_height}mm_{filament_type[0]}-{filament_type[1]}-{filament_type[2]}-{filament_type[3]}-{filament_type[4]}_COREONE_MMU3_{print_time}.gcode",
+    "gap_infill_speed": [
+        "60"
+    ],
+    "inner_wall_acceleration": [
+        "2500"
+    ],
+    "inner_wall_speed": [
+        "70"
+    ],
+    "internal_solid_infill_acceleration": [
+        "3000"
+    ],
+    "internal_solid_infill_speed": [
+        "140"
+    ],
+    "name": "0.20mm SOLUBLE INTERFACE @COREONE0.4 + MMU3",
+    "outer_wall_acceleration": [
+        "1500"
+    ],
+    "outer_wall_speed": [
+        "50"
+    ],
+    "prime_tower_brim_width": "2",
+    "raft_first_layer_density": "90%",
+    "small_perimeter_speed": [
+        "50"
+    ],
+    "sparse_infill_acceleration": [
+        "4000"
+    ],
+    "sparse_infill_speed": [
+        "120"
+    ],
+    "support_interface_bottom_layers": "-1",
+    "support_interface_filament": "5",
+    "support_interface_spacing": "0.1",
+    "support_interface_speed": [
+        "40"
+    ],
+    "support_line_width": "0.4",
+    "support_object_xy_distance": "0.4",
+    "support_speed": [
+        "80"
+    ],
+    "support_threshold_angle": "60",
+    "support_top_z_distance": "0",
+    "top_surface_acceleration": [
+        "1200"
+    ],
+    "top_surface_speed": [
+        "80"
+    ],
+    "wipe_tower_cone_angle": "25",
+    "wipe_tower_extra_flow": "250%",
+    "wipe_tower_extra_spacing": "110%",
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "hrh6ZS8cMrp6Fput",
+    "inherits": "Orca 2.5 Prusa process base"
+}

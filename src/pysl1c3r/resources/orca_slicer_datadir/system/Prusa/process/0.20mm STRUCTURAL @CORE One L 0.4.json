@@ -1,0 +1,58 @@
+{
+    "bottom_shell_layers": "4",
+    "compatible_printers_condition": "printer_notes=~/.*PRINTER_MODEL_COREONE_L[^_a-zA-Z0-9].*/ and nozzle_diameter[0]==0.4",
+    "gap_infill_speed": [
+        "60"
+    ],
+    "inner_wall_acceleration": [
+        "2500"
+    ],
+    "inner_wall_speed": [
+        "80"
+    ],
+    "internal_solid_infill_acceleration": [
+        "4000"
+    ],
+    "internal_solid_infill_speed": [
+        "140"
+    ],
+    "name": "0.20mm STRUCTURAL @CORE One L 0.4",
+    "outer_wall_acceleration": [
+        "1500"
+    ],
+    "outer_wall_speed": [
+        "45"
+    ],
+    "overhang_2_4_speed": [
+        "45"
+    ],
+    "overhang_3_4_speed": [
+        "25"
+    ],
+    "small_perimeter_speed": [
+        "45"
+    ],
+    "sparse_infill_acceleration": [
+        "6000"
+    ],
+    "sparse_infill_speed": [
+        "120"
+    ],
+    "support_interface_speed": [
+        "50"
+    ],
+    "support_threshold_angle": "40",
+    "top_surface_speed": [
+        "80"
+    ],
+    "travel_acceleration": [
+        "6000"
+    ],
+    "travel_speed": [
+        "500"
+    ],
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "ZREnOeR8PWDtBt6p",
+    "inherits": "Orca 2.5 Prusa process base"
+}

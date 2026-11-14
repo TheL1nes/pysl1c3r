@@ -1,0 +1,32 @@
+{
+    "default_filament_profile": [
+        "Prusament PLA @CORE One HF 0.4"
+    ],
+    "default_print_profile": "0.16mm STRUCTURAL @CORE One 0.3",
+    "machine_max_jerk_x": [
+        "8",
+        "8"
+    ],
+    "machine_max_jerk_y": [
+        "8",
+        "8"
+    ],
+    "max_layer_height": [
+        "0.22"
+    ],
+    "min_layer_height": [
+        "0.05"
+    ],
+    "name": "Prusa CORE One 0.3 nozzle",
+    "nozzle_diameter": [
+        "0.3"
+    ],
+    "printer_variant": "0.3",
+    "z_hop": [
+        "0.15"
+    ],
+    "type": "machine",
+    "instantiation": "true",
+    "setting_id": "llQiP3fGzNknt1fY",
+    "inherits": "Orca 2.5 Prusa machine base"
+}

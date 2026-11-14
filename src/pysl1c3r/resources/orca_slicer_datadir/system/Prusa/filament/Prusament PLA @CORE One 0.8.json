@@ -1,0 +1,17 @@
+{
+    "compatible_printers": [
+        "Prusa CORE One 0.8 nozzle"
+    ],
+    "filament_max_volumetric_speed": [
+        "19"
+    ],
+    "name": "Prusament PLA @CORE One 0.8",
+    "slow_down_layer_time": [
+        "17"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "ijkbGowmIm8uUYsf",
+    "filament_id": "OFnO4wnf",
+    "inherits": "Orca 2.5 Prusa filament base"
+}

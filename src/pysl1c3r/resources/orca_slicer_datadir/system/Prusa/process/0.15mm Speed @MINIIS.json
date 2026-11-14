@@ -1,35 +1,125 @@
 {
-  "type": "process",
-  "setting_id": "GP004",
-  "name": "0.15mm Speed @MINIIS",
-  "from": "system",
-  "instantiation": "true",
-  "inherits": "process_detail_miniis",
-  "line_width": "0.45",
-  "inner_wall_line_width": "0.45",
-  "outer_wall_line_width": "0.45",
-  "top_surface_line_width": "0.42",
-  "sparse_infill_line_width": "0.45",
-  "initial_layer_line_width": "0.5",
-  "internal_solid_infill_line_width": "0.45",
-  "support_line_width": "0.36",
-  "layer_height": "0.15",
-  "initial_layer_print_height": "0.20",
-  "top_shell_thickness": "0.7",
-  "top_shell_layers": "5",
-  "bottom_shell_thickness": "0.5",
-  "bottom_shell_layers": "4",
-  "outer_wall_speed": "120",
-  "inner_wall_speed": "120",
-  "top_surface_speed": "120",
-  "sparse_infill_speed": "100",
-  "bridge_speed": "25",
-  "internal_solid_infill_speed": "140",
-  "sparse_infill_acceleration": "2500",
-  "internal_solid_infill_acceleration": "2500",
-  "inner_wall_acceleration": "2000",
-  "outer_wall_acceleration": "1500",
-  "compatible_printers": [
-    "Prusa MINIIS 0.4 nozzle"
-  ]
+    "bottom_shell_layers": "4",
+    "bridge_acceleration": [
+        "1000"
+    ],
+    "bridge_speed": [
+        "25"
+    ],
+    "compatible_printers": [
+        "Prusa MINIIS 0.4 nozzle"
+    ],
+    "compatible_printers_condition": "",
+    "default_acceleration": [
+        "1500"
+    ],
+    "default_jerk": [
+        "8"
+    ],
+    "filename_format": "{input_filename_base}_{layer_height}mm_{filament_type[initial_tool]}_{printer_model}_{print_time}.gcode",
+    "gap_infill_speed": [
+        "40"
+    ],
+    "infill_jerk": [
+        "8"
+    ],
+    "infill_wall_overlap": "10%",
+    "initial_layer_infill_speed": [
+        "80"
+    ],
+    "initial_layer_jerk": [
+        "7"
+    ],
+    "initial_layer_speed": [
+        "20"
+    ],
+    "inner_wall_acceleration": [
+        "2000"
+    ],
+    "inner_wall_jerk": [
+        "8"
+    ],
+    "inner_wall_speed": [
+        "120"
+    ],
+    "internal_bridge_speed": [
+        "50"
+    ],
+    "internal_solid_infill_acceleration": [
+        "2500"
+    ],
+    "internal_solid_infill_speed": [
+        "140"
+    ],
+    "layer_height": "0.15",
+    "minimum_sparse_infill_area": "15",
+    "name": "0.15mm Speed @MINIIS",
+    "outer_wall_acceleration": [
+        "1500"
+    ],
+    "outer_wall_jerk": [
+        "7"
+    ],
+    "outer_wall_speed": [
+        "120"
+    ],
+    "overhang_2_4_speed": [
+        "25"
+    ],
+    "overhang_3_4_speed": [
+        "20"
+    ],
+    "overhang_reverse": "1",
+    "raft_first_layer_density": "90%",
+    "raft_first_layer_expansion": "3",
+    "reduce_infill_retraction": "1",
+    "resolution": "0.012",
+    "small_perimeter_speed": [
+        "40"
+    ],
+    "sparse_infill_acceleration": [
+        "2500"
+    ],
+    "sparse_infill_speed": [
+        "100"
+    ],
+    "support_bottom_interface_spacing": "0.2",
+    "support_bottom_z_distance": "0.17",
+    "support_interface_speed": [
+        "80"
+    ],
+    "support_object_xy_distance": "0.35",
+    "support_speed": [
+        "60"
+    ],
+    "support_threshold_angle": "40",
+    "support_top_z_distance": "0.17",
+    "top_surface_acceleration": [
+        "1000"
+    ],
+    "top_surface_jerk": [
+        "7"
+    ],
+    "top_surface_speed": [
+        "120"
+    ],
+    "travel_acceleration": [
+        "3000"
+    ],
+    "travel_jerk": [
+        "8"
+    ],
+    "travel_speed": [
+        "300"
+    ],
+    "travel_speed_z": [
+        "0"
+    ],
+    "tree_support_branch_angle": "30",
+    "tree_support_branch_diameter": "5",
+    "wall_loops": "3",
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "CFEud5GPN2iXshnt",
+    "inherits": "Orca 2.5 Prusa process base"
 }

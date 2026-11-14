@@ -1,0 +1,21 @@
+{
+    "compatible_printers_condition": "printer_notes=~/.*PRINTER_MODEL_COREONE_L[^_a-zA-Z0-9].*/ and nozzle_diameter[0]==0.4 and printer_notes!~/.*HF_NOZZLE.*/",
+    "name": "0.20mm SPEED @CORE One L 0.4",
+    "overhang_2_4_speed": [
+        "50"
+    ],
+    "overhang_3_4_speed": [
+        "25"
+    ],
+    "support_threshold_angle": "40",
+    "travel_acceleration": [
+        "6000"
+    ],
+    "travel_speed": [
+        "500"
+    ],
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "TpYb9Z9NVIfRTVDv",
+    "inherits": "Orca 2.5 Prusa process base"
+}

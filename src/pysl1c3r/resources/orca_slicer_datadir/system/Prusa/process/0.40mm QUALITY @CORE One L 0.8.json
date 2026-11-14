@@ -1,0 +1,87 @@
+{
+    "bottom_shell_thickness": "0.8",
+    "bridge_acceleration": [
+        "1000"
+    ],
+    "bridge_speed": [
+        "22"
+    ],
+    "compatible_printers_condition": "printer_notes=~/.*PRINTER_MODEL_COREONE_L[^_a-zA-Z0-9].*/ and nozzle_diameter[0]==0.8 and printer_notes!~/.*HF_NOZZLE.*/",
+    "gap_infill_speed": [
+        "35"
+    ],
+    "infill_anchor": "2.5",
+    "infill_anchor_max": "20",
+    "initial_layer_infill_speed": [
+        "55"
+    ],
+    "initial_layer_line_width": "1",
+    "inner_wall_acceleration": [
+        "2500"
+    ],
+    "inner_wall_line_width": "0.9",
+    "inner_wall_speed": [
+        "50"
+    ],
+    "internal_solid_infill_acceleration": [
+        "5000"
+    ],
+    "internal_solid_infill_line_width": "0.9",
+    "internal_solid_infill_speed": [
+        "45"
+    ],
+    "layer_height": "0.4",
+    "line_width": "0.9",
+    "name": "0.40mm QUALITY @CORE One L 0.8",
+    "outer_wall_acceleration": [
+        "1500"
+    ],
+    "outer_wall_line_width": "0.9",
+    "outer_wall_speed": [
+        "45"
+    ],
+    "overhang_2_4_speed": [
+        "35"
+    ],
+    "overhang_3_4_speed": [
+        "25"
+    ],
+    "raft_contact_distance": "0.2",
+    "seam_position": "nearest",
+    "small_perimeter_speed": [
+        "45"
+    ],
+    "sparse_infill_line_width": "0.9",
+    "sparse_infill_pattern": "rectilinear",
+    "sparse_infill_speed": [
+        "90"
+    ],
+    "support_interface_spacing": "0.35",
+    "support_line_width": "0.65",
+    "support_object_xy_distance": "0.72",
+    "support_speed": [
+        "50"
+    ],
+    "support_threshold_angle": "40",
+    "support_top_z_distance": "0.25",
+    "thick_bridges": "1",
+    "top_shell_layers": "4",
+    "top_shell_thickness": "1.2",
+    "top_surface_acceleration": [
+        "1000"
+    ],
+    "top_surface_line_width": "0.75",
+    "top_surface_speed": [
+        "2000"
+    ],
+    "travel_acceleration": [
+        "6000"
+    ],
+    "travel_speed": [
+        "500"
+    ],
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "RiYZSndNAKnfqWEV",
+    "inherits": "Orca 2.5 Prusa process base"
+}

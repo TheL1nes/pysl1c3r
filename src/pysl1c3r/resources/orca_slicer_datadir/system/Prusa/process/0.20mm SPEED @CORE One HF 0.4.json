@@ -1,0 +1,23 @@
+{
+    "compatible_printers_condition": "printer_notes=~/.*PRINTER_MODEL_COREONE[^_a-zA-Z0-9].*/ and nozzle_diameter[0]==0.4 and printer_notes=~/.*HF_NOZZLE.*/",
+    "inner_wall_speed": [
+        "250"
+    ],
+    "internal_solid_infill_speed": [
+        "250"
+    ],
+    "name": "0.20mm SPEED @CORE One HF 0.4",
+    "outer_wall_speed": [
+        "200"
+    ],
+    "overhang_4_4_speed": [
+        "70%"
+    ],
+    "sparse_infill_speed": [
+        "300"
+    ],
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "JiBYOvJXa3KIsWlk",
+    "inherits": "Orca 2.5 Prusa process base"
+}

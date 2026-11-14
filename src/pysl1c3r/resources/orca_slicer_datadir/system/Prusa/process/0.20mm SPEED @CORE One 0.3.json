@@ -1,0 +1,76 @@
+{
+    "bridge_acceleration": [
+        "1000"
+    ],
+    "bridge_speed": [
+        "30"
+    ],
+    "brim_object_gap": "0",
+    "compatible_printers_condition": "printer_notes=~/.*PRINTER_MODEL_COREONE[^_a-zA-Z0-9].*/ and nozzle_diameter[0]==0.3",
+    "elefant_foot_compensation": "0",
+    "gap_infill_speed": [
+        "50"
+    ],
+    "infill_anchor": "1",
+    "initial_layer_infill_speed": [
+        "60"
+    ],
+    "initial_layer_line_width": "0.4",
+    "inner_wall_acceleration": [
+        "3000"
+    ],
+    "inner_wall_line_width": "0.34",
+    "inner_wall_speed": [
+        "160"
+    ],
+    "internal_solid_infill_acceleration": [
+        "3000"
+    ],
+    "internal_solid_infill_line_width": "0.34",
+    "line_width": "0.34",
+    "name": "0.20mm SPEED @CORE One 0.3",
+    "outer_wall_acceleration": [
+        "2500"
+    ],
+    "outer_wall_line_width": "0.34",
+    "outer_wall_speed": [
+        "160"
+    ],
+    "overhang_3_4_speed": [
+        "25"
+    ],
+    "raft_contact_distance": "0.18",
+    "raft_first_layer_density": "90%",
+    "small_perimeter_speed": [
+        "160"
+    ],
+    "sparse_infill_acceleration": [
+        "6000"
+    ],
+    "sparse_infill_line_width": "0.34",
+    "sparse_infill_speed": [
+        "120"
+    ],
+    "support_base_pattern_spacing": "1",
+    "support_interface_speed": [
+        "45"
+    ],
+    "support_line_width": "0.3",
+    "support_object_xy_distance": "0.34",
+    "support_speed": [
+        "100"
+    ],
+    "support_threshold_angle": "40",
+    "top_surface_acceleration": [
+        "1500"
+    ],
+    "top_surface_line_width": "0.3",
+    "top_surface_speed": [
+        "40"
+    ],
+    "wall_loops": "3",
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "X1LzgkBZdhAyYLzv",
+    "inherits": "Orca 2.5 Prusa process base"
+}

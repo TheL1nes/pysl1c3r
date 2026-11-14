@@ -1,0 +1,130 @@
+{
+    "bottom_shell_thickness": "0.6",
+    "bridge_speed": [
+        "40"
+    ],
+    "compatible_printers": [
+        "Prusa MINIIS 0.6 nozzle"
+    ],
+    "compatible_printers_condition": "",
+    "default_acceleration": [
+        "2500"
+    ],
+    "default_jerk": [
+        "8"
+    ],
+    "filename_format": "{input_filename_base}_{layer_height}mm_{filament_type[initial_tool]}_{printer_model}_{print_time}.gcode",
+    "gap_infill_speed": [
+        "70"
+    ],
+    "infill_jerk": [
+        "8"
+    ],
+    "infill_wall_overlap": "10%",
+    "initial_layer_infill_speed": [
+        "70"
+    ],
+    "initial_layer_jerk": [
+        "7"
+    ],
+    "initial_layer_line_width": "0.68",
+    "initial_layer_print_height": "0.25",
+    "initial_layer_speed": [
+        "40"
+    ],
+    "inner_wall_acceleration": [
+        "4000"
+    ],
+    "inner_wall_jerk": [
+        "8"
+    ],
+    "inner_wall_line_width": "0.68",
+    "inner_wall_speed": [
+        "180"
+    ],
+    "internal_bridge_speed": [
+        "50"
+    ],
+    "internal_solid_infill_acceleration": [
+        "3000"
+    ],
+    "internal_solid_infill_line_width": "0.68",
+    "internal_solid_infill_speed": [
+        "190"
+    ],
+    "layer_height": "0.25",
+    "line_width": "0.68",
+    "minimum_sparse_infill_area": "15",
+    "name": "0.25mm High Flow @MINIIS",
+    "outer_wall_acceleration": [
+        "4000"
+    ],
+    "outer_wall_jerk": [
+        "7"
+    ],
+    "outer_wall_line_width": "0.68",
+    "outer_wall_speed": [
+        "180"
+    ],
+    "overhang_1_4_speed": [
+        "45"
+    ],
+    "overhang_2_4_speed": [
+        "25"
+    ],
+    "overhang_3_4_speed": [
+        "20"
+    ],
+    "overhang_reverse": "1",
+    "raft_first_layer_density": "90%",
+    "raft_first_layer_expansion": "3",
+    "reduce_infill_retraction": "1",
+    "resolution": "0.012",
+    "sparse_infill_acceleration": [
+        "4000"
+    ],
+    "sparse_infill_line_width": "0.68",
+    "sparse_infill_speed": [
+        "190"
+    ],
+    "support_bottom_interface_spacing": "0.22",
+    "support_bottom_z_distance": "0.22",
+    "support_interface_spacing": "0.25",
+    "support_interface_speed": [
+        "80"
+    ],
+    "support_line_width": "0.5",
+    "support_object_xy_distance": "0.35",
+    "support_speed": [
+        "110"
+    ],
+    "support_threshold_angle": "40",
+    "support_top_z_distance": "0.22",
+    "top_shell_layers": "4",
+    "top_shell_thickness": "0.9",
+    "top_surface_jerk": [
+        "7"
+    ],
+    "top_surface_line_width": "0.55",
+    "top_surface_speed": [
+        "60"
+    ],
+    "travel_acceleration": [
+        "4000"
+    ],
+    "travel_jerk": [
+        "8"
+    ],
+    "travel_speed": [
+        "300"
+    ],
+    "travel_speed_z": [
+        "0"
+    ],
+    "tree_support_branch_angle": "30",
+    "tree_support_branch_diameter": "5",
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "NStQbUF9Il7AGEe7",
+    "inherits": "Orca 2.5 Prusa process base"
+}

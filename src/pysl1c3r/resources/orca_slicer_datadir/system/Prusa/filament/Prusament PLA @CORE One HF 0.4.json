@@ -1,0 +1,24 @@
+{
+    "compatible_printers": [
+        "Prusa CORE One HF 0.4 nozzle",
+        "Prusa CORE One L HF 0.4 nozzle"
+    ],
+    "filament_max_volumetric_speed": [
+        "24"
+    ],
+    "filament_ramming_parameters": [
+        "250 100 39.871 39.871| 0.05 39.9547 0.45 39.9547 0.95 39.9547 1.45 39.9547 1.95 39.9547 2.45 39.9547 2.95 39.9547 3.45 39.9547 3.95 39.9547 4.45 39.9547 4.95 39.9547"
+    ],
+    "filament_start_gcode": [
+        "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.036{elsif nozzle_diameter[filament_extruder_id]==0.5}0.026{elsif nozzle_diameter[filament_extruder_id]==0.6}0.022{elsif nozzle_diameter[filament_extruder_id]==0.8}0.015{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.08{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+    ],
+    "name": "Prusament PLA @CORE One HF 0.4",
+    "nozzle_temperature": [
+        "230"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "mf4Muog4IcsgkYoA",
+    "filament_id": "OFnO4wnf",
+    "inherits": "Orca 2.5 Prusa filament base"
+}

@@ -1,0 +1,67 @@
+{
+    "bottom_shell_layers": "7",
+    "bridge_speed": [
+        "40"
+    ],
+    "brim_type": "outer_only",
+    "brim_width": "0",
+    "compatible_printers": [
+        "Prusa CORE One INDX 4T HF 0.4 nozzle",
+        "Prusa CORE One INDX 8T HF 0.4 nozzle"
+    ],
+    "compatible_printers_condition": "",
+    "enable_prime_tower": "0",
+    "enable_support": "1",
+    "exclude_object": "0",
+    "filename_format": "{input_filename_base}_{layer_height}mm_{printer_model}_{print_time}.gcode",
+    "inner_wall_acceleration": [
+        "4000"
+    ],
+    "inner_wall_speed": [
+        "200"
+    ],
+    "layer_height": "0.1",
+    "mmu_segmented_region_max_width": "5",
+    "name": "0.10mm Fine @Prusa CORE One INDX HF 0.4",
+    "outer_wall_speed": [
+        "200"
+    ],
+    "overhang_1_4_speed": [
+        "60"
+    ],
+    "overhang_2_4_speed": [
+        "35"
+    ],
+    "overhang_3_4_speed": [
+        "20"
+    ],
+    "prime_tower_brim_width": "2",
+    "raft_first_layer_density": "90%",
+    "raft_first_layer_expansion": "3",
+    "resolution": "0.0125",
+    "skirt_distance": "6",
+    "skirt_height": "1",
+    "small_perimeter_speed": [
+        "150"
+    ],
+    "sparse_infill_pattern": "grid",
+    "support_base_pattern": "default",
+    "support_bottom_z_distance": "0",
+    "support_interface_speed": [
+        "80"
+    ],
+    "support_line_width": "0.4",
+    "support_object_xy_distance": "0.35",
+    "support_top_z_distance": "0.17",
+    "support_type": "normal(manual)",
+    "top_shell_layers": "9",
+    "tree_support_branch_angle": "30",
+    "tree_support_branch_diameter": "5",
+    "wipe_tower_cone_angle": "25",
+    "wipe_tower_extra_flow": "200%",
+    "wipe_tower_extra_spacing": "125%",
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "RdgytV1O76vWmrQ8",
+    "inherits": "Orca 2.5 Prusa process base"
+}

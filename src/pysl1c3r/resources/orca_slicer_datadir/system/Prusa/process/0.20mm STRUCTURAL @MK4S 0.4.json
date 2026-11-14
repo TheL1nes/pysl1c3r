@@ -1,20 +1,68 @@
 {
+    "bottom_shell_layers": "4",
     "compatible_printers_condition": "printer_notes=~/.*MK4S.*/ and nozzle_diameter[0]==0.4",
-    "default_acceleration": "2500",
-    "from": "system",
-    "gap_infill_speed": "60",
-    "inherits": "process_common_mk4s",
-    "inner_wall_acceleration": "2500",
-    "inner_wall_speed": "80",
-    "instantiation": "true",
-    "internal_solid_infill_acceleration": "3000",
-    "internal_solid_infill_speed": "140",
+    "default_acceleration": [
+        "2500"
+    ],
+    "gap_infill_speed": [
+        "60"
+    ],
+    "initial_layer_infill_speed": [
+        "45"
+    ],
+    "initial_layer_speed": [
+        "40"
+    ],
+    "inner_wall_acceleration": [
+        "2500"
+    ],
+    "inner_wall_speed": [
+        "80"
+    ],
+    "internal_solid_infill_acceleration": [
+        "3000"
+    ],
+    "internal_solid_infill_speed": [
+        "140"
+    ],
     "name": "0.20mm STRUCTURAL @MK4S 0.4",
-    "outer_wall_acceleration": "1500",
-    "outer_wall_speed": "45",
-    "small_perimeter_speed": "45",
-    "sparse_infill_speed": "120",
-    "support_interface_speed": "50",
-    "top_surface_speed": "80",
-    "type": "process"
+    "outer_wall_acceleration": [
+        "1500"
+    ],
+    "outer_wall_speed": [
+        "45"
+    ],
+    "overhang_3_4_speed": [
+        "25"
+    ],
+    "small_perimeter_speed": [
+        "45"
+    ],
+    "sparse_infill_acceleration": [
+        "4000"
+    ],
+    "sparse_infill_speed": [
+        "120"
+    ],
+    "support_interface_speed": [
+        "50"
+    ],
+    "support_interface_top_layers": "5",
+    "support_threshold_angle": "40",
+    "top_surface_acceleration": [
+        "1200"
+    ],
+    "top_surface_speed": [
+        "80"
+    ],
+    "travel_acceleration": [
+        "4000"
+    ],
+    "travel_speed": [
+        "300"
+    ],
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "L3DAq2SccG962vEW",
+    "inherits": "Orca 2.5 Prusa process base"
 }

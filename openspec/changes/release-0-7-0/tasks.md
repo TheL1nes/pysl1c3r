@@ -34,6 +34,7 @@
   - Pinned Prusa and Orca profile sources are recorded in `docs/planning/0.7.0/printer-profile-sources.md`; equivalence and unavailable resin parameters still need verification.
   - The Orca 2.5.0 CORE One 0.4 mm, Prusament PLA and 0.20 mm SPEED profiles are generated with its native resolver. One overhang estimate matched the official CLI; manufacturer equivalence and the resin profiles remain unverified.
   - A comparison of selected resolved Prusa and Orca settings found matching dimensions and temperatures but different infill patterns; see `docs/core-one-profile-comparison.md`. Complete profile equivalence remains unverified.
+  - Orca 2.5.0 Prusa presets are generated through the native resolver, while previously available names removed upstream retain their earlier settings. Other vendor profile updates and manufacturer equivalence remain open.
 - [x] 4.2 Expose auto-orientation, Z rotation and centering in the requested order; test transforms and bounds.
 - [x] 4.3 Implement plate arrangement and explicit placement failures; test multiple objects and insufficient volume.
 - [ ] 4.4 Validate FDM and SLA support settings, painted regions, islands and collisions; add real-model regressions including Sappho.

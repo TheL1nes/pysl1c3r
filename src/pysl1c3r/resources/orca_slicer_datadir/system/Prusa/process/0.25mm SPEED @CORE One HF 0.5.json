@@ -1,0 +1,45 @@
+{
+    "bridge_acceleration": [
+        "1000"
+    ],
+    "bridge_speed": [
+        "40"
+    ],
+    "compatible_printers_condition": "printer_notes=~/.*PRINTER_MODEL_COREONE[^_a-zA-Z0-9].*/ and nozzle_diameter[0]==0.5 and printer_notes=~/.*HF_NOZZLE.*/",
+    "gap_infill_speed": [
+        "70"
+    ],
+    "infill_anchor_max": "15",
+    "initial_layer_line_width": "0.55",
+    "inner_wall_line_width": "0.55",
+    "inner_wall_speed": [
+        "200"
+    ],
+    "internal_solid_infill_line_width": "0.55",
+    "internal_solid_infill_speed": [
+        "135"
+    ],
+    "layer_height": "0.25",
+    "line_width": "0.55",
+    "name": "0.25mm SPEED @CORE One HF 0.5",
+    "outer_wall_line_width": "0.55",
+    "outer_wall_speed": [
+        "200"
+    ],
+    "raft_contact_distance": "0.25",
+    "sparse_infill_line_width": "0.55",
+    "support_interface_spacing": "0.22",
+    "support_line_width": "0.4",
+    "support_object_xy_distance": "0.44",
+    "support_threshold_angle": "40",
+    "support_top_z_distance": "0.25",
+    "top_shell_layers": "4",
+    "top_surface_line_width": "0.5",
+    "top_surface_speed": [
+        "70"
+    ],
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "HvtMtivKFekmwpqp",
+    "inherits": "Orca 2.5 Prusa process base"
+}

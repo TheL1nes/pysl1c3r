@@ -1,0 +1,29 @@
+{
+    "compatible_printers": [
+        "Prusa CORE One 0.8 nozzle"
+    ],
+    "filament_cost": [
+        "25.4"
+    ],
+    "filament_max_volumetric_speed": [
+        "19"
+    ],
+    "filament_unloading_speed": [
+        "40"
+    ],
+    "filament_unloading_speed_start": [
+        "30"
+    ],
+    "filament_vendor": [
+        "Generic"
+    ],
+    "name": "Generic PLA @Prusa CORE One 0.8",
+    "slow_down_layer_time": [
+        "17"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "aBengWdqRXg9i2sx",
+    "filament_id": "OFDSrzZ8",
+    "inherits": "Orca 2.5 Prusa filament base"
+}

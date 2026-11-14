@@ -1,0 +1,70 @@
+{
+    "bottom_shell_thickness": "0.6",
+    "bridge_speed": [
+        "40"
+    ],
+    "compatible_printers_condition": "printer_notes=~/.*PRINTER_MODEL_COREONE_L[^_a-zA-Z0-9].*/ and nozzle_diameter[0]==0.6 and printer_notes!~/.*HF_NOZZLE.*/",
+    "gap_infill_speed": [
+        "60"
+    ],
+    "infill_anchor": "2.5",
+    "infill_anchor_max": "20",
+    "initial_layer_infill_speed": [
+        "70"
+    ],
+    "initial_layer_line_width": "0.68",
+    "inner_wall_line_width": "0.68",
+    "inner_wall_speed": [
+        "70"
+    ],
+    "internal_solid_infill_line_width": "0.68",
+    "internal_solid_infill_speed": [
+        "70"
+    ],
+    "layer_height": "0.32",
+    "line_width": "0.68",
+    "name": "0.32mm SPEED @CORE One L 0.6",
+    "outer_wall_line_width": "0.68",
+    "outer_wall_speed": [
+        "70"
+    ],
+    "overhang_3_4_speed": [
+        "70%"
+    ],
+    "raft_contact_distance": "0.25",
+    "small_perimeter_speed": [
+        "70"
+    ],
+    "sparse_infill_density": "20%",
+    "sparse_infill_line_width": "0.68",
+    "sparse_infill_speed": [
+        "100"
+    ],
+    "support_interface_spacing": "0.25",
+    "support_interface_speed": [
+        "67.5"
+    ],
+    "support_line_width": "0.5",
+    "support_object_xy_distance": "0.544",
+    "support_speed": [
+        "70"
+    ],
+    "support_threshold_angle": "40",
+    "support_top_z_distance": "0.25",
+    "top_shell_layers": "4",
+    "top_shell_thickness": "0.9",
+    "top_surface_line_width": "0.55",
+    "top_surface_speed": [
+        "60"
+    ],
+    "travel_acceleration": [
+        "6000"
+    ],
+    "travel_speed": [
+        "500"
+    ],
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "T7OokZGHzzb08zU1",
+    "inherits": "Orca 2.5 Prusa process base"
+}
