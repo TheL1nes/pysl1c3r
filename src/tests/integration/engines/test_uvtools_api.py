@@ -69,8 +69,9 @@ def test_uvtools_reads_original_encrypted_ctb_settings(
 
 @pytest.mark.native_slicer
 @pytest.mark.parametrize("auto_supports", [False, True])
+@pytest.mark.parametrize("version", ["v3enc", "v4enc", "v5enc"])
 def test_encrypted_ctb_preserves_dragonfruit_estimate(
-    tmp_path: Path, auto_supports: bool
+    tmp_path: Path, auto_supports: bool, version: str
 ) -> None:
     package = Path(pysl1c3r.__file__).resolve().parent
     if not (package / "engines/uvtools/uvtools_probe.so").is_file():
@@ -83,7 +84,10 @@ def test_encrypted_ctb_preserves_dragonfruit_estimate(
     )
     engine = DragonfruitSlicer(
         slicer_settings=DragonfruitSlicerSettings(
-            auto_supports=auto_supports, layer_height_mm=0.05
+            auto_supports=auto_supports,
+            layer_height_mm=0.05,
+            wait_before_exposure_s=0.5,
+            wait_after_exposure_s=0.2,
         )
     )
     result = engine.slice(
@@ -91,7 +95,7 @@ def test_encrypted_ctb_preserves_dragonfruit_estimate(
         settings=DragonfruitSliceSettings(
             output=tmp_path,
             job=SliceJob(
-                format_version="v5enc",
+                format_version=version,
                 source_width_px=64,
                 source_height_px=64,
                 width_px=64,
@@ -112,6 +116,9 @@ def test_encrypted_ctb_preserves_dragonfruit_estimate(
         )
         assert report.stored_seconds == pytest.approx(
             result.estimate.estimated_print_time, abs=0.5
+        )
+        assert report.seconds == pytest.approx(
+            result.estimate.estimated_print_time + 300, abs=0.5
         )
 
 
