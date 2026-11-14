@@ -129,3 +129,15 @@ An experimental Emgu CV mini build used upstream tag `5.0.0` at `a2309f10cd43ef2
 The new library replaced the NuGet copy in a locally rebuilt UVTools bundle. The native bridge and Emgu library both report minimum macOS 26.0. A scan of all 18 Mach-O files in the extracted native artifact found none declaring a minimum above 26.0; delocate also accepted the backend build wheel. Its SHA-256 was `4328eedfd19ab17c6f51d9a4668d4683ddb2b916edd82160b4e20678787dd92c` and the locally extracted UVTools native archive's SHA-256 was `fc97b6719977b8ccb3651af8501d672408c1edb79f41b2338802d4d84faa1701`.
 
 On macOS 27, the extracted bundle passed relocation and SL1/CTB empty-layer repair checks, 53 integration tests with five Linux-only skips, SL1-to-CTB conversion and selected CTB layer checks. A mixed-package smoke test also passed and dyld confirmed loading the new bridge and Emgu library. A local full-wheel attempt combining this bundle with the 26-targeted Dragonfruit, XZ and OpenSSL experiments was rejected by delocate only for the Prusa and Orca bindings, which still declare macOS 27. The test used experimental OpenSSL with temporary embedded paths. No resulting artifact has been tested on macOS 26, independently audited for licenses, or published.
+
+## Prusa SLA comparison with the official macOS release
+
+On macOS 27.0 arm64, the combined wheel's existing Prusa binding was compared with the signed official PrusaSlicer 2.9.7 macOS executable. The comparison used two threads, the bundled profiles, supports and pad enabled, and a 256 × 256 SLA display. The reference exported SL1 archives; the binding estimated without exporting. Each pair used the same input and settings. The executable SHA-256 was `3cd83fba86b4e4f1293412e907f4deede8bbe01600de0dde0a165bb57327495d` and the binding SHA-256 was `d649bbf13c36b7569f549cec3c90db396f49a6296e4a33a9bf276ce5e39b053c`.
+
+| Model | Estimate ml | Official SL1 ml | Difference ml | Time difference s | Within tolerance |
+|---|---:|---:|---:|---:|---|
+| cap.stl | 69.540925735 | 69.554760 | -0.013834265 | +0.000000310 | No |
+| CaliCat_Platform.stl | 3.377606849 | 3.377607 | -0.000000151 | -0.000000255 | Yes |
+| 75mm_frances (1).stl | 3.588377306 | 3.588377 | +0.000000306 | +0.000000287 | Yes |
+
+The thresholds were 0.00001 ml and 0.00001 s. A second independent `cap.stl` comparison produced the same values. This confirms a difference from the official release for this configuration; it does not establish its cause or physical print accuracy. Earlier comparisons with a patched CLI are documented in `prusa-2.9.7-estimate-comparison.md`.
