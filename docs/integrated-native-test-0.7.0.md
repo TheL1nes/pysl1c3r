@@ -25,6 +25,27 @@ with matching estimated/exported support usage and nonzero layer pixels
 strictly inside the image boundaries. This checks the tested placement; it
 does not establish mechanical support quality or complete task 4.4.
 
+A subsequent local test wheel included these changes and the combined notice
+files. Its size was 158,224,165 bytes and SHA-256
+`46b5905f10521b11b5c78ba99e935a320739a17fade535b1d970ace03a70fadb`.
+After installation in a separate Python 3.12.14 environment on the Linux host,
+`scripts/run_local_tests.sh` passed all 578 tests with 100% measured Python
+coverage (8,205 statements) and zero Pyright errors or warnings. The test script
+copied its suite outside the source checkout. This run used Pydantic 2.12.5.
+All 114 Prusa and 118 Orca files from the checked source notice directories
+were present in the wheel with identical bytes; its Rust notice registry had
+126 entries. These checks establish packaging of those files, not completeness
+of the dependency or source-distribution audit.
+
+The same wheel was installed offline into a new environment in `ubuntu:24.04`
+with a 4 GiB memory limit, no system ICU, and no host environment or native
+libraries mounted. A standalone Python distribution, the wheelhouse, fixtures
+and `scripts/validate_clean_install.py` were mounted read-only. That smoke
+check passed estimation and export for all four backends, Prusa/Orca STEP
+import, the Orca CORE One preset, geometry validation, and UVTools metadata
+and diagnostics. Its dependency resolution used Pydantic 2.14.3. This was a
+local test package, not a release-pipeline artifact or a macOS validation.
+
 On 2026-11-13, an integration wheel was assembled on Linux x86_64 from locally built PrusaSlicer 2.9.7, OrcaSlicer 2.4.2, DragonFruit 0.2.2 and UVTools bindings. It was built from the `fix/installed-wheel-ascii-stl-test` branch using a locally assembled native directory. The package still reports version 0.6.5: it is a test build, not a 0.7.0 release artifact.
 
 The wheel was 158 MiB and its SHA-256 was `e0a501658e21fd1e64efb419a30be7bc70077f3a63133c19c64269a584cbe4e7`. Installing it into a separate Python 3.12 environment and running `scripts/run_local_tests.sh` passed 496 tests with 100% Python coverage and no Pyright errors. This included the UVTools archive test. The test script excluded the large raw STL directories; small project and archive fixtures were included. `ldd` resolved the four extension modules without missing libraries on this host; this does not prove compatibility with other Linux distributions.
