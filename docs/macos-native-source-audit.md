@@ -65,7 +65,14 @@ confirmed those denials. The Apple compiler and SDK on the same host remained
 available. The symbol appeared in both outputs; an overlay using them passed
 78 native and geometry integration tests on macOS 27.
 
-The archive is unpublished and experimental. Its test object does not modify
-optimizer behavior; compatibility with a genuinely modified library, another
-machine or SDK, and a complete wheel rebuild was not tested. It also does not
-establish legal sufficiency or complete the source and relinking arrangements.
+An additional local probe rebuilt the pinned NLopt 2.5.0 source with its
+`nlopt_optimize` function deliberately changed to return `NLOPT_FORCED_STOP`.
+Both bindings were relinked with that archive under the same sandbox. For this
+probe only, the NLopt functions were exported so a small test could call them.
+The original bindings completed a one-dimensional optimization with status 5;
+both modified bindings returned -5 without running it. This deliberately broken
+NLopt was not used in the wheel or in the integration tests.
+
+The archive is unpublished and experimental. A different machine or SDK and a
+complete wheel rebuild were not tested. This does not establish legal
+sufficiency or complete the source and relinking arrangements.
