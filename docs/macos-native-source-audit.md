@@ -33,3 +33,23 @@ offline rebuild. Other files in the two source trees were not compared
 individually, and it does not include every toolchain or platform dependency,
 object files, or the Dragonfruit and UVTools source inputs. Source and
 relinking arrangements remain open.
+
+## Local relinking experiment
+
+On macOS 27, the original native build directories and their linker commands
+were used to link new Prusa and Orca bindings with separate copies of GMP,
+GMPXX, MPFR and NLopt. A small object containing a test symbol was added to the
+copied NLopt archive, and the linker was told to retain that symbol. `nm`
+found it in both resulting bindings. Both declared minimum macOS 26.0.
+
+The bindings' two dynamic-library paths were adjusted to the libraries in a
+copy of the installed wheel and the modules were signed locally. On that host,
+Prusa FDM, Prusa SLA and Orca estimates ran, and the native and geometry
+integration tests passed 78 cases. This was a local overlay, not a rebuilt
+wheel or a clean-machine test.
+
+The experiment used the existing build trees, SDK and local libraries. The
+extra NLopt object did not change optimizer behavior, and the separate source
+prototype does not contain the required object files or a relinking procedure.
+It therefore demonstrates a local technical step, not reproducible offline
+relinking or satisfaction of distribution obligations.
