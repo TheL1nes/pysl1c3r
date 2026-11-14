@@ -87,3 +87,9 @@ On macOS 27.0 arm64 with Python 3.12.16, 557 tests passed and five Linux-specifi
 On Linux x86_64 with Python 3.12.14, all 562 tests passed using a release-mode Dragonfruit binding built from the combined checkout and a rebuilt UVTools bridge; Prusa and Orca were reused from the earlier integration build. The first run used a debug Dragonfruit binding and was stopped during the expensive Sappho regression; it is not counted as a result. Pyright reported zero errors and 33 missing-native-source warnings in the source checkout.
 
 These are local overlay tests of `src/tests`, without coverage measurement. They do not verify a newly published wheel, clean hosts, macOS 26 or physical print quality. In particular, five macOS skips cover Linux-only ICU and OpenSSL tests.
+
+## Combined CTB motion, encrypted metadata and Sappho contacts
+
+A subsequent local checkout combined the latest CTB motion and encrypted metadata branches through !244 and the Sappho contact regression !241. Conflicts in the README and OpenSpec notes were resolved locally; no merge requests were merged. The tested Git tree was `af2738d45af83200b7fa1213cbeb9c780cadfef4`.
+
+The Dragonfruit release binding was rebuilt from that checkout on Linux x86_64 and macOS 27 arm64. Targeted CTB motion, UVTools API and Sappho integration tests passed: 58 on Linux, and 53 on macOS with five Linux-only tests skipped. These runs used existing Python overlays and reused the earlier Orca, Prusa and UVTools binaries. They did not measure coverage or validate release wheels, other operating system versions or physical print quality.
