@@ -377,14 +377,30 @@ def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
 
 @pytest.mark.native_slicer
 @pytest.mark.parametrize(
-    ("plate", "weights", "volumes"),
+    ("plate", "weights", "volumes", "model_volumes", "tower_volumes"),
     [
-        (1, [5.65, 4.81, 2.74, 2.55], [4.55, 3.88, 2.21, 2.06]),
-        (2, [4.88, 4.79, 2.65, 4.76], [3.94, 3.86, 2.14, 3.84]),
+        (
+            1,
+            [5.65, 4.81, 2.74, 2.55],
+            [4.55, 3.88, 2.21, 2.06],
+            [0.9035095, 0.8060649, 0.6160603, 0.5119270],
+            [1.4785381, 0.9733825, 0.5451509, 0.4975696],
+        ),
+        (
+            2,
+            [4.88, 4.79, 2.65, 4.76],
+            [3.94, 3.86, 2.14, 3.84],
+            [0.8878540, 0.8131961, 0.6136056, 0.9935968],
+            [0.9516257, 0.9516257, 0.4758129, 1.7207326],
+        ),
     ],
 )
 def test_orca_real_plate_materials_match_official_export(
-    plate: int, weights: list[float], volumes: list[float]
+    plate: int,
+    weights: list[float],
+    volumes: list[float],
+    model_volumes: list[float],
+    tower_volumes: list[float],
 ):
     project = (
         Path(__file__).parents[2]
@@ -415,3 +431,9 @@ def test_orca_real_plate_materials_match_official_export(
     assert [item.material_ml for item in estimate.filaments] == pytest.approx(
         volumes, abs=0.0051
     )
+    assert [
+        item.model_material_ml for item in estimate.filaments
+    ] == pytest.approx(model_volumes, abs=0.00015)
+    assert [
+        item.wipe_tower_material_ml for item in estimate.filaments
+    ] == pytest.approx(tower_volumes, abs=0.00001)
