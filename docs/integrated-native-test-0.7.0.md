@@ -1,5 +1,30 @@
 # Integrated native test for 0.7.0
 
+## Native dependency replacement check
+
+The Linux Prusa and Orca bindings in the combined wheel below each declare
+`libgmp.so.10`, `libmpfr.so.6` and `libnlopt.so.0` as dynamic dependencies.
+Their RPATH points to the bundled `engines/lib` directory. In an extracted
+copy of that wheel, GMP and MPFR were replaced with the host's different
+libraries with the same SONAME. The replacement GMP and MPFR SHA-256 values
+were `fda9699eef15deda5f1c626e9140377a7f5d88c41516a54278ac02429cb20fa5`
+and `1aed080b3143049fbe016cd82cdc5fb47db386386556cc1bb37cfccc133c0fae`;
+the original bundled libraries had hashes
+`0ccdfb6d6f5c039465f6d002cf7e4c072d48ac6a2cffc8dd6c748dec31592804`
+and `2156351fa3dedd04a7381c6ac7a8a26efa2d6fb08b80f8a2d644ccdd653710ae`.
+`/proc/self/maps` confirmed that the replacements from the extracted wheel
+were loaded. Both backends estimated `CaliCat_Platform.stl`: Prusa reported
+2.4429060378 g and 553.502197 s; Orca reported 2.4072073342 g and
+717.355142 s. Restoring the bundled libraries reproduced those results.
+
+This is one Linux host and one model, not a compatibility guarantee for
+arbitrary replacement builds. NLopt was not replaced. The current macOS 27
+Prusa and Orca CI bindings list no GMP, MPFR or NLopt dynamic dependencies;
+`nm` shows local GMP, MPFR and NLopt symbols in each. The earlier macOS
+relink experiment is documented on its [independent draft branch](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/blob/fix/macos-blosc-z3-notices/docs/macos-native-source-audit.md).
+Source distribution and relinking arrangements
+for the final release remain open in tasks 7.1 and 9.2.
+
 ## Current Linux and macOS artifact verification
 
 The combined source tree `41137567de57329ad6c3949e4b19845546f0a7d1` was
