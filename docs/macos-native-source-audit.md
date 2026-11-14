@@ -93,3 +93,12 @@ The four Prusa patches on this branch applied and passed reverse checks. The
 resulting tracked diff differs from the source tree used for the earlier local
 wheel, so this does not establish that the original build inputs were recovered.
 No corresponding Orca test or offline build was performed.
+
+A follow-up restored both pinned Prusa and Orca revisions from bundles created
+on the same Mac. After explicitly marking each shallow boundary, both clones
+passed `git fsck --full --strict`. Applying the combined checkout's six Prusa
+patches and six Orca patches produced the same SHA-256 of `git diff --binary
+HEAD` as the respective source checkout used for the local wheel. Both source
+checkouts reported no untracked, non-ignored files. This compares tracked
+changes; it does not check ignored files or establish that all build inputs
+are available offline. No compilation was performed with the restored trees.
