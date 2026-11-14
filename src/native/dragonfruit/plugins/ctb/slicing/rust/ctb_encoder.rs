@@ -510,13 +510,81 @@ fn compute_print_time_seconds(prepared: &[CtbPreparedLayer], timing: CtbTimingMo
     total.round().max(0.0) as u32
 }
 
+fn legacy_wait_timing(mut timing: CtbTimingModel) -> Result<CtbTimingModel, SlicerV3Error> {
+    if timing.wait_time_after_cure_sec > 0.0
+        || timing.wait_time_after_lift_sec > 0.0
+        || timing.bottom_wait_time_after_cure_sec > 0.0
+        || timing.bottom_wait_time_after_lift_sec > 0.0
+    {
+        return Err(SlicerV3Error::UnsupportedCtbTiming(
+            "CTB v2/v3 cannot encode waits after exposure or lift".to_string(),
+        ));
+    }
+    if timing.wait_time_before_cure_sec == 0.0 && timing.bottom_wait_time_before_cure_sec == 0.0 {
+        return Ok(timing);
+    }
+    if timing.wait_time_bottom_layer_count != timing.bottom_layer_count
+        && timing.wait_time_before_cure_sec != timing.bottom_wait_time_before_cure_sec
+    {
+        return Err(SlicerV3Error::UnsupportedCtbTiming(
+            "CTB v2/v3 cannot encode a separate bottom wait layer count".to_string(),
+        ));
+    }
+    if timing.lift_distance2_mm > 0.0
+        || timing.bottom_lift_distance2_mm > 0.0
+        || timing.retract_speed_mm_min != timing.bottom_retract_speed_mm_min
+        || (timing.retract_distance2_mm > 0.0
+            && timing.retract_speed2_mm_min != timing.retract_speed_mm_min)
+    {
+        return Err(SlicerV3Error::UnsupportedCtbTiming(
+            "CTB v2/v3 cannot encode this motion with a wait before exposure".to_string(),
+        ));
+    }
+    let delay = |distance: f32, lift: f32, retract: f32, light_off: f32, wait: f32| {
+        if wait == 0.0 {
+            return Ok(light_off);
+        }
+        if distance > 0.0 && (lift <= 0.0 || retract <= 0.0) {
+            return Err(SlicerV3Error::UnsupportedCtbTiming(
+                "CTB v2/v3 requires positive motion speeds to encode a wait".to_string(),
+            ));
+        }
+        let motion = if distance == 0.0 {
+            0.0
+        } else {
+            60.0 * distance * (1.0 / lift + 1.0 / retract)
+        };
+        Ok(light_off.max(motion) + wait)
+    };
+    timing.light_off_delay_sec = delay(
+        timing.lift_distance_mm,
+        timing.lift_speed_mm_min,
+        timing.retract_speed_mm_min,
+        timing.light_off_delay_sec,
+        timing.wait_time_before_cure_sec,
+    )?;
+    timing.bottom_light_off_delay_sec = delay(
+        timing.bottom_lift_distance_mm,
+        timing.bottom_lift_speed_mm_min,
+        timing.bottom_retract_speed_mm_min,
+        timing.bottom_light_off_delay_sec,
+        timing.bottom_wait_time_before_cure_sec,
+    )?;
+    timing.wait_time_before_cure_sec = 0.0;
+    timing.bottom_wait_time_before_cure_sec = 0.0;
+    Ok(timing)
+}
+
 pub(super) fn build_ctb_container_bytes_with_progress(
     job: &SliceJobV3,
     prepared: &[CtbPreparedLayer],
     on_progress: Option<&dyn Fn(u32, u32)>,
 ) -> Result<Vec<u8>, SlicerV3Error> {
-    let timing = parse_timing_model_from_metadata(&job.metadata_json);
     let build = parse_ctb_build_model_from_job(job);
+    let mut timing = parse_timing_model_from_metadata(&job.metadata_json);
+    if build.version <= 3 {
+        timing = legacy_wait_timing(timing)?;
+    }
     let caps = ctb_version_caps(build.version);
     let resin = parse_ctb_resin_model_from_job(job, &build.machine_name);
 

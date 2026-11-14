@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from pysl1c3r import DragonfruitSlicer
+from pysl1c3r.core import UnsupportedCtbTimingError
 from pysl1c3r.schemas.engines.dragonfruit import (
     DragonfruitSliceSettings,
     EstimateSettings,
@@ -68,6 +69,31 @@ def test_ctb_single_stage_motion_matches_estimate(
         assert result.estimate.support_material_ml > 0
     for version in ("v2", "v3", "v4", "v5", "v5enc"):
         settings.job.format_version = version
+        if version in ("v2", "v3"):
+            with pytest.raises(
+                UnsupportedCtbTimingError, match="cannot encode waits after"
+            ):
+                DragonfruitSlicer().slice(model, settings=settings)
+            settings.estimate.wait_after_exposure_s = 0
+            for override, message in (
+                ({"waitTimeAfterLiftSec": 1}, "cannot encode waits after"),
+                (
+                    {
+                        "waitTimeBottomLayerCount": 100,
+                        "bottomWaitTimeBeforeCureSec": 0.2,
+                    },
+                    "separate bottom wait layer count",
+                ),
+                (
+                    {"settingsMode": "twostage", "liftDistance2Mm": 1},
+                    "cannot encode this motion",
+                ),
+                ({"liftSpeedMmMin": 0}, "requires positive motion speeds"),
+            ):
+                settings.job.metadata_json = json.dumps({"ctb": override})
+                with pytest.raises(UnsupportedCtbTimingError, match=message):
+                    DragonfruitSlicer().slice(model, settings=settings)
+            settings.job.metadata_json = "{}"
         archive = DragonfruitSlicer().slice(model, settings=settings)
         report = uvtools.metadata(archive.output_path)
         if version != "v5enc":
@@ -77,10 +103,14 @@ def test_ctb_single_stage_motion_matches_estimate(
             assert report.stored_seconds == pytest.approx(
                 archive.estimate.estimated_print_time, abs=0.5
             )
+            assert report.seconds == pytest.approx(
+                archive.estimate.estimated_print_time + 300, abs=0.5
+            )
         else:
             assert report.seconds == pytest.approx(
                 archive.estimate.estimated_print_time + 300, abs=0.5
             )
+        settings.estimate.wait_after_exposure_s = 0.2
     settings.job.format_version = None
     # UVTools adds a fixed five-minute overhead to its calculated print time.
     assert uvtools.metadata(result.output_path).seconds == pytest.approx(

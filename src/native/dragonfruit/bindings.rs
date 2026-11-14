@@ -5,7 +5,7 @@ mod supports;
 #[path = "sla/layers.rs"]
 mod layers;
 
-use dragonfruit_slicing_engine::{engine::slice_with_progress_v3_to_path, SliceJobV3};
+use dragonfruit_slicing_engine::{engine::{slice_with_progress_v3_to_path, SlicerV3Error}, SliceJobV3};
 use pyo3::{exceptions::PyValueError, prelude::*};
 use std::path::PathBuf;
 
@@ -18,6 +18,7 @@ pyo3::create_exception!(bindings, SupportCollisionError, PyValueError);
 pyo3::create_exception!(bindings, NoSupportContactsError, PyValueError);
 pyo3::create_exception!(bindings, BuildPlateExceededError, PyValueError);
 pyo3::create_exception!(bindings, InvalidSlicerSettingsError, PyValueError);
+pyo3::create_exception!(bindings, UnsupportedCtbTimingError, PyValueError);
 pyo3::create_exception!(bindings, ModelReadError, PyValueError);
 pyo3::create_exception!(bindings, InvalidModelGeometryError, PyValueError);
 pyo3::create_exception!(bindings, ModelWriteError, PyValueError);
@@ -31,6 +32,7 @@ fn dragonfruit_error(error: supports::DragonfruitError) -> PyErr {
         supports::DragonfruitError::NoContacts(message) => NoSupportContactsError::new_err(message),
         supports::DragonfruitError::BuildPlateExceeded(message) => BuildPlateExceededError::new_err(message),
         supports::DragonfruitError::InvalidSettings(message) => InvalidSlicerSettingsError::new_err(message),
+        supports::DragonfruitError::UnsupportedCtbTiming(message) => UnsupportedCtbTimingError::new_err(message),
         supports::DragonfruitError::ModelRead(message) => ModelReadError::new_err(message),
         supports::DragonfruitError::InvalidGeometry(message) => InvalidModelGeometryError::new_err(message),
         supports::DragonfruitError::ModelWrite(message) => ModelWriteError::new_err(message),
@@ -90,7 +92,10 @@ fn slice(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, job_json: S
                 job.metadata_json = serde_json::to_string(&metadata)
                     .map_err(|e| supports::DragonfruitError::Serialization(e.to_string()))?;
             }
-            slice_with_progress_v3_to_path(&job, &output, None, None).map_err(|e| supports::DragonfruitError::ArchiveWrite(e.to_string()))?;
+            slice_with_progress_v3_to_path(&job, &output, None, None).map_err(|e| match e {
+                SlicerV3Error::UnsupportedCtbTiming(message) => supports::DragonfruitError::UnsupportedCtbTiming(message),
+                other => supports::DragonfruitError::ArchiveWrite(other.to_string()),
+            })?;
             serde_json::to_string(&estimate).map_err(|e| supports::DragonfruitError::Serialization(e.to_string()))
         })
     }).map_err(dragonfruit_error)
@@ -158,6 +163,7 @@ fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("NoSupportContactsError", m.py().get_type::<NoSupportContactsError>())?;
     m.add("BuildPlateExceededError", m.py().get_type::<BuildPlateExceededError>())?;
     m.add("InvalidSlicerSettingsError", m.py().get_type::<InvalidSlicerSettingsError>())?;
+    m.add("UnsupportedCtbTimingError", m.py().get_type::<UnsupportedCtbTimingError>())?;
     m.add("ModelReadError", m.py().get_type::<ModelReadError>())?;
     m.add("InvalidModelGeometryError", m.py().get_type::<InvalidModelGeometryError>())?;
     m.add("ModelWriteError", m.py().get_type::<ModelWriteError>())?;
@@ -170,6 +176,6 @@ fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(info, m)?)?;
     m.add_function(wrap_pyfunction!(export_project, m)?)?;
     m.add_function(wrap_pyfunction!(preview_layers, m)?)?;
-    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "estimate", "export_project", "fits_build_volume", "info", "preview_layers", "slice", "validate_settings"])?;
+    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "UnsupportedCtbTimingError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "estimate", "export_project", "fits_build_volume", "info", "preview_layers", "slice", "validate_settings"])?;
     Ok(())
 }
