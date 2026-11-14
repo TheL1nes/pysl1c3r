@@ -14,7 +14,7 @@ Source check: 2026-11-13. These observations are inputs to task 4.1, not complet
 
 ## Photon Mono M7 Max and Anycubic Standard Resin
 
-- [Anycubic's product listing](https://store.anycubic.com/collections/new-arrivals-for-fans) gives a 298 × 164 × 300 mm print volume.
+- [Anycubic's M7 Max manual](https://wiki.anycubic.com/m7-max/photon_mono_m7_max-en-v0.0.2.pdf) gives a 297.5 × 164 × 300 mm build volume and 6480 × 3600 pixel resolution. Its [product listing](https://store.anycubic.com/collections/new-arrivals-for-fans) rounds the width to 298 mm; the configuration uses the manual's more precise value.
 - [Anycubic's resin settings](https://wiki.anycubic.com/en/filament-and-resin/resin-settings) list a standard-speed M7 Max profile for Standard Resin: 2 s exposure, 30 s bottom exposure, five bottom layers, 8 mm lift, 6 mm/s lift and retract speeds, and 0.5 s light-off time. They also list a different high-speed profile. The selected process and resin version must be identified explicitly.
 
 The source calls the 0.5 s value light-off time; it must not be equated to a particular wait-before-exposure field without verifying the printer and slicer timing semantics. The table alone does not establish the selected grey resin's density or a complete profile. The [manufacturer table](https://store.anycubic.com/blogs/news/resin-settings-for-anycubic-3d-printers) lists a 0.05 mm layer height for the standard-speed Standard Resin profile.
@@ -30,3 +30,5 @@ Anycubic's [Standard Resin user manual](https://cdn.shopify.com/s/files/1/0245/5
 `sonic_mega_8k_v2(settings)` returns a copy with those three build-volume dimensions. It leaves all material, timing and support settings unchanged; the caller must choose and validate those separately. This is a machine-volume configuration, not a verified resin profile.
 
 Phrozen's [CHITUBOX profile download page](https://info.phrozen3d.com/pages/chitubox-printing-profiles) links a profile under the V2 label. The downloaded file (SHA-256 `ae7305380a469dae2c8de236903c34822369a372320be4c46aa61a65fb60a174`, checked 2026-11-14) identifies its machine as `Phrozen Sonic Mega 8K` and lists no Anycubic resin. It does not establish the requested resin settings for the V2.
+
+These helpers configure estimation and build-volume settings. They do not set `SliceJob` pixel dimensions or the printer file format; its default 640 × 480 raster is not the native resolution of either printer. Set an appropriate job and verify printer format support before using an exported archive.
