@@ -465,14 +465,20 @@ def test_orca_real_plate_materials_match_official_export(
         for value, unit in re.findall(r"(\d+)([hms])", match.group(1))
     )
     assert estimate.estimated_print_time == pytest.approx(seconds, abs=1.01)
-    if plate == 1:
-        assert settings.options is not None
-        # Match the official export's model center without moving its tower.
-        settings.options.printable_area = [
-            (0, 0),
-            (367.928, 0),
-            (367.928, 226.622),
-            (0, 226.622),
-        ]
-        aligned = engine.estimate(project, settings=settings)
-        assert aligned.estimated_print_time == pytest.approx(6633, abs=1.01)
+    assert settings.options is not None
+    # Match the official export's model center without moving its tower.
+    width, height, reference_time, tolerance = (
+        (367.928, 226.622, 6633, 1.01)
+        if plate == 1
+        else (370.85, 284, 6902, 2.0)
+    )
+    settings.options.printable_area = [
+        (0, 0),
+        (width, 0),
+        (width, height),
+        (0, height),
+    ]
+    aligned = engine.estimate(project, settings=settings)
+    assert aligned.estimated_print_time == pytest.approx(
+        reference_time, abs=tolerance
+    )
