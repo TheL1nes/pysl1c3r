@@ -484,10 +484,13 @@ def test_orca_rejects_invalid_material_assignments(
 
 
 @pytest.mark.native_slicer
-def test_orca_part_assignment_overrides_object_assignment():
+@pytest.mark.parametrize(("plate_id", "part_count"), [(1, 9), (2, 10)])
+def test_orca_part_assignment_overrides_object_assignment(
+    plate_id: int, part_count: int
+):
     project = FIXTURES / "kuwait-multiplate.3mf"
     settings = OrcaSlicerBBLSliceSettings(
-        plate_id=1,
+        plate_id=plate_id,
         printer="Bambu Lab P1P 0.4 nozzle",
         process="0.20mm Standard @BBL P1P",
         filaments=[
@@ -507,17 +510,23 @@ def test_orca_part_assignment_overrides_object_assignment():
         ],
     )
     engine = OrcaSlicer()
-    objects = engine.list_preview_objects(project, plate_id=1)
+    objects = engine.list_preview_objects(project, plate_id=plate_id)
     assert len(objects) == 1
-    assert [part.part_index for part in objects[0].parts] == list(range(9))
+    assert [part.part_index for part in objects[0].parts] == list(
+        range(part_count)
+    )
     assert all(part.role == "model" for part in objects[0].parts)
     baseline = engine.estimate(project, settings=settings)
+    assert isinstance(baseline, OrcaPlateEstimate)
+    assert baseline.plate_id == plate_id
     assert 1 not in [item.extruder for item in baseline.filaments]
     settings.material_assignments = [
         OrcaMaterialAssignment(object_index=0, part_index=1, filament_slot=2),
         OrcaMaterialAssignment(object_index=0, filament_slot=1),
     ]
     changed = engine.estimate(project, settings=settings)
+    assert isinstance(changed, OrcaPlateEstimate)
+    assert changed.plate_id == plate_id
     assert any(
         item.extruder == 1 and item.model_material_g > 0
         for item in changed.filaments
