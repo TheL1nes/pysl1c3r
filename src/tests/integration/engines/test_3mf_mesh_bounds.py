@@ -484,6 +484,123 @@ def test_orca_rejects_invalid_material_assignments(
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize("plate_id", [1, 2])
+def test_orca_rejects_project_paint_for_unavailable_filaments(plate_id: int):
+    project = FIXTURES / "kuwait-multiplate.3mf"
+    settings = OrcaSlicerBBLSliceSettings(
+        plate_id=plate_id,
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P", "Generic PLA @BBL P1P"],
+        options=PrintOptions(
+            curr_bed_type="Textured PEI Plate",
+            enable_prime_tower=False,
+            filament_colour=["#FFFFFF"] * 4,
+            flush_volumes_matrix=[
+                0,
+                100,
+                100,
+                100,
+                100,
+                0,
+                100,
+                100,
+                100,
+                100,
+                0,
+                100,
+                100,
+                100,
+                100,
+                0,
+            ],
+        ),
+    )
+    engine = OrcaSlicer()
+    report = engine.validate_model_configuration(project, settings=settings)
+    assert not report.valid
+    assert any(
+        "unavailable filament slot" in error.message for error in report.errors
+    )
+    with pytest.raises(
+        InvalidSlicerSettingsError, match="unavailable filament slot"
+    ):
+        engine.estimate(project, settings=settings)
+
+
+@pytest.mark.native_slicer
+def test_orca_project_filament_can_be_overridden(
+    orca_plate_project: Path, tmp_path: Path
+):
+    with ZipFile(orca_plate_project) as archive:
+        settings_xml = ElementTree.fromstring(archive.read(SETTINGS_PATH))
+    plate = settings_xml.findall("plate")[1]
+    reference = plate.find("model_instance/metadata[@key='object_id']")
+    assert reference is not None
+    obj = settings_xml.find(f"object[@id='{reference.get('value')}']")
+    assert obj is not None
+    extruder = obj.find("metadata[@key='extruder']")
+    assert extruder is not None
+    extruder.set("value", "3")
+    project = tmp_path / "unavailable.3mf"
+    replace_archive_entries(
+        orca_plate_project,
+        project,
+        {SETTINGS_PATH: ElementTree.tostring(settings_xml)},
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        plate_id=2,
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P", "Generic PLA @BBL P1P"],
+        options=PrintOptions(curr_bed_type="Textured PEI Plate"),
+    )
+    engine = OrcaSlicer()
+    assert not engine.validate_model_configuration(
+        project, settings=settings
+    ).valid
+    settings.material_assignments = [
+        OrcaMaterialAssignment(object_index=0, filament_slot=1)
+    ]
+    assert engine.validate_model_configuration(project, settings=settings).valid
+    assert engine.estimate(project, settings=settings).material_g > 0
+
+
+@pytest.mark.native_slicer
+def test_orca_rejects_unavailable_filament_in_layer_range(
+    orca_plate_project: Path, tmp_path: Path
+):
+    project = tmp_path / "layer-filament.3mf"
+    with ZipFile(orca_plate_project) as source, ZipFile(project, "w") as target:
+        for info in source.infolist():
+            if info.filename != "Metadata/layer_config_ranges.xml":
+                target.writestr(info, source.read(info))
+        target.writestr(
+            "Metadata/layer_config_ranges.xml",
+            '<objects><object id="1"><range min_z="0" max_z="1">'
+            '<option opt_key="extruder">3</option></range></object></objects>',
+        )
+    settings = OrcaSlicerBBLSliceSettings(
+        plate_id=1,
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P", "Generic PLA @BBL P1P"],
+        options=PrintOptions(curr_bed_type="Textured PEI Plate"),
+    )
+    engine = OrcaSlicer()
+    report = engine.validate_model_configuration(project, settings=settings)
+    assert not report.valid
+    assert any(
+        "unavailable filament slot 3" in error.message
+        for error in report.errors
+    )
+    with pytest.raises(
+        InvalidSlicerSettingsError, match="unavailable filament slot 3"
+    ):
+        engine.estimate(project, settings=settings)
+
+
+@pytest.mark.native_slicer
 @pytest.mark.parametrize(("plate_id", "part_count"), [(1, 9), (2, 10)])
 def test_orca_part_assignment_overrides_object_assignment(
     plate_id: int, part_count: int

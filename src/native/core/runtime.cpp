@@ -810,6 +810,23 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                     model.objects[assignment.object_index]->volumes[*assignment.part_index]->config.set(
                         "extruder", int(assignment.filament_slot));
             }
+            for (const auto* object : model.objects) {
+                for (const auto* volume : object->volumes)
+                    for (int slot : volume->get_extruders())
+                        if (diameters && slot > 0 && static_cast<size_t>(slot) > diameters->size())
+                            assignment_error = "Model references unavailable filament slot " + std::to_string(slot);
+                for (const auto& layer : object->layer_config_ranges) {
+                    const auto* slot = layer.second.option("extruder");
+                    if (diameters && slot && slot->getInt() > 0 &&
+                        static_cast<size_t>(slot->getInt()) > diameters->size())
+                        assignment_error = "Model references unavailable filament slot " + std::to_string(slot->getInt());
+                }
+            }
+            if (!assignment_error.empty()) {
+                if (!validate_only) throw OrcaConfigurationError(assignment_error);
+                result.validation_error = assignment_error;
+                return;
+            }
 #endif
             model.add_default_instances();
             auto process = [&] {
