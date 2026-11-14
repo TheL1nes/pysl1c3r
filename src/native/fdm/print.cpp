@@ -3,6 +3,7 @@
 #include "libslic3r/Print.hpp"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #ifndef PRUSA
 #include "libslic3r/Exception.hpp"
 namespace Slic3r {
@@ -33,6 +34,19 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
         PrintRegionConfig defaults;
         defaults.apply(config, true);
         std::vector<int> variants;
+        const auto validate_region = [filament_count](const PrintRegionConfig& region) {
+            for (const auto& [name, slot] : {
+                std::pair{"sparse_infill_filament_id", region.sparse_infill_filament_id.value},
+                std::pair{"internal_solid_filament_id", region.internal_solid_filament_id.value},
+                std::pair{"top_surface_filament_id", region.top_surface_filament_id.value},
+                std::pair{"bottom_surface_filament_id", region.bottom_surface_filament_id.value},
+                std::pair{"outer_wall_filament_id", region.outer_wall_filament_id.value},
+                std::pair{"inner_wall_filament_id", region.inner_wall_filament_id.value},
+            })
+                if (slot > 0 && static_cast<size_t>(slot) > filament_count)
+                    throw std::invalid_argument(std::string(name) + " references unavailable filament slot " + std::to_string(slot));
+        };
+        const auto unbounded = static_cast<size_t>(std::numeric_limits<int>::max());
         for (const auto* object : model.objects) {
             if (std::none_of(object->instances.begin(), object->instances.end(),
                              [](const auto* instance) { return instance->is_printable(); })) continue;
@@ -44,13 +58,18 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
             for (const auto* part : object->volumes) {
                 if (!part->is_model_part()) continue;
                 std::vector<PrintRegionConfig> regions;
-                regions.push_back(region_config_from_model_volume(defaults, nullptr, *part, filament_count, variants));
+                regions.push_back(region_config_from_model_volume(defaults, nullptr, *part, unbounded, variants));
                 for (const auto& range : object->layer_config_ranges)
-                    regions.push_back(region_config_from_model_volume(defaults, &range.second.get(), *part, filament_count, variants));
-                for (const auto* modifier : object->volumes)
-                    if (modifier->is_modifier())
+                    regions.push_back(region_config_from_model_volume(defaults, &range.second.get(), *part, unbounded, variants));
+                for (const auto& region : regions) validate_region(region);
+                for (const auto* modifier : object->volumes) {
+                    if (!modifier->is_modifier()) continue;
+                    const auto part_bounds = part->mesh().transformed_bounding_box(part->get_matrix());
+                    const auto modifier_bounds = modifier->mesh().transformed_bounding_box(modifier->get_matrix());
+                    if (part_bounds.intersects(modifier_bounds))
                         for (const auto& region : regions)
-                            region_config_from_model_volume(region, nullptr, *modifier, filament_count, variants);
+                            validate_region(region_config_from_model_volume(region, nullptr, *modifier, unbounded, variants));
+                }
             }
         }
     } catch (const std::invalid_argument& error) {

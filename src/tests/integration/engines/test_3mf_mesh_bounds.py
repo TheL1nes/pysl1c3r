@@ -1,4 +1,5 @@
 import copy
+import re
 import struct
 from pathlib import Path
 from xml.etree import ElementTree
@@ -693,6 +694,64 @@ def test_orca_project_part_overrides_object_feature_filament(
     engine = OrcaSlicer()
     assert engine.validate_model_configuration(project, settings=settings).valid
     assert engine.estimate(project, settings=settings).material_g > 0
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize(("offset", "valid"), [(0, False), (1000, True)])
+@pytest.mark.parametrize("shrink", [[100.0, 100.0], [100.0, 98.0]])
+def test_orca_ignores_disjoint_modifier_filament(
+    tmp_path: Path, offset: int, valid: bool, shrink: list[float]
+):
+    source_path = FIXTURES / "bambu-auto-pa-line-dual.3mf"
+    project = tmp_path / "modifier.3mf"
+    with ZipFile(source_path) as source, ZipFile(project, "w") as target:
+        settings_xml = ElementTree.fromstring(source.read(SETTINGS_PATH))
+        for extruder in settings_xml.findall(".//metadata[@key='extruder']"):
+            extruder.set("value", "1")
+        modifier = settings_xml.find(
+            "object[@id='3']/part[@subtype='modifier_part']"
+        )
+        assert modifier is not None
+        ElementTree.SubElement(
+            modifier, "metadata", key="outer_wall_filament_id", value="3"
+        )
+        model = source.read(MODEL_PATH)
+        pattern = rb'(<object id="3".*?<component[^>]*objectid="2"[^>]*transform=")[^"]*"'
+        transform = f"1.17187498 0 0 0 0.390624994 0 0 0 0.390624994 {offset} 0 0".encode()
+        model, count = re.subn(
+            pattern,
+            lambda match: match[1] + transform + b'"',
+            model,
+            count=1,
+            flags=re.S,
+        )
+        assert count == 1
+        for info in source.infolist():
+            data = (
+                ElementTree.tostring(settings_xml)
+                if info.filename == SETTINGS_PATH
+                else model
+                if info.filename == MODEL_PATH
+                else source.read(info)
+            )
+            target.writestr(info, data)
+    settings = OrcaSlicerBBLSliceSettings(
+        plate_id=1,
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P", "Generic PLA @BBL P1P"],
+        options=PrintOptions(
+            curr_bed_type="Textured PEI Plate", filament_shrink=shrink
+        ),
+    )
+    report = OrcaSlicer().validate_model_configuration(
+        project, settings=settings
+    )
+    assert report.valid is valid
+    if not valid:
+        assert any(
+            "outer_wall_filament_id" in error.message for error in report.errors
+        )
 
 
 @pytest.mark.native_slicer
