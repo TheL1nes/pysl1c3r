@@ -112,6 +112,8 @@ bash scripts/run_local_tests.sh dist/*.whl
 
 On macOS, `CMAKE_PREFIX_PATH` entries are searched before the Homebrew fallback paths. Use a fresh `SLICER_ENGINE_BUILD_DIRECTORY` when changing dependency prefixes: CMake caches previously discovered library paths.
 
+Bundled macOS libraries outside Homebrew require `SLICER_ENGINE_MACOS_NOTICES` to point to a directory with a subdirectory named after each library, containing its license and required notices. The build fails if the files are missing; provide notices for the exact library version being bundled.
+
 The Orca backend uses OrcaSlicer 2.5.0. It builds Eigen 5, Draco and CGAL 6 in a separate prefix so that they do not replace Prusa's dependencies; set `SLICER_ENGINE_ORCA_DEPS_PREFIX` to reuse an existing installation. The headless backend supports STEP import but does not include the GUI design workspace or GUI texture-to-filament conversion; GLB, glTF and FBX import is unavailable. Its placement checks treat collision volumes conservatively in XY, including volumes above the bed.
 
 On Linux, native builds use `dpkg-query` to associate each bundled shared library with its installed package and include its copyright file and the system's common license texts. On macOS, builds use delocate to identify external libraries and include the license files from their Homebrew formulae. A build fails if a bundled library cannot be matched to an installed package or its license files are missing. This does not cover statically linked dependencies; their license review remains separate.
