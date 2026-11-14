@@ -45,6 +45,7 @@
 ## 5. Estimates and previews
 
 - [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
+  - CTB v4/v5 and encrypted v3–v5 layer data and calculated time now account for different second-stage retract distances on bottom and normal layers; UVTools checked generated test files.
   - Dragonfruit CTB single-stage motion and unencrypted CTB v2–v5 material totals are checked with UVTools. Stored time and encrypted CTB material fields remain unresolved: [issue #12](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/12).
   - Orca 2.5 estimates and model/support material matched official G-code for three single-filament models with supports enabled; totals and times also matched with supports disabled. See `docs/orca-2.5.0-estimate-comparison.md`. The Prusa SLA discrepancy in [issue #6](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/6) and other configurations remain open.
   - PrusaSlicer 2.9.7 comparison: 11 of 12 cases passed the existing tolerances; investigate the supported `cap.stl` SLA discrepancy documented in `docs/prusa-2.9.7-estimate-comparison.md`.

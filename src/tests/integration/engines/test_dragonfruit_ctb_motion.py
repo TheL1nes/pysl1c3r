@@ -15,6 +15,12 @@ from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
 
+CTB_LAYER_TABLE_OFFSET = 64
+CTB_LAYER_DEFINITION_SIZE = 36
+CTB_IMAGE_OFFSET_FIELD = 12
+CTB_EXTENDED_DEFINITION_SIZE = 84
+CTB_RETRACT_HEIGHT_2_FIELD = 60
+
 uvtools = pytest.importorskip("pysl1c3r.engines.uvtools", exc_type=ImportError)
 
 
@@ -158,3 +164,68 @@ def test_ctb_single_stage_motion_matches_estimate(
     transition = DragonfruitSlicer().slice(model, settings=settings)
     report = uvtools.metadata(transition.output_path)
     assert report.stored_seconds == pytest.approx(report.seconds - 300, abs=0.5)
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("version", ["v4", "v5", "v3enc", "v4enc", "v5enc"])
+@pytest.mark.parametrize(
+    ("bottom_retract", "expected_seconds"), [(1, 238.1), (3, 244.1)]
+)
+def test_ctb_bottom_retract_distance(
+    tmp_path: Path, version: str, bottom_retract: int, expected_seconds: float
+) -> None:
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (3, 3, 0.4))
+    )
+    settings = DragonfruitSliceSettings(
+        output=tmp_path,
+        estimate=EstimateSettings(auto_supports=False, layer_height_mm=0.05),
+        job=SliceJob(
+            format_version=version,
+            source_width_px=64,
+            source_height_px=64,
+            width_px=64,
+            height_px=64,
+            build_width_mm=20,
+            build_depth_mm=20,
+            metadata_json=json.dumps(
+                {
+                    "ctb": {
+                        "settingsMode": "twostage",
+                        "liftDistance2Mm": 3,
+                        "bottomLiftDistance2Mm": 3,
+                        "retractDistance2Mm": 1,
+                        "bottomRetractHeight2Mm": bottom_retract,
+                        "retractSpeed2MmMin": 60,
+                        "bottomRetractSpeed2MmMin": 60,
+                    }
+                }
+            ),
+        ),
+    )
+    result = DragonfruitSlicer().slice(model, settings=settings)
+    report = uvtools.metadata(result.output_path)
+    assert report.seconds == pytest.approx(expected_seconds + 300, abs=0.1)
+    if version in ("v4", "v5"):
+        assert report.stored_seconds == round(expected_seconds)
+        data = result.output_path.read_bytes()
+        table = struct.unpack_from("<I", data, CTB_LAYER_TABLE_OFFSET)[0]
+        for layer, expected in ((0, bottom_retract), (5, 1)):
+            image_offset = struct.unpack_from(
+                "<I",
+                data,
+                table
+                + layer * CTB_LAYER_DEFINITION_SIZE
+                + CTB_IMAGE_OFFSET_FIELD,
+            )[0]
+            retract_distance = struct.unpack_from(
+                "<f",
+                data,
+                image_offset
+                - CTB_EXTENDED_DEFINITION_SIZE
+                + CTB_RETRACT_HEIGHT_2_FIELD,
+            )[0]
+            assert retract_distance == pytest.approx(expected)

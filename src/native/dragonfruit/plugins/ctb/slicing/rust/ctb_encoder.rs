@@ -406,7 +406,11 @@ fn write_layer_def_ex(
     let lift_height_1 = clamp_non_negative(lift_distance);
     let lift_height_2 = clamp_non_negative(lift_distance2);
     let lift_height_total = clamp_non_negative(lift_height_1 + lift_height_2);
-    let retract_height_2 = clamp_non_negative(timing.retract_distance2_mm).min(lift_height_total);
+    let retract_height_2 = clamp_non_negative(if is_bottom {
+        timing.bottom_retract_height2_mm
+    } else {
+        timing.retract_distance2_mm
+    }).min(lift_height_total);
 
 
     match layout {
@@ -492,7 +496,11 @@ fn compute_print_time_seconds(prepared: &[CtbPreparedLayer], timing: CtbTimingMo
                 timing.retract_speed_mm_min, timing.retract_speed2_mm_min,
             )
         };
-        let retract2 = timing.retract_distance2_mm.min(lift1 + lift2);
+        let retract2 = if is_bottom {
+            timing.bottom_retract_height2_mm
+        } else {
+            timing.retract_distance2_mm
+        }.min(lift1 + lift2);
         let motor = travel(lift1, lift_speed1) + travel(lift2, lift_speed2)
             + travel(lift1 + lift2 - retract2, retract_speed1)
             + travel(retract2, retract_speed2);
