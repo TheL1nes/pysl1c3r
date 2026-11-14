@@ -180,3 +180,21 @@ With both supports and pad disabled, a further comparison used the same three mo
 | 75mm_frances (1).stl | 1.646310218 | 1.646310 | +0.000000218 | -0.000000160 | Yes |
 
 This run used a copy of the same official executable outside the disk image; its SHA-256 matched. The earlier executable on the mounted image stopped responding during startup, including for `--help`. These results isolate neither the supported `cap.stl` discrepancy nor all support and pad configurations.
+
+A further comparison used the real `Alien.stl` fixture (SHA-256
+`8c71246acce3b6b00b6041e3d522df0ae1b4d008665d83fb96aea45ff416df84`),
+the same SLA profiles, supports and pad enabled, and a 256 × 256 display. It
+used the same official executable and a later locally assembled macOS 26-targeted
+wheel running on macOS 27; its Prusa binding SHA-256 was
+`142b984eddeb26e90cfe3debe86ac8856300634a40ce20bb002c5a3acdd97cfb`.
+
+| Threads | Estimate ml | Official SL1 ml | Difference ml | Time difference s | Within tolerance |
+|---|---:|---:|---:|---:|---|
+| 2 | 21.391667587 | 21.282214 | +0.109453587 | -0.000000286 | No |
+| 1 | 21.391667587 | 21.391668 | -0.000000413 | -0.000000286 | Yes |
+
+Each row is one independent estimate and export; tolerances remain 0.00001 ml
+and 0.00001 s. The one-thread run used a temporary copy of the comparison
+script with the thread count changed in both paths. This result is consistent
+with thread-sensitive support generation, but does not prove its cause or
+establish a general error bound.
