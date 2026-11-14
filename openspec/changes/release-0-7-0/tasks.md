@@ -31,6 +31,7 @@
 ## 5. Estimates and previews
 
 - [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
+  - An encrypted CTB v5 round trip preserves Dragonfruit's total material volume and rounded print time through UVTools on Linux and macOS, with and without supports. This covers generated boxes, not all printer formats or physical print behavior.
   - Orca 2.5 estimates and model/support material matched official G-code for three single-filament models with supports enabled; totals and times also matched with supports disabled. See `docs/orca-2.5.0-estimate-comparison.md`. The Prusa SLA discrepancy in [issue #6](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/6) and other configurations remain open.
 - [x] 5.2 Expose embedded thumbnails and generated model PNGs; test their provenance and image output.
 - [x] 5.3 Implement supported archive layer range previews; test range boundaries and output images.
