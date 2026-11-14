@@ -48,7 +48,7 @@
 ## 7. Native versions and UVTools
 
 - [ ] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
-  - Added c-blosc, bundled Zstandard 1.4.1 and Z3 4.15.1 notices for the inspected macOS Prusa build. One bundled Zstandard source file matched the upstream tag; a complete vendored-source and remaining dependency audit is still needed.
+  - Added c-blosc, bundled Zstandard 1.4.1 and Z3 4.15.1 notices for the inspected macOS Prusa build. All 82 vendored Zstandard files matched their upstream v1.4.1 counterparts by checksum. Remaining dependencies and source obligations still require review.
   - Added the pinned NLopt 2.5.0 top-level and algorithm notices to Prusa and Orca artifacts, including the Luksan notice. The tested macOS builds link NLopt statically; its excluded routines, source and relinking arrangements still require review.
   - The NLopt README says three of the four excluded Luksan routines were not converted; source-name and archive-symbol searches found none of the four names in the inspected macOS build. This does not exclude copied or renamed code; see `docs/nlopt-macos-audit.md`.
   - Added the pinned GMP 6.2.1 and MPFR 4.2.1 license and README files to Prusa and Orca artifacts. The tested macOS builds link these libraries statically; source and relinking arrangements must still be reviewed before release.
