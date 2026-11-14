@@ -1,5 +1,47 @@
 # Integrated native test for 0.7.0
 
+## Current Linux and macOS artifact verification
+
+The combined source tree `41137567de57329ad6c3949e4b19845546f0a7d1` was
+assembled locally without merging MRs. Its native runtime sources and patches
+match the CI-built Prusa, Orca, Dragonfruit and UVTools archives. The additional
+notice collection and macOS prebuilt-wheel packaging changes were exercised
+while assembling the test wheels. The SDK source keys are the same as those
+in the combined candidate report below, with platform prefixes
+`cp312-linux_x86_64` and `cp312-macosx_11.0_arm64_27`.
+
+| Target | Wheel bytes | Installed tests | Python coverage |
+| --- | ---: | --- | --- |
+| Linux x86_64 | 158,240,847 | 584 passed | 100% |
+| macOS 27 arm64 | 109,628,459 | 582 passed, 2 Linux-only skips | 100% |
+
+Both installed-wheel runs reported zero Pyright errors and warnings. Their
+SHA-256 values are, respectively,
+`3a7c7b0453151f1dfd34736430381d4ea8724a627321230422822dd13911b7e9`
+and
+`e7a459cfe58197c3b99cb22132f1eec4e12391473857eccc30e584cfd419e411`.
+Both wheels retained all 232 checked Prusa/Orca source-notice files and the
+three estimate-result model modules with bytes matching the checkout.
+Rust notices were generated for each target: Linux lists 126 crates and
+macOS lists 130. The Mac also passed all 22 Rust library tests.
+
+The Linux package passed the offline Ubuntu 24.04 smoke check described below.
+The Mac package passed the same operations while a sandbox denied network
+access and reads from `/opt/homebrew`, Command Line Tools, original CI SDK
+build directories and the native staging directory. Independent probes
+confirmed the read denials. Estimation/export for all four engines, STEP,
+CORE One selection, geometry and UVTools metadata/diagnostics passed. This
+uses the same Mac and its system frameworks, not a newly installed OS.
+
+CI independently passed installed-wheel tests of the current source chain:
+Linux jobs 17808 and 17830 each passed 577 tests with one skip; macOS jobs
+17855 and 17859 passed 576 tests with two skips, and job 17860 also succeeded.
+All reported 100% Python coverage. Orca macOS build 17852 completed after the
+retry fix. Release transport was verified separately in pipeline 3609 below.
+These results complete task 7.2's platform build/test verification. Source,
+relinking and license arrangements, plus final release acceptance, remain
+tracked by tasks 7.1 and 9.2. No package was published and no MR was merged.
+
 ## Combined candidate with CI center-transform libraries
 
 The combined checkout's staged tree `52f79711a1276748f6245fe21862e30d02f6a1de`
