@@ -1,0 +1,27 @@
+--- a/UVtools.Core/FileFormats/CTBEncryptedFile.cs
++++ b/UVtools.Core/FileFormats/CTBEncryptedFile.cs
+@@ -1399,6 +1399,24 @@
+     #endregion
+ 
+     #region Static Methods
++    public static SlicerSettings ReadStoredSettings(string filePath)
++    {
++        using var input = File.OpenRead(filePath);
++        var header = Helpers.Deserialize<FileHeader>(input);
++        if (header.Magic != MAGIC_CBT_ENCRYPTED ||
++            header.SettingsSize != SlicerSettings.TABLE_SIZE ||
++            header.SettingsOffset < FileHeader.TABLE_SIZE ||
++            (long)header.SettingsOffset + header.SettingsSize > input.Length)
++        {
++            throw new InvalidDataException("Invalid encrypted CTB settings block.");
++        }
++
++        input.Seek(header.SettingsOffset, SeekOrigin.Begin);
++        var encrypted = input.ReadBytes(header.SettingsSize);
++        using var settings = CryptExtensions.AesCryptMemoryStream(encrypted, Bigfoot, CipherMode.CBC, PaddingMode.None, false, CookieMonster);
++        return Helpers.Deserialize<SlicerSettings>(settings);
++    }
++
+     public static void CryptFile(string filePath)
+     {
+         var cryptedFile = File.ReadAllBytes(filePath);

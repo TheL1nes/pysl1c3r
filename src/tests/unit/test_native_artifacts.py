@@ -134,6 +134,7 @@ def native_repository(tmp_path: Path) -> Path:
         ("src/native/dragonfruit/bindings.rs", {"dragonfruit"}),
         ("rust-toolchain.toml", {"dragonfruit"}),
         ("src/native/uvtools/prototype/Probe.cs", {"uvtools"}),
+        ("src/native/uvtools/ctb-stored-settings.patch", {"uvtools"}),
         ("src/native/uvtools/prototype/aot_bindings.cpp", set()),
         ("scripts/uvtools/dotnet-version.txt", {"uvtools"}),
         ("scripts/uvtools/source-revision.txt", {"uvtools"}),

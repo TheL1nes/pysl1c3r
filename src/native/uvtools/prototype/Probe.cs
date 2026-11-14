@@ -103,6 +103,17 @@ public static class Probe
                     if (savedSeconds.HasValue) { *storedFields |= 1; *storedSeconds = savedSeconds.Value; }
                     if (savedMl.HasValue) { *storedFields |= 2; *storedMl = savedMl.Value; }
                 }
+                else if (FileFormat.FindByExtensionOrFilePath(copy) is CTBEncryptedFile)
+                {
+                    var settings = CTBEncryptedFile.ReadStoredSettings(copy);
+                    *storedFields |= 1;
+                    *storedSeconds = settings.PrintTime;
+                    if (float.IsFinite(settings.MaterialMilliliters) && settings.MaterialMilliliters >= 0)
+                    {
+                        *storedFields |= 2;
+                        *storedMl = settings.MaterialMilliliters;
+                    }
+                }
                 else if (FileFormat.FindByExtensionOrFilePath(copy) is ChituboxFile)
                 {
                     using var input = File.OpenRead(copy);
