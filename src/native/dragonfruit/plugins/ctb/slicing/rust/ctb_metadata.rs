@@ -249,9 +249,6 @@ pub(super) fn parse_timing_model_from_metadata(metadata_json: &str) -> CtbTiming
         timing.bottom_layer_projector_duty_cycle_pwm = 255;
     }
 
-    if timing.lift_distance2_mm <= 0.0 {
-        timing.lift_distance2_mm = timing.lift_distance_mm;
-    }
     if timing.lift_speed2_mm_min <= 0.0 {
         timing.lift_speed2_mm_min = timing.lift_speed_mm_min;
     }
