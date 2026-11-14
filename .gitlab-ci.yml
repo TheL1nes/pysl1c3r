@@ -58,9 +58,12 @@ native-build:
   allow_failure: true
   parallel:
     matrix:
-      - SLICER_ENGINE_BACKEND: [prusa, orca]
+      - SLICER_ENGINE_BACKEND: [prusa]
         KUBERNETES_MEMORY_REQUEST: ["2Gi"]
         KUBERNETES_MEMORY_LIMIT: ["6Gi"]
+      - SLICER_ENGINE_BACKEND: [orca]
+        KUBERNETES_MEMORY_REQUEST: ["2Gi"]
+        KUBERNETES_MEMORY_LIMIT: ["8Gi"]
       - SLICER_ENGINE_BACKEND: [dragonfruit]
         KUBERNETES_MEMORY_REQUEST: ["512Mi"]
         KUBERNETES_MEMORY_LIMIT: ["4Gi"]
