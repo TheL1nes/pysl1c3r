@@ -9,6 +9,7 @@ def photon_mono_m7_max_standard_resin(
     return DragonfruitSlicerSettings(
         build_width_mm=298,
         build_depth_mm=164,
+        max_print_height_mm=300,
         layer_height_mm=0.05,
         material_density_g_ml=material_density_g_ml,
         exposure_time_s=2,

@@ -41,6 +41,7 @@ pub struct Settings {
     layer_height_mm: f64,
     build_width_mm: f64,
     build_depth_mm: f64,
+    max_print_height_mm: Option<f64>,
     auto_supports: bool,
     object_elevation_mm: f64,
     scan_pixel_size_mm: f64,
@@ -55,6 +56,11 @@ pub struct Settings {
 
 impl Settings {
     pub fn validate(&self) -> Result<(), String> {
+        if self.max_print_height_mm
+            .is_some_and(|height| !height.is_finite() || height <= 0.0)
+        {
+            return Err("max_print_height_mm must be finite and positive".into());
+        }
         for (name, value) in [
             ("material_density_g_ml", self.material_density_g_ml),
             ("exposure_time_s", self.exposure_time_s),
@@ -1216,8 +1222,15 @@ pub fn load_inputs(inputs: &[PathBuf], settings: &Settings) -> Result<Vec<f32>, 
 
 fn fits_bbox(bbox: &BBox, settings: &Settings) -> bool {
     let margin = if settings.auto_supports { settings.support_base_diameter_mm } else { 0.0 };
+    let elevation = if settings.auto_supports {
+        settings.object_elevation_mm
+    } else {
+        0.0
+    };
     (bbox.max_x - bbox.min_x) as f64 + margin <= settings.build_width_mm
         && (bbox.max_y - bbox.min_y) as f64 + margin <= settings.build_depth_mm
+        && settings.max_print_height_mm
+            .is_none_or(|height| (bbox.max_z - bbox.min_z) as f64 + elevation <= height)
 }
 
 pub fn fits_build_volume(inputs: &[PathBuf], settings: &Settings) -> Result<bool, DragonfruitError> {
@@ -1233,7 +1246,7 @@ pub fn prepare(inputs: &[PathBuf], settings: &Settings, output_mesh: Option<&Pat
     let model_triangle_count = flat.len() / 9;
     let bbox = compute_bbox(&parse_triangles(&flat));
     if !fits_bbox(&bbox, settings) {
-        return Err(DragonfruitError::BuildPlateExceeded("Model and support bases do not fit the configured build plate".into()));
+        return Err(DragonfruitError::BuildPlateExceeded("Model and supports do not fit the configured build volume".into()));
     }
     let elevation = if settings.auto_supports {
         settings.object_elevation_mm
@@ -1305,6 +1318,7 @@ mod tests {
             layer_height_mm: 0.05,
             build_width_mm: 192.0,
             build_depth_mm: 120.0,
+            max_print_height_mm: None,
             auto_supports: true,
             object_elevation_mm: 5.0,
             scan_pixel_size_mm: 0.1,

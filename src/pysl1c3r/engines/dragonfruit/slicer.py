@@ -73,10 +73,11 @@ class DragonfruitSlicerSlicer(
         report = self.validate_configuration(settings=settings)
         if not report.valid:
             return report
+        configuration = self.configuration(settings)
         with dragonfruit_errors():
             fits = bindings.fits_build_volume(
                 [file.resolve() for file in files],
-                self.configuration(settings).model_dump_json(),
+                configuration.model_dump_json(),
             )
         errors = (
             []
@@ -84,7 +85,7 @@ class DragonfruitSlicerSlicer(
             else [
                 ConfigurationError(
                     setting="build_volume",
-                    message="Models do not fit the configured build plate",
+                    message="Models do not fit the configured build volume",
                 )
             ]
         )
@@ -94,10 +95,14 @@ class DragonfruitSlicerSlicer(
             skipped=(
                 "geometry",
                 "supports",
-                "max_print_height",
                 "layer_count",
                 "profile_compatibility",
                 "profile_vendor",
+            )
+            + (
+                ("max_print_height",)
+                if configuration.max_print_height_mm is None
+                else ()
             ),
         )
 
@@ -105,19 +110,26 @@ class DragonfruitSlicerSlicer(
         self, file: Path, *, settings: DragonfruitSliceSettings | None = None
     ) -> BuildVolumeValidation:
         self._model_validator.validate(file)
+        configuration = self.configuration(settings)
         with dragonfruit_errors():
             fits = bindings.fits_build_volume(
-                [file.resolve()], self.configuration(settings).model_dump_json()
+                [file.resolve()], configuration.model_dump_json()
             )
         return BuildVolumeValidation(
             fits=fits,
-            checked=("bed_shape",),
+            checked=("bed_shape", "max_print_height")
+            if configuration.max_print_height_mm is not None
+            else ("bed_shape",),
             skipped=(
                 "geometry",
                 "supports",
                 "material",
                 "arrangement",
-                "max_print_height",
+            )
+            + (
+                ("max_print_height",)
+                if configuration.max_print_height_mm is None
+                else ()
             ),
         )
 

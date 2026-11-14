@@ -34,6 +34,7 @@ class EstimateSettings(BaseSliceSettings):
     layer_height_mm: float = Field(default=0.05, gt=0)
     build_width_mm: float = Field(default=218, gt=0)
     build_depth_mm: float = Field(default=122, gt=0)
+    max_print_height_mm: float | None = Field(default=None, gt=0)
     auto_supports: bool = True
     object_elevation_mm: float = Field(default=5, ge=0)
     scan_pixel_size_mm: float = Field(default=0.3, gt=0)

@@ -52,3 +52,40 @@ def test_dragonfruit_build_volume_without_slicing(tmp_path: Path):
     )
     assert engine.validate_build_volume(file, settings=settings).fits
     assert engine.estimate(file, settings=settings).material_g > 0
+
+
+@pytest.mark.native_slicer
+def test_dragonfruit_height_includes_support_elevation(tmp_path: Path):
+    file = tmp_path / "box.stl"
+    file.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 2))
+    )
+    engine = DragonfruitSlicer()
+    settings = DragonfruitSliceSettings(
+        estimate=EstimateSettings(
+            max_print_height_mm=6,
+            object_elevation_mm=5,
+            auto_supports=True,
+        )
+    )
+    report = engine.validate_build_volume(file, settings=settings)
+    assert not report.fits
+    assert "max_print_height" in report.checked
+    assert "max_print_height" not in report.skipped
+    assert not engine.validate_model_configuration(
+        file, settings=settings
+    ).valid
+    with pytest.raises(BuildPlateExceededError):
+        engine.estimate(file, settings=settings)
+    settings.output = tmp_path
+    with pytest.raises(BuildPlateExceededError):
+        engine.slice(file, settings=settings)
+    assert list(tmp_path.iterdir()) == [file]
+
+    assert settings.estimate is not None
+    settings.estimate.max_print_height_mm = 7
+    assert engine.validate_build_volume(file, settings=settings).fits
+    assert engine.validate_model_configuration(file, settings=settings).valid
+    settings.estimate.auto_supports = False
+    settings.estimate.max_print_height_mm = 2
+    assert engine.validate_build_volume(file, settings=settings).fits
