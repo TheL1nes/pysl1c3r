@@ -52,7 +52,7 @@
 ## 5. Estimates and previews
 
 - [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
-  - An encrypted CTB v5 round trip preserves Dragonfruit's total material volume and rounded print time through UVTools on Linux and macOS, with and without supports. This covers generated boxes, not all printer formats or physical print behavior.
+  - Encrypted CTB v3–v5 round trips preserve Dragonfruit's total material volume and rounded print time through UVTools on Linux and macOS, with and without supports and with exposure waits. This covers generated boxes, not all printer formats or physical print behavior.
   - A fuzzy-skin Voronoi estimate differs between Linux and macOS on one model despite matching resolved settings. Three official Orca exports on each platform exhibit a similar difference. An isolated libnoise prototype has signed integer overflow; its relationship to the native estimates is not yet established. See `docs/orca-2.5.1-estimate-comparison.md`.
   - The current Orca 2.5.1 profiles reproduce a 1.498 s Linux/macOS estimate difference on plate 2 of `kuwait-multiplate.3mf`; changing the seam to `back` reduced it to 0.156 s. Configurations, repetition and wipe counts are in `docs/orca-bbl-2.5.1-profile-comparison.md`. The cause and full project-setting equivalence remain unverified.
   - Official Orca 2.5.1 exports on Linux and macOS show the same 638/630 wipe-block counts as the respective bindings for the current-profile comparison; each binding's estimate is within 1.01 s of its platform's official rounded time. The official and binding configurations still differ in some fields.
