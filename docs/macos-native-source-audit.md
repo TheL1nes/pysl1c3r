@@ -76,3 +76,10 @@ NLopt was not used in the wheel or in the integration tests.
 The archive is unpublished and experimental. A different machine or SDK and a
 complete wheel rebuild were not tested. This does not establish legal
 sufficiency or complete the source and relinking arrangements.
+
+For an integration check, the notice changes were combined locally with the
+CTB estimate changes at `46fcba1`. The resulting Git tree
+`ff1ccb1e9ecf707d04f0ec4802e2078796699e02` had no merge conflicts. On Linux,
+45 unit tests for macOS notices, native artifact validation and Rust notices
+passed, and the 0.7.0 OpenSpec change passed strict validation. This does not
+test a rebuilt native artifact or the final release packages.
