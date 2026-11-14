@@ -381,6 +381,7 @@ def test_orca_uses_each_filament_profile(
     result = engine.slice(model, settings=settings)
     assert result.settings.filament_density == pytest.approx(densities)
     assert result.settings.filament_type == types
+    assert result.settings.filament_self_index == [1, 2]
     assert {"T0", "T1"} <= set(result.output_path.read_text().splitlines())
     assert result.estimate.material_g == pytest.approx(
         estimate.material_g, rel=1e-5
