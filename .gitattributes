@@ -1,3 +1,5 @@
 # Upstream patch context must retain its original whitespace.
 src/native/**/*.patch -whitespace
+# Preserve the upstream LGPL text, including page separators.
+src/native/licenses/*/occt-7.6.1/LICENSE_LGPL_21.txt -whitespace
 *.AppImage filter=lfs diff=lfs merge=lfs -text
