@@ -93,3 +93,11 @@ These are local overlay tests of `src/tests`, without coverage measurement. They
 A subsequent local checkout combined the latest CTB motion and encrypted metadata branches through !244 and the Sappho contact regression !241. Conflicts in the README and OpenSpec notes were resolved locally; no merge requests were merged. The tested Git tree was `af2738d45af83200b7fa1213cbeb9c780cadfef4`.
 
 The Dragonfruit release binding was rebuilt from that checkout on Linux x86_64 and macOS 27 arm64. Targeted CTB motion, UVTools API and Sappho integration tests passed: 58 on Linux, and 53 on macOS with five Linux-only tests skipped. These runs used existing Python overlays and reused the earlier Orca, Prusa and UVTools binaries. They did not measure coverage or validate release wheels, other operating system versions or physical print quality.
+
+## Combined CTB estimate changes
+
+A later local checkout also included the CTB estimate changes from !245. The tested Git tree was `eff703516fe6b8a5a19dc92b513420657b658d74`; README and OpenSpec conflicts were resolved locally, and no merge requests were merged. Both hosts used locally rebuilt Dragonfruit release bindings with the existing Python overlays and reused the previous Orca, Prusa and UVTools binaries.
+
+The full `src/tests` run passed 601 tests on Linux x86_64 and 596 on macOS 27 arm64, with five Linux-only tests skipped on macOS. The first macOS attempt had one failure because the temporary environment lacked `psutil`; the reported run includes it.
+
+A separate run of `src/tests` and `scripts/schema_generation` with Python coverage passed 607 tests on Linux and measured 8,167 statements with zero missed. The corresponding macOS coverage process also exited successfully with the 100% threshold; a subsequent coverage report showed 8,167 statements and zero missed. Its text log was unavailable after coverage cleanup; the log and coverage data shared a filename prefix, so the test count for that run was not retained. These checks do not establish native-code coverage, release-wheel contents, macOS 26 compatibility, or physical print quality.
