@@ -27,6 +27,7 @@
 - [x] 4.2 Expose auto-orientation, Z rotation and centering in the requested order; test transforms and bounds.
 - [x] 4.3 Implement plate arrangement and explicit placement failures; test multiple objects and insufficient volume.
 - [ ] 4.4 Validate FDM and SLA support settings, painted regions, islands and collisions; add real-model regressions including Sappho.
+  - The Sappho regression checks that every exported column tip center reaches the model surface within 0.001 mm. It does not prove complete collision freedom or mechanical printability.
   - Dragonfruit's nearby-islands regression verifies support triangles below each island, rather than counting vertices from the original model as support contacts.
   - A narrow-clearance case checks exported support triangles against the interiors of the model's box obstacles, excluding contact zones. It does not establish full solid collision freedom or printability.
   - Prusa's nearby-islands raster regression checks contact beneath both islands for default and branching support trees.

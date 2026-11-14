@@ -3,6 +3,7 @@ import lzma
 import math
 import struct
 import zlib
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from io import BytesIO
@@ -944,6 +945,72 @@ def test_dragonfruit_scan_resolution_does_not_limit_model_size(model):
         )
 
 
+def support_tip_distances(
+    data: bytes, model_count: int, support_count: int
+) -> list[float]:
+    facets = memoryview(data)[84:]
+    support_facets = len(facets) // 50 - model_count
+    assert support_facets % support_count == 0
+    facets_per_support = support_facets // support_count
+    points = []
+    for index in range(support_count):
+        start = (model_count + index * facets_per_support) * 50
+        end = start + facets_per_support * 50
+        vertices = [
+            record[offset : offset + 3]
+            for record in struct.iter_unpack("<12fH", facets[start:end])
+            for offset in (3, 6, 9)
+        ]
+        top = max(vertex[2] for vertex in vertices)
+        tip = [vertex for vertex in vertices if abs(vertex[2] - top) < 1e-6]
+        points.append(
+            (
+                (
+                    min(vertex[0] for vertex in tip)
+                    + max(vertex[0] for vertex in tip)
+                )
+                / 2,
+                (
+                    min(vertex[1] for vertex in tip)
+                    + max(vertex[1] for vertex in tip)
+                )
+                / 2,
+                top,
+            )
+        )
+
+    cells: defaultdict[
+        tuple[int, int], list[tuple[int, float, float, float]]
+    ] = defaultdict(list)
+    for index, (x, y, z) in enumerate(points):
+        cells[(math.floor(x), math.floor(y))].append((index, x, y, z))
+    distances = [math.inf] * support_count
+    for facet in struct.iter_unpack("<12fH", facets[: model_count * 50]):
+        ax, ay, az, bx, by, bz, cx, cy, cz = facet[3:12]
+        xmin, xmax = min(ax, bx, cx), max(ax, bx, cx)
+        ymin, ymax = min(ay, by, cy), max(ay, by, cy)
+        determinant = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(determinant) < 1e-14:
+            continue
+        for cell_x in range(math.floor(xmin), math.floor(xmax) + 1):
+            for cell_y in range(math.floor(ymin), math.floor(ymax) + 1):
+                for index, x, y, z in cells.get((cell_x, cell_y), ()):
+                    if not (xmin <= x <= xmax and ymin <= y <= ymax):
+                        continue
+                    u = (
+                        (by - cy) * (x - cx) + (cx - bx) * (y - cy)
+                    ) / determinant
+                    v = (
+                        (cy - ay) * (x - cx) + (ax - cx) * (y - cy)
+                    ) / determinant
+                    w = 1 - u - v
+                    if min(u, v, w) >= -1e-6:
+                        distances[index] = min(
+                            distances[index], abs(u * az + v * bz + w * cz - z)
+                        )
+    return distances
+
+
 def test_dragonfruit_sappho_supports_estimate_and_export_agree(tmp_path):
     fixture = (
         Path(__file__).parents[2]
@@ -958,8 +1025,19 @@ def test_dragonfruit_sappho_supports_estimate_and_export_agree(tmp_path):
     assert estimate.model_triangle_count == 498_018
     assert estimate.model_material_ml == pytest.approx(0.2633156, rel=1e-6)
     assert estimate.support_count > 0
+    assert estimate.support_strategy == "columns_v1"
     assert estimate.support_material_g > 0
     assert supported.is_file()
+    assert (
+        max(
+            support_tip_distances(
+                supported.read_bytes(),
+                estimate.model_triangle_count,
+                estimate.support_count,
+            )
+        )
+        < 0.001
+    )
     supported_info = engine.info(supported)[0]
     assert supported_info.manifold
     assert estimate.model_material_ml is not None
