@@ -71,3 +71,9 @@ Each result is from a single run covering `src/tests` and `scripts/schema_genera
 A later local test linked the Prusa binding with both the sequential and locally seeded support changes and the release build's PLY include restriction. Twenty-seven selected Prusa support, geometry, plate and settings tests passed against that binding. A wheel and sdist were then assembled from the locally staged components with `scripts/build_wheel.sh`; their SHA-256 values were `48594a57d56e8867619ca2139478fcc308588cf89ddef189bad00fb30c24e961` and `ad48ea4c8fd4f6938f228180bb0c0761184990903e9b90484f70644834116a2f`, respectively. This was a relink and assembly of existing objects, not a clean native rebuild.
 
 The wheel passed the Ubuntu 24.04 clean-container smoke test described above, including all four estimate and export paths, both STEP readers, Orca CORE One, geometry validation and UVTools archive diagnostics. The container had no network or system ICU. This result does not replace a release build or complete the license review.
+
+## macOS wheel with combined Prusa changes
+
+On macOS 27 arm64, the PLY-related release object was compiled and linked with the same two support changes. The resulting locally assembled binding passed the same 27 selected Prusa tests. A wheel was built and delocated through `scripts/build_wheel.sh` with `MACOSX_DEPLOYMENT_TARGET=27.0`; its SHA-256 was `cc85dc452d1b1e3d942dc862bb98ae4c77773feede940ccd745157fcd751c1df`. The accompanying sdist SHA-256 was `7e54e3b823054c5e48f1af59d8ed85514494b795927052c4fdd51c0fca6ae342`.
+
+The wheel installed offline into a new virtual environment on the same Mac. The smoke script passed estimate and export for all four backends, both STEP readers, the Orca CORE One profile, geometry validation and UVTools archive diagnostics. This was not a clean macOS host or a native rebuild of every component, and it does not establish compatibility with macOS 26 or complete the license review.
