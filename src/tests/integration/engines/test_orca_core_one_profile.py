@@ -1,5 +1,7 @@
 import json
 import struct
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -24,6 +26,60 @@ from pysl1c3r.schemas.engines.orca_slicer.material_assignment import (
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
+
+
+@pytest.mark.native_slicer
+def test_orca_sequential_jobs_without_wipe_tower(tmp_path: Path) -> None:
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (10, 10, 5))
+    )
+    project = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    code = """
+import sys
+from pathlib import Path
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.orca_slicer import (
+    OrcaSlicerBBLSliceSettings, OrcaSlicerPrusaSlicerSettings,
+    OrcaSlicerPrusaSliceSettings,
+)
+from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
+
+project, model, directory = map(Path, sys.argv[1:])
+settings = OrcaSlicerBBLSliceSettings(
+    outputdir=directory, plate_id=2, printer="Bambu Lab P1P 0.4 nozzle",
+    process="0.20mm Standard @BBL P1P", filaments=["Generic PLA @BBL P1P"] * 4,
+    options=PrintOptions(curr_bed_type="Textured PEI Plate", enable_prime_tower=True,
+                         wipe_tower_x=[15], wipe_tower_y=[150]),
+)
+engine = OrcaSlicer()
+assert engine.estimate(project, settings=settings).material_g > 0
+assert engine.slice(project, settings=settings).estimate.material_g > 0
+settings.options.printable_area = [(0, 0), (370.85, 0), (370.85, 284), (0, 284)]
+assert engine.estimate(project, settings=settings).material_g > 0
+settings = OrcaSlicerPrusaSliceSettings(
+    printer="Prusa CORE One MMU3 0.4 nozzle",
+    process="0.20mm SOLUBLE FULL @COREONE0.4 + MMU3",
+    filaments=["Prusament PLA @CORE One"] * 2,
+    options=PrintOptions(support_filament=2, support_interface_filament=2,
+                         wipe_tower_x=[190], wipe_tower_y=[150]),
+)
+engine = OrcaSlicer(slicer_settings=OrcaSlicerPrusaSlicerSettings(threads=2))
+assert engine.estimate(model, settings=settings).material_g > 0
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(project), str(model), str(tmp_path)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.native_slicer

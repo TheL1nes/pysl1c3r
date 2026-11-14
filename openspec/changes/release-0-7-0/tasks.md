@@ -88,7 +88,7 @@
 ## 9. Release integration
 
 - [ ] 9.1 Run integrated real-model and project regressions across supported backends and platforms; record results and unresolved limitations.
-  - A local Linux Orca test process crashed when a CORE One soluble estimate followed a multi-plate estimate; see [issue #14](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/14). This remains unresolved.
+  - A local Linux Orca test process crashed when a CORE One soluble estimate followed a multi-plate estimate; see [issue #14](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/14). A patch passed the reproducer with local Linux and macOS bindings; release artifacts remain unverified.
   - Initial Linux wheel and macOS native overlay results: `docs/integrated-native-test-0.7.0.md`; release artifacts and clean-environment testing remain outstanding.
   - A later combined draft checkout passed 533 distinct tests on Linux and 531 on macOS with two skips and 100% cumulative Python coverage after retrying generator tests with `ruff` on PATH. See `docs/integrated-native-test-0.7.0.md`; these are not release artifacts.
   - The local combined Linux wheel also passed four-backend estimation and export, STEP, geometry and UVTools smoke checks in an isolated Ubuntu 24.04 container without system ICU. Other clean systems and release artifacts remain unverified.

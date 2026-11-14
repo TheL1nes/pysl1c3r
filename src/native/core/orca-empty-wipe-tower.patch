@@ -1,0 +1,11 @@
+--- a/src/libslic3r/Print.cpp
++++ b/src/libslic3r/Print.cpp
+@@ -3948,7 +3948,7 @@
+         using Clock                 = std::chrono::high_resolution_clock;
+         auto            startTime   = Clock::now();
+         std::optional<const FakeWipeTower *> wipe_tower_opt = {};
+-        if (this->has_wipe_tower()) {
++        if (this->has_wipe_tower() && m_wipe_tower_data.tool_ordering.has_wipe_tower()) {
+             m_fake_wipe_tower.set_pos({m_config.wipe_tower_x.get_at(m_plate_index), m_config.wipe_tower_y.get_at(m_plate_index)});
+             wipe_tower_opt = std::make_optional<const FakeWipeTower *>(&m_fake_wipe_tower);
+         }
