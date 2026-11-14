@@ -48,6 +48,8 @@ release:
   script:
     - cat /etc/ssl/certs/ca-certificates.crt "$THREE_DCRA_CA" > /tmp/slicer-engine-ca-bundle.crt
     - export SSL_CERT_FILE=/tmp/slicer-engine-ca-bundle.crt
+    - uv run --no-project --python 3.12 python scripts/release_artifacts.py download dist/linux-manifest.txt dist
+    - uv run --no-project --python 3.12 python scripts/release_artifacts.py download dist/macos-manifest.txt dist/macos
     - uvx twine check dist/*.whl dist/*.tar.gz dist/macos/*.whl
     - uvx twine upload --non-interactive dist/*.whl dist/*.tar.gz dist/macos/*.whl
 
@@ -221,11 +223,12 @@ test-macos-arm64:
     - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native-macos-arm64"
     - bash scripts/build_wheel.sh dist/macos
     - bash scripts/run_local_tests.sh dist/macos/*.whl -n0 --junitxml="$CI_PROJECT_DIR/build/macos-tests.xml" --cov-report=term-missing --cov-report=xml:"$CI_PROJECT_DIR/build/macos-coverage.xml"
+    - touch dist/macos-manifest.txt
+    - if [ -n "${CI_COMMIT_TAG:-}" ]; then uv run --no-project --python 3.12 python scripts/release_artifacts.py upload dist/macos-manifest.txt dist/macos/*.whl; fi
   artifacts:
     when: always
     paths:
-      - dist/macos/*.whl
-      - dist/macos/*.tar.gz
+      - dist/macos-manifest.txt
     reports:
       junit: build/macos-tests.xml
       coverage_report:
@@ -257,10 +260,11 @@ test:
     - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native"
     - bash scripts/build_wheel.sh dist
     - bash scripts/run_local_tests.sh dist/*.whl -n0
+    - touch dist/linux-manifest.txt
+    - if [ -n "${CI_COMMIT_TAG:-}" ]; then python scripts/release_artifacts.py upload dist/linux-manifest.txt dist/*.whl dist/*.tar.gz; fi
   artifacts:
     paths:
-      - dist/*.whl
-      - dist/*.tar.gz
+      - dist/linux-manifest.txt
     expire_in: 1 week
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
