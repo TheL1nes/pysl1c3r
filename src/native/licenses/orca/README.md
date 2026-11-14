@@ -14,6 +14,10 @@ Additional notices for the pinned 2.5.0 source and the inspected Linux build:
 - miniz: `miniz/LICENSE` from the bundled source.
 - NanoSVG, nlohmann/json, Hedley, GLU tessellation and QOI: notices extracted from their bundled source headers or implementation files.
 - The bundled nlohmann/json also contains third-party code; `nlohmann-json/THIRD-PARTY` records its attributions and the associated Apache 2.0 text.
+- ADMesh: `admesh/NOTICE` is extracted from the bundled `stl.h`; `admesh/COPYING` is the GPL version 2 text. The referenced `AUTHORS` file is absent from Orca's bundled source. `admesh/debian-copyright` is a supplementary Debian 0.98.5-1 record and does not establish the authorship of this exact bundled version.
+- Anti-Grain Geometry 2.4: `agg/LICENSE` and `agg/AUTHORS` are copied from Orca's bundled source.
+- semver.c: `semver/NOTICE` is extracted from the bundled source; `semver/LICENSE` is the MIT text from semver.c revision `bd1db234a68f305ed10268bd023df1ad672061d7`.
+- fast_float and ankerl::unordered_dense 4.5.0: notices are extracted from their bundled headers.
 - zlib 1.2.13: `zlib/NOTICE` from the Assimp vendored source used for the inspected Linux static archive. Other builds may select a different source or version.
 
-The copied libnest2d and Abseil license texts have normalized final newlines. This directory does not replace the OrcaSlicer license or a review of the other bundled dependencies.
+The copied and extracted notices have normalized trailing whitespace and final newlines. This directory does not replace the OrcaSlicer license or a review of the other bundled dependencies.
