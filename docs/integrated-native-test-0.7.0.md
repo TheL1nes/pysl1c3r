@@ -213,3 +213,14 @@ Restoring parallel routing changes this model's result, but does not reproduce
 the official two-thread volume. Other build or execution differences remain
 possible; these measurements do not establish the full cause, a general error
 bound or physical print quality. The experimental binding was not packaged.
+
+For the official supported exports with pad, pixel comparison of the 256 × 256
+layer images found differences on 1,943 of 2,339 layers between the one- and
+two-thread runs. With supports and pad both disabled, the two official exports
+had identical pixels on all 2,219 layers and each agreed with the estimate to
+within 0.00001 ml. With supports enabled and pad disabled, the estimate was
+18.911664237 ml in both runs; official exports reported 18.911664 ml with one
+thread and 18.834917 ml with two. Their images differed on 1,923 of 2,319
+layers. Each of these comparisons used one export per thread count. The image
+check identifies different layer pixels at this resolution; it does not isolate
+the support-tree operation that produced them or establish print quality.
