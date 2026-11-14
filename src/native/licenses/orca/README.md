@@ -16,4 +16,4 @@ Additional notices for the pinned 2.5.0 source and the inspected Linux build:
 - The bundled nlohmann/json also contains third-party code; `nlohmann-json/THIRD-PARTY` records its attributions and the associated Apache 2.0 text.
 - zlib 1.2.13: `zlib/NOTICE` from the Assimp vendored source used for the inspected Linux static archive. Other builds may select a different source or version.
 
-The copied libnest2d license has a final newline added. This directory does not replace the OrcaSlicer license or a review of the other bundled dependencies.
+The copied libnest2d and Abseil license texts have normalized final newlines. This directory does not replace the OrcaSlicer license or a review of the other bundled dependencies.
