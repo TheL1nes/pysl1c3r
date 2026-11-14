@@ -23,6 +23,7 @@
   - Official G-code model, prime-tower and flush extrusion was compared by filament on both plates. The largest measured model difference was 0.0001241 ml on macOS; flushing matched within 0.00001 ml using Orca's nozzle-residue attribution. Support attribution remains unverified for this project.
   - Changing the reference tower position in a diagnostic first-plate run reduced the rounded time difference from about 19 s to about 1.3 s while preserving rounded material totals. Placement and settings were different, so time equivalence remains unproven.
   - On each real-project plate, the in-memory estimate matches the wrapper's full-export time within 0.01 s on Linux and macOS 27. The official CLI uses different placement, so its time comparison remains open.
+  - An artificial native bed rectangle aligned the first plate's model with the official export to within 0.001 mm; native and official times then matched within G-code rounding. The bed dimensions differ, and the second plate still needs a matching-placement comparison.
 - [x] 3.2 Implement Orca plate selection and per-plate and per-material results; test multi-plate and single-plate regressions.
 - [x] 3.3 Implement Prusa plate selection within actual FDM and SLA capabilities; test supported paths and explicit unsupported errors.
 - [x] 3.4 Document material and plate support and verify examples against the public API.
