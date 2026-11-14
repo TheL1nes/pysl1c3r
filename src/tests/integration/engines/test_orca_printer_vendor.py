@@ -21,6 +21,7 @@ from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
 from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
     FilamentPropertiesOptions,
     OrcaSlicerFilamentOptions,
+    TemperatureOptions,
 )
 from pysl1c3r.utils.gcode import read_gcode_moves, render_gcode_layer
 from tests.fixtures.meshes import box_triangles
@@ -464,6 +465,36 @@ def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
         match="conflict with PrintOptions: filament_density",
     ):
         OrcaSlicer().estimate(model, settings=settings)
+
+    settings.outputdir = tmp_path
+    settings.options = PrintOptions(
+        enable_support=True,
+        support_filament=2,
+        support_interface_filament=2,
+        enable_prime_tower=True,
+        skirt_loops=0,
+        curr_bed_type="Textured PEI Plate",
+        nozzle_temperature_range_low=[190, 190],
+        nozzle_temperature_range_high=[260, 260],
+        independent_support_layer_height=False,
+        flush_volumes_matrix=[0, 280, 280, 0],
+        filament_long_retractions_when_cut=[False, False],
+        filament_retraction_distances_when_cut=[18, 18],
+    )
+    settings.slot_filament_options = [
+        None,
+        OrcaSlicerFilamentOptions(
+            temperature=TemperatureOptions(
+                nozzle_temperature=[245], nozzle_temperature_initial_layer=[240]
+            )
+        ),
+    ]
+    sliced = OrcaSlicer().slice(model, settings=settings)
+    assert sliced.settings.nozzle_temperature == [220, 245]
+    assert sliced.settings.nozzle_temperature_initial_layer == [220, 240]
+    assert re.search(
+        r"^M10[49] S245(?:\s|$)", sliced.output_path.read_text(), re.MULTILINE
+    )
 
 
 @pytest.mark.native_slicer
