@@ -1,9 +1,12 @@
 import json
+import runpy
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
+from scripts import macos_native_notices
 from scripts.macos_native_notices import copy_notices
 
 __all__ = []
@@ -31,7 +34,10 @@ def test_homebrew_library_notices(
     )
 
     output = tmp_path / "output"
-    copy_notices(tmp_path, output)
+    monkeypatch.setattr(
+        sys, "argv", ["macos_native_notices", str(tmp_path), str(output)]
+    )
+    runpy.run_path(macos_native_notices.__file__, run_name="__main__")
 
     assert (output / "xz/5.8.4/COPYING").read_text() == "license"
     assert json.loads((output / "libraries.json").read_text()) == {
@@ -40,6 +46,18 @@ def test_homebrew_library_notices(
 
     (package / "COPYING").unlink()
     with pytest.raises(ValueError, match="No license files found for xz"):
+        copy_notices(tmp_path, output)
+
+    invalid = package.parent / "invalid.dylib"
+    invalid.write_bytes(b"library")
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(
+            args, 0, str(invalid)
+        ),
+    )
+    with pytest.raises(ValueError, match="Invalid Homebrew library path"):
         copy_notices(tmp_path, output)
 
 
