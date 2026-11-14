@@ -193,8 +193,23 @@ wheel running on macOS 27; its Prusa binding SHA-256 was
 | 2 | 21.391667587 | 21.282214 | +0.109453587 | -0.000000286 | No |
 | 1 | 21.391667587 | 21.391668 | -0.000000413 | -0.000000286 | Yes |
 
-Each row is one independent estimate and export; tolerances remain 0.00001 ml
-and 0.00001 s. The one-thread run used a temporary copy of the comparison
-script with the thread count changed in both paths. This result is consistent
-with thread-sensitive support generation, but does not prove its cause or
-establish a general error bound.
+Two further independent two-thread runs returned the same estimate and official
+volume as the first. The one-thread row is one run using a temporary copy of
+the comparison script with the thread count changed in both paths. Tolerances
+remain 0.00001 ml and 0.00001 s.
+
+To isolate our default-tree routing change, an experimental binding restored
+Prusa's parallel execution policy for that step, recompiled the changed source
+file and relinked it into a copy of the existing native inputs. At two threads,
+it estimated 21.442079567 ml; the official export in that comparison recorded
+21.282214 ml. Three further estimates in separate processes repeated the same
+binding value. A control binding relinked from the unchanged native inputs
+estimated 21.391667587 ml, matching the installed wheel. The experimental and
+control binding SHA-256 values were
+`b7bd92250842e43c8a6561428ff7643de32d6281e7bc3cd3fa7baa74ae14d9df` and
+`42727f92a7b39a4e1593e49bfd3c7eebcf75de236fb1297d5bc34884daa2712e`.
+
+Restoring parallel routing changes this model's result, but does not reproduce
+the official two-thread volume. Other build or execution differences remain
+possible; these measurements do not establish the full cause, a general error
+bound or physical print quality. The experimental binding was not packaged.
