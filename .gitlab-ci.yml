@@ -153,6 +153,9 @@ native-build-macos-arm64:
   script:
     - bash scripts/install_build_dependencies.sh "$SLICER_ENGINE_BACKEND"
     - uv python install 3.12
+    - uv venv --allow-existing --python 3.12 "$CI_PROJECT_DIR/build/native-macos-arm64/cmake-4.1.2"
+    - uv pip install --python "$CI_PROJECT_DIR/build/native-macos-arm64/cmake-4.1.2/bin/python" 'cmake==4.1.2'
+    - export PATH="$CI_PROJECT_DIR/build/native-macos-arm64/cmake-4.1.2/bin:$PATH"
     - unset SLICER_ENGINE_NATIVE_DIRECTORY
     - native_revision="$(uv run --no-project --python 3.12 python scripts/native_artifacts.py key "$SLICER_ENGINE_BACKEND")"
     - export SLICER_ENGINE_BUILD_DIRECTORY="$CI_PROJECT_DIR/build/native-macos-arm64/$SLICER_ENGINE_BACKEND/${native_revision#* }"
