@@ -19,7 +19,11 @@ case "$(uname -s)" in
             python3.12 python3.12-dev python3.12-venv libatomic1
         if [[ "$backend" != dragonfruit ]]; then
             apt-get install -y --no-install-recommends \
-                libboost-all-dev libeigen3-dev libcereal-dev libtbb-dev \
+                libboost-system-dev libboost-filesystem-dev libboost-thread-dev \
+                libboost-log-dev libboost-locale-dev libboost-regex-dev \
+                libboost-chrono-dev libboost-atomic-dev libboost-date-time-dev \
+                libboost-iostreams-dev libboost-program-options-dev libboost-nowide-dev \
+                libeigen3-dev libcereal-dev libtbb-dev \
                 libcurl4-openssl-dev libexpat1-dev libpng-dev libglew-dev \
                 libnlopt-dev libnlopt-cxx-dev libopenvdb-dev libqhull-dev \
                 libgmp-dev libmpfr-dev libcgal-dev libz3-dev libdbus-1-dev \
