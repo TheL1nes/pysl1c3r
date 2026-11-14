@@ -233,6 +233,35 @@ def test_native_archive_rejects_old_package_layout(tmp_path: Path):
         pack_native(wheel, tmp_path / "native.tar.gz", "orca")
 
 
+@pytest.mark.parametrize("backend", ["prusa", "orca", "dragonfruit"])
+def test_download_rejects_missing_binding_and_escaped_paths(
+    tmp_path: Path, monkeypatch, backend: Backend
+):
+    artifact = tmp_path / "native.tar.gz"
+    request = urllib.request.Request("http://localhost/native")
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda request, timeout: BytesIO(artifact.read_bytes()),
+    )
+    with tarfile.open(artifact, "w:gz") as archive:
+        member = tarfile.TarInfo("pysl1c3r/engines/lib/libexample.so")
+        member.size = 1
+        archive.addfile(member, BytesIO(b"x"))
+    with pytest.raises(ValueError, match="missing native binding"):
+        download_native(request, tmp_path / "missing", backend)
+
+    with tarfile.open(artifact, "w:gz") as archive:
+        member = tarfile.TarInfo(
+            str(Path(BINARY_PATHS[backend]).parent) + "/../../injected.so"
+        )
+        member.size = 1
+        archive.addfile(member, BytesIO(b"x"))
+    with pytest.raises(ValueError, match="Unexpected native artifact member"):
+        download_native(request, tmp_path / "escaped", backend)
+    assert not (tmp_path / "escaped/pysl1c3r/injected.so").exists()
+
+
 def test_native_archives_merge_shared_libraries_without_overwriting_conflicts(
     native_wheel: Path, tmp_path: Path, monkeypatch
 ):
