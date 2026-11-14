@@ -1,3 +1,4 @@
+import lzma
 import os
 import runpy
 import struct
@@ -9,6 +10,7 @@ import pytest
 
 import pysl1c3r
 from pysl1c3r import DragonfruitSlicer
+from pysl1c3r.engines import uvtools
 from pysl1c3r.schemas.engines.dragonfruit import (
     DragonfruitSlicerSettings,
     DragonfruitSliceSettings,
@@ -40,6 +42,49 @@ def test_uvtools_archive_api(monkeypatch: pytest.MonkeyPatch) -> None:
         ],
     )
     runpy.run_path(str(script), run_name="__main__")
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("full", [False, True])
+def test_uvtools_reads_original_encrypted_ctb_settings(
+    tmp_path: Path, full: bool
+) -> None:
+    package = Path(pysl1c3r.__file__).resolve().parent
+    if not (package / "engines/uvtools/uvtools_probe.so").is_file():
+        pytest.skip("UVTools native binding is not installed")
+    # Dragonfruit 3x3x0.4 mm box, 0.05 mm layers, without supports.
+    fixture = (
+        Path(__file__).resolve().parents[2]
+        / "test_data/models/sla/encrypted-box.ctb.xz"
+    )
+    original = lzma.decompress(fixture.read_bytes())
+    archive = tmp_path / "encrypted-box.ctb"
+    archive.write_bytes(original)
+    report = uvtools.metadata(archive, full=full)
+    assert report.layers == 8
+    assert report.stored_seconds == 220
+    assert report.stored_milliliters == pytest.approx(0.0036)
+    assert archive.read_bytes() == original
+
+
+@pytest.mark.native_slicer
+def test_uvtools_rejects_invalid_encrypted_ctb_settings_size(
+    tmp_path: Path,
+) -> None:
+    package = Path(pysl1c3r.__file__).resolve().parent
+    if not (package / "engines/uvtools/uvtools_probe.so").is_file():
+        pytest.skip("UVTools native binding is not installed")
+    fixture = (
+        Path(__file__).resolve().parents[2]
+        / "test_data/models/sla/encrypted-box.ctb.xz"
+    )
+    original = bytearray(lzma.decompress(fixture.read_bytes()))
+    struct.pack_into("<I", original, 4, 0xFFFFFFFF)
+    archive = tmp_path / "bad-settings.ctb"
+    archive.write_bytes(original)
+    with pytest.raises(uvtools.InvalidArchiveError, match="settings block"):
+        uvtools.metadata(archive)
+    assert archive.read_bytes() == original
 
 
 @pytest.mark.native_slicer

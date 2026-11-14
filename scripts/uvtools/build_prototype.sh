@@ -24,6 +24,11 @@ if ! git -C "$uvtools_source" diff --quiet || ! git -C "$uvtools_source" diff --
     printf 'UVtools source checkout has tracked modifications\n' >&2
     exit 1
 fi
+patched_source="$(mktemp -d)"
+trap 'rm -rf -- "$patched_source"' EXIT
+git -C "$uvtools_source" archive HEAD | tar -x -C "$patched_source"
+git -C "$patched_source" apply "$project_directory/src/native/uvtools/ctb-stored-settings.patch"
+uvtools_source="$patched_source"
 case "$(uname -s):$(uname -m)" in
     Linux:x86_64) rid="linux-x64" ;;
     Darwin:arm64) rid="osx-arm64" ;;
