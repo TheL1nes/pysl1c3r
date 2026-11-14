@@ -520,6 +520,18 @@ fn legacy_wait_timing(mut timing: CtbTimingModel) -> Result<CtbTimingModel, Slic
             "CTB v2/v3 cannot encode waits after exposure or lift".to_string(),
         ));
     }
+    if timing.lift_distance2_mm > 0.0
+        || timing.bottom_lift_distance2_mm > 0.0
+        || timing.retract_speed_mm_min != timing.bottom_retract_speed_mm_min
+        || (timing.retract_distance2_mm > 0.0
+            && timing.retract_speed2_mm_min != timing.retract_speed_mm_min)
+        || (timing.bottom_retract_height2_mm > 0.0
+            && timing.bottom_retract_speed2_mm_min != timing.bottom_retract_speed_mm_min)
+    {
+        return Err(SlicerV3Error::UnsupportedCtbTiming(
+            "CTB v2/v3 cannot encode this motion".to_string(),
+        ));
+    }
     if timing.wait_time_before_cure_sec == 0.0 && timing.bottom_wait_time_before_cure_sec == 0.0 {
         return Ok(timing);
     }
@@ -528,16 +540,6 @@ fn legacy_wait_timing(mut timing: CtbTimingModel) -> Result<CtbTimingModel, Slic
     {
         return Err(SlicerV3Error::UnsupportedCtbTiming(
             "CTB v2/v3 cannot encode a separate bottom wait layer count".to_string(),
-        ));
-    }
-    if timing.lift_distance2_mm > 0.0
-        || timing.bottom_lift_distance2_mm > 0.0
-        || timing.retract_speed_mm_min != timing.bottom_retract_speed_mm_min
-        || (timing.retract_distance2_mm > 0.0
-            && timing.retract_speed2_mm_min != timing.retract_speed_mm_min)
-    {
-        return Err(SlicerV3Error::UnsupportedCtbTiming(
-            "CTB v2/v3 cannot encode this motion with a wait before exposure".to_string(),
         ));
     }
     let delay = |distance: f32, lift: f32, retract: f32, light_off: f32, wait: f32| {
