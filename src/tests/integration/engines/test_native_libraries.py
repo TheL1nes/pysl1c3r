@@ -1087,6 +1087,7 @@ def test_dragonfruit_supports_for_disconnected_islands(tmp_path):
             minimum_x < facet[i] + center_x < maximum_x
             and 0 < facet[i + 1] + center_y < 1
             and facet[i + 2] == pytest.approx(5)
+            and any(facet[j + 2] < 5 for j in (3, 6, 9))
             for facet in facets
             for i in (3, 6, 9)
         )
