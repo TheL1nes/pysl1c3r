@@ -23,6 +23,7 @@ struct UnrecognizedArchiveError : std::runtime_error { using std::runtime_error:
 struct InvalidArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct UnsupportedConversionError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct IcuRuntimeError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct SslRuntimeError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct IncompatibleRuntimeError : std::runtime_error { using std::runtime_error::runtime_error; };
 
 bool invariant_enabled(const char* value) {
@@ -126,6 +127,14 @@ void* load_method(const std::string& runtime_config, const std::string& assembly
         }
         // The embedded runtime needs these handles for the lifetime of the process.
         icu_loaded = true;
+    }
+#endif
+#ifdef __linux__
+    static void* ssl = nullptr;
+    if (!ssl) {
+        const auto file = std::filesystem::path(runtime_config).parent_path() / "libssl.so.3";
+        ssl = dlopen(file.c_str(), RTLD_NOW | RTLD_LOCAL);
+        if (!ssl) throw SslRuntimeError(dlerror());
     }
 #endif
     get_hostfxr_parameters options{sizeof(get_hostfxr_parameters), nullptr, dotnet_root.c_str()};
@@ -390,6 +399,7 @@ PYBIND11_MODULE(uvtools_probe, m) {
     pybind11::register_exception<InvalidArchiveError>(m, "InvalidArchiveError", PyExc_ValueError);
     pybind11::register_exception<UnsupportedConversionError>(m, "UnsupportedConversionError", PyExc_ValueError);
     pybind11::register_exception<IcuRuntimeError>(m, "IcuRuntimeError", PyExc_RuntimeError);
+    pybind11::register_exception<SslRuntimeError>(m, "SslRuntimeError", PyExc_RuntimeError);
     pybind11::register_exception<IncompatibleRuntimeError>(m, "IncompatibleRuntimeError", PyExc_RuntimeError);
     pybind11::enum_<IssueType>(m, "IssueType")
       .value("ISLAND", IssueType::Island).value("OVERHANG", IssueType::Overhang)
@@ -442,5 +452,5 @@ PYBIND11_MODULE(uvtools_probe, m) {
     m.def("convert", &convert);
     m.def("diagnostics", &diagnostics);
     m.def("remove_empty_layers", &remove_empty_layers);
-    m.attr("__all__") = pybind11::make_tuple("ConversionResult", "Diagnostics", "IcuRuntimeError", "IncompatibleRuntimeError", "Issue", "IssueType", "InvalidArchiveError", "Metadata", "RepairResult", "Thumbnail", "UnrecognizedArchiveError", "UnsupportedArchiveError", "UnsupportedConversionError", "convert", "diagnostics", "metadata", "preview_layers", "remove_empty_layers", "thumbnails");
+    m.attr("__all__") = pybind11::make_tuple("ConversionResult", "Diagnostics", "IcuRuntimeError", "SslRuntimeError", "IncompatibleRuntimeError", "Issue", "IssueType", "InvalidArchiveError", "Metadata", "RepairResult", "Thumbnail", "UnrecognizedArchiveError", "UnsupportedArchiveError", "UnsupportedConversionError", "convert", "diagnostics", "metadata", "preview_layers", "remove_empty_layers", "thumbnails");
 }

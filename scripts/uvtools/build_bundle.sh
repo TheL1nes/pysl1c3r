@@ -33,6 +33,17 @@ fi
 for file in "$build"/*.dll "$build"/*.json "$build"/*.so "$build"/*.so.* "$build"/*.dylib; do
     if [[ -f "$file" ]]; then cp "$file" "$output/"; fi
 done
+if [[ "$rid" == linux-x64 ]]; then
+    ssl="$(ldconfig -p | awk '/libssl\.so\.3 \(libc6,x86-64\)/ { path=$NF } END { print path }')"
+    if [[ -z "$ssl" || ! -f "$ssl" ]]; then
+        printf 'OpenSSL 3 libssl is required to build the UVTools bundle\n' >&2
+        exit 1
+    fi
+    cp -L "$ssl" "$output/libssl.so.3"
+    mkdir -p "$output/licenses/system-linux/openssl"
+    cp /usr/share/doc/libssl3t64/copyright "$output/licenses/system-linux/openssl/copyright"
+    cp /usr/share/common-licenses/Apache-2.0 "$output/licenses/system-linux/openssl/Apache-2.0"
+fi
 cp "$UVTOOLS_SOURCE/LICENSE" "$output/licenses/UVtools-LICENSE"
 cp "$DOTNET_ROOT/LICENSE.txt" "$output/licenses/dotnet-LICENSE"
 cp "$DOTNET_ROOT/ThirdPartyNotices.txt" "$output/licenses/dotnet-ThirdPartyNotices.txt"
