@@ -100,7 +100,12 @@ def test_ctb_single_stage_motion_matches_estimate(
                 with pytest.raises(UnsupportedCtbTimingError, match=message):
                     DragonfruitSlicer().slice(model, settings=settings)
             settings.job.metadata_json = "{}"
-        archive = DragonfruitSlicer().slice(model, settings=settings)
+        engine = DragonfruitSlicer()
+        estimate = engine.estimate(model, settings=settings)
+        archive = engine.slice(model, settings=settings)
+        assert estimate.estimated_print_time == pytest.approx(
+            archive.estimate.estimated_print_time, abs=0.001
+        )
         report = uvtools.metadata(archive.output_path)
         if version != "v5enc":
             assert report.stored_milliliters == pytest.approx(
@@ -163,6 +168,9 @@ def test_ctb_single_stage_motion_matches_estimate(
     )
     transition = DragonfruitSlicer().slice(model, settings=settings)
     report = uvtools.metadata(transition.output_path)
+    assert transition.estimate.estimated_print_time == pytest.approx(
+        report.seconds - 300, abs=0.1
+    )
     assert report.stored_seconds == pytest.approx(report.seconds - 300, abs=0.5)
 
 
@@ -207,7 +215,16 @@ def test_ctb_bottom_retract_distance(
             ),
         ),
     )
-    result = DragonfruitSlicer().slice(model, settings=settings)
+    engine = DragonfruitSlicer()
+    estimate = engine.estimate(model, settings=settings)
+    assert estimate.estimated_print_time == pytest.approx(
+        expected_seconds, abs=0.02
+    )
+    assert not list(tmp_path.glob("*.ctb"))
+    result = engine.slice(model, settings=settings)
+    assert result.estimate.estimated_print_time == pytest.approx(
+        estimate.estimated_print_time, abs=0.001
+    )
     report = uvtools.metadata(result.output_path)
     assert report.seconds == pytest.approx(expected_seconds + 300, abs=0.1)
     if version in ("v4", "v5"):
@@ -274,10 +291,18 @@ def test_ctb_rejects_zero_speed_for_motion(
             metadata_json=json.dumps({"ctb": override}),
         ),
     )
+    engine = DragonfruitSlicer()
     with pytest.raises(
         UnsupportedCtbTimingError, match="positive motion speed"
     ):
-        DragonfruitSlicer().slice(model, settings=settings)
+        engine.estimate(
+            model, settings=settings, output_mesh=tmp_path / "supported.stl"
+        )
+    assert not (tmp_path / "supported.stl").exists()
+    with pytest.raises(
+        UnsupportedCtbTimingError, match="positive motion speed"
+    ):
+        engine.slice(model, settings=settings)
     assert not list(tmp_path.glob("*.ctb"))
 
 

@@ -42,7 +42,10 @@ class SupportScanMissedComponentError(ValueError): ...
 class SupportScanTooLargeError(ValueError): ...
 
 def estimate(
-    files: list[Path], settings_json: str, output_mesh: Path | None = None
+    files: list[Path],
+    settings_json: str,
+    output_mesh: Path | None = None,
+    job_json: str | None = None,
 ) -> str: ...
 def slice(
     files: list[Path], settings_json: str, job_json: str, output: Path

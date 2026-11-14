@@ -6,6 +6,7 @@ mod supports;
 mod layers;
 
 use dragonfruit_slicing_engine::{engine::{slice_with_progress_v3_to_path, SlicerV3Error}, SliceJobV3};
+use dragonfruit_slicing_engine::encoders::generated_plugin_encoders::ctb_encoder::estimate_print_time;
 use pyo3::{exceptions::PyValueError, prelude::*};
 use std::path::PathBuf;
 
@@ -42,12 +43,23 @@ fn dragonfruit_error(error: supports::DragonfruitError) -> PyErr {
 }
 
 #[pyfunction]
-#[pyo3(signature = (files, settings_json, output_mesh=None))]
-fn estimate(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, output_mesh: Option<PathBuf>) -> PyResult<String> {
+#[pyo3(signature = (files, settings_json, output_mesh=None, job_json=None))]
+fn estimate(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, output_mesh: Option<PathBuf>, job_json: Option<String>) -> PyResult<String> {
     py.detach(move || -> Result<String, supports::DragonfruitError> {
         let settings: supports::Settings = serde_json::from_str(&settings_json).map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
         if files.is_empty() { return Err(supports::DragonfruitError::ModelRead("At least one model is required".into())); }
-        let (_, result) = supports::prepare(&files, &settings, output_mesh.as_ref(), false)?;
+        let (flat, mut result) = supports::prepare(&files, &settings, None, output_mesh.is_some())?;
+        if let Some(job_json) = job_json {
+            let job: SliceJobV3 = serde_json::from_str(&job_json).map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
+            if job.output_format == ".ctb" {
+                result.estimated_print_time = estimate_print_time(&job, result.layers)
+                    .map_err(|e| supports::DragonfruitError::UnsupportedCtbTiming(e.to_string()))?;
+            }
+        }
+        if let Some(path) = output_mesh {
+            core_io::write_binary_stl(&path, &flat).map_err(supports::DragonfruitError::ModelWrite)?;
+            result.output_mesh = Some(path);
+        }
         serde_json::to_string(&result).map_err(|e| supports::DragonfruitError::Serialization(e.to_string()))
     }).map_err(dragonfruit_error)
 }
@@ -75,12 +87,14 @@ fn slice(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, job_json: S
         let settings: supports::Settings = serde_json::from_str(&settings_json).map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
         let pool = rayon::ThreadPoolBuilder::new().num_threads(settings.threads as usize).build().map_err(|e| supports::DragonfruitError::ProjectionWorker(e.to_string()))?;
         pool.install(|| {
-            let (flat, estimate) = supports::prepare(&files, &settings, None, true)?;
+            let (flat, mut estimate) = supports::prepare(&files, &settings, None, true)?;
             let mut job: SliceJobV3 = serde_json::from_str(&job_json).map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
             job.triangles_xyz = flat;
             job.total_layers = estimate.layers;
             job.model_triangle_count = estimate.model_triangle_count as u32;
             if job.output_format == ".ctb" {
+                estimate.estimated_print_time = estimate_print_time(&job, estimate.layers)
+                    .map_err(|e| supports::DragonfruitError::UnsupportedCtbTiming(e.to_string()))?;
                 let mut metadata: serde_json::Value = serde_json::from_str(&job.metadata_json)
                     .map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
                 let object = metadata.as_object_mut().ok_or_else(||

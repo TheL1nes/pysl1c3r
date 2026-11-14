@@ -33,6 +33,8 @@ use ctb_metadata::decode_embedded_disclaimer_bytes;
 #[cfg(test)]
 use ctb_types::{CtbPreparedLayer, CTB_DISCLAIMER_SIZE, CTB_HEADER_SIZE};
 
+pub use ctb_encoder::estimate_print_time;
+
 pub struct CtbPluginEncoder;
 
 fn choose_ctb_encode_threads() -> usize {

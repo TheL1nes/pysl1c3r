@@ -45,6 +45,7 @@
 ## 5. Estimates and previews
 
 - [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
+  - Dragonfruit uses CTB timing overrides for both estimates and exports without rasterization during estimation. Other output formats and configurations remain to be verified.
   - CTB export rejects zero effective speed for nonzero travel instead of writing an understated time and invalid motion; unused normal-layer speeds do not block bottom-only prints.
   - CTB v4/v5 and encrypted v3–v5 layer data and calculated time now account for different second-stage retract distances on bottom and normal layers; UVTools checked generated test files.
   - Dragonfruit CTB single-stage motion and unencrypted CTB v2–v5 material totals are checked with UVTools. Stored time and encrypted CTB material fields remain unresolved: [issue #12](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/12).

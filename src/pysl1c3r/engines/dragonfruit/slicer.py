@@ -17,6 +17,7 @@ from pysl1c3r.schemas.engines.configuration_validation import (
 from pysl1c3r.schemas.engines.dragonfruit.models import (
     Estimate,
     EstimateSettings,
+    SliceJob,
     SliceResult,
 )
 from pysl1c3r.schemas.engines.dragonfruit.settings import (
@@ -154,27 +155,11 @@ class DragonfruitSlicerSlicer(
             )
         return EstimateSettings.model_validate(values)
 
-    def estimate(
+    def prepare_job(
         self,
-        *files: Path,
-        settings: DragonfruitSliceSettings | None = None,
-        output_mesh: Path | None = None,
-    ) -> Estimate:
-        files, settings = self._before_slice(*files, settings=settings)
-        configuration = self.configuration(settings).model_dump_json()
-        with dragonfruit_errors():
-            result = bindings.estimate(
-                [file.resolve() for file in files],
-                configuration,
-                output_mesh.resolve() if output_mesh else None,
-            )
-        return Estimate.model_validate_json(result)
-
-    def _slice(
-        self, *files: Path, settings: DragonfruitSliceSettings | None = None
-    ) -> SliceResult:
-        settings = settings or DragonfruitSliceSettings()
-        estimate_settings = self.configuration(settings)
+        settings: DragonfruitSliceSettings,
+        estimate_settings: EstimateSettings,
+    ) -> SliceJob:
         job = settings.job.model_copy(
             update={
                 "build_width_mm": estimate_settings.build_width_mm,
@@ -205,6 +190,33 @@ class DragonfruitSlicerSlicer(
         )
         material.update(timing.model_dump(mode="json", by_alias=True))
         job.metadata_json = json.dumps(metadata)
+        return job
+
+    def estimate(
+        self,
+        *files: Path,
+        settings: DragonfruitSliceSettings | None = None,
+        output_mesh: Path | None = None,
+    ) -> Estimate:
+        files, settings = self._before_slice(*files, settings=settings)
+        settings = settings or DragonfruitSliceSettings()
+        configuration = self.configuration(settings)
+        job = self.prepare_job(settings, configuration)
+        with dragonfruit_errors():
+            result = bindings.estimate(
+                [file.resolve() for file in files],
+                configuration.model_dump_json(),
+                output_mesh.resolve() if output_mesh else None,
+                job.model_dump_json(),
+            )
+        return Estimate.model_validate_json(result)
+
+    def _slice(
+        self, *files: Path, settings: DragonfruitSliceSettings | None = None
+    ) -> SliceResult:
+        settings = settings or DragonfruitSliceSettings()
+        estimate_settings = self.configuration(settings)
+        job = self.prepare_job(settings, estimate_settings)
         output = (
             settings.output / f"{uuid4().hex}{job.output_format}"
         ).resolve()

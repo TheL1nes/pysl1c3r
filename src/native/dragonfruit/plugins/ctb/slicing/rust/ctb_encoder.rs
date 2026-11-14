@@ -8,6 +8,7 @@ use super::ctb_layout::{
 use super::ctb_metadata::{
     decode_embedded_disclaimer_bytes, parse_ctb_build_model_from_job,
     parse_ctb_resin_model_from_job, parse_machine_software_version,
+    parse_ctb_format_version_hint_from_job,
     parse_timing_model_from_metadata,
 };
 use super::ctb_preview::build_previews;
@@ -300,13 +301,13 @@ enum LayerDefLayout {
 
 //TODO generalize function
 fn interpolate_transition_layer_exposure(
-    layer: &CtbPreparedLayer,
+    layer_index: usize,
     timing: &CtbTimingModel
 ) -> f32 {
     return timing.bottom_exposure_sec
         - (timing.bottom_exposure_sec - timing.normal_exposure_sec)
             / (timing.transition_layer_count as f32)
-            * (layer.index as u32 - timing.bottom_layer_count + 1) as f32;
+            * (layer_index as u32 - timing.bottom_layer_count + 1) as f32;
 }
 
 fn write_layer_def_ex(
@@ -391,7 +392,7 @@ fn write_layer_def_ex(
         timing.bottom_exposure_sec
     } else {
         if (layer.index as u32) < (timing.bottom_layer_count + timing.transition_layer_count as u32) {
-                interpolate_transition_layer_exposure(layer, &timing)
+                interpolate_transition_layer_exposure(layer.index, &timing)
             } else { timing.normal_exposure_sec } //Layer exposure time
     };
     let light_off_sec = if is_bottom {
@@ -457,7 +458,7 @@ fn write_layer_def_ex(
     if matches!(layout, LayerDefLayout::Encrypted) { push_u32(out, 0); }
 }
 
-fn compute_print_time_seconds(prepared: &[CtbPreparedLayer], timing: CtbTimingModel) -> Result<u32, SlicerV3Error> {
+fn compute_print_time_seconds(layers: impl Iterator<Item = usize>, timing: CtbTimingModel) -> Result<f64, SlicerV3Error> {
     let mut total = 0.0_f64;
     let travel = |distance: f32, speed: f32| {
         if distance <= 0.0 {
@@ -470,14 +471,14 @@ fn compute_print_time_seconds(prepared: &[CtbPreparedLayer], timing: CtbTimingMo
             ))
         }
     };
-    for layer in prepared {
-        let is_bottom = (layer.index as u32) < timing.bottom_layer_count;
+    for layer_index in layers {
+        let is_bottom = (layer_index as u32) < timing.bottom_layer_count;
         let exposure = if is_bottom {
             timing.bottom_exposure_sec
-        } else if (layer.index as u32)
+        } else if (layer_index as u32)
             < timing.bottom_layer_count.saturating_add(timing.transition_layer_count)
         {
-            interpolate_transition_layer_exposure(layer, &timing)
+            interpolate_transition_layer_exposure(layer_index, &timing)
         } else {
             timing.normal_exposure_sec
         };
@@ -508,7 +509,7 @@ fn compute_print_time_seconds(prepared: &[CtbPreparedLayer], timing: CtbTimingMo
         let motor = travel(lift1, lift_speed1)? + travel(lift2, lift_speed2)?
             + travel(lift1 + lift2 - retract2, retract_speed1)?
             + travel(retract2, retract_speed2)?;
-        let waits = if (layer.index as u32) < timing.wait_time_bottom_layer_count {
+        let waits = if (layer_index as u32) < timing.wait_time_bottom_layer_count {
             timing.bottom_wait_time_before_cure_sec
                 + timing.bottom_wait_time_after_cure_sec
                 + timing.bottom_wait_time_after_lift_sec
@@ -519,7 +520,7 @@ fn compute_print_time_seconds(prepared: &[CtbPreparedLayer], timing: CtbTimingMo
         };
         total += exposure.max(0.0) as f64 + waits as f64 + motor.max(light_off as f64);
     }
-    Ok(total.round().max(0.0) as u32)
+    Ok(total.max(0.0))
 }
 
 fn legacy_wait_timing(mut timing: CtbTimingModel) -> Result<CtbTimingModel, SlicerV3Error> {
@@ -587,6 +588,17 @@ fn legacy_wait_timing(mut timing: CtbTimingModel) -> Result<CtbTimingModel, Slic
     timing.wait_time_before_cure_sec = 0.0;
     timing.bottom_wait_time_before_cure_sec = 0.0;
     Ok(timing)
+}
+
+pub fn estimate_print_time(job: &SliceJobV3, layer_count: u32) -> Result<f64, SlicerV3Error> {
+    let mut timing = parse_timing_model_from_metadata(&job.metadata_json);
+    let encrypted = parse_ctb_format_version_hint_from_job(job)
+        .map(|(_, encrypted)| encrypted)
+        .unwrap_or(false);
+    if !encrypted && parse_ctb_build_model_from_job(job).version <= 3 {
+        timing = legacy_wait_timing(timing)?;
+    }
+    compute_print_time_seconds(0..layer_count as usize, timing)
 }
 
 pub(super) fn build_ctb_container_bytes_with_progress(
@@ -662,7 +674,7 @@ pub(super) fn build_ctb_container_bytes_with_progress(
     let mut layer_defs_data = Vec::with_capacity(prepared.len() * CTB_LAYER_DEF_EX_SIZE as usize);
     let mut layer_payload_data = Vec::new();
 
-    let print_time_sec = compute_print_time_seconds(prepared, timing)?;
+    let print_time_sec = compute_print_time_seconds(prepared.iter().map(|layer| layer.index), timing)?.round() as u32;
 
     let preview_offsets = CtbPreviewOffsets {
         large_record_offset: large_preview_record_offset,
@@ -946,7 +958,7 @@ pub(super) fn build_ctb_encrypted_container_bytes_with_progress(
     let (key, iv) = ctb_default_key_iv();
 
     let layer_count = prepared.len() as u32;
-    let print_time_sec = compute_print_time_seconds(prepared, timing)?;
+    let print_time_sec = compute_print_time_seconds(prepared.iter().map(|layer| layer.index), timing)?.round() as u32;
     let machine_name_bytes = build.machine_name.as_bytes().to_vec();
     let machine_name_size = machine_name_bytes.len() as u32;
 
