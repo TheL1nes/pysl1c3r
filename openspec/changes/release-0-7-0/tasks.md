@@ -19,6 +19,7 @@
   - An official Orca 2.5 comparison of the painted multi-plate fixture remains inconclusive: the original project is rejected by the CLI, and a modified copy produced different effective settings. See `docs/orca-2.5.0-estimate-comparison.md`.
   - A separate two-filament overhang with supports assigned to the second slot matches official Orca 2.5 G-code totals and time after explicitly aligning purge and retraction settings. The painted project comparison still has an unresolved time difference and unverified per-role attribution.
   - Four per-filament masses and volumes on each plate of the real project match the official footer after further overrides. Toolpath placement and time still differ; per-role accuracy remains unverified.
+  - Changing the reference tower position in a diagnostic first-plate run reduced the rounded time difference from about 19 s to about 1.3 s while preserving rounded material totals. Placement and settings were different, so time equivalence remains unproven.
 - [x] 3.2 Implement Orca plate selection and per-plate and per-material results; test multi-plate and single-plate regressions.
 - [x] 3.3 Implement Prusa plate selection within actual FDM and SLA capabilities; test supported paths and explicit unsupported errors.
 - [x] 3.4 Document material and plate support and verify examples against the public API.
