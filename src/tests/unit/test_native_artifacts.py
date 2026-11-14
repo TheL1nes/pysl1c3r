@@ -61,6 +61,8 @@ def native_wheel(tmp_path: Path) -> Path:
         archive.writestr("pysl1c3r/licenses/prusa/agg/LICENSE", b"agg")
         archive.writestr("pysl1c3r/licenses/prusa/agg/AUTHORS", b"agg authors")
         archive.writestr("pysl1c3r/licenses/prusa/libnest2d/LICENSE", b"nest")
+        archive.writestr("pysl1c3r/licenses/prusa/libigl/LICENSE.MPL2", b"igl")
+        archive.writestr("pysl1c3r/licenses/prusa/libigl/PLY-NOTICE", b"ply")
         archive.writestr("pysl1c3r/licenses/prusa/eigen/COPYING.MPL2", b"eigen")
         archive.writestr("pysl1c3r/licenses/prusa/tcbspan/LICENSE", b"span")
         archive.writestr("pysl1c3r/licenses/prusa/semver/LICENSE", b"semver")
@@ -229,6 +231,8 @@ def test_native_archive_contains_only_selected_backend(
         expected["pysl1c3r/licenses/prusa/agg/LICENSE"] = b"agg"
         expected["pysl1c3r/licenses/prusa/agg/AUTHORS"] = b"agg authors"
         expected["pysl1c3r/licenses/prusa/libnest2d/LICENSE"] = b"nest"
+        expected["pysl1c3r/licenses/prusa/libigl/LICENSE.MPL2"] = b"igl"
+        expected["pysl1c3r/licenses/prusa/libigl/PLY-NOTICE"] = b"ply"
         expected["pysl1c3r/licenses/prusa/eigen/COPYING.MPL2"] = b"eigen"
         expected["pysl1c3r/licenses/prusa/tcbspan/LICENSE"] = b"span"
         expected["pysl1c3r/licenses/prusa/semver/LICENSE"] = b"semver"
