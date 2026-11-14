@@ -1,3 +1,4 @@
+import re
 import struct
 from io import BytesIO
 from pathlib import Path
@@ -401,6 +402,7 @@ def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
     ],
 )
 def test_orca_real_plate_materials_match_official_export(
+    tmp_path: Path,
     plate: int,
     weights: list[float],
     volumes: list[float],
@@ -412,6 +414,7 @@ def test_orca_real_plate_materials_match_official_export(
         / "test_data/models/three_mf/kuwait-multiplate.3mf"
     )
     settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
         plate_id=plate,
         printer="Bambu Lab P1P 0.4 nozzle",
         process="0.20mm Standard @BBL P1P",
@@ -447,3 +450,18 @@ def test_orca_real_plate_materials_match_official_export(
     ] == pytest.approx(
         [2.09621143, 2.09621143, 1.04810571, 1.04810571], abs=0.00001
     )
+    result = engine.slice(project, settings=settings)
+    assert result.estimate.estimated_print_time == pytest.approx(
+        estimate.estimated_print_time, abs=0.01
+    )
+    match = re.search(
+        r"^; model printing time: .*; total estimated time: (.+)$",
+        result.output_path.read_text(),
+        re.MULTILINE,
+    )
+    assert match is not None
+    seconds = sum(
+        int(value) * {"h": 3600, "m": 60, "s": 1}[unit]
+        for value, unit in re.findall(r"(\d+)([hms])", match.group(1))
+    )
+    assert estimate.estimated_print_time == pytest.approx(seconds, abs=1.01)
