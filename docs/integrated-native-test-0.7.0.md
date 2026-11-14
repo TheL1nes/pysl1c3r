@@ -14,16 +14,6 @@ A locally assembled macOS 27 arm64 wheel was delocated and installed in a separa
 
 Release verification still requires complete per-backend license packaging, clean-environment tests on both platforms, full license review and the unresolved upstream comparison in [issue #6](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/6). The comprehensive per-platform and real-model release tasks remain open.
 
-## Combined draft changes
-
-A later local integration of the unmerged changes assembled wheels from separately built native components: PrusaSlicer 2.9.7 with sequential default support routing, OrcaSlicer 2.5.0, DragonFruit 0.2.2 and UVTools with the existing-runtime checks. The Python distribution and import package are `pysl1c3r`. The builds also include the three Prusa static-dependency license notices. These wheels were not produced by the release pipeline.
-
-The Linux x86_64 wheel SHA-256 was `e6af0598074902384ea4e9c574eedb0fe07009d7bd0ecd8badd44fdc73087547`. Installed in a separate Python 3.12 environment, it passed 518 tests with 100% measured Python coverage. Pyright against the installed wheel reported no errors or warnings; Ruff, import-linter and strict OpenSpec validation passed.
-
-The macOS 27 arm64 wheel SHA-256 was `b42bfb3b980962db3895ce8d50504c74d2e98a82e5ebccb4814ff182dd3f25f8`. Installed in a separate Python 3.12 environment on the available Mac, it passed 516 tests with 100% measured Python coverage; two Linux-only ICU tests were skipped. This was not a clean-system or macOS 26 test, and this wheel was not independently delocated for release.
-
-The wheels were assembled from local binaries rather than rebuilt as a single release artifact. Their tests do not complete the static-dependency license audit, establish compatibility with other systems, or resolve the branching support variability tracked in [issue #9](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/9).
-
 ## macOS deployment target check
 
 On macOS 27.0 arm64, the local combined wheel `567ad5b2571c4341dc6f5fa76cc57193fda5c33f11e7d894e06b78c67d84f043` contained seven Mach-O files declaring macOS 27.0 as their minimum. With the previous prebuilt-artifact build path, setting `MACOSX_DEPLOYMENT_TARGET=26.0` nevertheless produced a wheel tagged `macosx_26_0_arm64`. The manually assembled wheel also retained Homebrew paths in its Prusa and Orca bindings, despite carrying copies of those libraries.
@@ -33,3 +23,13 @@ The prebuilt macOS build path now runs `delocate-wheel`, verifies architecture a
 An `otool -L` and `otool -D` inspection of all 26 installed Mach-O files found no non-system absolute dependencies after excluding each file's own install name. This is a static dependency check, not a clean-system runtime test.
 
 Native artifact keys now include both the host macOS major version and the requested deployment target; absent an explicit target, the host major version is used. A compatible macOS 26 build and runtime verification on macOS 26 remain outstanding.
+
+## Combined draft changes
+
+A later local integration of the unmerged changes assembled wheels from separately built native components: PrusaSlicer 2.9.7 with sequential default support routing, OrcaSlicer 2.5.0, DragonFruit 0.2.2 and UVTools with the existing-runtime checks. The Python distribution and import package are `pysl1c3r`. The builds also include the three Prusa static-dependency license notices. These wheels were not produced by the release pipeline.
+
+The Linux x86_64 wheel SHA-256 was `e6af0598074902384ea4e9c574eedb0fe07009d7bd0ecd8badd44fdc73087547`. Installed in a separate Python 3.12 environment, it passed 518 tests with 100% measured Python coverage. Pyright against the installed wheel reported no errors or warnings; Ruff, import-linter and strict OpenSpec validation passed.
+
+The macOS 27 arm64 wheel SHA-256 was `b42bfb3b980962db3895ce8d50504c74d2e98a82e5ebccb4814ff182dd3f25f8`. Installed in a separate Python 3.12 environment on the available Mac, it passed 516 tests with 100% measured Python coverage; two Linux-only ICU tests were skipped. This was not a clean-system or macOS 26 test, and this wheel was not independently delocated for release.
+
+The wheels were assembled from local binaries rather than rebuilt as a single release artifact. Their tests do not complete the static-dependency license audit, establish compatibility with other systems, or resolve the branching support variability tracked in [issue #9](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/9).
