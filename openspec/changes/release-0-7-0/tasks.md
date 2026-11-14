@@ -28,6 +28,7 @@
 - [x] 4.3 Implement plate arrangement and explicit placement failures; test multiple objects and insufficient volume.
 - [ ] 4.4 Validate FDM and SLA support settings, painted regions, islands and collisions; add real-model regressions including Sappho.
   - Dragonfruit's nearby-islands regression verifies support triangles below each island, rather than counting vertices from the original model as support contacts.
+  - Prusa's nearby-islands raster regression checks contact beneath both islands for default and branching support trees.
   - A Prusa SLA SL1 raster regression verifies support under both nearby disconnected islands immediately below the model. This does not verify every support collision or mechanical attachment.
 - [x] 4.5 Compare estimated supports with exported geometry and document known limitations.
 

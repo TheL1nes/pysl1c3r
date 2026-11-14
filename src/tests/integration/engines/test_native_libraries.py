@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 from threading import Event
+from typing import Literal
 from zipfile import ZipFile
 
 import pytest
@@ -697,7 +698,10 @@ def test_painted_support_enforcers_and_blockers(case, tmp_path):
     assert amounts[1] > 0 and amounts[2] > 0
 
 
-def test_supports_for_disconnected_resin_islands(tmp_path):
+@pytest.mark.parametrize("support_tree_type", ["default", "branching"])
+def test_supports_for_disconnected_resin_islands(
+    tmp_path: Path, support_tree_type: Literal["default", "branching"]
+):
     file = tmp_path / "nearby islands.stl"
     file.write_bytes(
         bytes(80)
@@ -710,6 +714,7 @@ def test_supports_for_disconnected_resin_islands(tmp_path):
         output=tmp_path,
         options=PrusaOptions(
             supports_enable=True,
+            support_tree_type=support_tree_type,
             hollowing_enable=False,
             pad_enable=False,
             layer_height=0.1,
@@ -739,9 +744,11 @@ def test_supports_for_disconnected_resin_islands(tmp_path):
         contact = ImageChops.multiply(support_layer, model_layer)
         assert contact.crop((0, 0, 200, 400)).getbbox() is not None
         assert contact.crop((200, 0, 400, 400)).getbbox() is not None
-    assert sliced.support_material_g == pytest.approx(
-        estimate.support_material_g
-    )
+    assert sliced.support_material_g > 0
+    if support_tree_type == "default":
+        assert sliced.support_material_g == pytest.approx(
+            estimate.support_material_g
+        )
     assert sliced.model_material_g == pytest.approx(estimate.model_material_g)
     assert sliced.estimated_print_time == pytest.approx(
         estimate.estimated_print_time, rel=1e-3, abs=0.01
