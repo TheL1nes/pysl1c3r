@@ -644,10 +644,16 @@ pub(super) fn parse_ctb_resin_model_from_job(
     let mut resin_name = DEFAULT_RESIN_NAME.to_string();
     let mut resin_type = DEFAULT_RESIN_TYPE.to_string();
     let mut resin_density = DEFAULT_RESIN_DENSITY;
+    let mut material_ml = 0.0;
+    let mut material_g = 0.0;
     let mut color_rgba = [0x66, 0x66, 0x66, 0xff];
 
     if let Some(meta) = parse_json(&job.metadata_json) {
         let material = meta.get("material").and_then(Value::as_object);
+        if let Some(estimate) = meta.get("slicerEngineEstimate").and_then(Value::as_object) {
+            material_ml = estimate.get("materialMl").and_then(Value::as_f64).unwrap_or(0.0) as f32;
+            material_g = estimate.get("materialG").and_then(Value::as_f64).unwrap_or(0.0) as f32;
+        }
 
         if let Some(v) = material.and_then(|m| m.get("name")).and_then(Value::as_str) {
             resin_name = v.to_string();
@@ -712,6 +718,8 @@ pub(super) fn parse_ctb_resin_model_from_job(
         resin_name,
         resin_type,
         resin_density,
+        material_ml,
+        material_g,
         color_rgba,
     }
 }

@@ -78,6 +78,18 @@ fn slice(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, job_json: S
             job.triangles_xyz = flat;
             job.total_layers = estimate.layers;
             job.model_triangle_count = estimate.model_triangle_count as u32;
+            if job.output_format == ".ctb" {
+                let mut metadata: serde_json::Value = serde_json::from_str(&job.metadata_json)
+                    .map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
+                let object = metadata.as_object_mut().ok_or_else(||
+                    supports::DragonfruitError::InvalidSettings("Metadata must be a JSON object".to_string()))?;
+                object.insert("slicerEngineEstimate".to_string(), serde_json::json!({
+                    "materialMl": estimate.material_ml,
+                    "materialG": estimate.material_g,
+                }));
+                job.metadata_json = serde_json::to_string(&metadata)
+                    .map_err(|e| supports::DragonfruitError::Serialization(e.to_string()))?;
+            }
             slice_with_progress_v3_to_path(&job, &output, None, None).map_err(|e| supports::DragonfruitError::ArchiveWrite(e.to_string()))?;
             serde_json::to_string(&estimate).map_err(|e| supports::DragonfruitError::Serialization(e.to_string()))
         })

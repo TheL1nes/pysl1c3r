@@ -18,7 +18,10 @@ uvtools = pytest.importorskip("pysl1c3r.engines.uvtools", exc_type=ImportError)
 
 
 @pytest.mark.native_slicer
-def test_ctb_single_stage_motion_matches_estimate(tmp_path: Path) -> None:
+@pytest.mark.parametrize("auto_supports", [False, True])
+def test_ctb_single_stage_motion_matches_estimate(
+    tmp_path: Path, auto_supports: bool
+) -> None:
     model = tmp_path / "box.stl"
     model.write_bytes(
         bytes(80)
@@ -28,7 +31,7 @@ def test_ctb_single_stage_motion_matches_estimate(tmp_path: Path) -> None:
     settings = DragonfruitSliceSettings(
         output=tmp_path,
         estimate=EstimateSettings(
-            auto_supports=False,
+            auto_supports=auto_supports,
             layer_height_mm=0.05,
             wait_before_exposure_s=0.5,
             wait_after_exposure_s=0.2,
@@ -49,7 +52,25 @@ def test_ctb_single_stage_motion_matches_estimate(tmp_path: Path) -> None:
     normal_lift = struct.unpack_from("<f", data, parameters + 8)[0]
     assert settings.estimate is not None
     assert normal_lift == pytest.approx(settings.estimate.lift_distance_mm)
-    assert result.estimate.layers == 8
+    volume_ml, weight_g, cost = struct.unpack_from("<3f", data, parameters + 20)
+    assert volume_ml == pytest.approx(result.estimate.material_ml)
+    assert weight_g == pytest.approx(result.estimate.material_g)
+    assert cost == 0
+    assert uvtools.metadata(
+        result.output_path
+    ).stored_milliliters == pytest.approx(result.estimate.material_ml)
+    assert result.estimate.layers == (108 if auto_supports else 8)
+    if auto_supports:
+        assert result.estimate.support_material_ml is not None
+        assert result.estimate.support_material_ml > 0
+    for version in ("v2", "v3", "v4"):
+        settings.job.format_version = version
+        archive = DragonfruitSlicer().slice(model, settings=settings)
+        report = uvtools.metadata(archive.output_path)
+        assert report.stored_milliliters == pytest.approx(
+            archive.estimate.material_ml
+        )
+    settings.job.format_version = None
     # UVTools adds a fixed five-minute overhead to its calculated print time.
     assert uvtools.metadata(result.output_path).seconds == pytest.approx(
         result.estimate.estimated_print_time + 300, abs=0.05

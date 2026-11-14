@@ -45,7 +45,7 @@
 ## 5. Estimates and previews
 
 - [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
-  - Dragonfruit CTB single-stage motion is checked with UVTools, including normal and bottom layers and waits. Stored time and material fields remain incorrect: [issue #12](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/12).
+  - Dragonfruit CTB single-stage motion and unencrypted CTB v2–v5 material totals are checked with UVTools. Stored time and encrypted CTB material fields remain unresolved: [issue #12](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/12).
   - Orca 2.5 estimates and model/support material matched official G-code for three single-filament models with supports enabled; totals and times also matched with supports disabled. See `docs/orca-2.5.0-estimate-comparison.md`. The Prusa SLA discrepancy in [issue #6](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/6) and other configurations remain open.
   - PrusaSlicer 2.9.7 comparison: 11 of 12 cases passed the existing tolerances; investigate the supported `cap.stl` SLA discrepancy documented in `docs/prusa-2.9.7-estimate-comparison.md`.
   - In six diagnostic runs, fast estimation and rasterization agreed when reusing the same sliced geometry. Independent `cap.stl` runs with two threads had matching support points but different support-tree meshes. Four experimental runs matched after serializing the support-tree routing step; its exact mechanism remains unconfirmed.

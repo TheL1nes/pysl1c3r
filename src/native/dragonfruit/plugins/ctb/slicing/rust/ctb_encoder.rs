@@ -111,7 +111,7 @@ fn write_ctb_header(
     push_u32(out, slicer_size); //
 }
 
-fn write_ctb_print_parameters(out: &mut Vec<u8>, timing: CtbTimingModel) {
+fn write_ctb_print_parameters(out: &mut Vec<u8>, timing: CtbTimingModel, resin: &CtbResinModel) {
     // CTB print-parameter lift heights are TOTAL heights (stage1 + stage2).
     // UVTools/ChiTuBox derive stage1 lift height as (total_height - stage2_height).
     let bottom_lift_total_mm = timing.bottom_lift_distance_mm + timing.bottom_lift_distance2_mm;
@@ -122,9 +122,9 @@ fn write_ctb_print_parameters(out: &mut Vec<u8>, timing: CtbTimingModel) {
     push_f32(out, lift_total_mm.max(0.0));
     push_f32(out, timing.lift_speed_mm_min);
     push_f32(out, timing.retract_speed_mm_min);
-    push_f32(out, timing.retract_distance_mm);
-    push_f32(out, timing.retract_distance2_mm);
-    push_f32(out, timing.retract_speed2_mm_min);
+    push_f32(out, resin.material_ml);
+    push_f32(out, resin.material_g);
+    push_f32(out, 0.0);
     push_f32(out, timing.bottom_light_off_delay_sec);
     push_f32(out, timing.light_off_delay_sec);
     push_u32(out, timing.bottom_layer_count);
@@ -590,7 +590,7 @@ pub(super) fn build_ctb_container_bytes_with_progress(
     );
     out.extend_from_slice(&previews[1].encoded);
 
-    write_ctb_print_parameters(&mut out, timing);
+    write_ctb_print_parameters(&mut out, timing, &resin);
     assert_eq!(
         out.len(),
         print_parameters_offset as usize + CTB_PRINT_PARAMETERS_SIZE as usize
