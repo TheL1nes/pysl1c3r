@@ -54,3 +54,14 @@ docker run --rm --network none --memory 4g \
   -v "$PWD/scripts/validate_clean_install.py:/smoke.py:ro" ubuntu:24.04 \
   sh -ec '/python/bin/python3 -m venv /tmp/venv; /tmp/venv/bin/python -m ensurepip; /tmp/venv/bin/python -m pip install --no-index --find-links=/wheelhouse /wheel/*.whl; cd /tmp; /tmp/venv/bin/python /smoke.py /fixtures/raw_data/fdm_stls/CaliCat_Platform.stl /fixtures/models/box.step /fixtures/models/sla/prusa-native-estimate.sl1 /tmp/slices'
 ```
+
+## Combined regression after support and profile changes
+
+On 2026-11-14, a temporary local checkout combined !196, !203–!219 and the earlier integration base without merging any merge request. Its Git tree was `7ff498b57007af15e95a33aa7bb83aeb02dc5138`. The Prusa routing branch has different history and produces Git conflicts against this checkout; resolving those conflicts by retaining the checkout's files yields the same tree, including the routing patch. The Python files used by the tests matched this checkout.
+
+| Host | Python | Result |
+|---|---|---|
+| Linux x86_64 | 3.12.14 | 542 passed; 100% Python coverage |
+| macOS 27.0 arm64 | 3.12.16 | 540 passed, two skipped; 100% Python coverage |
+
+Each result is from a single run covering `src/tests` and `scripts/schema_generation`. On macOS, `--import-mode=importlib` was needed to load the locally assembled package rather than the source directory without bindings. Both hosts used existing Orca, Dragonfruit and UVTools binaries and a locally relinked Prusa binding containing the sequential default-tree routing and local branching random generator. The macOS binding was not rebuilt with the debug-only PLY include change. The Orca filament-flow regression passed on both hosts. These runs do not verify newly built release artifacts, macOS 26 compatibility, all static dependency licenses, or physical support quality.
