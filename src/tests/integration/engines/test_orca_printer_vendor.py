@@ -19,6 +19,7 @@ from pysl1c3r.schemas.engines.orca_slicer import (
 )
 from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
 from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
+    CoolingFanOptions,
     FilamentPropertiesOptions,
     OrcaSlicerFilamentOptions,
     TemperatureOptions,
@@ -484,14 +485,16 @@ def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
     settings.slot_filament_options = [
         None,
         OrcaSlicerFilamentOptions(
+            cooling_fan=CoolingFanOptions(fan_max_speed=42),
             temperature=TemperatureOptions(
                 nozzle_temperature=[245], nozzle_temperature_initial_layer=[240]
-            )
+            ),
         ),
     ]
     sliced = OrcaSlicer().slice(model, settings=settings)
     assert sliced.settings.nozzle_temperature == [220, 245]
     assert sliced.settings.nozzle_temperature_initial_layer == [220, 240]
+    assert sliced.settings.fan_max_speed == [100, 42]
     assert re.search(
         r"^M10[49] S245(?:\s|$)", sliced.output_path.read_text(), re.MULTILINE
     )
