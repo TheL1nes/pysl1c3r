@@ -77,3 +77,13 @@ The wheel passed the Ubuntu 24.04 clean-container smoke test described above, in
 On macOS 27 arm64, the PLY-related release object was compiled and linked with the same two support changes. The resulting locally assembled binding passed the same 27 selected Prusa tests. A wheel was built and delocated through `scripts/build_wheel.sh` with `MACOSX_DEPLOYMENT_TARGET=27.0`; its SHA-256 was `cc85dc452d1b1e3d942dc862bb98ae4c77773feede940ccd745157fcd751c1df`. The accompanying sdist SHA-256 was `7e54e3b823054c5e48f1af59d8ed85514494b795927052c4fdd51c0fca6ae342`.
 
 The wheel installed offline into a new virtual environment on the same Mac. The smoke script passed estimate and export for all four backends, both STEP readers, the Orca CORE One profile, geometry validation and UVTools archive diagnostics. This was not a clean macOS host or a native rebuild of every component, and it does not establish compatibility with macOS 26 or complete the license review.
+
+## Combined CTB and UVTools regression
+
+A local checkout combined the post-review integration tree with the Dragonfruit CTB branches through !239 and the UVTools branches through !240. Resolving conflicts was necessary in the UVTools binding, stub, tests and documentation; the resolution retained the UVTools branch's binding changes and both sets of functionality. No merge requests were merged. The tested Git tree was `effcdf493e42fb2c71decc080361720e8ab21b34`; its README was edited locally to describe the combined behavior. A later documentation-only commit on !239 removes the obsolete statement that encrypted CTB metadata is unavailable.
+
+On macOS 27.0 arm64 with Python 3.12.16, 557 tests passed and five Linux-specific tests were skipped. These tests used a local Python overlay, a rebuilt Dragonfruit release binding, and the rebuilt UVTools managed and native bridge. Prusa and Orca binaries were reused from the earlier local integration build. The run did not measure Python coverage.
+
+On Linux x86_64 with Python 3.12.14, all 562 tests passed using a release-mode Dragonfruit binding built from the combined checkout and a rebuilt UVTools bridge; Prusa and Orca were reused from the earlier integration build. The first run used a debug Dragonfruit binding and was stopped during the expensive Sappho regression; it is not counted as a result. Pyright reported zero errors and 33 missing-native-source warnings in the source checkout.
+
+These are local overlay tests of `src/tests`, without coverage measurement. They do not verify a newly published wheel, clean hosts, macOS 26 or physical print quality. In particular, five macOS skips cover Linux-only ICU and OpenSSL tests.
