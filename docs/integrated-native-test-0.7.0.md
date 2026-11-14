@@ -142,6 +142,17 @@ The selected native, geometry, Orca, Prusa, CTB and UVTools integration tests pr
 
 A later combined run against the installed wheel, including unit tests, integration tests and schema-generator tests, passed 603 tests with five Linux-only skips. It measured 8,167 Python statements, zero missed, using the repository's coverage configuration, which excludes abstract methods. The first attempt had three missing native-source files in the isolated test tree and did not load that coverage configuration; after correcting both, the reported run passed. The updated Homebrew and external notice tests also passed separately. This does not measure native-code coverage or establish execution on macOS 26.
 
+On the same Mac, `scripts/benchmark_runtime.py` ran 30 estimates per backend in separate processes using the installed wheel, two threads, default settings and memory release enabled. The input was `CaliCat_Platform.stl`, SHA-256 `48421dffc0db3d843b4810c211bfca7baa44abcc074857a3718e9c589bb3fc0b`. The first time below is the first estimate after engine construction; warm values are medians of the other 29. RSS is process memory; CPU time is process time.
+
+| Backend | First wall s | Warm wall median s | Warm CPU median s | Peak RSS MiB | RSS after first / last MiB | Errors |
+|---|---:|---:|---:|---:|---:|---:|
+| Prusa FDM | 0.024 | 0.012 | 0.020 | 88.3 | 86.9 / 87.8 | 0 |
+| Orca | 0.070 | 0.046 | 0.083 | 94.5 | 93.2 / 94.3 | 0 |
+| Prusa SLA | 0.393 | 0.375 | 0.701 | 242.4 | 201.6 / 219.3 | 0 |
+| Dragonfruit | 0.006 | 0.002 | 0.002 | 80.1 | 79.9 / 80.0 | 0 |
+
+These are local measurements of one small model without CPU isolation, not general performance or memory bounds. The first and last RSS values do not establish whether the SLA increase is retained memory, a leak or a stable plateau; longer and varied workloads are needed. The run did not exercise error recovery or macOS 26 execution.
+
 ## Prusa SLA comparison with the official macOS release
 
 On macOS 27.0 arm64, the combined wheel's existing Prusa binding was compared with the signed official PrusaSlicer 2.9.7 macOS executable. The comparison used two threads, the bundled profiles, supports and pad enabled, and a 256 × 256 SLA display. The reference exported SL1 archives; the binding estimated without exporting. Each pair used the same input and settings. The executable SHA-256 was `3cd83fba86b4e4f1293412e907f4deede8bbe01600de0dde0a165bb57327495d` and the binding SHA-256 was `d649bbf13c36b7569f549cec3c90db396f49a6296e4a33a9bf276ce5e39b053c`.
