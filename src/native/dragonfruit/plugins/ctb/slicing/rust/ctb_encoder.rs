@@ -697,6 +697,7 @@ pub(super) fn build_ctb_container_bytes_with_progress(
 fn write_encrypted_settings(
     out: &mut Vec<u8>,
     build: &CtbBuildModel,
+    resin: &CtbResinModel,
     job: &SliceJobV3,
     timing: CtbTimingModel,
     layer_count: u32,
@@ -739,9 +740,9 @@ fn write_encrypted_settings(
     push_f32(out, lift_total_mm.max(0.0));
     push_f32(out, timing.lift_speed_mm_min);
     push_f32(out, timing.retract_speed_mm_min);
-    push_f32(out, timing.retract_distance_mm);
-    push_f32(out, timing.retract_distance2_mm);
-    push_f32(out, timing.retract_speed2_mm_min);
+    push_f32(out, resin.material_ml);
+    push_f32(out, resin.material_g);
+    push_f32(out, 0.0);
     push_f32(out, timing.bottom_light_off_delay_sec);
     push_u32(out, 1);
     push_u16(out, timing.projector_duty_cycle_pwm);
@@ -918,7 +919,7 @@ pub(super) fn build_ctb_encrypted_container_bytes_with_progress(
     }
 
     let mut settings = Vec::with_capacity(CTB_ENCRYPTED_SETTINGS_SIZE as usize);
-    write_encrypted_settings(&mut settings, &build, job, timing, layer_count, print_time_sec, large_preview_offset, small_preview_offset, machine_name_offset, machine_name_size, disclaimer_offset, resin_parameters_address, layer_pointers_offset, checksum_value);
+    write_encrypted_settings(&mut settings, &build, &resin, job, timing, layer_count, print_time_sec, large_preview_offset, small_preview_offset, machine_name_offset, machine_name_size, disclaimer_offset, resin_parameters_address, layer_pointers_offset, checksum_value);
     if settings.len() != CTB_ENCRYPTED_SETTINGS_SIZE as usize {
         return Err(SlicerV3Error::UnsupportedOutput(format!(
             "internal encrypted CTB settings size mismatch: expected {}, got {}",

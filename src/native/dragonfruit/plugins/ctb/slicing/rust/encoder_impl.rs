@@ -1454,6 +1454,7 @@ mod tests {
     fn ctb_v5enc_settings_store_two_stage_lift_values() {
         let mut job = make_test_job();
         job.metadata_json = r#"{
+            "slicerEngineEstimate": {"materialMl": 12.5, "materialG": 13.75},
             "material": {
                 "liftDistanceMm": 1.0,
                 "liftSpeedMmMin": 65.0,
@@ -1507,6 +1508,11 @@ mod tests {
         assert!((read_f32(148) - 1.0).abs() < f32::EPSILON); // RetractHeight2
         assert!((read_f32(152) - 60.0).abs() < f32::EPSILON); // RetractSpeed2
         assert!((read_f32(156) - 0.75).abs() < f32::EPSILON); // RestTimeAfterLift
+        let print_time = u32::from_le_bytes(settings[76..80].try_into().unwrap());
+        assert_eq!(print_time, 25);
+        assert!((read_f32(104) - 12.5).abs() < f32::EPSILON);
+        assert!((read_f32(108) - 13.75).abs() < f32::EPSILON);
+        assert_eq!(read_f32(112), 0.0);
     }
 
     #[test]
