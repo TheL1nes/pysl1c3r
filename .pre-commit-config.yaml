@@ -3,7 +3,7 @@ repos:
       rev: v6.0.0 # Use the ref you want to point at
       hooks:
           - id: trailing-whitespace
-            exclude: ^src/native/(.*\.patch|licenses/(prusa|orca)/[^/]+/(LICENSE[^/]*|COPYING[^/]*|third-party-programs\.txt|README(\.ijg)?|OCCT_LGPL_EXCEPTION\.txt))$
+            exclude: ^src/native/(.*\.patch|licenses/(prusa|orca)/([^/]+/(LICENSE[^/]*|COPYING[^/]*|COPYRIGHT[^/]*|third-party-programs\.txt|README(\.ijg)?|OCCT_LGPL_EXCEPTION\.txt)|nlopt-2\.5\.0/(README\.md|src/.*)))$
           - id: check-ast
           - id: check-yaml
           - id: check-case-conflict
@@ -13,13 +13,13 @@ repos:
           - id: debug-statements
           - id: detect-private-key
           - id: end-of-file-fixer
-            exclude: ^src/native/.*\.patch$
+            exclude: ^src/native/(.*\.patch|licenses/(prusa|orca)/nlopt-2\.5\.0/(COPYRIGHT|src/.*))$
           - id: mixed-line-ending
             exclude: ^src/native/licenses/(prusa|orca)/boost-1\.83\.0/LICENSE_1_0\.txt$
           - id: no-commit-to-branch
             args: [--branch, staging, --branch, main, --branch, development]
           - id: trailing-whitespace
-            exclude: ^src/native/(.*\.patch|licenses/(prusa|orca)/[^/]+/(LICENSE[^/]*|COPYING[^/]*|third-party-programs\.txt|README(\.ijg)?|OCCT_LGPL_EXCEPTION\.txt))$
+            exclude: ^src/native/(.*\.patch|licenses/(prusa|orca)/([^/]+/(LICENSE[^/]*|COPYING[^/]*|COPYRIGHT[^/]*|third-party-programs\.txt|README(\.ijg)?|OCCT_LGPL_EXCEPTION\.txt)|nlopt-2\.5\.0/(README\.md|src/.*)))$
 
     - repo: https://github.com/astral-sh/ruff-pre-commit
       # Ruff version.

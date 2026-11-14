@@ -15,4 +15,9 @@ src/native/licenses/*/gmp-6.2.1/COPYING* -text -whitespace
 src/native/licenses/*/gmp-6.2.1/README -text -whitespace
 src/native/licenses/*/mpfr-4.2.1/COPYING* -text -whitespace
 src/native/licenses/*/mpfr-4.2.1/README -text -whitespace
+src/native/licenses/*/nlopt-2.5.0/COPYING -text -whitespace
+src/native/licenses/*/nlopt-2.5.0/COPYRIGHT -text -whitespace
+src/native/licenses/*/nlopt-2.5.0/README.md -text -whitespace
+src/native/licenses/*/nlopt-2.5.0/LICENSE_LGPL_21.txt -text -whitespace
+src/native/licenses/*/nlopt-2.5.0/src/** -text -whitespace
 *.AppImage filter=lfs diff=lfs merge=lfs -text
