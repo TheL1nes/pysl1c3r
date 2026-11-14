@@ -1,3 +1,4 @@
+import struct
 from pathlib import Path
 
 import pytest
@@ -8,8 +9,35 @@ from pysl1c3r.schemas.engines.prusa_slicer import (
     PSSLASliceSettings,
 )
 from pysl1c3r.schemas.engines.prusa_slicer.input import PrintOptions
+from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
+
+
+@pytest.mark.native_slicer
+def test_support_density_affects_material(tmp_path: Path) -> None:
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (15, 15, 3))
+    )
+    slicer = PrusaSlicerSLA(slicer_settings=PSSLASlicerSettings(threads=1))
+    weights = []
+    for density in (50, 150):
+        settings = PSSLASliceSettings(
+            output=tmp_path,
+            options=PrintOptions(
+                supports_enable=True,
+                support_tree_type="default",
+                support_points_density_relative=density,
+                pad_enable=False,
+            ),
+        )
+        weights.append(
+            slicer.estimate(model, settings=settings).support_material_g
+        )
+    assert 0 < weights[0] < weights[1]
 
 
 @pytest.mark.native_slicer
