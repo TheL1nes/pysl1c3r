@@ -154,6 +154,8 @@ On macOS 27.0 arm64, the combined wheel's existing Prusa binding was compared wi
 
 The thresholds were 0.00001 ml and 0.00001 s. A second independent `cap.stl` comparison produced the same values. This confirms a difference from the official release for this configuration; it does not establish its cause or physical print accuracy. Earlier comparisons with a patched CLI are documented in `prusa-2.9.7-estimate-comparison.md`.
 
+An additional `cap.stl` comparison kept supports enabled and disabled the pad in both paths. The binding estimated 62.396654792 ml; the official SL1 recorded 62.410489 ml, a difference of -0.013834208 ml, with a time difference of +0.000000236 s. The volume difference remained nearly identical to the supported run with the pad enabled. This narrows the observed case but does not prove the cause of the discrepancy. The comparison used a temporary copy of `scripts/compare_upstream.py` with `pad_enable=False` and `--pad-enable=0`; the official executable was a new copy with the same SHA-256.
+
 With both supports and pad disabled, a further comparison used the same three models and thresholds:
 
 | Model | Estimate ml | Official SL1 ml | Difference ml | Time difference s | Within tolerance |
