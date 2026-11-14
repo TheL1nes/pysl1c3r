@@ -61,6 +61,7 @@ from pysl1c3r.schemas.engines.orca_slicer.options.transform_options import (
     TransformOptions as OrcaTransforms,
 )
 from pysl1c3r.schemas.engines.prusa_slicer import (
+    PSFDMSlicerSettings,
     PSFDMSliceSettings,
     PSSLASliceSettings,
 )
@@ -725,6 +726,55 @@ def test_supports_for_disconnected_resin_islands(tmp_path):
     assert sliced.model_material_g == pytest.approx(estimate.model_material_g)
     assert sliced.estimated_print_time == pytest.approx(
         estimate.estimated_print_time, rel=1e-3, abs=0.01
+    )
+
+
+def test_prusa_core_one_manufacturer_profile(tmp_path: Path):
+    model = tmp_path / "overhang.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((8, 8, 0), (12, 12, 5))
+        + box_triangles((0, 0, 5), (20, 20, 7))
+    )
+    slicer = PrusaSlicer(slicer_settings=PSFDMSlicerSettings(threads=1))
+    settings = PSFDMSliceSettings(
+        output=tmp_path,
+        printer_profile="Prusa CORE One 0.4 nozzle",
+        print_profile="0.20mm SPEED @COREONE 0.4",
+        material_profile="Prusament PLA @COREONE",
+        options=PrusaOptions(binary_gcode=False),
+    )
+    assert slicer.validate_configuration(settings=settings).valid
+    estimate = slicer.estimate(model, settings=settings)
+    assert estimate.material_g == pytest.approx(1.04, abs=0.0051)
+    assert estimate.material_ml == pytest.approx(0.84, abs=0.0051)
+    assert estimate.estimated_print_time == pytest.approx(189, abs=1.01)
+    result = slicer.slice(model, settings=settings)
+    assert result.settings.bed_shape == [(0, 0), (250, 0), (250, 220), (0, 220)]
+    assert result.settings.max_print_height == 270
+    assert result.settings.nozzle_diameter == [0.4]
+    assert result.settings.filament_diameter == [1.75]
+    assert result.settings.filament_density == [1.24]
+    assert result.settings.first_layer_temperature == [230]
+    assert result.settings.temperature == [225]
+    assert result.settings.first_layer_bed_temperature == [60]
+    assert result.settings.bed_temperature == [60]
+    assert result.settings.layer_height == 0.2
+    assert result.settings.perimeters == 2
+    assert result.settings.fill_density == 15
+    assert result.settings.fill_pattern == "grid"
+    assert result.estimate.material_g == pytest.approx(estimate.material_g)
+    assert result.estimate.estimated_print_time == pytest.approx(
+        estimate.estimated_print_time
+    )
+    footer = next(
+        line
+        for line in result.output_path.read_text().splitlines()
+        if line.startswith("; filament used [g] = ")
+    )
+    assert estimate.material_g == pytest.approx(
+        float(footer.split("=", 1)[1]), abs=0.0051
     )
 
 

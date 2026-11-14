@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
 __all__ = [
     "FieldDefinition",
     "NativeOption",
+    "build_cpp_probe",
     "cpp_models",
     "cpp_outputs",
     "cpp_type",
@@ -101,9 +102,9 @@ def run(command: Sequence[str | Path], cwd: Path) -> str:
     return result.stdout
 
 
-def read_cpp_settings(
-    source: Path, build: Path, work: Path, engine: str
-) -> dict[str, NativeOption]:
+def build_cpp_probe(
+    source: Path, build: Path, work: Path, engine: str, cpp_source: Path
+) -> Path:
     cache = (build / "CMakeCache.txt").read_text()
     configured = re.search(
         r"^SLICER_ENGINE_SOURCE:[^=]+=(.+)$", cache, re.MULTILINE
@@ -126,9 +127,7 @@ def read_cpp_settings(
     if engine == "prusaslicer":
         compile_args.append("-DPRUSA")
     compile_args[compile_args.index("-o") + 1] = str(work / "schema.o")
-    compile_args[compile_args.index("-c") + 1] = str(
-        ROOT / "src/native/core/schema.cpp"
-    )
+    compile_args[compile_args.index("-c") + 1] = str(cpp_source)
     run(compile_args, build)
     link = shlex.split(commands[-1].removeprefix(": && ").removesuffix(" && :"))
     if "&&" in link:
@@ -157,9 +156,18 @@ def read_cpp_settings(
     link[link.index("-o") + 1] = str(work / "schema")
     link.insert(1, str(work / "schema.o"))
     run(link, build)
+    return work / "schema"
+
+
+def read_cpp_settings(
+    source: Path, build: Path, work: Path, engine: str
+) -> dict[str, NativeOption]:
+    executable = build_cpp_probe(
+        source, build, work, engine, ROOT / "src/native/core/schema.cpp"
+    )
     payloads = [
         line.removeprefix("SLICER_SCHEMA=")
-        for line in run([str(work / "schema")], build).splitlines()
+        for line in run([executable], build).splitlines()
         if line.startswith("SLICER_SCHEMA=")
     ]
     if len(payloads) != 1:

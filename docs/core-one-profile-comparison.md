@@ -18,6 +18,37 @@ The Orca values are the generated and resolved `Prusa CORE One 0.4 nozzle`, `Pru
 
 Orca maps `grid` and `crosshatch` to different infill implementations in its `FillBase.cpp`; they are not simply two names for the same option. Other settings and generated toolpaths have not been compared. The bundled presets should therefore be described as Orca presets, not as identical manufacturer settings. Matching selected values does not establish physical print equivalence.
 
+## Generated Prusa manufacturer profiles
+
+The three Prusa presets above are now generated with PrusaSlicer's own
+`PresetBundle::load_configbundle(..., LoadSystem, Disable)`. The native loader
+resolves inheritance and defaults; the generator removes the remaining
+`inherits` metadata, replaces the timestamped file header and removes line-end
+spacing. It does not
+translate Orca options or change the wrapper's profile-loading API. The profile
+files and the generated Python literal names were byte-identical on Linux
+x86_64 and macOS 27 arm64; repeating generation on Linux also preserved their
+bytes.
+
+An independent export used the official macOS PrusaSlicer 2.9.7 executable,
+SHA-256 `3cd83fba86b4e4f1293412e907f4deede8bbe01600de0dde0a165bb57327495d`,
+and the 24-triangle overhang fixture with SHA-256
+`8f83017e658318b010c3b2ebeb3d163aad1ea067440147d80c541a1f96c6cb91`.
+The reference used one thread, centering at `(125, 110)`, plain G-code, and
+the selected printer, process and material values. Its footer reported
+1.04 g, 0.84 ml and 189 s. The Linux native estimate reported 1.043637929 g,
+0.841643491 ml and 189.536850 s, within the existing footer tolerances of
+0.0051 g/ml and 1.01 s. The regression also checks the resolved dimensions,
+temperatures, filament properties and `grid` infill, and agreement with the
+wrapper's full export. These are software comparisons, not print measurements.
+
+The official CLI crashed in `CLI::load_print_data` when loading the three
+partial profile files separately. For the reference export only, their
+serialized entries were combined in printer/process/material order into one
+file without changing values. That file's SHA-256 was
+`4db15d065538f929883402ac2f41f4938fab7e214b3656604122a81b955224ca`.
+The wrapper loads the separate files successfully into a full configuration.
+
 ## Orca CORE One L smoke comparison
 
 The generated `Prusa CORE One L 0.4 nozzle`, `0.20mm SPEED @CORE One L 0.4` and `Prusament PLA @CORE One` combination was also checked with a 24-triangle overhang STL (SHA-256 `8f83017e658318b010c3b2ebeb3d163aad1ea067440147d80c541a1f96c6cb91`). The official Orca 2.5.0 CLI reported 1.02 g, 0.82 ml and 453 s. Native estimates were 1.022216 g, 0.824368 ml and 452.449 s on Linux, and 1.022216 g, 0.824368 ml and 452.232 s on macOS 27. The regression checks both this combination and CORE One 0.4. These values compare software outputs, not physical print measurements.

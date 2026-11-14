@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+import argparse
+import hashlib
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from schema_generation.generate import build_cpp_probe, run
+
+__all__: list[str] = []
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE_DIGEST = (
+    "a6155d92471d3b0ae11bed051bb04a4c1157fd6b05fef22416eafd12bce9c839"
+)
+PROFILE_TYPES = {
+    ("fdm", "printer"): "PrusaSlicerFDMPrinterProfileType",
+    ("fdm", "print"): "PrusaSlicerFDMPrintProfileType",
+    ("fdm", "filament"): "PrusaSlicerFDMMaterialProfileType",
+    ("sla", "printer"): "PrusaSlicerSLAPrinterProfileType",
+    ("sla", "sla_print"): "PrusaSlicerSLAPrintProfileType",
+    ("sla", "sla_material"): "PrusaSlicerSLAMaterialProfileType",
+}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("source", type=Path, help="Pinned PrusaSlicer source")
+    parser.add_argument("build", type=Path, help="Configured Prusa Ninja build")
+    args = parser.parse_args()
+    source, build = args.source.resolve(), args.build.resolve()
+    bundle = source / "resources/profiles/PrusaResearch.ini"
+    if hashlib.sha256(bundle.read_bytes()).hexdigest() != SOURCE_DIGEST:
+        raise ValueError(
+            "Expected the pinned PrusaSlicer 2.9.7 manufacturer bundle"
+        )
+    resources = ROOT / "src/pysl1c3r/resources"
+    with TemporaryDirectory(prefix="prusa-profiles-") as temporary:
+        work = Path(temporary)
+        executable = build_cpp_probe(
+            source,
+            build,
+            work,
+            "prusaslicer",
+            ROOT / "src/native/profiles/prusa.cpp",
+        )
+        output = work / "profiles"
+        run([executable, bundle, output], build)
+        for profile in sorted(output.glob("*/*.ini")):
+            lines = profile.read_text().splitlines()[1:]
+            contents = "\n".join(line.rstrip() for line in lines) + "\n"
+            destination = (
+                resources
+                / "prusa_slicer_fdm_datadir"
+                / profile.relative_to(output)
+            )
+            destination.write_text(
+                "# Generated from PrusaSlicer 2.9.7 PrusaResearch.ini; regenerate instead of editing.\n"
+                + contents
+            )
+    types = [
+        "# Generated from bundled profiles by scripts/prusaslicer/generate_core_one_profiles.",
+        "from typing import Literal\n",
+        f"__all__ = {sorted(PROFILE_TYPES.values())!r}\n",
+    ]
+    for (technology, directory), name in PROFILE_TYPES.items():
+        profiles = resources / f"prusa_slicer_{technology}_datadir" / directory
+        names = sorted(path.stem for path in profiles.glob("*.ini"))
+        types.extend(
+            [
+                f"type {name} = Literal[",
+                *(f"    {value!r}," for value in names),
+                "]\n",
+            ]
+        )
+    path = ROOT / "src/pysl1c3r/core/types/prusa_slicer.py"
+    path.write_text("\n".join(types))
+    run(["ruff", "format", str(path)], ROOT)
+
+
+if __name__ == "__main__":
+    main()

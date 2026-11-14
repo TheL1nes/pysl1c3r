@@ -46,6 +46,26 @@ estimate = engine.estimate(Path("model.stl"))
 
 These are OrcaSlicer's profiles. PrusaSlicer identifies CORE One and CORE One+ together, but the Orca profile does not establish exact equivalence to Prusa's profile. Prusa presets from the pinned Orca source are resolved with `scripts/orcaslicer/generate_prusa_profiles <source>/resources/profiles`. Existing profile names removed upstream remain available with their earlier settings; names still present use the Orca 2.5.0 values. Bambu Lab and Elegoo presets have not yet been fully updated.
 
+PrusaSlicer's manufacturer profiles for CORE One/One+ are available separately:
+
+```python
+from pathlib import Path
+
+from pysl1c3r import PrusaSlicer
+from pysl1c3r.schemas.engines.prusa_slicer import PSFDMSlicerSettings
+
+engine = PrusaSlicer(
+    slicer_settings=PSFDMSlicerSettings(
+        printer_profile="Prusa CORE One 0.4 nozzle",
+        print_profile="0.20mm SPEED @COREONE 0.4",
+        material_profile="Prusament PLA @COREONE",
+    )
+)
+estimate = engine.estimate(Path("model.stl"))
+```
+
+These three files are generated from the pinned PrusaSlicer 2.9.7 `PrusaResearch.ini` using its native `PresetBundle` loader. Regenerate them and the bundled Prusa profile-name types with `python scripts/prusaslicer/generate_core_one_profiles <prusa-source> <prusa-ninja-build>`. The generator checks the manufacturer bundle's checksum. See [the profile comparison](docs/core-one-profile-comparison.md) for source provenance and the tested upstream result.
+
 The upstream CORE One L 0.6 mm machine preset points to a process and filament that the native compatibility check rejects for that printer. Use `validate_configuration()` on a selected profile combination before slicing.
 
 For Orca, each selected filament profile supplies the corresponding material slot in the order given by `filaments`. `estimate.filaments` reports total, model, support, flush and wipe-tower consumption for each used slot, with zero-based `extruder` indices. Other auxiliary extrusion remains included in the total. Project material assignments are not yet reported by this interface.
