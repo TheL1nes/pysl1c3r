@@ -132,6 +132,14 @@ The new library replaced the NuGet copy in a locally rebuilt UVTools bundle. The
 
 On macOS 27, the extracted bundle passed relocation and SL1/CTB empty-layer repair checks, 53 integration tests with five Linux-only skips, SL1-to-CTB conversion and selected CTB layer checks. A mixed-package smoke test also passed and dyld confirmed loading the new bridge and Emgu library. A local full-wheel attempt combining this bundle with the 26-targeted Dragonfruit, XZ and OpenSSL experiments was rejected by delocate only for the Prusa and Orca bindings, which still declare macOS 27. The test used experimental OpenSSL with temporary embedded paths. No resulting artifact has been tested on macOS 26, independently audited for licenses, or published.
 
+## Combined wheel targeting macOS 26
+
+Prusa and Orca were subsequently rebuilt from the pinned sources for macOS 26 arm64, using separately built dependencies with the same target. A sample object from each of 92 static dependency archives declared minimum 26.0; this sampling does not establish the target of every object. The Prusa wheel included explicitly supplied XZ notices; the Orca wheel included XZ and OpenSSL notices. Their native archives were combined with the previously built Dragonfruit and UVTools archives using the artifact extractor's conflict checks.
+
+The combined wheel passed delocate's architecture and deployment-target checks. Its SHA-256 was `54e3bdd1827a9ce34b526ba5aa65f599d7f6f713b0f44291135520c157ee9303`. Inspection of all 24 Mach-O files found eight declaring minimum macOS 26.0, two declaring 15.0 and 14 declaring 12.0. It installed offline in a new virtual environment on macOS 27.0 arm64, where estimates from all four slicers ran successfully.
+
+The selected native, geometry, Orca, Prusa, CTB and UVTools integration tests produced 149 passes and five Linux-only skips. One UVTools test initially failed because the isolated test directory lacked its helper script; after adding the script to that directory, the test passed separately. This wheel is experimental: it has not run on macOS 26, undergone the complete license and source-obligation audit, or been published.
+
 ## Prusa SLA comparison with the official macOS release
 
 On macOS 27.0 arm64, the combined wheel's existing Prusa binding was compared with the signed official PrusaSlicer 2.9.7 macOS executable. The comparison used two threads, the bundled profiles, supports and pad enabled, and a 256 × 256 SLA display. The reference exported SL1 archives; the binding estimated without exporting. Each pair used the same input and settings. The executable SHA-256 was `3cd83fba86b4e4f1293412e907f4deede8bbe01600de0dde0a165bb57327495d` and the binding SHA-256 was `d649bbf13c36b7569f549cec3c90db396f49a6296e4a33a9bf276ce5e39b053c`.
