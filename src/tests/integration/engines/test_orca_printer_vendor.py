@@ -376,13 +376,22 @@ def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
 
 
 @pytest.mark.native_slicer
-def test_orca_real_plate_materials_match_official_export():
+@pytest.mark.parametrize(
+    ("plate", "weights", "volumes"),
+    [
+        (1, [5.65, 4.81, 2.74, 2.55], [4.55, 3.88, 2.21, 2.06]),
+        (2, [4.88, 4.79, 2.65, 4.76], [3.94, 3.86, 2.14, 3.84]),
+    ],
+)
+def test_orca_real_plate_materials_match_official_export(
+    plate: int, weights: list[float], volumes: list[float]
+):
     project = (
         Path(__file__).parents[2]
         / "test_data/models/three_mf/kuwait-multiplate.3mf"
     )
     settings = OrcaSlicerBBLSliceSettings(
-        plate_id=1,
+        plate_id=plate,
         printer="Bambu Lab P1P 0.4 nozzle",
         process="0.20mm Standard @BBL P1P",
         filaments=[
@@ -401,8 +410,8 @@ def test_orca_real_plate_materials_match_official_export():
     engine = OrcaSlicer(slicer_settings=OrcaSlicerBBLSlicerSettings(threads=2))
     estimate = engine.estimate(project, settings=settings)
     assert [item.material_g for item in estimate.filaments] == pytest.approx(
-        [5.65, 4.81, 2.74, 2.55], abs=0.0051
+        weights, abs=0.0051
     )
     assert [item.material_ml for item in estimate.filaments] == pytest.approx(
-        [4.55, 3.88, 2.21, 2.06], abs=0.0051
+        volumes, abs=0.0051
     )
