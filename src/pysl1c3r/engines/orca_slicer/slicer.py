@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory, gettempdir
 from uuid import uuid4
 
 from PIL import Image
-from pydantic import FilePath, TypeAdapter, validate_call
+from pydantic import FilePath, JsonValue, TypeAdapter, validate_call
 
 from pysl1c3r.core import BuildPlateExceededError, InvalidSlicerSettingsError
 from pysl1c3r.core.schema.mixin import BaseSlicerSchema
@@ -72,10 +72,11 @@ def native_material_assignments(
 
 
 def filament_slot_errors(
-    options: PrintOptions | None, filament_count: int
+    options: PrintOptions | None,
+    filament_count: int,
+    process_profile: Path | None,
 ) -> list[ConfigurationError]:
-    if options is None:
-        return []
+    options = options or PrintOptions()
     if "filament_diameter" in options.model_fields_set:
         filament_count = len(options.filament_diameter)
     if filament_count == 0:
@@ -91,14 +92,25 @@ def filament_slot_errors(
         ("sparse_infill_filament_id", options.sparse_infill_filament_id),
         ("wipe_tower_filament", options.wipe_tower_filament),
     )
-    return [
-        ConfigurationError(
-            setting=name,
-            message=f"Filament slot {slot} exceeds {filament_count} profiles",
+    profile = (
+        TypeAdapter(dict[str, JsonValue]).validate_json(
+            process_profile.read_text()
         )
-        for name, slot in selections
-        if slot > filament_count
-    ]
+        if process_profile is not None
+        else {}
+    )
+    errors: list[ConfigurationError] = []
+    for name, slot in selections:
+        if name not in options.model_fields_set and name in profile:
+            slot = TypeAdapter(int).validate_python(profile[name])
+        if slot > filament_count:
+            errors.append(
+                ConfigurationError(
+                    setting=name,
+                    message=f"Filament slot {slot} exceeds {filament_count} profiles",
+                )
+            )
+    return errors
 
 
 class OrcaSlicerSlicer(
@@ -127,7 +139,9 @@ class OrcaSlicerSlicer(
                 with orca_errors():
                     result = orca.run(
                         [str(file.resolve()) for file in files],
-                        self.options_configuration(settings),
+                        self.options_configuration(
+                            settings, process_profile=profiles[1]
+                        ),
                         [
                             str(profile.resolve())
                             for profile in profiles
@@ -173,14 +187,15 @@ class OrcaSlicerSlicer(
         self, *, settings: OrcaSlicerSliceSettingsType | None = None
     ) -> ConfigurationValidation:
         effective = self.resolve_settings(settings)
-        options_json = self.options_configuration(
-            settings, validate_slots=False
-        )
-        slot_errors = filament_slot_errors(
-            PrintOptions.model_validate_json(options_json),
-            len(effective.filaments or []),
-        )
         with generate_orca_slicer_slice_files(effective) as profiles:
+            options_json = self.options_configuration(
+                settings, validate_slots=False
+            )
+            slot_errors = filament_slot_errors(
+                PrintOptions.model_validate_json(options_json),
+                len(effective.filaments or []),
+                profiles[1],
+            )
             profile_paths = [
                 str(profile.resolve()) for profile in profiles if profile
             ]
@@ -275,7 +290,9 @@ class OrcaSlicerSlicer(
             with orca_errors():
                 fits = orca.fits_orca_build_volume(
                     str(file.resolve()),
-                    self.options_configuration(settings),
+                    self.options_configuration(
+                        settings, process_profile=profiles[1]
+                    ),
                     [str(profile.resolve()) for profile in profiles if profile],
                     sum(profile is not None for profile in profiles[2:]),
                     transforms,
@@ -357,7 +374,9 @@ class OrcaSlicerSlicer(
             with orca_errors():
                 result = orca.run(
                     [str(file.resolve()) for file in files],
-                    self.options_configuration(settings),
+                    self.options_configuration(
+                        settings, process_profile=profiles[1]
+                    ),
                     [str(file.resolve()) for file in profiles if file],
                     transforms_json,
                     "fdm",
@@ -398,7 +417,9 @@ class OrcaSlicerSlicer(
             with orca_errors():
                 result = orca.run(
                     [str(file.resolve()) for file in files],
-                    self.options_configuration(settings),
+                    self.options_configuration(
+                        settings, process_profile=profiles[1]
+                    ),
                     [str(file.resolve()) for file in profiles if file],
                     transforms_json,
                     "fdm",
@@ -430,6 +451,7 @@ class OrcaSlicerSlicer(
         settings: OrcaSlicerSliceSettingsType | None,
         *,
         validate_slots: bool = True,
+        process_profile: Path | None = None,
     ) -> str:
         excluded = set(BaseSlicerSchema.model_fields)
         if settings is not None:
@@ -456,6 +478,7 @@ class OrcaSlicerSlicer(
             slot_errors := filament_slot_errors(
                 PrintOptions.model_validate(options),
                 len(effective.filaments or []),
+                process_profile,
             )
         ):
             error = slot_errors[0]

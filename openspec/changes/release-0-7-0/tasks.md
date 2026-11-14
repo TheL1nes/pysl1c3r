@@ -16,7 +16,7 @@
 ## 3. Materials and plates
 
 - [ ] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
-  - Explicit filament selections are checked against configured profiles or the supplied diameter list before slicing and in configuration validation. Selections loaded solely from presets or projects remain unchecked.
+  - Filament selections from process presets and explicit options are checked against configured profiles or the supplied diameter list before slicing and in configuration validation. Selections loaded solely from projects remain unchecked.
   - Common per-filament option lists now map values to profiles in order; real two-filament estimates and G-code verify densities and nozzle temperatures on Linux and macOS 27.
   - Per-slot filament options override common options without changing other profiles. A two-filament estimate checks that changing only the second density changes its weight while preserving the first slot and second-slot volume; see the README example.
   - An official Orca 2.5 comparison of the painted multi-plate fixture remains inconclusive: the original project is rejected by the CLI, and a modified copy produced different effective settings. See `docs/orca-2.5.0-estimate-comparison.md`.
@@ -88,6 +88,7 @@
 ## 9. Release integration
 
 - [ ] 9.1 Run integrated real-model and project regressions across supported backends and platforms; record results and unresolved limitations.
+  - A local Linux Orca test process crashed when a CORE One soluble estimate followed a multi-plate estimate; see [issue #14](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/14). This remains unresolved.
   - Initial Linux wheel and macOS native overlay results: `docs/integrated-native-test-0.7.0.md`; release artifacts and clean-environment testing remain outstanding.
   - A later combined draft checkout passed 533 distinct tests on Linux and 531 on macOS with two skips and 100% cumulative Python coverage after retrying generator tests with `ruff` on PATH. See `docs/integrated-native-test-0.7.0.md`; these are not release artifacts.
   - The local combined Linux wheel also passed four-backend estimation and export, STEP, geometry and UVTools smoke checks in an isolated Ubuntu 24.04 container without system ICU. Other clean systems and release artifacts remain unverified.

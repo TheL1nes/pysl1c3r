@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from pysl1c3r import OrcaSlicer
+from pysl1c3r.core import InvalidSlicerSettingsError
 from pysl1c3r.core.types.orca_slicer.prusa import (
     OrcaSlicerPrusaPrinterProfileType,
     OrcaSlicerPrusaProcessProfileType,
@@ -23,6 +24,40 @@ from pysl1c3r.schemas.engines.orca_slicer.material_assignment import (
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
+
+
+@pytest.mark.native_slicer
+def test_core_one_soluble_profile_requires_fifth_filament(
+    tmp_path: Path,
+) -> None:
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (10, 10, 5))
+    )
+    settings = OrcaSlicerPrusaSliceSettings(
+        printer="Prusa CORE One MMU3 0.4 nozzle",
+        process="0.20mm SOLUBLE FULL @COREONE0.4 + MMU3",
+        filaments=["Prusament PLA @CORE One", "Prusament PLA @CORE One"],
+    )
+    engine = OrcaSlicer(
+        slicer_settings=OrcaSlicerPrusaSlicerSettings(threads=2)
+    )
+    report = engine.validate_configuration(settings=settings)
+    assert {error.setting for error in report.errors} >= {
+        "support_filament",
+        "support_interface_filament",
+    }
+    with pytest.raises(InvalidSlicerSettingsError, match="support_filament"):
+        engine.estimate(model, settings=settings)
+    settings.options = PrintOptions(
+        support_filament=2,
+        support_interface_filament=2,
+        wipe_tower_x=[190],
+        wipe_tower_y=[150],
+    )
+    assert engine.validate_configuration(settings=settings).valid
 
 
 @pytest.mark.native_slicer
