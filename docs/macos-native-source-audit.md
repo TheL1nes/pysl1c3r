@@ -53,3 +53,19 @@ extra NLopt object did not change optimizer behavior, and the separate source
 prototype does not contain the required object files or a relinking procedure.
 It therefore demonstrates a local technical step, not reproducible offline
 relinking or satisfaction of distribution obligations.
+
+A second local prototype collected the link inputs and a relink script into a
+separate 118 MiB compressed archive, SHA-256
+`b279e4ea88bc543622c7a8c105ddfa4558effac83713c81e7fc3249bc336e233`.
+It contains 78 distinct Prusa inputs, 73 Orca inputs and an NLopt copy with the
+same test symbol. After extraction to another directory, both bindings were
+linked using those inputs while a macOS sandbox denied network access and reads
+from the original source, build and dependency directories. Independent probes
+confirmed those denials. The Apple compiler and SDK on the same host remained
+available. The symbol appeared in both outputs; an overlay using them passed
+78 native and geometry integration tests on macOS 27.
+
+The archive is unpublished and experimental. Its test object does not modify
+optimizer behavior; compatibility with a genuinely modified library, another
+machine or SDK, and a complete wheel rebuild was not tested. It also does not
+establish legal sufficiency or complete the source and relinking arrangements.
