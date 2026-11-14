@@ -17,3 +17,19 @@ Review the applicable licenses, including the relevant options in section 6 of
 [LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html), and
 prepare and verify the arrangements before publishing. These observations do
 not complete the audit of other dependencies.
+
+A local, unpublished source-input prototype for the tested Prusa and Orca
+builds was assembled on macOS 27. It contains the two patched source trees,
+the project sdist, 27 dependency downloads, XZ and OpenSSL source archives,
+and five build-configuration scripts. The compressed archive is 773 MiB and
+its SHA-256 is
+`7a44b53ebe1265dce26889d07461db98754fd7478b07a2b88ac6caf002e51470`.
+All 27 dependency downloads, both extra source archives, five scripts, four
+selected patched source files and the sdist were checked against the inputs by
+checksum; Git metadata was excluded.
+
+This is an experimental local bundle, not a release artifact or a verified
+offline rebuild. Other files in the two source trees were not compared
+individually, and it does not include every toolchain or platform dependency,
+object files, or the Dragonfruit and UVTools source inputs. Source and
+relinking arrangements remain open.
