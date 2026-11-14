@@ -143,3 +143,13 @@ On macOS 27.0 arm64, the combined wheel's existing Prusa binding was compared wi
 | 75mm_frances (1).stl | 3.588377306 | 3.588377 | +0.000000306 | +0.000000287 | Yes |
 
 The thresholds were 0.00001 ml and 0.00001 s. A second independent `cap.stl` comparison produced the same values. This confirms a difference from the official release for this configuration; it does not establish its cause or physical print accuracy. Earlier comparisons with a patched CLI are documented in `prusa-2.9.7-estimate-comparison.md`.
+
+With both supports and pad disabled, a further comparison used the same three models and thresholds:
+
+| Model | Estimate ml | Official SL1 ml | Difference ml | Time difference s | Within tolerance |
+|---|---:|---:|---:|---:|---|
+| cap.stl | 60.743841702 | 60.743842 | -0.000000298 | -0.000000137 | Yes |
+| CaliCat_Platform.stl | 1.863519939 | 1.863520 | -0.000000061 | +0.000000298 | Yes |
+| 75mm_frances (1).stl | 1.646310218 | 1.646310 | +0.000000218 | -0.000000160 | Yes |
+
+This run used a copy of the same official executable outside the disk image; its SHA-256 matched. The earlier executable on the mounted image stopped responding during startup, including for `--help`. These results isolate neither the supported `cap.stl` discrepancy nor all support and pad configurations.
