@@ -169,7 +169,7 @@ def test_ctb_single_stage_motion_matches_estimate(
 @pytest.mark.native_slicer
 @pytest.mark.parametrize("version", ["v4", "v5", "v3enc", "v4enc", "v5enc"])
 @pytest.mark.parametrize(
-    ("bottom_retract", "expected_seconds"), [(1, 238.1), (3, 244.1)]
+    ("bottom_retract", "expected_seconds"), [(1, 253.1), (3, 259.1)]
 )
 def test_ctb_bottom_retract_distance(
     tmp_path: Path, version: str, bottom_retract: int, expected_seconds: float
@@ -197,6 +197,7 @@ def test_ctb_bottom_retract_distance(
                         "settingsMode": "twostage",
                         "liftDistance2Mm": 3,
                         "bottomLiftDistance2Mm": 3,
+                        "bottomLiftSpeed2MmMin": 60,
                         "retractDistance2Mm": 1,
                         "bottomRetractHeight2Mm": bottom_retract,
                         "retractSpeed2MmMin": 60,
