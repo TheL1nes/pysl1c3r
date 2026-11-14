@@ -23,3 +23,11 @@ The Linux x86_64 wheel SHA-256 was `e6af0598074902384ea4e9c574eedb0fe07009d7bd0e
 The macOS 27 arm64 wheel SHA-256 was `b42bfb3b980962db3895ce8d50504c74d2e98a82e5ebccb4814ff182dd3f25f8`. Installed in a separate Python 3.12 environment on the available Mac, it passed 516 tests with 100% measured Python coverage; two Linux-only ICU tests were skipped. This was not a clean-system or macOS 26 test, and this wheel was not independently delocated for release.
 
 The wheels were assembled from local binaries rather than rebuilt as a single release artifact. Their tests do not complete the static-dependency license audit, establish compatibility with other systems, or resolve the branching support variability tracked in [issue #9](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/9).
+
+## macOS deployment target check
+
+On macOS 27.0 arm64, the local combined wheel `567ad5b2571c4341dc6f5fa76cc57193fda5c33f11e7d894e06b78c67d84f043` contained seven Mach-O files declaring macOS 27.0 as their minimum. With the previous prebuilt-artifact build path, setting `MACOSX_DEPLOYMENT_TARGET=26.0` nevertheless produced a wheel tagged `macosx_26_0_arm64`. The manually assembled wheel also retained Homebrew paths in its Prusa and Orca bindings, despite carrying copies of those libraries.
+
+The prebuilt macOS build path now runs `delocate-wheel`, verifies architecture and the requested deployment target, and publishes the delocated output. The incompatible macOS 26 build was rejected without producing a wheel. With target 27.0, the local wheel was produced successfully and the Prusa and Orca bindings referred to libraries inside the package. The resulting wheel SHA-256 was `91a91b05f971b02bf3b4d600db7744855e814ddcb0ccac8a7ce5b6b1fc06c023`; the four-engine estimation and export, STEP, geometry and UVTools smoke script passed on the same Mac. This was not a clean-system test or a macOS 26 test.
+
+Native artifact keys now include both the host macOS major version and the requested deployment target; absent an explicit target, the host major version is used. A compatible macOS 26 build and runtime verification on macOS 26 remain outstanding.
