@@ -2,4 +2,8 @@
 src/native/**/*.patch -whitespace
 # Preserve the upstream LGPL text, including page separators.
 src/native/licenses/*/occt-7.6.1/LICENSE_LGPL_21.txt -whitespace
+# Preserve upstream license and third-party notice files byte-for-byte.
+src/native/licenses/*/boost-1.83.0/LICENSE_1_0.txt -text -whitespace
+src/native/licenses/*/onetbb-2021.5.0/LICENSE.txt -text -whitespace
+src/native/licenses/*/onetbb-2021.5.0/third-party-programs.txt -text -whitespace
 *.AppImage filter=lfs diff=lfs merge=lfs -text
