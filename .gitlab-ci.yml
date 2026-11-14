@@ -29,6 +29,10 @@ include:
 
 python-quality:
   cache: []
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
   variables:
     KUBERNETES_CPU_REQUEST: "250m"
     KUBERNETES_CPU_LIMIT: "1"
