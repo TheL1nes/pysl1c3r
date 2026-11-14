@@ -51,9 +51,16 @@ def apply_filament_overrides(
     result = []
     for index, filament in enumerate(filament_dicts):
         options = slot_options[index] if slot_options is not None else None
-        result.append(
-            {**filament, **common, **(options.to_dict() if options else {})}
-        )
+        slot = options.to_dict() if options else {}
+        for name, value in slot.items():
+            if isinstance(value, list) and len(value) != 1:
+                raise InvalidSlicerSettingsError(
+                    None,
+                    f"Filament slot {index + 1}: {name} requires exactly one value",
+                    [],
+                    {},
+                )
+        result.append({**filament, **common, **slot})
     return result
 
 

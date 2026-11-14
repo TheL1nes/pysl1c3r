@@ -445,6 +445,18 @@ def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
     assert overridden.filaments[1].material_g == pytest.approx(
         overridden.filaments[1].material_ml * 2.0
     )
+    assert settings.slot_filament_options is not None
+    settings.slot_filament_options[1] = OrcaSlicerFilamentOptions(
+        filament_properties=FilamentPropertiesOptions(filament_density=[2, 3])
+    )
+    with pytest.raises(
+        InvalidSlicerSettingsError,
+        match="Filament slot 2: filament_density requires exactly one value",
+    ):
+        OrcaSlicer().estimate(model, settings=settings)
+    settings.slot_filament_options[1] = OrcaSlicerFilamentOptions(
+        filament_properties=FilamentPropertiesOptions(filament_density=[2])
+    )
     assert settings.options is not None
     settings.options.filament_density = [1.24, 1.24]
     with pytest.raises(
