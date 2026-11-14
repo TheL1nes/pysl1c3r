@@ -49,6 +49,7 @@
 
 - [ ] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
   - Added the pinned NLopt 2.5.0 top-level and algorithm notices to Prusa and Orca artifacts, including the Luksan notice. The tested macOS builds link NLopt statically; its excluded routines, source and relinking arrangements still require review.
+  - The NLopt README says three of the four excluded Luksan routines were not converted; source-name and archive-symbol searches found none of the four names in the inspected macOS build. This does not exclude copied or renamed code; see `docs/nlopt-macos-audit.md`.
   - Added the pinned GMP 6.2.1 and MPFR 4.2.1 license and README files to Prusa and Orca artifacts. The tested macOS builds link these libraries statically; source and relinking arrangements must still be reviewed before release.
   - Added notices for the Expat, libpng, Qhull and libjpeg-turbo versions selected by the pinned macOS dependency recipe, including IJG attribution and Qhull source location. Other versions and static dependencies still require review.
   - Prusa and Orca macOS artifacts also include the pinned Boost 1.83.0 license and oneTBB 2021.5.0 license and third-party notices. Local backend wheels and native archives retained the source-matched files. Individual Boost copyright notices and other static dependencies remain under review.
