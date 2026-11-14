@@ -89,3 +89,16 @@ def test_dragonfruit_height_includes_support_elevation(tmp_path: Path):
     settings.estimate.auto_supports = False
     settings.estimate.max_print_height_mm = 2
     assert engine.validate_build_volume(file, settings=settings).fits
+
+    file.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (8, 8, 2.01))
+    )
+    settings.estimate.max_print_height_mm = 2.02
+    assert not engine.validate_build_volume(file, settings=settings).fits
+    with pytest.raises(BuildPlateExceededError):
+        engine.estimate(file, settings=settings)
+    settings.estimate.max_print_height_mm = 2.05
+    assert engine.validate_build_volume(file, settings=settings).fits
+    assert engine.estimate(file, settings=settings).layers == 41

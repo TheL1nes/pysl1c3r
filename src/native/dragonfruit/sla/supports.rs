@@ -1220,6 +1220,11 @@ pub fn load_inputs(inputs: &[PathBuf], settings: &Settings) -> Result<Vec<f32>, 
     Ok(scene)
 }
 
+fn layer_count(height: f64, layer_height: f64) -> u32 {
+    let ratio = height / layer_height;
+    (ratio - 1e-6_f64.max(ratio.abs() * 1e-7)).ceil().max(1.0) as u32
+}
+
 fn fits_bbox(bbox: &BBox, settings: &Settings) -> bool {
     let margin = if settings.auto_supports { settings.support_base_diameter_mm } else { 0.0 };
     let elevation = if settings.auto_supports {
@@ -1229,8 +1234,12 @@ fn fits_bbox(bbox: &BBox, settings: &Settings) -> bool {
     };
     (bbox.max_x - bbox.min_x) as f64 + margin <= settings.build_width_mm
         && (bbox.max_y - bbox.min_y) as f64 + margin <= settings.build_depth_mm
-        && settings.max_print_height_mm
-            .is_none_or(|height| (bbox.max_z - bbox.min_z) as f64 + elevation <= height)
+        && settings.max_print_height_mm.is_none_or(|height| {
+            let model_height = (bbox.max_z - bbox.min_z) as f64 + elevation;
+            let printed_height = layer_count(model_height, settings.layer_height_mm) as f64
+                * settings.layer_height_mm;
+            model_height <= height + 1e-9 && printed_height <= height + 1e-9
+        })
 }
 
 pub fn fits_build_volume(inputs: &[PathBuf], settings: &Settings) -> Result<bool, DragonfruitError> {
@@ -1270,8 +1279,7 @@ pub fn prepare(inputs: &[PathBuf], settings: &Settings, output_mesh: Option<&Pat
     };
     let support_volume = support_volume(&columns, &settings).max(0.0);
     let max_z = compute_bbox(&triangles).max_z as f64;
-    let ratio = max_z / settings.layer_height_mm;
-    let layers = (ratio - 1e-6_f64.max(ratio.abs() * 1e-7)).ceil().max(1.0) as u32;
+    let layers = layer_count(max_z, settings.layer_height_mm);
     if include_support_mesh || output_mesh.is_some() {
         for column in &columns {
             column.append_mesh(&mut flat, &settings);
