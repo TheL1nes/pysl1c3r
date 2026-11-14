@@ -1,5 +1,61 @@
 # Integrated native test for 0.7.0
 
+## Combined candidate with CI center-transform libraries
+
+The combined checkout's staged tree `52f79711a1276748f6245fe21862e30d02f6a1de`
+includes !280, !281 and !282 alongside the earlier notice and support tests.
+Its Linux wheel was assembled from all four CI native archives. Prusa and
+Orca now use source-key digests
+`dbdc45e363c15c9432c5781dcf7eaef06c31210bc982d19e15cf79b7aa9ee286` and
+`7304d21c3f35c83b1a5ef14ba5f51d61201c961652f5e2c47a3351121ba2f15d`;
+Dragonfruit and UVTools retain the digests in the earlier candidate table.
+The separate source-notice changes were added to the native stage.
+
+The wheel was 158,240,847 bytes, SHA-256
+`3a7c7b0453151f1dfd34736430381d4ea8724a627321230422822dd13911b7e9`.
+After installation, the isolated test script passed 584 tests with 100%
+Python coverage and zero Pyright errors or warnings. All 232 Prusa/Orca
+source-notice files and the three estimate-result model modules matched
+the checkout's bytes. The same package passed the offline Ubuntu 24.04
+smoke check with a 4 GiB memory limit, standalone Python and no system ICU.
+This is a local combined candidate, not a published package or a completed
+macOS/source-distribution audit.
+
+## Release transport rehearsal (!281)
+
+[Pipeline 3609](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/3609),
+commit `21b38c2`, completed with `SLICER_ENGINE_RELEASE_REHEARSAL=1`.
+The installed Linux and macOS wheels passed 574 tests (one skipped) and
+573 tests (two skipped), respectively, with 100% Python coverage and zero
+Pyright errors or warnings. Job 17803 downloaded both wheels and the sdist
+through a separate job token, verified their manifest SHA-256 values and
+passed `twine check` for all three. The rehearsal suppressed Nexus upload.
+The tested packages exclude !280's native changes and !282's estimate
+metadata; this verifies the transfer mechanism rather than the final
+combined release packages.
+
+## macOS Orca retry: retain the complete source patch
+
+On 2026-11-14, job 17765 stopped after the runner reported a full trace-buffer
+filesystem. The GitLab job stayed active after the compiler had exited; its
+runner log repeatedly reported the failed buffer write. After confirming that
+writes worked and no compiler was running, the stale job was cancelled and
+the runner service restarted. Job 17834 then failed during CMake configuration.
+
+The CI entry had restored only `src/libslic3r/CMakeLists.txt` in the cached
+Orca checkout. That file belongs to the multi-file headless patch. Its reverse
+check failed because one file was original; a forward apply failed because
+the other files were already patched. The pinned checkout was
+`40ecc66f78ed72dc368e0c1ebe40d77f00cc8a19`.
+
+Applying only the missing file's hunk restored the complete patch: the full
+reverse check changed from exit 1 to exit 0. The prepared tracked source diff
+then had SHA-256
+`c1aabb1b8be432f48183d5393e70a93ab558eb8493c8d261cc47d4ec2b7e71b5`.
+CI now retains the source patch and lets the existing CMake reverse checks
+handle reuse. No native source, patch, dependency or artifact key changes.
+A subsequent build and installed-wheel validation are still required.
+
 ## Typed estimate settings and native duration
 
 On 2026-11-14, the estimate-settings checkout extended the public estimate
