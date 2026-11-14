@@ -233,7 +233,16 @@ def test_orca_reports_unprintable_object(tmp_path: Path, export: bool):
 
 
 @pytest.mark.native_slicer
-def test_orca_real_plate_support_material_matches_official_export():
+@pytest.mark.parametrize(
+    ("interface_filament", "reference_volumes"),
+    [
+        (2, [0, 1.87908459, 0, 0]),
+        (3, [0, 1.60231347, 0.27911117, 0]),
+    ],
+)
+def test_orca_real_plate_support_material_matches_official_export(
+    interface_filament: int, reference_volumes: list[float]
+):
     project = (
         Path(__file__).parents[2]
         / "test_data/models/three_mf/kuwait-multiplate.3mf"
@@ -253,7 +262,7 @@ def test_orca_real_plate_support_material_matches_official_export():
             enable_prime_tower=True,
             enable_support=True,
             support_filament=2,
-            support_interface_filament=2,
+            support_interface_filament=interface_filament,
             support_threshold_angle=70,
             wipe_tower_x=[15],
             wipe_tower_y=[150],
@@ -262,7 +271,7 @@ def test_orca_real_plate_support_material_matches_official_export():
     engine = OrcaSlicer(slicer_settings=OrcaSlicerBBLSlicerSettings(threads=2))
     estimate = engine.estimate(project, settings=settings)
     assert [item.support_material_ml for item in estimate.filaments] == (
-        pytest.approx([0, 1.87908459, 0, 0], abs=0.00001)
+        pytest.approx(reference_volumes, abs=0.00001)
     )
 
 
