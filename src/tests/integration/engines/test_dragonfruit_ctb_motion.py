@@ -106,6 +106,22 @@ def test_ctb_single_stage_motion_matches_estimate(
             assert report.seconds == pytest.approx(
                 archive.estimate.estimated_print_time + 300, abs=0.5
             )
+            if version in ("v2", "v3"):
+                settings.estimate.wait_before_exposure_s = 0
+                for override in (
+                    {"settingsMode": "twostage", "liftDistance2Mm": 1},
+                    {"bottomRetractSpeedMmMin": 120},
+                    {"retractSpeed2MmMin": 90},
+                    {"bottomRetractSpeed2MmMin": 90},
+                ):
+                    settings.job.metadata_json = json.dumps({"ctb": override})
+                    with pytest.raises(
+                        UnsupportedCtbTimingError,
+                        match="cannot encode this motion",
+                    ):
+                        DragonfruitSlicer().slice(model, settings=settings)
+                settings.job.metadata_json = "{}"
+                settings.estimate.wait_before_exposure_s = 0.5
         else:
             assert report.seconds == pytest.approx(
                 archive.estimate.estimated_print_time + 300, abs=0.5
