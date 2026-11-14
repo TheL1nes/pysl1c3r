@@ -14,6 +14,8 @@ The PrusaSlicer 2.9.7 build links the following libraries statically:
 - Clipper 6.4.2: `clipper/NOTICE` from `src/clipper/clipper.cpp` and Boost Software License 1.0 in `clipper/LICENSE`.
 - fast_float 2.0.0: `fast-float/LICENSE` extracted from `bundled_deps/fast_float/fast_float.h`.
 - GLU tessellation: `glu-libtess/LICENSE` extracted from `bundled_deps/glu-libtess/src/mesh.c`.
+- Anti-Grain Geometry 2.4: `agg/LICENSE` and `agg/AUTHORS` from the bundled source.
+- libnest2d: `libnest2d/LICENSE` from the bundled source; the accompanying GPL version 3 text is `cgal/LICENSE.GPL`.
 - QOI: `qoi/LICENSE` extracted from `bundled_deps/qoi/qoi.h`.
 - ankerl::unordered_dense: `unordered-dense/LICENSE` extracted from `bundled_deps/ankerl/ankerl/unordered_dense.h`.
 
