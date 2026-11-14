@@ -8,6 +8,7 @@ from pydantic import TypeAdapter
 from pysl1c3r.core import (
     ORCA_SLICER_SAFE_PROCESS_DEFAULTS,
     ORCA_SLICER_SYSTEM_PATH,
+    InvalidSlicerSettingsError,
     OrcaSlicerProfileEnum,
     generate_inherits_system_file,
     get_orca_slicer_system_files,
@@ -17,6 +18,7 @@ from pysl1c3r.core.types.orca_slicer.prusa import (
     OrcaSlicerPrusaPrinterProfileType,
     OrcaSlicerPrusaProcessProfileType,
 )
+from pysl1c3r.engines.configuration import merge_settings
 from pysl1c3r.engines.orca_slicer.slice_files import (
     apply_filament_overrides,
     apply_process_overrides,
@@ -30,6 +32,7 @@ from pysl1c3r.schemas.engines.orca_slicer import (
 )
 from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
     CoolingFanOptions,
+    FilamentPropertiesOptions,
     FilamentRetractionOptions,
     OrcaSlicerFilamentOptions,
     TemperatureOptions,
@@ -85,6 +88,52 @@ def test_overrides_merge_without_mutating_profiles(overrides):
         for filament in filaments
     ]
     assert (process, filaments) == original
+
+
+def test_per_slot_filament_overrides_take_precedence(overrides):
+    filaments = [{"filament_type": ["PLA"]}, {"filament_type": ["PETG"]}]
+    overrides.slot_filament_options = [
+        None,
+        OrcaSlicerFilamentOptions(
+            filament_properties=FilamentPropertiesOptions(
+                filament_density=[2.0]
+            ),
+            temperature=TemperatureOptions(nozzle_temperature=[240]),
+        ),
+    ]
+    result = apply_filament_overrides(filaments, overrides)
+    assert result[0]["nozzle_temperature"] == ["210", "220"]
+    assert "filament_density" not in result[0]
+    assert result[1]["nozzle_temperature"] == ["240"]
+    assert result[1]["filament_density"] == ["2.0"]
+    assert filaments == [
+        {"filament_type": ["PLA"]},
+        {"filament_type": ["PETG"]},
+    ]
+    overrides.slot_filament_options = [None]
+    with pytest.raises(
+        InvalidSlicerSettingsError, match="number of filament profiles"
+    ):
+        apply_filament_overrides(filaments, overrides)
+
+    instance = OrcaSlicerBBLSlicerSettings(
+        slot_filament_options=[None, OrcaSlicerFilamentOptions()]
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        slot_filament_options=[OrcaSlicerFilamentOptions(), None]
+    )
+    effective = merge_settings(instance, settings)
+    assert effective.slot_filament_options == settings.slot_filament_options
+    assert instance.slot_filament_options != settings.slot_filament_options
+
+
+def test_slot_overrides_require_profiles():
+    settings = OrcaSlicerBBLSliceSettings(slot_filament_options=[None])
+    with pytest.raises(
+        InvalidSlicerSettingsError, match="require full printer"
+    ):
+        with generate_orca_slicer_slice_files(settings):
+            pass
 
 
 @pytest.mark.parametrize("empty", [None, OrcaSlicerProcessOptions()])

@@ -61,12 +61,22 @@ from pysl1c3r import OrcaSlicer
 from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
 from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
 from pysl1c3r.schemas.engines.orca_slicer.material_assignment import OrcaMaterialAssignment
+from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
+    FilamentPropertiesOptions,
+    OrcaSlicerFilamentOptions,
+)
 
 settings = OrcaSlicerBBLSliceSettings(
     plate_id=1,
     printer="Bambu Lab P1P 0.4 nozzle",
     process="0.20mm Standard @BBL P1P",
     filaments=["Generic PLA @BBL P1P", "Bambu PLA Basic @BBL P1P"],
+    slot_filament_options=[
+        None,
+        OrcaSlicerFilamentOptions(
+            filament_properties=FilamentPropertiesOptions(filament_density=[1.24])
+        ),
+    ],
     options=PrintOptions(
         filament_colour=["#FFFFFF", "#000000"],
         enable_prime_tower=True,
@@ -83,6 +93,8 @@ estimate = OrcaSlicer().estimate(Path("project.3mf"), settings=settings)
 ```
 
 Object and part indices are zero-based in Orca's loaded model after plate selection; filament slots are one-based in `filaments`. `list_preview_objects` exposes object indices and each object's part indices, names and roles for the same file and plate. Object assignments apply to all parts; explicit part assignments override them. Painted material regions remain governed by the project's paint. The input file is unchanged. Invalid or duplicate assignments raise `InvalidSlicerSettingsError`.
+
+`slot_filament_options` follows the order of `filaments`, with `None` leaving a slot unchanged. It must have one entry per profile and requires a printer, process and filament profiles. Common `filament_options` apply first; each slot's options override them. Setting the same field in `PrintOptions` and a slot override raises `InvalidSlicerSettingsError`. The density above is an example, not a measured value.
 
 The purge matrix is row-major, with one row and column per filament slot; the example volumes are illustrative and must be chosen for the materials and printer. Choose a tower position that fits the plate and avoids the model; Orca 2.5 checks the tower footprint. These settings configure slicing slots and tool changes. Physical AMS slot mapping and printer connections are not configured by this API.
 

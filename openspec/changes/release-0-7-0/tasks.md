@@ -16,6 +16,7 @@
 ## 3. Materials and plates
 
 - [ ] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
+  - Per-slot filament options override common options without changing other profiles. A two-filament estimate checks that changing only the second density changes its weight while preserving the first slot and second-slot volume; see the README example.
   - An official Orca 2.5 comparison of the painted multi-plate fixture remains inconclusive: the original project is rejected by the CLI, and a modified copy produced different effective settings. See `docs/orca-2.5.0-estimate-comparison.md`.
   - A separate two-filament overhang with supports assigned to the second slot matches official Orca 2.5 G-code totals and time after explicitly aligning purge and retraction settings. The painted project comparison still has an unresolved time difference and unverified per-role attribution.
   - On that overhang, support plus interface volume and flushing per filament match the corresponding official G-code extrusion within 0.00001 ml.

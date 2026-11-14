@@ -18,6 +18,10 @@ from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSliceSettings,
 )
 from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
+    FilamentPropertiesOptions,
+    OrcaSlicerFilamentOptions,
+)
 from pysl1c3r.utils.gcode import read_gcode_moves, render_gcode_layer
 from tests.fixtures.meshes import box_triangles
 
@@ -422,6 +426,32 @@ def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
     assert [
         item.flush_material_ml for item in estimate.filaments
     ] == pytest.approx([1.25772686, 1.25772686], abs=0.00001)
+    settings.slot_filament_options = [
+        None,
+        OrcaSlicerFilamentOptions(
+            filament_properties=FilamentPropertiesOptions(
+                filament_density=[2.0]
+            )
+        ),
+    ]
+    overridden = OrcaSlicer().estimate(model, settings=settings)
+    assert overridden.filaments[0].material_g == pytest.approx(
+        estimate.filaments[0].material_g
+    )
+    assert overridden.filaments[1].material_ml == pytest.approx(
+        estimate.filaments[1].material_ml
+    )
+    assert overridden.filaments[1].material_ml is not None
+    assert overridden.filaments[1].material_g == pytest.approx(
+        overridden.filaments[1].material_ml * 2.0
+    )
+    assert settings.options is not None
+    settings.options.filament_density = [1.24, 1.24]
+    with pytest.raises(
+        InvalidSlicerSettingsError,
+        match="conflict with PrintOptions: filament_density",
+    ):
+        OrcaSlicer().estimate(model, settings=settings)
 
 
 @pytest.mark.native_slicer

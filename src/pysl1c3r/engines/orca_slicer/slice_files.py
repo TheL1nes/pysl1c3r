@@ -5,6 +5,7 @@ from typing import Any
 from pysl1c3r.core import (
     ORCA_SLICER_SAFE_PROCESS_DEFAULTS,
     ORCA_SLICER_SYSTEM_PATH,
+    InvalidSlicerSettingsError,
     generate_inherits_system_file,
     get_orca_slicer_system_files,
 )
@@ -24,23 +25,35 @@ def apply_filament_overrides(
     filament_dicts: list[dict[str, Any]],
     slicer_settings: BaseOrcaSlicerSettings,
 ) -> list[dict[str, Any]]:
-    """Apply filament option overrides to all filament configuration dicts.
+    """Apply common and per-slot overrides to filament configurations.
 
     Args:
         filament_dicts: The resolved filament configurations
         slicer_settings: The slicer settings containing optional filament_options
 
     Returns:
-        Updated filament dicts with overrides applied to each one
+        Updated filament configurations in slot order
     """
-    if (
-        slicer_settings.filament_options is None
-        or not slicer_settings.filament_options.has_overrides
-    ):
-        return filament_dicts
-
-    overrides = slicer_settings.filament_options.to_dict()
-    return [{**fd, **overrides} for fd in filament_dicts]
+    slot_options = slicer_settings.slot_filament_options
+    if slot_options is not None and len(slot_options) != len(filament_dicts):
+        raise InvalidSlicerSettingsError(
+            None,
+            "Filament slot overrides must match the number of filament profiles",
+            [],
+            {},
+        )
+    common = (
+        slicer_settings.filament_options.to_dict()
+        if slicer_settings.filament_options is not None
+        else {}
+    )
+    result = []
+    for index, filament in enumerate(filament_dicts):
+        options = slot_options[index] if slot_options is not None else None
+        result.append(
+            {**filament, **common, **(options.to_dict() if options else {})}
+        )
+    return result
 
 
 def apply_process_overrides(
@@ -91,6 +104,13 @@ def generate_orca_slicer_slice_files(
         or not slicer_settings.process
         or not slicer_settings.filaments
     ):
+        if slicer_settings.slot_filament_options is not None:
+            raise InvalidSlicerSettingsError(
+                None,
+                "Filament slot overrides require full printer, process and filament profiles",
+                [],
+                {},
+            )
         # No full profile specified. If process_options have overrides, generate
         # a minimal process JSON with safe defaults so that embedded STL settings
         # (e.g. use_relative_e_distances=1) are overridden by our values.

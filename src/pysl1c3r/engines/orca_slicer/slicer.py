@@ -9,7 +9,7 @@ from uuid import uuid4
 from PIL import Image
 from pydantic import FilePath, TypeAdapter, validate_call
 
-from pysl1c3r.core import BuildPlateExceededError
+from pysl1c3r.core import BuildPlateExceededError, InvalidSlicerSettingsError
 from pysl1c3r.core.schema.mixin import BaseSlicerSchema
 from pysl1c3r.engines.base import BaseSlicer
 from pysl1c3r.engines.configuration import (
@@ -411,4 +411,17 @@ class OrcaSlicerSlicer(
                     exclude=set(BaseSlicerSchema.model_fields),
                 )
             )
+        effective = self.resolve_settings(settings)
+        if effective.slot_filament_options is not None:
+            for slot in effective.slot_filament_options:
+                if slot is not None:
+                    conflicts = options.keys() & slot.to_dict().keys()
+                    if conflicts:
+                        raise InvalidSlicerSettingsError(
+                            None,
+                            "Slot filament overrides conflict with PrintOptions: "
+                            + ", ".join(sorted(conflicts)),
+                            [],
+                            {},
+                        )
         return json.dumps(options)

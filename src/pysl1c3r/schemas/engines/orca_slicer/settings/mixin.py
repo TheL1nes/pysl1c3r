@@ -51,3 +51,9 @@ class BaseOrcaSlicerSettings(
         default=None,
         description="Optional filament parameter overrides",
     )
+    slot_filament_options: list[OrcaSlicerFilamentOptions | None] | None = (
+        Field(
+            default=None,
+            description="Optional overrides for each filament slot in profile order",
+        )
+    )
