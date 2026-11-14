@@ -91,7 +91,6 @@ def native_transforms(
             value is not None
             for value in (
                 settings.align_xy,
-                settings.center,
                 settings.cut,
                 settings.duplicate,
                 settings.duplicate_grid,
@@ -104,7 +103,6 @@ def native_transforms(
         excluded.update(
             (
                 "align_xy",
-                "center",
                 "cut",
                 "duplicate",
                 "duplicate_grid",

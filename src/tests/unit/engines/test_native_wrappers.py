@@ -248,10 +248,13 @@ def test_typed_options_and_transforms_preserve_values():
     }
     assert json.loads(native_transforms(None)) == {}
     assert json.loads(
-        native_transforms(TransformOptions(scale=2, ensure_on_bed=False))
+        native_transforms(
+            TransformOptions(scale=2, ensure_on_bed=False, center=(12.5, 25))
+        )
     ) == {
         "scale": 2,
         "ensure_on_bed": False,
+        "center": [12.5, 25],
     }
     for values in (
         {"unknown_setting": 1},
@@ -263,9 +266,9 @@ def test_typed_options_and_transforms_preserve_values():
     ):
         with pytest.raises(ValidationError):
             PrusaOptions.model_validate(values)
-    assert json.loads(native_transforms(OrcaTransformOptions(orient=1))) == {
-        "orient": 1
-    }
+    assert json.loads(
+        native_transforms(OrcaTransformOptions(orient=1, center=(12.5, 25)))
+    ) == {"orient": 1, "center": [12.5, 25]}
     assert json.loads(
         native_transforms(OrcaTransformOptions(arrange=1, allow_rotations=True))
     ) == {"arrange": 1, "allow_rotations": True}

@@ -19,6 +19,7 @@ from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSliceSettings,
 )
 from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.orca_slicer.options import TransformOptions
 from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
     CoolingFanOptions,
     FilamentPropertiesOptions,
@@ -613,6 +614,10 @@ def test_orca_real_plate_materials_match_official_export(
     settings = OrcaSlicerBBLSliceSettings(
         outputdir=tmp_path,
         plate_id=plate,
+        # Model centers measured from the official reference exports.
+        transform_options=TransformOptions(
+            center=(183.964, 113.311) if plate == 1 else (185.425, 142)
+        ),
         printer="Bambu Lab P1P 0.4 nozzle",
         process="0.20mm Standard @BBL P1P",
         filaments=[
@@ -662,20 +667,13 @@ def test_orca_real_plate_materials_match_official_export(
         for value, unit in re.findall(r"(\d+)([hms])", match.group(1))
     )
     assert estimate.estimated_print_time == pytest.approx(seconds, abs=1.01)
-    assert settings.options is not None
-    # Match the official export's model center without moving its tower.
-    width, height, reference_time, tolerance = (
-        (367.928, 226.622, 6633, 1.01)
-        if plate == 1
-        else (370.85, 284, 6902, 2.0)
-    )
-    settings.options.printable_area = [
+    assert result.settings.printable_area == [
         (0, 0),
-        (width, 0),
-        (width, height),
-        (0, height),
+        (256, 0),
+        (256, 256),
+        (0, 256),
     ]
-    aligned = engine.estimate(project, settings=settings)
-    assert aligned.estimated_print_time == pytest.approx(
+    reference_time, tolerance = (6633, 1.01) if plate == 1 else (6902, 2.0)
+    assert estimate.estimated_print_time == pytest.approx(
         reference_time, abs=tolerance
     )

@@ -134,6 +134,8 @@ STL, OBJ, 3MF and STEP are supported. Prusa's `merge` and Orca's `arrange` use u
 
 Automatic arrangement must fit within the configured physical build volume. If it requires a virtual bed or cannot arrange a printable object, estimation and slicing raise `BuildPlateExceededError` before writing output. Individual placement and height errors include the object name when available. Arrangement for an explicitly selected Prusa project plate is not supported.
 
+Prusa and Orca accept `TransformOptions(center=(x, y))` to place the scene’s XY bounding-box center at explicit bed coordinates in millimeters. Centering runs after rotations and optional arrangement; an out-of-bounds result raises `BuildPlateExceededError`. Without this option, existing automatic placement is unchanged. Build-volume and model-configuration validation use the same center, although build-volume validation still rejects arrangement. G-code coordinates may include the printer’s extruder offset.
+
 Orca arrangement keeps the current object rotation by default. Set `TransformOptions(arrange=1, allow_rotations=True)` to let Orca rotate objects on the bed while arranging them. This is separate from automatic orientation.
 
 Orca's `TransformOptions(orient=1, rotate=45)` uses its native automatic orientation, then rotates 45° around Z and centers the result on the bed when arrangement is disabled. The upstream orientation itself places each oriented object on the bed, even if `ensure_on_bed` is disabled.

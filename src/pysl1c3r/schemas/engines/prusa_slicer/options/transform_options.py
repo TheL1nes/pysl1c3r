@@ -1,3 +1,5 @@
+from pydantic import FiniteFloat
+
 from pysl1c3r.core import BasePrusaSlicerSchema
 
 __all__ = ["TransformOptions"]
@@ -10,7 +12,7 @@ class TransformOptions(BasePrusaSlicerSchema):
     align_xy: tuple[float, float] | None = None
 
     # --center X,Y
-    center: tuple[float, float] | None = None
+    center: tuple[FiniteFloat, FiniteFloat] | None = None
 
     # --cut N
     cut: float | None = None

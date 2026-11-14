@@ -11,6 +11,7 @@ from pysl1c3r import PrusaSlicerSLA
 from pysl1c3r.core import BuildPlateExceededError
 from pysl1c3r.schemas.engines.prusa_slicer import PSSLASliceSettings
 from pysl1c3r.schemas.engines.prusa_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.prusa_slicer.options import TransformOptions
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
@@ -44,6 +45,11 @@ def test_sla_display_bounds(
         slicer.estimate(model, settings=settings)
     with pytest.raises(BuildPlateExceededError, match="SLA display"):
         slicer.slice(model, settings=settings)
+
+    settings.transform_options = TransformOptions(center=(15, 10))
+    assert slicer.validate_build_volume(model, settings=settings).fits
+    assert slicer.estimate(model, settings=settings).material_g > 0
+    settings.transform_options = None
 
     options.bed_shape = [(-5, -5), (45, -5), (45, 25), (-5, 25)]
     assert not slicer.validate_build_volume(model, settings=settings).fits

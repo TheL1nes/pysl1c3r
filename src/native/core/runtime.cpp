@@ -476,6 +476,19 @@ static void check_profile_process(const Preset& profile, const PresetWithVendorP
         result.errors.emplace_back(setting, message);
 }
 
+static void center_model(Model& model, const configuration::json& transforms, const Vec2d& fallback)
+{
+    Vec2d center = fallback;
+    if (const auto it = transforms.find("center"); it != transforms.end()) {
+        if (!it->is_array() || it->size() != 2 ||
+            !(*it)[0].is_number() || !(*it)[1].is_number())
+            throw std::invalid_argument("Center requires two finite coordinates");
+        center = Vec2d((*it)[0].get<double>(), (*it)[1].get<double>());
+        if (!center.allFinite()) throw std::invalid_argument("Center requires two finite coordinates");
+    }
+    model.center_instances_around_point(center);
+}
+
 static bool apply_geometry_transform(Model& model, const std::string& key, const std::string& value)
 {
     if (key == "scale") {
@@ -628,6 +641,7 @@ bool fits_prusa_build_volume(const std::string& file, const std::string& options
         bool ensure_on_bed = true, arrange = false, dont_arrange = false;
         const auto transforms = configuration::json::parse(transforms_json);
         for (const auto& [key, item] : transforms.items()) {
+            if (key == "center") continue;
             const std::string value = configuration::scalar_text(item);
             if (apply_geometry_transform(model, key, value)) continue;
             if (key == "ensure_on_bed") ensure_on_bed = value != "0";
@@ -636,7 +650,8 @@ bool fits_prusa_build_volume(const std::string& file, const std::string& options
             else throw std::invalid_argument("Unsupported native transform: " + key);
         }
         if (arrange && !dont_arrange) throw std::invalid_argument("Build volume validation does not support arrangement");
-        if (plate_id == 0) model.center_instances_around_point(volume.bed_center());
+        if (plate_id == 0 || transforms.contains("center"))
+            center_model(model, transforms, volume.bed_center());
         if (ensure_on_bed) for (auto* object : model.objects) object->ensure_on_bed();
         fits = model_fits_build_volume(model, config) &&
             (technology != "sla" || model_fits_sla_display(model, config));
@@ -722,6 +737,7 @@ bool fits_orca_build_volume(const std::string& file, const std::string& options_
     apply_orientation(model, transforms);
     bool ensure_on_bed = true;
     for (const auto& [key, item] : transforms.items()) {
+        if (key == "center") continue;
         const std::string value = configuration::scalar_text(item);
         if (key == "orient") continue;
         if (apply_geometry_transform(model, key, value)) continue;
@@ -730,7 +746,7 @@ bool fits_orca_build_volume(const std::string& file, const std::string& options_
         else if (key == "arrange") throw std::invalid_argument("Build volume validation does not support arrangement");
         else throw std::invalid_argument("Unsupported native transform: " + key);
     }
-    model.center_instances_around_point(volume.bed_center());
+    center_model(model, transforms, volume.bed_center());
     if (ensure_on_bed) for (auto* object : model.objects) object->ensure_on_bed();
     return model_fits_build_volume(model, config);
 }
@@ -864,6 +880,7 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                 bool allow_rotations = false;
 #endif
                 for (const auto& [key, item] : transforms.items()) {
+                    if (key == "center") continue;
                     const std::string value = configuration::scalar_text(item);
                     if (key == "orient") {
 #ifdef PRUSA
@@ -950,16 +967,20 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
 #endif
                 }
 #ifdef PRUSA
-                else if (plate_id == 0)
+                const bool automatic_center = plate_id == 0 && (!arrange || dont_arrange);
 #else
-                else
+                const bool automatic_center = !arrange || dont_arrange;
 #endif
-                    model.center_instances_around_point(box.defined ? box.center() : Vec2d(0, 0));
+                if (automatic_center || transforms.contains("center"))
+                    center_model(model, transforms, box.defined ? box.center() : Vec2d(0, 0));
                 if (ensure_on_bed)
                     for (auto* object : model.objects) object->ensure_on_bed();
-                if (validate_only && !model_fits_build_volume(model, config)) {
-                    result.validation_error = "Model does not fit the configured build volume";
-                    return;
+                if ((validate_only || transforms.contains("center")) && !model_fits_build_volume(model, config)) {
+                    if (validate_only) {
+                        result.validation_error = "Model does not fit the configured build volume";
+                        return;
+                    }
+                    throw PlacementError("Model does not fit the configured build volume");
                 }
 #ifdef PRUSA
                 if (technology == "sla" && !model_fits_sla_display(model, config)) {

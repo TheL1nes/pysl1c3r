@@ -6,8 +6,21 @@ import pytest
 from PIL import Image
 
 from pysl1c3r import OrcaSlicer, PrusaSlicer
+from pysl1c3r.core import BuildPlateExceededError
 from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from pysl1c3r.schemas.engines.orca_slicer.input import (
+    PrintOptions as OrcaOptions,
+)
+from pysl1c3r.schemas.engines.orca_slicer.options import (
+    TransformOptions as OrcaTransforms,
+)
 from pysl1c3r.schemas.engines.prusa_slicer import PSFDMSliceSettings
+from pysl1c3r.schemas.engines.prusa_slicer.input import (
+    PrintOptions as PrusaOptions,
+)
+from pysl1c3r.schemas.engines.prusa_slicer.options import (
+    TransformOptions as PrusaTransforms,
+)
 from pysl1c3r.utils.gcode import read_gcode_moves, render_gcode_layer
 from tests.fixtures.meshes import box_triangles
 
@@ -68,6 +81,89 @@ def test_read_slicer_gcode(
     assert image.format == "PNG"
     colors = image.getcolors()
     assert colors is not None and len(colors) > 1
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("engine_type", [PrusaSlicer, OrcaSlicer])
+@pytest.mark.parametrize("arrange", [False, True])
+def test_explicit_model_center(
+    engine_type: type[PrusaSlicer] | type[OrcaSlicer],
+    arrange: bool,
+    tmp_path: Path,
+):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 4, 2))
+    )
+    engine = engine_type()
+    if isinstance(engine, PrusaSlicer):
+        transform = PrusaTransforms(rotate=90, center=(36, 24), merge=arrange)
+        settings = PSFDMSliceSettings(
+            output=tmp_path,
+            transform_options=transform,
+            options=PrusaOptions(
+                start_gcode="",
+                end_gcode="",
+                binary_gcode=False,
+                extruder_offset=[(0, 0)],
+                start_filament_gcode=[""],
+                end_filament_gcode=[""],
+                skirts=0,
+                brim_width=0,
+            ),
+        )
+        output = engine.slice(model, settings=settings)
+        transform.merge = False
+        assert engine.validate_build_volume(model, settings=settings).fits
+        transform.center = (-100, -100)
+        assert not engine.validate_build_volume(model, settings=settings).fits
+        assert not engine.validate_model_configuration(
+            model, settings=settings
+        ).valid
+        with pytest.raises(BuildPlateExceededError):
+            engine.estimate(model, settings=settings)
+    else:
+        transform = OrcaTransforms(
+            rotate=90, center=(36, 24), arrange=1 if arrange else 0
+        )
+        settings = OrcaSlicerBBLSliceSettings(
+            outputdir=tmp_path,
+            transform_options=transform,
+            options=OrcaOptions(
+                machine_start_gcode="",
+                machine_end_gcode="",
+                extruder_offset=[(0, 0)],
+                filament_start_gcode=[""],
+                filament_end_gcode=[""],
+                skirt_loops=0,
+                brim_width=0,
+                enable_prime_tower=False,
+            ),
+        )
+        output = engine.slice(model, settings=settings)
+        transform.arrange = 0
+        assert engine.validate_build_volume(model, settings=settings).fits
+        transform.center = (-100, -100)
+        assert not engine.validate_build_volume(model, settings=settings).fits
+        assert not engine.validate_model_configuration(
+            model, settings=settings
+        ).valid
+        with pytest.raises(BuildPlateExceededError):
+            engine.estimate(model, settings=settings)
+    moves = read_gcode_moves(output.output_path)
+    points = [
+        point
+        for move in moves
+        if move.kind == "extrusion"
+        for point in (move.start, move.end)
+    ]
+    assert points
+    left, right = min(p[0] for p in points), max(p[0] for p in points)
+    front, back = min(p[1] for p in points), max(p[1] for p in points)
+    assert ((left + right) / 2, (front + back) / 2) == pytest.approx(
+        (36, 24), abs=0.1
+    )
+    assert right - left < back - front
 
 
 @pytest.mark.native_slicer

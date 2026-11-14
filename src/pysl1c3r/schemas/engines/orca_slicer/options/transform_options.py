@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, FiniteFloat
 
 from pysl1c3r.core import BaseOrcaSlicerSchema
 
@@ -9,6 +9,8 @@ __all__ = ["TransformOptions"]
 
 class TransformOptions(BaseOrcaSlicerSchema):
     params_priority_: int = 1
+
+    center: tuple[FiniteFloat, FiniteFloat] | None = None
 
     arrange: Literal[0, 1] = Field(
         default=0,

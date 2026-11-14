@@ -1,8 +1,32 @@
 # Integrated native test for 0.7.0
 
+## Explicit center transform: local checks
+
+On 2026-11-14, the center-transform checkout added explicit XY placement
+through the existing Prusa and Orca transform settings. The real Orca
+project regression now keeps the physical 256 × 256 mm bed while matching
+the reference model centers. It retains the earlier second-plate 2 s bound
+and does not resolve the documented wipe-path difference.
+
+The Linux suite passed 578 distinct tests with 100% cumulative Python
+coverage (8,237 statements). Six generator tests needed a retry with `ruff`
+on PATH. Pyright reported zero errors and warnings, and Ruff and strict
+OpenSpec validation passed. Eight selected regressions also passed on
+macOS 27 arm64: both FDM engines with and without arrangement, the two
+real-project plates, and both SLA display orientations with an explicit
+center. The FDM tests inspect exported extrusion coordinates and reject
+out-of-bounds centers through validation and estimation.
+
+These checks used temporary Python/native overlays. Prusa and Orca bindings
+were linked locally against existing upstream build caches, with the changed
+runtime and SLA sources compiled on each host; the other backends came from
+CI artifacts. These are development checks, not clean installed-wheel or
+release-artifact validation of the center change. No MR was merged and
+nothing was published.
+
 ## Combined CI-native candidate with CORE One profiles
 
-On 2026-11-14, the combined checkout above was extended with !278 and !279:
+On 2026-11-14, the combined checkout described below was extended with !278 and !279:
 the generated Prusa manufacturer profiles and refreshed geometry output
 schemas. Its staged Git tree was `0eefb0a2355c4724ca75fd584626250b772cd038`.
 No MR was merged. The local wheel used all four native archives downloaded

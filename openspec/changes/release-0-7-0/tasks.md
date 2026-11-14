@@ -27,6 +27,7 @@
   - Changing the reference tower position in a diagnostic first-plate run reduced the rounded time difference from about 19 s to about 1.3 s while preserving rounded material totals. Placement and settings were different, so time equivalence remains unproven.
   - On each real-project plate, the in-memory estimate matches the wrapper's full-export time within 0.01 s on Linux and macOS 27. The official CLI uses different placement, so its time comparison remains open.
   - Artificial native bed rectangles aligned observed model paths with the official exports. The first plate's time matched within G-code rounding; the second differed by 1.404 s, exceeding the 1.01 s comparison tolerance. Bed dimensions and some generated commands differ, so time equivalence remains unproven.
+  - Explicit XY centers now let the real-project regression use the actual 256 × 256 mm printer bed and the official exports’ measured model positions. Local Linux and macOS 27 estimates and exports passed the existing bounds; the second plate still uses a 2 s bound and retains its documented wipe-path difference. General upstream time equivalence remains open.
 - [x] 3.2 Implement Orca plate selection and per-plate and per-material results; test multi-plate and single-plate regressions.
 - [x] 3.3 Implement Prusa plate selection within actual FDM and SLA capabilities; test supported paths and explicit unsupported errors.
 - [x] 3.4 Document material and plate support and verify examples against the public API.
