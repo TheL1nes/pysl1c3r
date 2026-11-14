@@ -13,6 +13,7 @@ from pysl1c3r.core import (
     SlicingObjectsError,
 )
 from pysl1c3r.core.types import OrcaSlcierBBLFilamentProfileType
+from pysl1c3r.engines.orca_slicer.slicer import filament_slot_errors
 from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerBBLSliceSettings,
@@ -28,6 +29,11 @@ from pysl1c3r.utils.gcode import read_gcode_moves, render_gcode_layer
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
+
+
+def test_orca_defers_slot_validation_when_filaments_are_unspecified():
+    options = PrintOptions(support_filament=2)
+    assert filament_slot_errors(options, 0, None) == []
 
 
 @pytest.mark.native_slicer
