@@ -36,8 +36,10 @@
   - The Sonic Mega 8K V2 machine-volume settings are available separately from material settings. The manufacturer download does not identify an Anycubic resin profile; resin parameters and complete profile verification remain open.
 - [x] 4.2 Expose auto-orientation, Z rotation and centering in the requested order; test transforms and bounds.
 - [x] 4.3 Implement plate arrangement and explicit placement failures; test multiple objects and insufficient volume.
-- [ ] 4.4 Validate FDM and SLA support settings, painted regions, islands and collisions; add real-model regressions including Sappho.
-  - Prusa SLA estimation and export reject generated supports or pads outside the configured display. Regressions cover both pad states and recovery with a larger display; model-only build-volume validation does not generate supports. The combined Linux check is recorded in `docs/integrated-native-test-0.7.0.md`; macOS validation of this change remains pending.
+- [x] 4.4 Validate FDM and SLA support settings, painted regions, islands and collisions; add real-model regressions including Sappho.
+  - Combined installed-wheel regressions passed on Linux and macOS 27 arm64 for painted FDM enforcers and blockers, nearby Prusa SLA islands with both support trees, Dragonfruit support collisions, and Prusa supports and pads outside the display. Model-only build-volume validation does not generate supports. The collision regression's stronger triangle-intersection check is in [!221](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/merge_requests/221).
+  - The separate Sappho contact regression in [!241](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/merge_requests/241) passed with the current CI Dragonfruit artifact on both platforms: every exported tip centre was within 0.001 mm of the model surface. It checks tip contact, not complete collision freedom or physical printability. Its export-format assumption and the model's self-intersections are documented in that MR and the README.
+  - Prusa branching estimates can vary between runs; the independent sampler change in [!218](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/merge_requests/218) and the remaining estimate comparisons are tracked in 5.1. The support-test MRs are independent of this branch and must also be reviewed.
 - [x] 4.5 Compare estimated supports with exported geometry and document known limitations.
 
 ## 5. Estimates and previews
