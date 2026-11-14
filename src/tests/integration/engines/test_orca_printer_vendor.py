@@ -437,3 +437,8 @@ def test_orca_real_plate_materials_match_official_export(
     assert [
         item.wipe_tower_material_ml for item in estimate.filaments
     ] == pytest.approx(tower_volumes, abs=0.00001)
+    assert [
+        item.flush_material_ml for item in estimate.filaments
+    ] == pytest.approx(
+        [2.09621143, 2.09621143, 1.04810571, 1.04810571], abs=0.00001
+    )
