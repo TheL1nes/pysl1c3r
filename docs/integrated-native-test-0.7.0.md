@@ -1,5 +1,39 @@
 # Integrated native test for 0.7.0
 
+## Combined CI-native candidate with CORE One profiles
+
+On 2026-11-14, the combined checkout above was extended with !278 and !279:
+the generated Prusa manufacturer profiles and refreshed geometry output
+schemas. Its staged Git tree was `0eefb0a2355c4724ca75fd584626250b772cd038`.
+No MR was merged. The local wheel used all four native archives downloaded
+from GitLab Registry, rather than the locally linked Prusa binding used in
+the earlier check. Their `cp312-linux_x86_64` source-key digests were:
+
+| Backend | Digest |
+| --- | --- |
+| Prusa | `f065fc92c88183716b4544505e22ed72059b94e2b46f39dfdca75304256a507b` |
+| Orca | `8b2e0975838babff9b8d826aec62462626abf0f9cbddde0671eb7c9df0e489ef` |
+| Dragonfruit | `9ef9a5547158862e6473c060d9b1c331037acda165c1aa177f334629e1df65d9` |
+| UVTools | `ec8698bd0ec3077c02a766b686933e5a715c6f5ec3a9d0daae5c89c61483edc3` |
+
+The wheel was 158,236,485 bytes, SHA-256
+`56da9f5ed29adacf683aa47e134bcb9a241c6b374645919fc095250b6128d545`.
+After installation in a separate Python 3.12.14 environment, it passed all
+579 tests, with 100% Python coverage (8,235 statements) and zero Pyright
+errors or warnings. All 232 files from the checked Prusa/Orca source notice
+directories matched their packaged bytes; the Rust notice registry contained
+126 entries. The generated profile-name module and both refreshed output
+schema modules also matched the source checkout.
+
+The same wheel passed the offline `ubuntu:24.04` smoke check described below:
+four-backend estimation and export, STEP import, CORE One selection, geometry
+validation and UVTools metadata/diagnostics. It used a standalone Python
+distribution and a wheelhouse, with a 4 GiB container memory limit and no
+system ICU or host native libraries. The host suite used Pydantic 2.12.5;
+the clean installation used 2.14.3. This local candidate does not verify
+the tag-only release transfer, macOS candidate, or completeness of the
+dependency/source-distribution audit. Nothing was published.
+
 ## Display and support bounds: combined Linux check
 
 On 2026-11-14, a temporary checkout based on `161f384` combined the existing
