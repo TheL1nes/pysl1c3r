@@ -5,6 +5,10 @@
 #include <cmath>
 #ifndef PRUSA
 #include "libslic3r/Exception.hpp"
+namespace Slic3r {
+PrintRegionConfig region_config_from_model_volume(const PrintRegionConfig&, const DynamicPrintConfig*,
+                                                  const ModelVolume&, size_t, std::vector<int>&);
+}
 #endif
 namespace slicer_engine {
 Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std::string& output,
@@ -23,8 +27,40 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
 #endif
     print.set_status_silent();
     for (auto* object : model.objects) print.auto_assign_extruders(object);
-    print.apply(model, config);
 #ifndef PRUSA
+    try {
+        const auto filament_count = config.option<ConfigOptionFloats>("filament_diameter")->size();
+        PrintRegionConfig defaults;
+        defaults.apply(config, true);
+        std::vector<int> variants;
+        for (const auto* object : model.objects) {
+            if (std::none_of(object->instances.begin(), object->instances.end(),
+                             [](const auto* instance) { return instance->is_printable(); })) continue;
+            for (const char* name : {"support_filament", "support_interface_filament"}) {
+                const auto* slot = object->config.option(name);
+                if (slot && slot->getInt() > 0 && static_cast<size_t>(slot->getInt()) > filament_count)
+                    throw std::invalid_argument(std::string(name) + " references unavailable filament slot " + std::to_string(slot->getInt()));
+            }
+            for (const auto* part : object->volumes) {
+                if (!part->is_model_part()) continue;
+                std::vector<PrintRegionConfig> regions;
+                regions.push_back(region_config_from_model_volume(defaults, nullptr, *part, filament_count, variants));
+                for (const auto& range : object->layer_config_ranges)
+                    regions.push_back(region_config_from_model_volume(defaults, &range.second.get(), *part, filament_count, variants));
+                for (const auto* modifier : object->volumes)
+                    if (modifier->is_modifier())
+                        for (const auto& region : regions)
+                            region_config_from_model_volume(region, nullptr, *modifier, filament_count, variants);
+            }
+        }
+    } catch (const std::invalid_argument& error) {
+        if (validation_result) {
+            validation_result->validation_error = error.what();
+            return estimate;
+        }
+        throw OrcaConfigurationError(error.what());
+    }
+    print.apply(model, config);
     const auto& matrix = print.config().flush_volumes_matrix.values;
     const auto head_count = print.config().flush_multiplier.size();
     const auto per_head = head_count ? matrix.size() / head_count : 0;
@@ -42,6 +78,7 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
     }
 #endif
 #ifdef PRUSA
+    print.apply(model, config);
     const std::string error = print.validate();
 #else
     const std::string error = print.validate().string;

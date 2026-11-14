@@ -1,0 +1,64 @@
+--- a/src/libslic3r/PrintObject.cpp
++++ b/src/libslic3r/PrintObject.cpp
+@@ -1,3 +1,4 @@
++#include <stdexcept>
+ #include "ExPolygon.hpp"
+ #include "Config.hpp"
+ #include "Exception.hpp"
+@@ -4273,16 +4274,17 @@
+ 
+ } // void PrintObject::bridge_over_infill()
+ 
+-static void clamp_exturder_to_default(ConfigOptionInt &opt, size_t num_extruders)
++static void clamp_exturder_to_default(ConfigOptionInt &opt, size_t num_extruders, const char *name)
+ {
+     if (opt.value > (int)num_extruders)
+-        // assign the default extruder
+-        opt.value = 1;
++        throw std::invalid_argument(std::string(name) + " references unavailable filament slot " + std::to_string(opt.value));
+ }
+ 
+-static void clamp_feature_filament_to_valid(ConfigOptionInt &opt, size_t num_extruders)
++static void clamp_feature_filament_to_valid(ConfigOptionInt &opt, size_t num_extruders, const char *name)
+ {
+-    if (opt.value <= 0 || opt.value > (int)num_extruders)
++    if (opt.value > (int)num_extruders)
++        throw std::invalid_argument(std::string(name) + " references unavailable filament slot " + std::to_string(opt.value));
++    if (opt.value <= 0)
+         opt.value = 1;
+ }
+ 
+@@ -4294,9 +4296,9 @@
+         src_normalized.normalize_fdm();
+         update_static_print_config_from_dynamic(config, src_normalized, variant_index, print_options_with_variant, 1);
+     }
+-    // Clamp invalid extruders to the default extruder (with index 1).
+-    clamp_exturder_to_default(config.support_filament,           num_extruders);
+-    clamp_exturder_to_default(config.support_interface_filament, num_extruders);
++    // Reject support filament selections beyond the configured slots.
++    clamp_exturder_to_default(config.support_filament,           num_extruders, "support_filament");
++    clamp_exturder_to_default(config.support_interface_filament, num_extruders, "support_interface_filament");
+     return config;
+ }
+ 
+@@ -4422,13 +4424,13 @@
+         assert(volume.is_model_part());
+     	apply_to_print_region_config(config, *layer_range_config, feature_overrides, variant_index);
+     }
+-    // Resolve feature defaults and clamp invalid extruders to index 1.
+-    clamp_feature_filament_to_valid(config.sparse_infill_filament_id, num_extruders);
+-    clamp_feature_filament_to_valid(config.outer_wall_filament_id, num_extruders);
+-    clamp_feature_filament_to_valid(config.inner_wall_filament_id, num_extruders);
+-    clamp_feature_filament_to_valid(config.internal_solid_filament_id, num_extruders);
+-    clamp_feature_filament_to_valid(config.top_surface_filament_id, num_extruders);
+-    clamp_feature_filament_to_valid(config.bottom_surface_filament_id, num_extruders);
++    // Resolve feature defaults and reject unavailable filament slots.
++    clamp_feature_filament_to_valid(config.sparse_infill_filament_id, num_extruders, "sparse_infill_filament_id");
++    clamp_feature_filament_to_valid(config.outer_wall_filament_id, num_extruders, "outer_wall_filament_id");
++    clamp_feature_filament_to_valid(config.inner_wall_filament_id, num_extruders, "inner_wall_filament_id");
++    clamp_feature_filament_to_valid(config.internal_solid_filament_id, num_extruders, "internal_solid_filament_id");
++    clamp_feature_filament_to_valid(config.top_surface_filament_id, num_extruders, "top_surface_filament_id");
++    clamp_feature_filament_to_valid(config.bottom_surface_filament_id, num_extruders, "bottom_surface_filament_id");
+     if (config.sparse_infill_density.value < 0.00011f)
+         // Switch of infill for very low infill rates, also avoid division by zero in infill generator for these very low rates.
+         // See GH issue #5910.

@@ -601,6 +601,101 @@ def test_orca_rejects_unavailable_filament_in_layer_range(
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    ("scope", "key"),
+    [
+        ("object", "support_filament"),
+        ("part", "outer_wall_filament_id"),
+        ("layer", "inner_wall_filament_id"),
+    ],
+)
+def test_orca_rejects_unavailable_project_feature_filament(
+    orca_plate_project: Path, tmp_path: Path, scope: str, key: str
+):
+    project = tmp_path / "unavailable-feature.3mf"
+    with ZipFile(orca_plate_project) as source, ZipFile(project, "w") as target:
+        settings_xml = ElementTree.fromstring(source.read(SETTINGS_PATH))
+        reference = settings_xml.find(
+            "plate/model_instance/metadata[@key='object_id']"
+        )
+        assert reference is not None
+        object_id = reference.get("value")
+        obj = settings_xml.find(f"object[@id='{object_id}']")
+        assert obj is not None
+        if scope != "layer":
+            destination = obj if scope == "object" else obj.find("part")
+            assert destination is not None
+            ElementTree.SubElement(destination, "metadata", key=key, value="3")
+        for info in source.infolist():
+            if info.filename == "Metadata/layer_config_ranges.xml":
+                continue
+            data = (
+                ElementTree.tostring(settings_xml)
+                if info.filename == SETTINGS_PATH
+                else source.read(info)
+            )
+            target.writestr(info, data)
+        if scope == "layer":
+            target.writestr(
+                "Metadata/layer_config_ranges.xml",
+                '<objects><object id="1"><range min_z="0" max_z="1">'
+                f'<option opt_key="{key}">3</option></range></object></objects>',
+            )
+    settings = OrcaSlicerBBLSliceSettings(
+        plate_id=1,
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P", "Generic PLA @BBL P1P"],
+        options=PrintOptions(curr_bed_type="Textured PEI Plate"),
+    )
+    report = OrcaSlicer().validate_model_configuration(
+        project, settings=settings
+    )
+    assert not report.valid
+    assert any(key in error.message for error in report.errors)
+    with pytest.raises(InvalidSlicerSettingsError, match=key):
+        OrcaSlicer().estimate(project, settings=settings)
+
+
+@pytest.mark.native_slicer
+def test_orca_project_part_overrides_object_feature_filament(
+    orca_plate_project: Path, tmp_path: Path
+):
+    with ZipFile(orca_plate_project) as archive:
+        settings_xml = ElementTree.fromstring(archive.read(SETTINGS_PATH))
+    reference = settings_xml.find(
+        "plate/model_instance/metadata[@key='object_id']"
+    )
+    assert reference is not None
+    obj = settings_xml.find(f"object[@id='{reference.get('value')}']")
+    assert obj is not None
+    part = obj.find("part")
+    assert part is not None
+    ElementTree.SubElement(
+        obj, "metadata", key="outer_wall_filament_id", value="3"
+    )
+    ElementTree.SubElement(
+        part, "metadata", key="outer_wall_filament_id", value="2"
+    )
+    project = tmp_path / "feature-override.3mf"
+    replace_archive_entries(
+        orca_plate_project,
+        project,
+        {SETTINGS_PATH: ElementTree.tostring(settings_xml)},
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        plate_id=1,
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P", "Generic PLA @BBL P1P"],
+        options=PrintOptions(curr_bed_type="Textured PEI Plate"),
+    )
+    engine = OrcaSlicer()
+    assert engine.validate_model_configuration(project, settings=settings).valid
+    assert engine.estimate(project, settings=settings).material_g > 0
+
+
+@pytest.mark.native_slicer
 @pytest.mark.parametrize(("plate_id", "part_count"), [(1, 9), (2, 10)])
 def test_orca_part_assignment_overrides_object_assignment(
     plate_id: int, part_count: int
