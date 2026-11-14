@@ -372,7 +372,12 @@ def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
         [3.08, 2.44], abs=0.0051
     )
     assert estimate.estimated_print_time == pytest.approx(2886, abs=1.01)
-    assert estimate.filaments[1].support_material_g > 0
+    assert [
+        item.support_material_ml for item in estimate.filaments
+    ] == pytest.approx([0, 0.58493963], abs=0.00001)
+    assert [
+        item.flush_material_ml for item in estimate.filaments
+    ] == pytest.approx([1.25772686, 1.25772686], abs=0.00001)
 
 
 @pytest.mark.native_slicer
