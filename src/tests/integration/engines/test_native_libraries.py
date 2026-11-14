@@ -31,7 +31,11 @@ from pysl1c3r.core import (
 from pysl1c3r.engines.dragonfruit import bindings as dragonfruit_bindings
 from pysl1c3r.engines.orca_slicer import orca
 from pysl1c3r.engines.prusa_slicer import prusa
-from pysl1c3r.schemas.engines.dragonfruit import EstimateSettings, SliceJob
+from pysl1c3r.schemas.engines.dragonfruit import (
+    DragonfruitEstimateResult,
+    EstimateSettings,
+    SliceJob,
+)
 from pysl1c3r.schemas.engines.dragonfruit import (
     output as dragonfruit_output,
 )
@@ -41,6 +45,7 @@ from pysl1c3r.schemas.engines.dragonfruit.settings import (
 )
 from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
 from pysl1c3r.schemas.engines.orca_slicer import output as orca_output
+from pysl1c3r.schemas.engines.orca_slicer.estimate import OrcaEstimateResult
 from pysl1c3r.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaOptions,
 )
@@ -66,6 +71,7 @@ from pysl1c3r.schemas.engines.prusa_slicer import (
     PSSLASliceSettings,
 )
 from pysl1c3r.schemas.engines.prusa_slicer import output as prusa_output
+from pysl1c3r.schemas.engines.prusa_slicer.estimate import PrusaEstimateResult
 from pysl1c3r.schemas.engines.prusa_slicer.input import (
     PrintOptions as PrusaOptions,
 )
@@ -274,7 +280,21 @@ def test_native_lifecycle_without_subprocess(
     assert sliced.estimate.estimated_print_time == pytest.approx(
         estimate.estimated_print_time, rel=1e-3, abs=0.01
     )
+    assert isinstance(
+        estimate,
+        PrusaEstimateResult | OrcaEstimateResult | DragonfruitEstimateResult,
+    )
+    assert estimate.calculation_time > 0
+    assert (
+        type(estimate).model_validate_json(estimate.model_dump_json())
+        == estimate
+    )
     if isinstance(case.engine, PrusaSlicer | PrusaSlicerSLA | OrcaSlicer):
+        assert isinstance(estimate, PrusaEstimateResult | OrcaEstimateResult)
+        assert isinstance(
+            estimate.model_dump(mode="json")["calculation_time"], float
+        )
+        assert estimate.settings == sliced.settings
         assert isinstance(
             sliced.model_dump(mode="json")["calculation_time"], float
         )

@@ -15,6 +15,7 @@ from pysl1c3r.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
 from pysl1c3r.schemas.engines.dragonfruit.models import (
+    DragonfruitEstimateResult,
     Estimate,
     EstimateSettings,
     SliceResult,
@@ -159,16 +160,19 @@ class DragonfruitSlicerSlicer(
         *files: Path,
         settings: DragonfruitSliceSettings | None = None,
         output_mesh: Path | None = None,
-    ) -> Estimate:
+    ) -> DragonfruitEstimateResult:
         files, settings = self._before_slice(*files, settings=settings)
-        configuration = self.configuration(settings).model_dump_json()
+        configuration = self.configuration(settings)
         with dragonfruit_errors():
             result = bindings.estimate(
                 [file.resolve() for file in files],
-                configuration,
+                configuration.model_dump_json(),
                 output_mesh.resolve() if output_mesh else None,
             )
-        return Estimate.model_validate_json(result)
+        return DragonfruitEstimateResult(
+            **Estimate.model_validate_json(result).model_dump(),
+            settings=configuration,
+        )
 
     def _slice(
         self, *files: Path, settings: DragonfruitSliceSettings | None = None

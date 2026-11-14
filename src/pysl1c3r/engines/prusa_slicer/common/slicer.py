@@ -20,6 +20,7 @@ from pysl1c3r.schemas.engines.configuration_validation import (
     ConfigurationSkippedCheck,
     ConfigurationValidation,
 )
+from pysl1c3r.schemas.engines.prusa_slicer.estimate import PrusaEstimateResult
 from pysl1c3r.schemas.engines.prusa_slicer.input import PrintOptions
 from pysl1c3r.schemas.engines.prusa_slicer.options import TransformOptions
 from pysl1c3r.schemas.engines.prusa_slicer.plate_result import (
@@ -55,6 +56,11 @@ class PSCommonSlicer(
     ABC,
 ):
     profile_directories: ClassVar[tuple[Path, Path, Path]]
+
+    @abstractmethod
+    def estimate(
+        self, *files: Path, settings: SliceSettingsType | None = None
+    ) -> PrusaEstimateResult: ...
 
     @abstractmethod
     def validate_build_volume(

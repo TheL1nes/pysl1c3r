@@ -8,9 +8,9 @@ from pysl1c3r.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
 from pysl1c3r.schemas.engines.dragonfruit import (
+    DragonfruitEstimateResult,
     DragonfruitSlicerSettings,
     DragonfruitSliceSettings,
-    Estimate,
     ModelInfo,
     SliceResult,
 )
@@ -30,7 +30,7 @@ class DragonfruitSlicer(
         SliceResult,
         ModelInfo,
         DragonfruitSliceSettings,
-        Estimate,
+        DragonfruitEstimateResult,
     ]
 ):
     def __init__(
@@ -78,7 +78,7 @@ class DragonfruitSlicer(
         *files: Path,
         settings: DragonfruitSliceSettings | None = None,
         output_mesh: Path | None = None,
-    ) -> Estimate:
+    ) -> DragonfruitEstimateResult:
         return self.slicer.estimate(
             *files, settings=settings, output_mesh=output_mesh
         )

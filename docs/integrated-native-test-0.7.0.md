@@ -1,5 +1,25 @@
 # Integrated native test for 0.7.0
 
+## Typed estimate settings and native duration
+
+On 2026-11-14, the estimate-settings checkout extended the public estimate
+results with typed settings and native calculation duration. Prusa FDM/SLA
+and Orca keep their resolved global print options; Dragonfruit retains the
+effective estimator settings. The slice result structure is unchanged.
+
+The local Linux suite passed all 578 tests with 100% Python coverage
+(8,265 statements), and Pyright reported zero errors and warnings. A later
+four-case lifecycle run also checked JSON round trips of the complete
+estimate results, including their settings. These checks used the local
+native overlay from the center-transform work, not an installed CI wheel.
+
+On macOS 27 arm64, 28 selected tests passed: 22 wrapper tests, the four
+native lifecycle cases and both plates of the real Orca project. That overlay
+used the current Prusa CI artifact (`dbdc45e363c15c9432c5781dcf7eaef06c31210bc982d19e15cf79b7aa9ee286`),
+the locally linked Orca center-transform binding, and existing Dragonfruit
+and UVTools CI artifacts. It was not a clean-machine or installed-wheel
+validation of this change. No native source or build inputs changed.
+
 ## Explicit center transform: local checks
 
 On 2026-11-14, the center-transform checkout added explicit XY placement

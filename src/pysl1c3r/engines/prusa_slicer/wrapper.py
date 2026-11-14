@@ -17,7 +17,6 @@ from pysl1c3r.schemas.engines.build_volume_validation import (
 from pysl1c3r.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
-from pysl1c3r.schemas.engines.estimate import PrintEstimate
 from pysl1c3r.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
     PSFDMSliceSettings,
@@ -25,6 +24,7 @@ from pysl1c3r.schemas.engines.prusa_slicer import (
     PSSLASlicerSettings,
     PSSLASliceSettings,
 )
+from pysl1c3r.schemas.engines.prusa_slicer.estimate import PrusaEstimateResult
 from pysl1c3r.schemas.engines.prusa_slicer.input import PrintOptions
 from pysl1c3r.schemas.engines.prusa_slicer.plate_result import (
     PrusaPlateObject,
@@ -55,6 +55,7 @@ class BasePrusaSlicer(
         SliceResult[PrintOptions],
         PSModelInfomation,
         SliceSettingsType,
+        PrusaEstimateResult,
     ],
     Generic[SlicerSettingsType, SliceSettingsType, ModelValidatorType],  # noqa: UP046
     ABC,
@@ -107,7 +108,7 @@ class BasePrusaSlicer(
 
     def estimate(
         self, *files: Path, settings: SliceSettingsType | None = None
-    ) -> PrintEstimate:
+    ) -> PrusaEstimateResult:
         return self.slicer.estimate(*files, settings=settings)
 
     def slice(
@@ -131,6 +132,7 @@ class PrusaSlicer(
         SliceResult[PrintOptions],
         PSModelInfomation,
         PSFDMSliceSettings,
+        PrusaEstimateResult,
     ],
 ):
     def __init__(self, *, slicer_settings: PSFDMSlicerSettings | None = None):
@@ -162,6 +164,7 @@ class PrusaSlicerSLA(
         SliceResult[PrintOptions],
         PSModelInfomation,
         PSSLASliceSettings,
+        PrusaEstimateResult,
     ],
 ):
     def __init__(self, *, slicer_settings: PSSLASlicerSettings | None = None):

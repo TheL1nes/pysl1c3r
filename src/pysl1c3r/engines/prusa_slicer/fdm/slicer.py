@@ -14,7 +14,9 @@ from pysl1c3r.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
     PSFDMSliceSettings,
 )
+from pysl1c3r.schemas.engines.prusa_slicer.estimate import PrusaEstimateResult
 from pysl1c3r.schemas.engines.prusa_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.prusa_slicer.output import Result
 from pysl1c3r.schemas.engines.prusa_slicer.plate_result import (
     PrusaPlateEstimate,
     PrusaPlateObject,
@@ -84,7 +86,7 @@ class PSFDMSlicer(
         self,
         *files: Path,
         settings: PSFDMSliceSettings | None = None,
-    ) -> PrintEstimate:
+    ) -> PrusaEstimateResult:
         files, settings = self._before_slice(*files, settings=settings)
         profiles, options = self.configuration(settings)
         transforms_json = self.transform_configuration(settings)
@@ -102,8 +104,8 @@ class PSFDMSlicer(
                 self.slicer_settings.release_memory,
                 plate_id,
             )
-        estimate = PrintEstimate.model_validate(
-            result.estimate, from_attributes=True
+        estimate = PrusaEstimateResult.from_result(
+            Result.model_validate(result)
         )
         if plate_id:
             return PrusaPlateEstimate(

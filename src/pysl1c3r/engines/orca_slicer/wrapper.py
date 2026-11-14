@@ -21,7 +21,7 @@ from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerSliceSettingsType,
 )
 from pysl1c3r.schemas.engines.orca_slicer.estimate import (
-    OrcaPrintEstimate,
+    OrcaEstimateResult,
     OrcaSliceResult,
 )
 
@@ -40,7 +40,7 @@ class OrcaSlicer(
         OrcaSliceResult,
         OrcaSlicerModelInfomation,
         OrcaSlicerSliceSettingsType,
-        OrcaPrintEstimate,
+        OrcaEstimateResult,
     ]
 ):
     def __init__(
@@ -117,7 +117,7 @@ class OrcaSlicer(
         self,
         *files: Path,
         settings: OrcaSlicerSliceSettingsType | None = None,
-    ) -> OrcaPrintEstimate:
+    ) -> OrcaEstimateResult:
         return self.slicer.estimate(*files, settings=settings)
 
     def slice(

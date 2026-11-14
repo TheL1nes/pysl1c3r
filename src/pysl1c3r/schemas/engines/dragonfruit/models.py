@@ -11,6 +11,7 @@ from pysl1c3r.core import (
 from pysl1c3r.schemas.engines.estimate import PrintEstimate
 
 __all__ = [
+    "DragonfruitEstimateResult",
     "Estimate",
     "EstimateSettings",
     "ModelInfo",
@@ -97,6 +98,10 @@ class Estimate(PrintEstimate):
                     f"material_{unit} must equal model plus supports"
                 )
         return self
+
+
+class DragonfruitEstimateResult(Estimate):
+    settings: EstimateSettings
 
 
 class SliceJob(BaseModel):

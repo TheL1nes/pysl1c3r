@@ -126,10 +126,12 @@ def test_prusa_calls_library_with_profiles_and_overrides(
         if args[5]:
             Path(args[5]).touch()
         return SimpleNamespace(
-            estimate=estimate,
+            estimate=SimpleNamespace(**estimate.model_dump(), filaments=[]),
             output_path=args[5],
             settings_json=args[1],
             calculation_time=0.1,
+            validation_error="",
+            model_checked=True,
         )
 
     driver = Mock(run=Mock(side_effect=run), info=Mock(return_value=geometry))
@@ -151,7 +153,11 @@ def test_prusa_calls_library_with_profiles_and_overrides(
     else:
         assert isinstance(engine, BaseSLASlicerEngine)
         assert not isinstance(engine, BaseFDMSlicerEngine | PrusaSlicer)
-    assert engine.estimate(tmp_path / "model.stl").material_g == 1.2
+    result = engine.estimate(tmp_path / "model.stl")
+    assert result.material_g == 1.2
+    assert result.settings.layer_height == 0.2
+    assert result.calculation_time == 0.1
+    assert result.model_dump(mode="json")["calculation_time"] == 0.1
     assert driver.run.call_args.args[4] == native_mode
     assert json.loads(driver.run.call_args.args[1]) == {"layer_height": 0.2}
     assert all(
@@ -160,7 +166,8 @@ def test_prusa_calls_library_with_profiles_and_overrides(
     settings = slice_settings(
         output=tmp_path, options=PrusaOptions(layer_height=0.1)
     )
-    engine.estimate(tmp_path / "model.stl", settings=settings)
+    overridden = engine.estimate(tmp_path / "model.stl", settings=settings)
+    assert overridden.settings.layer_height == 0.1
     assert json.loads(driver.run.call_args.args[1]) == {"layer_height": 0.1}
     sliced = engine.slice(tmp_path / "model.stl", settings=settings)
     assert isinstance(sliced.settings, PrusaOptions)
@@ -199,10 +206,12 @@ def test_orca_resolves_native_profiles_and_releases_temporary_files(
         if args[5]:
             Path(args[5]).touch()
         return SimpleNamespace(
-            estimate=estimate,
+            estimate=SimpleNamespace(**estimate.model_dump(), filaments=[]),
             output_path=args[5],
             settings_json=args[1],
             calculation_time=0.1,
+            validation_error="",
+            model_checked=True,
         )
 
     driver = Mock(
@@ -217,10 +226,11 @@ def test_orca_resolves_native_profiles_and_releases_temporary_files(
     settings = OrcaSlicerBBLSliceSettings(
         options=OrcaOptions(layer_height=0.15), outputdir=tmp_path
     )
-    assert (
-        engine.estimate(tmp_path / "model.stl", settings=settings).material_g
-        == 1.2
-    )
+    result = engine.estimate(tmp_path / "model.stl", settings=settings)
+    assert result.material_g == 1.2
+    assert result.settings.layer_height == 0.15
+    assert result.calculation_time == 0.1
+    assert result.model_dump(mode="json")["calculation_time"] == 0.1
     assert all(not path.exists() for path in profiles)
     sliced = engine.slice(tmp_path / "model.stl", settings=settings)
     assert isinstance(sliced.settings, OrcaOptions)
@@ -396,7 +406,12 @@ def test_dragonfruit_default_settings_and_sync_delegation(
     )
     model = tmp_path / "model.stl"
     model.touch()
-    assert engine.estimate(model, settings=override).material_g == 1.2
+    result = engine.estimate(model, settings=override)
+    assert result.material_g == 1.2
+    assert result.settings.exposure_time_s == 4
+    assert result.settings.material_density_g_ml == 1.3
+    assert result.settings.threads == 3
+    assert result.calculation_time == 0.1
     files, serialized, output_mesh = driver.estimate.call_args.args
     assert files == [model.resolve()]
     assert json.loads(serialized)["exposure_time_s"] == 4

@@ -36,6 +36,7 @@ from pysl1c3r.schemas.engines.orca_slicer import (
     TransformMatrix,
 )
 from pysl1c3r.schemas.engines.orca_slicer.estimate import (
+    OrcaEstimateResult,
     OrcaPrintEstimate,
     OrcaSliceResult,
 )
@@ -43,6 +44,7 @@ from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
 from pysl1c3r.schemas.engines.orca_slicer.material_assignment import (
     OrcaMaterialAssignment,
 )
+from pysl1c3r.schemas.engines.orca_slicer.output import Result
 from pysl1c3r.schemas.engines.orca_slicer.plate_result import (
     OrcaPlateEstimate,
     OrcaPlateSliceResult,
@@ -362,7 +364,7 @@ class OrcaSlicerSlicer(
         self,
         *files: Path,
         settings: OrcaSlicerSliceSettingsType | None = None,
-    ) -> OrcaPrintEstimate:
+    ) -> OrcaEstimateResult:
         files, settings = self._before_slice(*files, settings=settings)
         effective = self.resolve_settings(settings)
         if effective.plate_id is not None:
@@ -389,16 +391,12 @@ class OrcaSlicerSlicer(
                     False,
                     native_material_assignments(effective.material_assignments),
                 )
+        estimate = OrcaEstimateResult.from_result(Result.model_validate(result))
         if effective.plate_id is not None:
-            estimate = OrcaPrintEstimate.model_validate(
-                result.estimate, from_attributes=True
-            )
             return OrcaPlateEstimate(
                 **estimate.model_dump(), plate_id=effective.plate_id
             )
-        return OrcaPrintEstimate.model_validate(
-            result.estimate, from_attributes=True
-        )
+        return estimate
 
     def _slice(
         self,

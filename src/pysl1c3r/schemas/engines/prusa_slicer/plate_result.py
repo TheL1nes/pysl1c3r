@@ -1,7 +1,7 @@
 from pydantic import Field
 
 from pysl1c3r.core import BaseSlicerResult
-from pysl1c3r.schemas.engines.estimate import PrintEstimate
+from pysl1c3r.schemas.engines.prusa_slicer.estimate import PrusaEstimateResult
 from pysl1c3r.schemas.engines.prusa_slicer.input import PrintOptions
 from pysl1c3r.schemas.engines.slice_result import SliceResult
 
@@ -13,7 +13,7 @@ class PrusaPlateObject(BaseSlicerResult):
     instance_count: int = Field(ge=1)
 
 
-class PrusaPlateEstimate(PrintEstimate):
+class PrusaPlateEstimate(PrusaEstimateResult):
     plate_id: int = Field(ge=1)
 
 
