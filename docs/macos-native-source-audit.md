@@ -83,3 +83,13 @@ CTB estimate changes at `46fcba1`. The resulting Git tree
 45 unit tests for macOS notices, native artifact validation and Rust notices
 passed, and the 0.7.0 OpenSpec change passed strict validation. This does not
 test a rebuilt native artifact or the final release packages.
+
+The source prototype omits Git metadata, while the current build script checks
+out and verifies pinned Git revisions. A local experiment created a bundle from
+the shallow Prusa checkout and cloned it without network access. The clone's
+missing parent caused `git fsck` to fail until the pinned commit was explicitly
+marked as the shallow boundary; after that, `git fsck --full --strict` passed.
+The four Prusa patches on this branch applied and passed reverse checks. The
+resulting tracked diff differs from the source tree used for the earlier local
+wheel, so this does not establish that the original build inputs were recovered.
+No corresponding Orca test or offline build was performed.
