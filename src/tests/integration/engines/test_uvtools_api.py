@@ -1,5 +1,6 @@
 import os
 import runpy
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -7,6 +8,13 @@ from pathlib import Path
 import pytest
 
 import pysl1c3r
+from pysl1c3r import DragonfruitSlicer
+from pysl1c3r.schemas.engines.dragonfruit import (
+    DragonfruitSlicerSettings,
+    DragonfruitSliceSettings,
+    SliceJob,
+)
+from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
 
@@ -71,6 +79,97 @@ for attempt in range(2):
         check=True,
     )
     assert result.stdout.count("libicuuc" if partial else "libicudata") == 2
+
+
+@pytest.mark.native_slicer
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="Linux uses bundled OpenSSL"
+)
+def test_uvtools_missing_ssl_does_not_terminate_process(tmp_path: Path) -> None:
+    package = Path(pysl1c3r.__file__).resolve().parent
+    runtime = package / "engines/uvtools"
+    if not (runtime / "uvtools_probe.so").is_file():
+        pytest.skip("UVTools native binding is not installed")
+    for name in ("data", "uc", "i18n"):
+        library = f"libicu{name}.so.72.1.0.3"
+        (tmp_path / library).symlink_to(runtime / library)
+    code = """\
+import sys
+from pysl1c3r.engines.uvtools import SslRuntimeError, uvtools_probe
+
+for attempt in range(2):
+    try:
+        uvtools_probe.metadata(sys.argv[1], '', '', '', False)
+    except SslRuntimeError as error:
+        print(error)
+    else:
+        raise AssertionError('missing OpenSSL was not reported')
+"""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            code,
+            str(tmp_path / "Probe.runtimeconfig.json"),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    assert result.stdout.count("libssl.so.3") == 2
+
+
+@pytest.mark.native_slicer
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="Linux uses bundled OpenSSL"
+)
+@pytest.mark.parametrize("ssl_first", [False, True])
+def test_uvtools_reads_encrypted_ctb_in_fresh_process(
+    tmp_path: Path, ssl_first: bool
+) -> None:
+    runtime = Path(pysl1c3r.__file__).resolve().parent / "engines/uvtools"
+    if not (runtime / "uvtools_probe.so").is_file():
+        pytest.skip("UVTools native binding is not installed")
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (2, 2, 2))
+    )
+    archive = DragonfruitSlicer(
+        slicer_settings=DragonfruitSlicerSettings(
+            auto_supports=False, layer_height_mm=0.25
+        )
+    ).slice(
+        model,
+        settings=DragonfruitSliceSettings(
+            output=tmp_path,
+            job=SliceJob(
+                format_version="v5enc",
+                source_width_px=128,
+                source_height_px=128,
+                width_px=128,
+                height_px=128,
+            ),
+        ),
+    )
+    code = (
+        ("import ssl\nssl.create_default_context()\n" if ssl_first else "")
+        + """\
+import sys
+from pathlib import Path
+from pysl1c3r.engines.uvtools import metadata
+
+print(metadata(Path(sys.argv[1]), full=True).layers)
+"""
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(archive.output_path)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    assert int(result.stdout.strip()) == archive.estimate.layers
 
 
 @pytest.mark.native_slicer
