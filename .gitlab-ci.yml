@@ -44,6 +44,8 @@ python-quality:
     KUBERNETES_HELPER_MEMORY_LIMIT: "1Gi"
 
 release:
+  rules:
+    - if: $CI_COMMIT_TAG || $SLICER_ENGINE_RELEASE_REHEARSAL == "1"
   needs:
     - job: test
       artifacts: true
@@ -55,7 +57,7 @@ release:
     - uv run --no-project --python 3.12 python scripts/release_artifacts.py download dist/linux-manifest.txt dist
     - uv run --no-project --python 3.12 python scripts/release_artifacts.py download dist/macos-manifest.txt dist/macos
     - uvx twine check dist/*.whl dist/*.tar.gz dist/macos/*.whl
-    - uvx twine upload --non-interactive dist/*.whl dist/*.tar.gz dist/macos/*.whl
+    - if [ "${SLICER_ENGINE_RELEASE_REHEARSAL:-}" != 1 ]; then uvx twine upload --non-interactive dist/*.whl dist/*.tar.gz dist/macos/*.whl; fi
 
 native-build:
   stage: native
@@ -224,7 +226,7 @@ test-macos-arm64:
   extends: .macos-arm64
   stage: test
   rules:
-    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_TAG || $SLICER_ENGINE_RELEASE_REHEARSAL == "1"
       allow_failure: false
     - when: on_success
       allow_failure: true
@@ -235,7 +237,7 @@ test-macos-arm64:
     - bash scripts/build_wheel.sh dist/macos
     - bash scripts/run_local_tests.sh dist/macos/*.whl -n0 --junitxml="$CI_PROJECT_DIR/build/macos-tests.xml" --cov-report=term-missing --cov-report=xml:"$CI_PROJECT_DIR/build/macos-coverage.xml"
     - touch dist/macos-manifest.txt
-    - if [ -n "${CI_COMMIT_TAG:-}" ]; then uv run --no-project --python 3.12 python scripts/release_artifacts.py upload dist/macos-manifest.txt dist/macos/*.whl; fi
+    - if [ -n "${CI_COMMIT_TAG:-}" ] || [ "${SLICER_ENGINE_RELEASE_REHEARSAL:-}" = 1 ]; then uv run --no-project --python 3.12 python scripts/release_artifacts.py upload dist/macos-manifest.txt dist/macos/*.whl; fi
   artifacts:
     when: always
     paths:
@@ -272,7 +274,7 @@ test:
     - bash scripts/build_wheel.sh dist
     - bash scripts/run_local_tests.sh dist/*.whl -n0
     - touch dist/linux-manifest.txt
-    - if [ -n "${CI_COMMIT_TAG:-}" ]; then python scripts/release_artifacts.py upload dist/linux-manifest.txt dist/*.whl dist/*.tar.gz; fi
+    - if [ -n "${CI_COMMIT_TAG:-}" ] || [ "${SLICER_ENGINE_RELEASE_REHEARSAL:-}" = 1 ]; then python scripts/release_artifacts.py upload dist/linux-manifest.txt dist/*.whl dist/*.tar.gz; fi
   artifacts:
     paths:
       - dist/linux-manifest.txt
