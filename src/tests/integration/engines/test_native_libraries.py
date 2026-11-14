@@ -786,14 +786,17 @@ def test_prusa_filament_compensation_matches_gcode(model, tmp_path):
 
 def test_dragonfruit_rejects_colliding_supports_and_recovers(tmp_path):
     file = tmp_path / "narrow support clearance.stl"
+    boxes = (
+        ((-2, -1, 0), (-0.1, 3, 6)),
+        ((0.7, -1, 0), (2.7, 3, 6)),
+        ((0, 0, 5), (0.6, 2, 6)),
+        ((-1.9, -0.9, 0), (2.6, -0.1, 6)),
+        ((-1.9, 2.1, 0), (2.6, 2.9, 6)),
+    )
     file.write_bytes(
         bytes(80)
         + struct.pack("<I", 60)
-        + box_triangles((-2, -1, 0), (-0.1, 3, 6))
-        + box_triangles((0.7, -1, 0), (2.7, 3, 6))
-        + box_triangles((0, 0, 5), (0.6, 2, 6))
-        + box_triangles((-1.9, -0.9, 0), (2.6, -0.1, 6))
-        + box_triangles((-1.9, 2.1, 0), (2.6, 2.9, 6))
+        + b"".join(box_triangles(low, high) for low, high in boxes)
     )
     engine = DragonfruitSlicer()
     supported = tmp_path / "supported.stl"
@@ -801,19 +804,34 @@ def test_dragonfruit_rejects_colliding_supports_and_recovers(tmp_path):
         engine.estimate(file, output_mesh=supported)
     assert isinstance(error.value.__cause__, ValueError)
     assert not supported.exists()
+    support_settings = EstimateSettings(
+        support_pillar_diameter_mm=0.3,
+        support_tip_diameter_mm=0.2,
+        support_base_diameter_mm=0.5,
+    )
     estimate = engine.estimate(
         file,
-        settings=DragonfruitSliceSettings(
-            estimate=EstimateSettings(
-                support_pillar_diameter_mm=0.3,
-                support_tip_diameter_mm=0.2,
-                support_base_diameter_mm=0.5,
-            )
-        ),
+        settings=DragonfruitSliceSettings(estimate=support_settings),
         output_mesh=supported,
     )
     assert estimate.support_count >= 3
-    assert supported.is_file()
+    facets = list(struct.iter_unpack("<12fH", supported.read_bytes()[84:]))
+    support_facets = facets[estimate.model_triangle_count :]
+    assert support_facets
+    geometry = engine.info(file)[0]
+    center_x = (geometry.min_x + geometry.max_x) / 2
+    center_y = (geometry.min_y + geometry.max_y) / 2
+    contact = support_settings.support_tip_diameter_mm / 2 + 1e-4
+    for facet in support_facets:
+        for i in (3, 6, 9):
+            x, y = facet[i] + center_x, facet[i + 1] + center_y
+            z = facet[i + 2] - support_settings.object_elevation_mm
+            assert not any(
+                low[0] + 1e-4 < x < high[0] - 1e-4
+                and low[1] + 1e-4 < y < high[1] - 1e-4
+                and low[2] + contact < z < high[2] - contact
+                for low, high in boxes
+            )
 
 
 def test_dragonfruit_scans_small_components_locally(tmp_path):
