@@ -68,6 +68,54 @@ def test_uvtools_reads_original_encrypted_ctb_settings(
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize("auto_supports", [False, True])
+def test_encrypted_ctb_preserves_dragonfruit_estimate(
+    tmp_path: Path, auto_supports: bool
+) -> None:
+    package = Path(pysl1c3r.__file__).resolve().parent
+    if not (package / "engines/uvtools/uvtools_probe.so").is_file():
+        pytest.skip("UVTools native binding is not installed")
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (3, 3, 0.4))
+    )
+    engine = DragonfruitSlicer(
+        slicer_settings=DragonfruitSlicerSettings(
+            auto_supports=auto_supports, layer_height_mm=0.05
+        )
+    )
+    result = engine.slice(
+        model,
+        settings=DragonfruitSliceSettings(
+            output=tmp_path,
+            job=SliceJob(
+                format_version="v5enc",
+                source_width_px=64,
+                source_height_px=64,
+                width_px=64,
+                height_px=64,
+                build_width_mm=20,
+                build_depth_mm=20,
+            ),
+        ),
+    )
+    if auto_supports:
+        assert result.estimate.support_material_ml is not None
+        assert result.estimate.support_material_ml > 0
+    for full in (False, True):
+        report = uvtools.metadata(result.output_path, full=full)
+        assert report.layers == result.estimate.layers
+        assert report.stored_milliliters == pytest.approx(
+            result.estimate.material_ml
+        )
+        assert report.stored_seconds == pytest.approx(
+            result.estimate.estimated_print_time, abs=0.5
+        )
+
+
+@pytest.mark.native_slicer
 def test_uvtools_rejects_invalid_encrypted_ctb_settings_size(
     tmp_path: Path,
 ) -> None:
