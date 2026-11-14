@@ -1,6 +1,6 @@
 from .settings import DragonfruitSlicerSettings
 
-__all__ = ["photon_mono_m7_max_standard_resin"]
+__all__ = ["photon_mono_m7_max_standard_resin", "sonic_mega_8k_v2"]
 
 
 def photon_mono_m7_max_standard_resin(
@@ -20,3 +20,13 @@ def photon_mono_m7_max_standard_resin(
         retract_speed_mm_min=360,
         wait_before_exposure_s=wait_before_exposure_s,
     )
+
+
+def sonic_mega_8k_v2(
+    settings: DragonfruitSlicerSettings,
+) -> DragonfruitSlicerSettings:
+    configured = settings.model_copy()
+    configured.build_width_mm = 330.24
+    configured.build_depth_mm = 185.76
+    configured.max_print_height_mm = 400
+    return configured

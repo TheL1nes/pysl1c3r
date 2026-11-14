@@ -36,6 +36,7 @@
   - A comparison of selected resolved Prusa and Orca settings found matching dimensions and temperatures but different infill patterns; see `docs/core-one-profile-comparison.md`. Complete profile equivalence remains unverified.
   - Orca 2.5.0 Prusa presets are generated through the native resolver, while previously available names removed upstream retain their earlier settings. Other vendor profile updates and manufacturer equivalence remain open.
   - A Photon M7 Max Standard Resin settings constructor uses published dimensions and standard-speed process values and requires caller-supplied density and wait time. It is not a complete manufacturer-verified profile; Phrozen and the remaining values still need verification.
+  - The Sonic Mega 8K V2 machine-volume settings are available separately from material settings. The manufacturer download does not identify an Anycubic resin profile; resin parameters and complete profile verification remain open.
 - [x] 4.2 Expose auto-orientation, Z rotation and centering in the requested order; test transforms and bounds.
 - [x] 4.3 Implement plate arrangement and explicit placement failures; test multiple objects and insufficient volume.
 - [ ] 4.4 Validate FDM and SLA support settings, painted regions, islands and collisions; add real-model regressions including Sappho.

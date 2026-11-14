@@ -26,3 +26,7 @@ Anycubic's [Standard Resin user manual](https://cdn.shopify.com/s/files/1/0245/5
 ## Sonic Mega 8K V2 and Anycubic resin
 
 [Phrozen's printer setup table](https://helpcenter.phrozen3d.com/hc/en-us/articles/6316129319705-How-to-Manually-Add-Your-3D-Printer-to-Slicer-Software) lists 330.24 × 185.76 × 400 mm and 7680 × 4320 pixels for this model. This establishes machine dimensions, not exposure and motion settings for Anycubic Standard Resin. No manufacturer profile for that specific printer and resin combination has been verified here; those values and material density remain unverified rather than manufacturer recommendations.
+
+`sonic_mega_8k_v2(settings)` returns a copy with those three build-volume dimensions. It leaves all material, timing and support settings unchanged; the caller must choose and validate those separately. This is a machine-volume configuration, not a verified resin profile.
+
+Phrozen's [CHITUBOX profile download page](https://info.phrozen3d.com/pages/chitubox-printing-profiles) links a profile under the V2 label. The downloaded file (SHA-256 `ae7305380a469dae2c8de236903c34822369a372320be4c46aa61a65fb60a174`, checked 2026-11-14) identifies its machine as `Phrozen Sonic Mega 8K` and lists no Anycubic resin. It does not establish the requested resin settings for the V2.

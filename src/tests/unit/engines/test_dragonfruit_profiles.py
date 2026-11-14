@@ -3,7 +3,13 @@ from pydantic import ValidationError
 
 from pysl1c3r.schemas.engines.dragonfruit.profiles import (
     photon_mono_m7_max_standard_resin,
+    sonic_mega_8k_v2,
 )
+from pysl1c3r.schemas.engines.dragonfruit.settings import (
+    DragonfruitSlicerSettings,
+)
+
+__all__: list[str] = []
 
 
 def test_photon_m7_max_standard_resin():
@@ -27,3 +33,19 @@ def test_photon_m7_max_standard_resin():
         photon_mono_m7_max_standard_resin(
             material_density_g_ml=0, wait_before_exposure_s=0.5
         )
+
+
+def test_sonic_mega_8k_v2_preserves_material_settings():
+    original = DragonfruitSlicerSettings(
+        exposure_time_s=3.5, material_density_g_ml=1.13
+    )
+    settings = sonic_mega_8k_v2(original)
+    assert (settings.build_width_mm, settings.build_depth_mm) == (
+        330.24,
+        185.76,
+    )
+    assert settings.max_print_height_mm == 400
+    assert settings.exposure_time_s == 3.5
+    assert settings.material_density_g_ml == 1.13
+    assert original.build_width_mm == 218
+    assert original.max_print_height_mm is None
