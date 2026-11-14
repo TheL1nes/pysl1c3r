@@ -1,0 +1,29 @@
+--- a/bundled_deps/libigl/igl/random_points_on_mesh.cpp
++++ b/bundled_deps/libigl/igl/random_points_on_mesh.cpp
+@@ -10,6 +10,7 @@
+ #include "cumsum.h"
+ #include "histc.h"
+ #include <iostream>
++#include <random>
+ #include <cassert>
+ 
+ template <typename DerivedV, typename DerivedF, typename DerivedB, typename DerivedFI>
+@@ -35,12 +36,15 @@
+   A0.bottomRightCorner(A.size(),1) = A;
+   // Even faster would be to use the "Alias Table Method"
+   cumsum(A0,1,C);
+-  const VectorXs R = (VectorXs::Random(n,1).array() + 1.)/2.;
++  // Keep support sampling independent of the process-wide random state.
++  std::mt19937_64 generator(0);
++  std::uniform_real_distribution<Scalar> uniform(0, 1);
++  const VectorXs R = VectorXs::NullaryExpr(n, [&] { return uniform(generator); });
+   assert(R.minCoeff() >= 0);
+   assert(R.maxCoeff() <= 1);
+   histc(R,C,FI);
+-  const VectorXs S = (VectorXs::Random(n,1).array() + 1.)/2.;
+-  const VectorXs T = (VectorXs::Random(n,1).array() + 1.)/2.;
++  const VectorXs S = VectorXs::NullaryExpr(n, [&] { return uniform(generator); });
++  const VectorXs T = VectorXs::NullaryExpr(n, [&] { return uniform(generator); });
+   B.resize(n,3);
+   B.col(0) = 1.-T.array().sqrt();
+   B.col(1) = (1.-S.array()) * T.array().sqrt();
