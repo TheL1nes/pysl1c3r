@@ -430,6 +430,24 @@ static bool model_fits_build_volume(const Model& model, const DynamicPrintConfig
     return true;
 }
 
+#ifdef PRUSA
+static bool model_fits_sla_display(const Model& model, const DynamicPrintConfig& config)
+{
+    const double width = config.opt_float("display_width");
+    const double height = config.opt_float("display_height");
+    for (const auto* object : model.objects) {
+        for (size_t index = 0; index < object->instances.size(); ++index) {
+            if (!object->instances[index]->printable) continue;
+            const auto bounds = object->instance_bounding_box(index);
+            if (bounds.defined && (bounds.min.x() < -EPSILON || bounds.min.y() < -EPSILON ||
+                bounds.max.x() > width + EPSILON || bounds.max.y() > height + EPSILON))
+                return false;
+        }
+    }
+    return true;
+}
+#endif
+
 static void check_profile_printer(const Preset& profile, const PresetWithVendorProfile& printer,
                                   const DynamicPrintConfig& extra, const std::string& setting,
                                   ProfileCompatibility& result)
@@ -620,7 +638,8 @@ bool fits_prusa_build_volume(const std::string& file, const std::string& options
         if (arrange && !dont_arrange) throw std::invalid_argument("Build volume validation does not support arrangement");
         if (plate_id == 0) model.center_instances_around_point(volume.bed_center());
         if (ensure_on_bed) for (auto* object : model.objects) object->ensure_on_bed();
-        fits = model_fits_build_volume(model, config);
+        fits = model_fits_build_volume(model, config) &&
+            (technology != "sla" || model_fits_sla_display(model, config));
     };
     if (plate_id > 0) with_prusa_plate(model, config, project_version, plate_id, technology, process);
     else process();
@@ -942,6 +961,15 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                     result.validation_error = "Model does not fit the configured build volume";
                     return;
                 }
+#ifdef PRUSA
+                if (technology == "sla" && !model_fits_sla_display(model, config)) {
+                    if (validate_only) {
+                        result.validation_error = "Model does not fit the SLA display";
+                        return;
+                    }
+                    throw PlacementError("Model does not fit the SLA display");
+                }
+#endif
 #ifndef PRUSA
                 if (arrange && !dont_arrange) {
                     const double height = config.opt_float("printable_height");
