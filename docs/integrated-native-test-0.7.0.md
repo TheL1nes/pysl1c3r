@@ -101,3 +101,11 @@ A later local checkout also included the CTB estimate changes from !245. The tes
 The full `src/tests` run passed 601 tests on Linux x86_64 and 596 on macOS 27 arm64, with five Linux-only tests skipped on macOS. The first macOS attempt had one failure because the temporary environment lacked `psutil`; the reported run includes it.
 
 A separate run of `src/tests` and `scripts/schema_generation` with Python coverage passed 607 tests on Linux and measured 8,167 statements with zero missed. The corresponding macOS coverage process also exited successfully with the 100% threshold; a subsequent coverage report showed 8,167 statements and zero missed. Its text log was unavailable after coverage cleanup; the log and coverage data shared a filename prefix, so the test count for that run was not retained. These checks do not establish native-code coverage, release-wheel contents, macOS 26 compatibility, or physical print quality.
+
+## Wheels with combined CTB estimate changes
+
+The same checkout was packaged using `scripts/build_wheel.sh` and locally assembled prebuilt stages. Dragonfruit was rebuilt from the combined source; Prusa, Orca and the UVTools runtime were reused from earlier stages. The Linux x86_64 wheel SHA-256 was `e83a9182a0b26fba99bee093902bde8e223e6ad6948d3ff997f360c2089fa71a`; the delocated macOS 27 arm64 wheel SHA-256 was `143904ff52e1f4f7910045dd0bec8895a9f92c16502a06efcb6b755018b51755`. Both builds produced an sdist with SHA-256 `6393d14352a901f04c6a5d2266d29408b4c79acf202bc11dd801c5dba9f6a637`.
+
+Each wheel was installed offline into a fresh virtual environment outside the checkout. On each platform, the four-backend estimate and export, STEP, CORE One, geometry and UVTools smoke checks passed, followed by 42 selected CTB, encrypted metadata and Sappho integration tests using the installed package. The Linux wheel also passed the same four-backend smoke check in the network-isolated Ubuntu 24.04 container described above, without system ICU. Its Dragonfruit binding, UVTools bridge and managed probe matched the tested native overlay byte for byte.
+
+These are locally assembled test wheels, not release artifacts or clean builds of every native dependency. The macOS check ran on the build host and only covers macOS 27 arm64. The license audit and release artifact verification remain open.
