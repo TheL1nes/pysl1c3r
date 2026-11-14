@@ -47,6 +47,7 @@ def native_wheel(tmp_path: Path) -> Path:
                 backend.encode(),
             )
         archive.writestr("pysl1c3r/engines/lib/libexample.so.1", b"dependency")
+        archive.writestr("pysl1c3r/engines/lib/../../injected.so", b"invalid")
         archive.writestr(
             "pysl1c3r/licenses/prusa/heatshrink/LICENSE", b"heatshrink"
         )
@@ -285,6 +286,31 @@ def test_download_rejects_archive_without_binding(
             tmp_path / "downloaded",
             backend,
         )
+
+
+@pytest.mark.parametrize("backend", ("prusa", "orca", "dragonfruit"))
+def test_download_rejects_native_path_traversal(
+    tmp_path: Path, monkeypatch, backend: Backend
+):
+    archive = tmp_path / "malicious.tar.gz"
+    with tarfile.open(archive, "w:gz") as target:
+        member = tarfile.TarInfo("pysl1c3r/engines/lib/../../injected.so")
+        member.size = 1
+        target.addfile(member, BytesIO(b"x"))
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda request, timeout: BytesIO(archive.read_bytes()),
+    )
+    destination = tmp_path / "downloaded"
+    (destination / "pysl1c3r/engines/lib").mkdir(parents=True)
+    with pytest.raises(ValueError, match="Unexpected native artifact member"):
+        download_native(
+            urllib.request.Request("http://localhost/native"),
+            destination,
+            backend,
+        )
+    assert not (destination / "pysl1c3r/injected.so").exists()
 
 
 def test_native_archive_rejects_old_package_layout(tmp_path: Path):

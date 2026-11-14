@@ -132,10 +132,12 @@ def native_revision(root: Path, backend: Backend) -> str:
 
 
 def is_native_file(name: str, backend: Backend) -> bool:
+    path = PurePosixPath(name)
+    if ".." in path.parts:
+        return False
     if backend == "uvtools":
-        path = PurePosixPath(name)
         prefix = PurePosixPath("pysl1c3r/engines/uvtools")
-        if ".." in path.parts or not path.is_relative_to(prefix):
+        if not path.is_relative_to(prefix):
             return False
         relative = path.relative_to(prefix)
         if len(relative.parts) == 1:
@@ -151,7 +153,7 @@ def is_native_file(name: str, backend: Backend) -> bool:
             ".dylibs",
         }
     folder = BINDINGS[backend].split("/")[0]
-    license_file = ".." not in PurePosixPath(name).parts and (
+    license_file = (
         name == f"pysl1c3r/licenses/{backend}-LICENSE"
         or name.startswith(f"pysl1c3r/licenses/{backend}/")
     )
