@@ -147,6 +147,9 @@ def native_repository(tmp_path: Path) -> Path:
     ("relative_path", "affected"),
     [
         ("src/native/core/prusa.patch", {"prusa"}),
+        ("src/native/core/prusa-debug-ply.patch", {"prusa"}),
+        ("src/native/core/prusa-branching-random.patch", {"prusa"}),
+        ("src/native/core/CMakeLists.txt", {"prusa", "orca"}),
         ("src/native/core/orca.patch", {"orca"}),
         ("src/native/core/orca-revision.txt", {"orca"}),
         ("scripts/linux_native_notices.py", {"prusa", "orca", "dragonfruit"}),
