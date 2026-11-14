@@ -823,15 +823,42 @@ def test_dragonfruit_rejects_colliding_supports_and_recovers(tmp_path):
     center_y = (geometry.min_y + geometry.max_y) / 2
     contact = support_settings.support_tip_diameter_mm / 2 + 1e-4
     for facet in support_facets:
-        for i in (3, 6, 9):
-            x, y = facet[i] + center_x, facet[i + 1] + center_y
-            z = facet[i + 2] - support_settings.object_elevation_mm
-            assert not any(
-                low[0] + 1e-4 < x < high[0] - 1e-4
-                and low[1] + 1e-4 < y < high[1] - 1e-4
-                and low[2] + contact < z < high[2] - contact
-                for low, high in boxes
+        triangle = [
+            (
+                facet[i] + center_x,
+                facet[i + 1] + center_y,
+                facet[i + 2] - support_settings.object_elevation_mm,
             )
+            for i in (3, 6, 9)
+        ]
+        for low, high in boxes:
+            # Clip the entire face, including edges that cross an obstacle.
+            polygon = triangle
+            for axis, margin in enumerate((1e-4, 1e-4, contact)):
+                for bound, direction in (
+                    (low[axis] + margin, 1),
+                    (high[axis] - margin, -1),
+                ):
+                    clipped = []
+                    for start, end in zip(
+                        polygon, polygon[1:] + polygon[:1], strict=True
+                    ):
+                        start_distance = direction * (start[axis] - bound)
+                        end_distance = direction * (end[axis] - bound)
+                        if start_distance >= 0:
+                            clipped.append(start)
+                        if (start_distance >= 0) != (end_distance >= 0):
+                            ratio = start_distance / (
+                                start_distance - end_distance
+                            )
+                            clipped.append(
+                                tuple(
+                                    a + ratio * (b - a)
+                                    for a, b in zip(start, end, strict=True)
+                                )
+                            )
+                    polygon = clipped
+            assert not polygon
 
 
 def test_dragonfruit_scans_small_components_locally(tmp_path):
