@@ -95,6 +95,61 @@ __all__: list[str] = []
 pytestmark = pytest.mark.native_slicer
 
 
+@pytest.mark.parametrize("supports", [False, True])
+def test_dragonfruit_estimate_matches_analytic_box(
+    tmp_path: Path, supports: bool
+):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (1, 1, 2))
+    )
+    settings = DragonfruitSlicerSettings(
+        auto_supports=supports,
+        object_elevation_mm=5,
+        support_base_height_mm=0.8,
+        support_head_height_mm=1,
+        support_base_diameter_mm=3,
+        support_pillar_diameter_mm=1,
+        support_tip_diameter_mm=0.4,
+        layer_height_mm=0.05,
+        material_density_g_ml=1.13,
+        exposure_time_s=2,
+        bottom_exposure_time_s=30,
+        bottom_layer_count=5,
+        lift_distance_mm=8,
+        lift_speed_mm_min=360,
+        retract_speed_mm_min=360,
+        wait_before_exposure_s=0.5,
+        wait_after_exposure_s=1.25,
+    )
+    result = DragonfruitSlicer(slicer_settings=settings).estimate(model)
+    layers = 140 if supports else 40
+    support_mm3 = (
+        math.pi
+        * (
+            0.8 / 3 * (1.5**2 + 1.5 * 0.5 + 0.5**2)
+            + 3.2 * 0.5**2
+            + (0.5**2 + 0.5 * 0.2 + 0.2**2) / 3
+        )
+        if supports
+        else 0
+    )
+    total_ml = (2 + support_mm3) / 1000
+    expected_time = (
+        5 * 30 + (layers - 5) * 2 + layers * (8 / 360 * 60 * 2 + 0.5 + 1.25)
+    )
+    assert result.layers == layers
+    assert result.support_count == int(supports)
+    assert result.model_material_ml == pytest.approx(0.002)
+    assert result.support_material_ml == pytest.approx(support_mm3 / 1000)
+    assert result.material_ml == pytest.approx(total_ml)
+    assert result.material_g == pytest.approx(total_ml * 1.13)
+    assert result.estimated_print_time == pytest.approx(expected_time)
+    assert isinstance(result.calculation_time, float)
+    assert result.output_mesh is None
+    assert set(tmp_path.iterdir()) == {model}
+
+
 def test_photon_profile_after_exposure_wait_affects_estimate(tmp_path: Path):
     model = tmp_path / "box.stl"
     model.write_bytes(
