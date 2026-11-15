@@ -11,7 +11,7 @@ The PrusaSlicer 2.9.7 build links the following libraries statically:
 - GLU tessellator: `glu-libtess/LICENSE` from the bundled `tess.c` header.
 - ankerl::unordered_dense 3.1.1: `ankerl/LICENSE` from the bundled header.
 - libnest2d: `libnest2d/LICENSE` from the bundled source. `libnest2d/GPL-3` is the GNU GPL text incorporated by the LGPL.
-- libigl: `libigl/MPL-2.0` is the license referenced by the bundled `random_points_on_mesh.h` and other source files. `libigl/PLY-NOTICE` is from the bundled PLY header and states a condition concerning sale; review its distribution implications.
+- libigl: `libigl/MPL-2.0` is the license referenced by the bundled `random_points_on_mesh.h` and other source files. `libigl/PLY-NOTICE` is from the bundled PLY header and states a condition concerning sale. A patch excludes the debug-only PLY writer from release builds; the header remains in the source distribution, so review its distribution implications.
 - ADMesh: `admesh/NOTICE` preserves the bundled source notice and `admesh/COPYING` provides GPL-2.0-or-later terms. The source refers to an AUTHORS file absent from the checked Prusa and upstream trees; `admesh/debian-copyright` is supplementary provenance, not proof of authorship for the bundled version.
 - Clipper 6.4.2: `clipper/NOTICE` preserves the bundled source notice and `clipper/LICENSE` provides the Boost Software License 1.0.
 - NanoSVG: `nanosvg/NOTICE` preserves the license notice from the dependency header.
