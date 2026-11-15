@@ -126,6 +126,7 @@ def native_repository(tmp_path: Path) -> Path:
         ("src/native/core/prusa.patch", {"prusa"}),
         ("src/native/core/orca.patch", {"orca"}),
         ("src/native/core/orca-revision.txt", {"orca"}),
+        ("src/native/core/macos-shared-deps.patch", {"prusa", "orca"}),
         ("scripts/linux_native_notices.py", {"prusa", "orca", "dragonfruit"}),
         ("scripts/macos_native_notices.py", {"prusa", "orca", "dragonfruit"}),
         ("src/native/licenses/orca/mcut/LICENSE.txt", {"orca"}),

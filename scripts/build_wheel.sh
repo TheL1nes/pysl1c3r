@@ -81,6 +81,12 @@ if [[ "$backend" != dragonfruit ]]; then
         git -C "$prusa_source" checkout --detach FETCH_HEAD
     fi
     [[ "$(git -c safe.directory="$prusa_source" -C "$prusa_source" rev-parse HEAD)" == "$prusa_revision" ]]
+    if [[ "$platform" == Darwin && -z "${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-}" ]]; then
+        dependency_patch="$project_directory/src/native/core/macos-shared-deps.patch"
+        if ! git -c safe.directory="$prusa_source" -C "$prusa_source" apply --reverse --check "$dependency_patch" 2>/dev/null; then
+            git -c safe.directory="$prusa_source" -C "$prusa_source" apply "$dependency_patch"
+        fi
+    fi
     if [[ "$backend" != prusa ]]; then
         mkdir -p "$orca_source"
         orca_source="$(cd "$orca_source" && pwd)"
@@ -102,6 +108,31 @@ if [[ "$backend" != dragonfruit ]]; then
     fi
     prusa_deps_prefix="${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-$build_directory/prusa-deps/destdir/usr/local}"
     prusa_deps_prefix="$(cd "$prusa_deps_prefix" && pwd)"
+    if [[ "$platform" == Darwin ]]; then
+        for library in gmp gmpxx mpfr nlopt; do
+            [[ -f "$prusa_deps_prefix/lib/lib$library.dylib" ]] || {
+                echo "Missing shared dependency: lib$library.dylib" >&2
+                exit 1
+            }
+        done
+        if [[ -z "${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-}" ]]; then
+            notices="$build_directory/macos-shared-notices"
+            mkdir -p "$notices"
+            if [[ -n "${SLICER_ENGINE_MACOS_NOTICES:-}" ]]; then
+                cp -R "$SLICER_ENGINE_MACOS_NOTICES/." "$notices/"
+            fi
+            for library in "$prusa_deps_prefix"/lib/lib{gmp,gmpxx,mpfr,nlopt}*.dylib; do
+                case "$(basename "$library")" in
+                    libgmp*) license=gmp-6.2.1 ;;
+                    libmpfr*) license=mpfr-4.2.1 ;;
+                    libnlopt*) license=nlopt-2.5.0 ;;
+                esac
+                mkdir -p "$notices/$(basename "$library")"
+                cp -R "$project_directory/src/native/licenses/prusa/$license/." "$notices/$(basename "$library")/"
+            done
+            export SLICER_ENGINE_MACOS_NOTICES="$notices"
+        fi
+    fi
     settings+=(-C "cmake.define.CMAKE_PREFIX_PATH=$prusa_deps_prefix${prefix_path:+;$prefix_path}")
     if [[ "$backend" != prusa ]]; then
         orca_deps_prefix="${SLICER_ENGINE_ORCA_DEPS_PREFIX:-$build_directory/orca-deps}"
