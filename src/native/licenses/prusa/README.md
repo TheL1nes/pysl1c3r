@@ -12,6 +12,8 @@ The PrusaSlicer 2.9.7 build links the following libraries statically:
 - ankerl::unordered_dense 3.1.1: `ankerl/LICENSE` from the bundled header.
 - libnest2d: `libnest2d/LICENSE` from the bundled source. `libnest2d/GPL-3` is the GNU GPL text incorporated by the LGPL.
 - libigl: `libigl/MPL-2.0` is the license referenced by the bundled `random_points_on_mesh.h` and other source files.
+- ADMesh: `admesh/NOTICE` preserves the notice from the bundled source and `admesh/COPYING` provides GPL-2.0-or-later terms.
+- Clipper 6.4.2: `clipper/NOTICE` preserves the bundled source notice and `clipper/LICENSE` provides the Boost Software License 1.0.
 
 The GPL and MPL texts come from `/usr/share/common-licenses`. The Linux binding contains symbols from these libraries, but the notices do not establish the exact linked source or complete the audit. Source distribution and relinking for libnest2d remain to be reviewed.
 These notices do not replace the PrusaSlicer license or an audit of its other dependencies.
