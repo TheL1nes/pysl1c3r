@@ -6,16 +6,19 @@ The PrusaSlicer 2.9.7 build links the following libraries statically:
 - LibBGCode revision `167c8e19a26e74de42bbb3622480ee04a9420394`: `libbgcode/LICENSE` from the pinned dependency source.
 - miniz: `miniz/LICENSE` from the bundled PrusaSlicer source.
 - QOI: `qoi/LICENSE` from the bundled `qoi.h` header.
-- semver.c: `semver/LICENSE` from [upstream revision bd1db234](https://github.com/h2non/semver.c/blob/bd1db234a68f305ed10268bd023df1ad672061d7/LICENSE). The bundled source identifies copyright 2015–2017 Tomas Aparicio.
-- AGG: `agg/LICENSE` from the bundled source's `agg/copying`.
+- semver.c: `semver/NOTICE` from the bundled source and `semver/LICENSE` from [upstream revision bd1db234](https://github.com/h2non/semver.c/blob/bd1db234a68f305ed10268bd023df1ad672061d7/LICENSE).
+- AGG: `agg/LICENSE` and `agg/AUTHORS` from the bundled source.
 - GLU tessellator: `glu-libtess/LICENSE` from the bundled `tess.c` header.
 - ankerl::unordered_dense 3.1.1: `ankerl/LICENSE` from the bundled header.
 - libnest2d: `libnest2d/LICENSE` from the bundled source. `libnest2d/GPL-3` is the GNU GPL text incorporated by the LGPL.
-- libigl: `libigl/MPL-2.0` is the license referenced by the bundled `random_points_on_mesh.h` and other source files.
-- ADMesh: `admesh/NOTICE` preserves the notice from the bundled source and `admesh/COPYING` provides GPL-2.0-or-later terms.
+- libigl: `libigl/MPL-2.0` is the license referenced by the bundled `random_points_on_mesh.h` and other source files. `libigl/PLY-NOTICE` is from the bundled PLY header and states a condition concerning sale; review its distribution implications.
+- ADMesh: `admesh/NOTICE` preserves the bundled source notice and `admesh/COPYING` provides GPL-2.0-or-later terms. The source refers to an AUTHORS file absent from the checked Prusa and upstream trees; `admesh/debian-copyright` is supplementary provenance, not proof of authorship for the bundled version.
 - Clipper 6.4.2: `clipper/NOTICE` preserves the bundled source notice and `clipper/LICENSE` provides the Boost Software License 1.0.
 - NanoSVG: `nanosvg/NOTICE` preserves the license notice from the dependency header.
 - tcb::span: `tcbspan/NOTICE` preserves the bundled header notice. Its Boost Software License 1.0 is included in `clipper/LICENSE`.
+- prusa-fdm-mixer: `prusa-fdm-mixer/NOTICE` is from the bundled header and its `LICENSE` from upstream revision `812b153cfbffb56f24c0d6deba59fb4b4e056458`.
+- fast_float: `fast-float/LICENSE` is from the bundled header.
+- CGAL 5.6.2 and Eigen 3.3.7: `cgal/LICENSE*` and `eigen/COPYING.*` are from the versions selected by Prusa's dependency build. System and other platform builds may select different versions.
 
 The GPL and MPL texts come from `/usr/share/common-licenses`. The Linux binding contains symbols from these libraries, but the notices do not establish the exact linked source or complete the audit. Source distribution and relinking for libnest2d remain to be reviewed.
 
