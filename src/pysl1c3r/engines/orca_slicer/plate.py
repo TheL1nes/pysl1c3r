@@ -6,6 +6,7 @@ from pysl1c3r.schemas.engines.project_3mf import (
 from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 
 __all__ = [
+    "PROJECT_EXTENSION",
     "OrcaPlateEmptyError",
     "OrcaPlateNotFoundError",
     "OrcaPlateReferenceError",

@@ -1,9 +1,11 @@
+import json
 import re
 import struct
 import subprocess
 import sys
 from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 from PIL import Image
@@ -32,6 +34,7 @@ from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
     TemperatureOptions,
 )
 from pysl1c3r.utils.gcode import read_gcode_moves, render_gcode_layer
+from pysl1c3r.utils.project_3mf import BAMBU_PROJECT_SETTINGS_PATH
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
@@ -353,6 +356,7 @@ def test_orca_validates_purge_matrix(tmp_path: Path, export: bool):
         wipe_tower_y=[150.0],
         skirt_loops=0,
         detect_thin_wall=True,
+        flush_multiplier=[1.0],
         layer_height=0.1,
         initial_layer_print_height=0.1,
         filament_colour=[
@@ -899,6 +903,7 @@ def test_orca_real_plate_materials_match_official_export(
         options=PrintOptions(
             curr_bed_type="Textured PEI Plate",
             enable_prime_tower=True,
+            flush_multiplier=[0.3],
             wipe_tower_x=[15],
             wipe_tower_y=[150],
         ),
@@ -947,3 +952,198 @@ def test_orca_real_plate_materials_match_official_export(
     assert estimate.estimated_print_time == pytest.approx(
         reference_time, abs=tolerance
     )
+
+
+@pytest.mark.native_slicer
+def test_orca_uses_project_colors_and_purge_settings(tmp_path: Path):
+    project = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    filaments: list[OrcaSlcierBBLFilamentProfileType] = [
+        "Generic PLA @BBL P1P"
+    ] * 4
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        plate_id=2,
+        transform_options=TransformOptions(center=(185.425, 142)),
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=filaments,
+        options=PrintOptions(
+            curr_bed_type="Textured PEI Plate",
+            enable_prime_tower=True,
+            bottom_color_penetration_layers=0,
+            top_color_penetration_layers=0,
+            filament_cooling_before_tower=[10] * 4,
+            filament_retract_length_nc=[10] * 4,
+            initial_layer_travel_acceleration=["100%"],
+            inner_wall_acceleration=[10000],
+            retraction_distances_when_ec=[10] * 4,
+            seam_slope_min_length=20,
+            seam_slope_start_height=0,
+            support_ironing_spacing=0.1,
+            wipe_distance=[1],
+            wipe_tower_x=[15],
+            wipe_tower_y=[150],
+        ),
+    )
+    engine = OrcaSlicer(slicer_settings=OrcaSlicerBBLSlicerSettings(threads=2))
+    estimate = engine.estimate(project, settings=settings)
+    assert [item.material_g for item in estimate.filaments] == pytest.approx(
+        [9.36, 9.24, 4.88, 6.99], abs=0.0051
+    )
+    assert estimate.estimated_print_time == pytest.approx(8250, abs=1.01)
+    assert estimate.settings.filament_colour == [
+        "#00793D",
+        "#000000",
+        "#CD1126",
+        "#FEFEFE",
+    ]
+    assert estimate.settings.flush_multiplier == [1.0]
+    assert estimate.settings.flush_volumes_matrix == [
+        0 if source == target else 280
+        for source in range(4)
+        for target in range(4)
+    ]
+    sliced = engine.slice(project, settings=settings)
+    assert sliced.estimate.material_g == pytest.approx(estimate.material_g)
+    assert sliced.settings.filament_colour == estimate.settings.filament_colour
+    assert engine.validate_model_configuration(project, settings=settings).valid
+
+    assert settings.options is not None
+    settings.options.filament_colour = ["#112233"] * 4
+    with pytest.raises(InvalidSlicerSettingsError, match="purge matrix"):
+        engine.estimate(project, settings=settings)
+    report = engine.validate_model_configuration(project, settings=settings)
+    assert not report.valid
+    assert any("purge matrix" in error.message for error in report.errors)
+    settings.options.flush_volumes_matrix = [
+        0 if source == target else 140
+        for source in range(4)
+        for target in range(4)
+    ]
+    settings.options.flush_multiplier = [0.5]
+    overridden = engine.estimate(project, settings=settings)
+    assert overridden.settings.filament_colour == ["#112233"] * 4
+    assert overridden.settings.flush_volumes_matrix == [
+        0 if source == target else 140
+        for source in range(4)
+        for target in range(4)
+    ]
+    assert overridden.settings.flush_multiplier == [0.5]
+    assert overridden.material_g < estimate.material_g
+
+
+@pytest.mark.native_slicer
+def test_orca_project_purge_matrix_matches_selected_nozzles():
+    project = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/bambu-auto-pa-line-dual.3mf"
+    )
+    filaments: list[OrcaSlcierBBLFilamentProfileType] = [
+        "Bambu PLA Basic @BBL H2D"
+    ] * 8
+    settings = OrcaSlicerBBLSliceSettings(
+        plate_id=1,
+        printer="Bambu Lab H2D 0.4 nozzle",
+        process="0.20mm Standard @BBL H2D",
+        filaments=filaments,
+        options=PrintOptions(enable_prime_tower=False, skirt_loops=0),
+    )
+    engine = OrcaSlicer()
+    assert engine.validate_model_configuration(project, settings=settings).valid
+
+    settings.printer = "Bambu Lab P1P 0.4 nozzle"
+    settings.process = "0.20mm Standard @BBL P1P"
+    p1p_filaments: list[OrcaSlcierBBLFilamentProfileType] = [
+        "Generic PLA @BBL P1P"
+    ] * 8
+    settings.filaments = p1p_filaments
+    with pytest.raises(InvalidSlicerSettingsError, match="nozzles"):
+        engine.estimate(project, settings=settings)
+    report = engine.validate_model_configuration(project, settings=settings)
+    assert not report.valid
+    assert any("nozzles" in error.message for error in report.errors)
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    "problem",
+    [
+        "negative",
+        "missing_matrix",
+        "more_colours",
+        "nozzles",
+        "fast_nozzles",
+    ],
+)
+def test_orca_project_invalid_purge_can_be_overridden(
+    tmp_path: Path, problem: str
+):
+    source = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    project = tmp_path / "invalid-purge.3mf"
+    with ZipFile(source) as source_archive, ZipFile(project, "w") as output:
+        for member in source_archive.infolist():
+            data = source_archive.read(member)
+            if member.filename == BAMBU_PROJECT_SETTINGS_PATH:
+                config = json.loads(data)
+                if problem in {"missing_matrix", "more_colours"}:
+                    config.pop("flush_volumes_matrix")
+                    if problem == "more_colours":
+                        config["filament_colour"] = ["#00793D"]
+                else:
+                    name, value = {
+                        "fast_nozzles": ("flush_multiplier_fast", ["1", "1"]),
+                        "nozzles": ("flush_multiplier", ["1", "1"]),
+                        "negative": ("flush_multiplier", ["-1"]),
+                    }[problem]
+                    config[name] = value
+                data = json.dumps(config).encode()
+            output.writestr(member, data)
+    filaments: list[OrcaSlcierBBLFilamentProfileType] = [
+        "Generic PLA @BBL P1P"
+    ] * 4
+    settings = OrcaSlicerBBLSliceSettings(
+        plate_id=2,
+        transform_options=TransformOptions(center=(185.425, 142)),
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=filaments,
+        options=PrintOptions(
+            curr_bed_type="Textured PEI Plate",
+            enable_prime_tower=True,
+            wipe_tower_x=[15],
+            wipe_tower_y=[150],
+        ),
+    )
+    engine = OrcaSlicer()
+    assert settings.options is not None
+    if problem == "more_colours":
+        settings.options.filament_colour = ["#112233"] * 4
+    message = {
+        "negative": "flush_multiplier",
+        "missing_matrix": "purge matrix",
+        "more_colours": "purge matrix",
+        "nozzles": "purge multiplier",
+        "fast_nozzles": "fast purge multiplier",
+    }[problem]
+    with pytest.raises(InvalidSlicerSettingsError, match=message):
+        engine.estimate(project, settings=settings)
+    report = engine.validate_model_configuration(project, settings=settings)
+    assert not report.valid
+    assert any(message in error.message for error in report.errors)
+    if problem in {"missing_matrix", "more_colours"}:
+        settings.options.flush_volumes_matrix = [
+            0 if source == target else 280
+            for source in range(4)
+            for target in range(4)
+        ]
+    elif problem == "fast_nozzles":
+        settings.options.flush_multiplier_fast = [1.0]
+    else:
+        settings.options.flush_multiplier = [1.0]
+    assert engine.estimate(project, settings=settings).material_g > 0

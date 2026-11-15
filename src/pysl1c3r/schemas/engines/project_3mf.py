@@ -13,6 +13,7 @@ __all__ = [
     "Project3MFColorGroup",
     "Project3MFComponent",
     "Project3MFInstance",
+    "Project3MFMaterialConfiguration",
     "Project3MFMaterialSlot",
     "Project3MFMeshBounds",
     "Project3MFMetadataLoss",
@@ -123,6 +124,26 @@ class Project3MFPartRole(StrEnum):
     MODIFIER = "modifier"
     SUPPORT_ENFORCER = "support-enforcer"
     SUPPORT_BLOCKER = "support-blocker"
+
+
+class Project3MFMaterialConfiguration(BaseSlicerResult):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    filament_colour: list[str] | None = None
+    flush_volumes_matrix: list[Annotated[float, Field(ge=0)]] | None = None
+    flush_multiplier: list[Annotated[float, Field(ge=0)]] | None = None
+    flush_multiplier_fast: list[Annotated[float, Field(ge=0)]] | None = None
+
+    @field_validator("filament_colour", mode="before")
+    @classmethod
+    def normalize_colours(
+        cls, colours: list[str | None] | None
+    ) -> list[str] | None:
+        return (
+            ["" if colour is None else colour for colour in colours]
+            if isinstance(colours, list)
+            else colours
+        )
 
 
 class Project3MFSettings(BaseModel):

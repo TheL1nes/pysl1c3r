@@ -13,6 +13,7 @@ from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFColorGroup,
     Project3MFComponent,
     Project3MFInstance,
+    Project3MFMaterialConfiguration,
     Project3MFMaterialSlot,
     Project3MFObject,
     Project3MFObjectMetadata,
@@ -39,7 +40,11 @@ from pysl1c3r.utils.project_3mf_package import (
 from pysl1c3r.utils.project_3mf_preview import read_previews
 from pysl1c3r.utils.project_3mf_xml import Safe3MFTreeBuilder
 
-__all__ = ["inspect_3mf_structure"]
+__all__ = [
+    "BAMBU_PROJECT_SETTINGS_PATH",
+    "inspect_3mf_structure",
+    "read_3mf_material_configuration",
+]
 
 CORE_NAMESPACE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
 MATERIAL_NAMESPACE = (
@@ -242,6 +247,29 @@ def read_plates(
 
 def slot_value[T](values: list[T], index: int) -> T | None:
     return values[index] if index < len(values) else None
+
+
+def read_3mf_material_configuration(
+    path: Path, *, overridden: set[str] | None = None
+) -> Project3MFMaterialConfiguration | None:
+    with ZipFile(path) as archive:
+        names = archive.namelist()
+        if names.count(BAMBU_PROJECT_SETTINGS_PATH) > 1:
+            raise ValueError("3MF archive contains duplicate project settings")
+        if BAMBU_PROJECT_SETTINGS_PATH not in names:
+            return None
+        info = archive.getinfo(BAMBU_PROJECT_SETTINGS_PATH)
+        if info.file_size > XML_SIZE_LIMIT:
+            raise ValueError("3MF project settings exceed size limit")
+        data = json.loads(
+            archive.read(info),
+            object_pairs_hook=unique_json_object,
+            parse_constant=reject_json_constant,
+        )
+        if overridden and isinstance(data, dict):
+            for name in overridden:
+                data.pop(name, None)
+    return Project3MFMaterialConfiguration.model_validate(data)
 
 
 def read_bambu_project_settings(

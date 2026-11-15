@@ -49,11 +49,13 @@ from pysl1c3r.schemas.engines.orca_slicer.plate_result import (
     OrcaPlateEstimate,
     OrcaPlateSliceResult,
 )
+from pysl1c3r.schemas.engines.project_3mf import Project3MFMaterialConfiguration
+from pysl1c3r.utils.project_3mf import read_3mf_material_configuration
 
 from . import orca
 from .errors import orca_errors
 from .model_validator import OrcaSlicerModelValidator
-from .plate import validate_orca_plate
+from .plate import PROJECT_EXTENSION, validate_orca_plate
 from .slice_files import generate_orca_slicer_slice_files
 
 __all__ = ["OrcaSlicerSlicer"]
@@ -127,6 +129,84 @@ def filament_slot_errors(
     return errors
 
 
+def project_material_configuration(
+    file: Path,
+    settings: OrcaSlicerSlicerSettingsType,
+    options: PrintOptions,
+    printer_profile: Path | None,
+) -> Project3MFMaterialConfiguration:
+    try:
+        project = read_3mf_material_configuration(
+            file, overridden=options.model_fields_set - {"filament_colour"}
+        )
+    except ValueError as error:
+        raise InvalidSlicerSettingsError(
+            None, f"Invalid project material settings: {error}", [], {}
+        ) from error
+    if project is None:
+        return Project3MFMaterialConfiguration()
+    project_colours = project.filament_colour or []
+    missing_matrix = (
+        max(len(project_colours), len(options.filament_colour)) > 1
+        and project.flush_volumes_matrix is None
+    )
+    changed_colours = (
+        "filament_colour" in options.model_fields_set
+        and bool(options.filament_colour)
+        and options.filament_colour != project_colours
+        and project.flush_volumes_matrix is not None
+    )
+    if "flush_volumes_matrix" not in options.model_fields_set and (
+        missing_matrix or changed_colours
+    ):
+        raise InvalidSlicerSettingsError(
+            None,
+            "Project colors require an explicit purge matrix",
+            [],
+            {},
+        )
+    if project.flush_volumes_matrix is None and all(
+        values is None
+        for values in (project.flush_multiplier, project.flush_multiplier_fast)
+    ):
+        return project
+    slots = (
+        len(options.filament_diameter)
+        if "filament_diameter" in options.model_fields_set
+        else len(settings.filaments or options.filament_diameter)
+    )
+    nozzles = options.nozzle_diameter
+    if "nozzle_diameter" not in options.model_fields_set and printer_profile:
+        printer = TypeAdapter(dict[str, JsonValue]).validate_json(
+            printer_profile.read_text()
+        )
+        if "nozzle_diameter" in printer:
+            nozzles = TypeAdapter(list[float]).validate_python(
+                printer["nozzle_diameter"]
+            )
+    if project.flush_volumes_matrix is not None and (
+        len(project.flush_volumes_matrix) != slots * slots * len(nozzles)
+    ):
+        raise InvalidSlicerSettingsError(
+            None,
+            "Project purge matrix does not match the selected filaments and nozzles",
+            [],
+            {},
+        )
+    for name, values in (
+        ("purge multiplier", project.flush_multiplier),
+        ("fast purge multiplier", project.flush_multiplier_fast),
+    ):
+        if values is not None and len(values) != len(nozzles):
+            raise InvalidSlicerSettingsError(
+                None,
+                f"Project {name} does not match the selected nozzles",
+                [],
+                {},
+            )
+    return project
+
+
 class OrcaSlicerSlicer(
     BaseSlicer[
         OrcaSlicerSlicerSettingsType,
@@ -154,7 +234,10 @@ class OrcaSlicerSlicer(
                     result = orca.run(
                         [str(file.resolve()) for file in files],
                         self.options_configuration(
-                            settings, process_profile=profiles[1]
+                            settings,
+                            process_profile=profiles[1],
+                            printer_profile=profiles[0],
+                            files=files,
                         ),
                         [
                             str(profile.resolve())
@@ -179,6 +262,13 @@ class OrcaSlicerSlicer(
                 ConfigurationError(
                     setting="build_volume", message=error.detail or str(error)
                 )
+            )
+            return ConfigurationValidation(
+                valid=False, errors=errors, skipped=report.skipped
+            )
+        except InvalidSlicerSettingsError as error:
+            errors.append(
+                ConfigurationError(message=error.detail or str(error))
             )
             return ConfigurationValidation(
                 valid=False, errors=errors, skipped=report.skipped
@@ -312,7 +402,10 @@ class OrcaSlicerSlicer(
                 fits = orca.fits_orca_build_volume(
                     str(file.resolve()),
                     self.options_configuration(
-                        settings, process_profile=profiles[1]
+                        settings,
+                        process_profile=profiles[1],
+                        printer_profile=profiles[0],
+                        files=(file,),
                     ),
                     [str(profile.resolve()) for profile in profiles if profile],
                     sum(profile is not None for profile in profiles[2:]),
@@ -396,7 +489,10 @@ class OrcaSlicerSlicer(
                 result = orca.run(
                     [str(file.resolve()) for file in files],
                     self.options_configuration(
-                        settings, process_profile=profiles[1]
+                        settings,
+                        process_profile=profiles[1],
+                        printer_profile=profiles[0],
+                        files=files,
                     ),
                     [str(file.resolve()) for file in profiles if file],
                     transforms_json,
@@ -435,7 +531,10 @@ class OrcaSlicerSlicer(
                 result = orca.run(
                     [str(file.resolve()) for file in files],
                     self.options_configuration(
-                        settings, process_profile=profiles[1]
+                        settings,
+                        process_profile=profiles[1],
+                        printer_profile=profiles[0],
+                        files=files,
                     ),
                     [str(file.resolve()) for file in profiles if file],
                     transforms_json,
@@ -469,6 +568,8 @@ class OrcaSlicerSlicer(
         *,
         validate_slots: bool = True,
         process_profile: Path | None = None,
+        printer_profile: Path | None = None,
+        files: tuple[Path, ...] = (),
     ) -> str:
         excluded = set(BaseSlicerSchema.model_fields)
         if settings is not None:
@@ -491,6 +592,17 @@ class OrcaSlicerSlicer(
                 )
             )
         effective = self.resolve_settings(settings)
+        if len(files) == 1 and files[0].suffix.lower() == PROJECT_EXTENSION:
+            project = project_material_configuration(
+                files[0],
+                effective,
+                PrintOptions.model_validate(options),
+                printer_profile,
+            )
+            options = (
+                project.model_dump(exclude_unset=True, exclude_none=True)
+                | options
+            )
         if validate_slots and (
             slot_errors := filament_slot_errors(
                 PrintOptions.model_validate(options),
@@ -509,16 +621,15 @@ class OrcaSlicerSlicer(
             raise InvalidSlicerSettingsError(
                 None, f"{error.setting}: {error.message}", [], {}
             )
-        if effective.slot_filament_options is not None:
-            for slot in effective.slot_filament_options:
-                if slot is not None:
-                    conflicts = options.keys() & slot.to_dict().keys()
-                    if conflicts:
-                        raise InvalidSlicerSettingsError(
-                            None,
-                            "Slot filament overrides conflict with PrintOptions: "
-                            + ", ".join(sorted(conflicts)),
-                            [],
-                            {},
-                        )
+        for slot in effective.slot_filament_options or []:
+            if slot is not None:
+                conflicts = options.keys() & slot.to_dict().keys()
+                if conflicts:
+                    raise InvalidSlicerSettingsError(
+                        None,
+                        "Slot filament overrides conflict with PrintOptions: "
+                        + ", ".join(sorted(conflicts)),
+                        [],
+                        {},
+                    )
         return json.dumps(options)

@@ -741,7 +741,11 @@ def test_orca_ignores_disjoint_modifier_filament(
         process="0.20mm Standard @BBL P1P",
         filaments=["Generic PLA @BBL P1P", "Generic PLA @BBL P1P"],
         options=PrintOptions(
-            curr_bed_type="Textured PEI Plate", filament_shrink=shrink
+            curr_bed_type="Textured PEI Plate",
+            filament_shrink=shrink,
+            filament_colour=["#0080C0", "#7C4B00"],
+            flush_volumes_matrix=[0, 280, 280, 0],
+            flush_multiplier=[1.0],
         ),
     )
     report = OrcaSlicer().validate_model_configuration(

@@ -11,11 +11,81 @@ from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFSource,
     Project3MFUnit,
 )
-from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf import (
+    BAMBU_PROJECT_SETTINGS_PATH,
+    inspect_3mf_structure,
+    read_3mf_material_configuration,
+)
 
 __all__: list[str] = []
 
 FIXTURES = Path(__file__).parents[2] / "test_data" / "models" / "three_mf"
+
+
+def test_material_configuration_uses_project_metadata():
+    settings = read_3mf_material_configuration(
+        FIXTURES / "kuwait-multiplate.3mf"
+    )
+    assert settings is not None
+    assert settings.filament_colour == [
+        "#00793D",
+        "#000000",
+        "#CD1126",
+        "#FEFEFE",
+    ]
+    assert settings.flush_multiplier == [1.0]
+    assert settings.flush_volumes_matrix == [
+        0 if source == target else 280
+        for source in range(4)
+        for target in range(4)
+    ]
+    assert (
+        read_3mf_material_configuration(FIXTURES / "prusa-fdm-roundtrip.3mf")
+        is None
+    )
+
+
+def test_material_configuration_rejects_ambiguous_project_settings(
+    tmp_path: Path,
+):
+    path = tmp_path / "duplicate.3mf"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(BAMBU_PROJECT_SETTINGS_PATH, "{}")
+        with pytest.warns(UserWarning, match="Duplicate name"):
+            archive.writestr(BAMBU_PROJECT_SETTINGS_PATH, "{}")
+    with pytest.raises(ValueError, match="duplicate"):
+        read_3mf_material_configuration(path)
+
+
+def test_material_configuration_allows_overriding_invalid_project_value(
+    tmp_path: Path,
+):
+    path = tmp_path / "project.3mf"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            BAMBU_PROJECT_SETTINGS_PATH,
+            '{"filament_colour": ["#FF0000", null], "flush_multiplier": [-1], "flush_multiplier_fast": ["0.5"]}',
+        )
+    with pytest.raises(ValueError, match="flush_multiplier"):
+        read_3mf_material_configuration(path)
+    settings = read_3mf_material_configuration(
+        path, overridden={"flush_multiplier"}
+    )
+    assert settings is not None
+    assert settings.filament_colour == ["#FF0000", ""]
+    assert settings.flush_multiplier is None
+    assert settings.flush_multiplier_fast == [0.5]
+
+
+def test_material_configuration_limits_metadata_size(
+    tmp_path: Path, monkeypatch
+):
+    project = tmp_path / "large-settings.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(BAMBU_PROJECT_SETTINGS_PATH, '{"filament_colour": []}')
+    monkeypatch.setattr("pysl1c3r.utils.project_3mf.XML_SIZE_LIMIT", 8)
+    with pytest.raises(ValueError, match="size limit"):
+        read_3mf_material_configuration(project)
 
 
 def test_prusa_project_structure():
