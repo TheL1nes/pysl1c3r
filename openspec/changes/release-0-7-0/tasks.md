@@ -69,7 +69,7 @@
 ## 7. Native versions and UVTools
 
 - [ ] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
-  - The Linux Prusa binding contains QOI encoder and decoder symbols. The QOI license from the pinned source header is included with its native notices; other static dependencies remain under review.
+  - The Linux Prusa binding contains QOI encoder and decoder and semver.c symbols. Their licenses are included with its native notices; other static dependencies remain under review.
   - Native source builds now reject changes beyond the pinned revision and repository patches before and after compilation. A temporary Git index is used without changing the source checkout. Previously checking `HEAD` alone accepted unrelated edits. Prebuilt artifacts and external dependency prefixes are not verified by this check.
   - Orca's generator also copies the pinned 2.5.1 machine-model manifests and metadata for Prusa, Bambu Lab and Elegoo. The previous manifests retained older model lists even after the machine, process and filament presets were updated. This does not resolve the remaining source and license checks.
   - Restored pinned macOS dependency notices from the separate source audit for Prusa and Orca. The inspected shared-library builds used the same dependency prefix; selected installed headers and OCCT, libjpeg-turbo and Qhull license files were checked against it. Other dependency versions, source obligations and the final release audit remain open.
