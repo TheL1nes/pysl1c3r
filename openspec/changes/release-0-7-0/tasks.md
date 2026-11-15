@@ -69,7 +69,7 @@
 ## 7. Native versions and UVTools
 
 - [ ] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
-  - Added the bundled ADMesh and Clipper 6.4.2 license texts and notices to Prusa. Their symbols are present in the checked Linux binding; source and complete distribution obligations remain open.
+  - Added notices for ADMesh, Clipper 6.4.2, NanoSVG and tcb::span to Prusa. The checked Linux binding contains ADMesh, Clipper and NanoSVG symbols; the build also uses the tcb::span header. Source and complete distribution obligations remain open.
   - A Linux Prusa build from a clean checkout of the pinned revision produced installed Prusa and STEP modules byte-identical to the current CI archive. The build reused an existing dependency prefix and system packages; the source and relinking audit remains open. See `docs/integrated-native-test-0.7.0.md`.
   - The Linux Prusa binding also contains symbols from AGG, the GLU tessellator, ankerl::unordered_dense, libnest2d and libigl. Selected notices are included, but exact source provenance, libnest2d relinking and the remaining license audit are not established.
   - The Linux Prusa binding contains QOI encoder and decoder and semver.c symbols. Their licenses are included with its native notices; other static dependencies remain under review.
