@@ -7,6 +7,12 @@ The PrusaSlicer 2.9.7 build links the following libraries statically:
 - miniz: `miniz/LICENSE` from the bundled PrusaSlicer source.
 - QOI: `qoi/LICENSE` from the bundled `qoi.h` header.
 - semver.c: `semver/LICENSE` from [upstream revision bd1db234](https://github.com/h2non/semver.c/blob/bd1db234a68f305ed10268bd023df1ad672061d7/LICENSE). The bundled source identifies copyright 2015–2017 Tomas Aparicio.
+- AGG: `agg/LICENSE` from the bundled source's `agg/copying`.
+- GLU tessellator: `glu-libtess/LICENSE` from the bundled `tess.c` header.
+- ankerl::unordered_dense 3.1.1: `ankerl/LICENSE` from the bundled header.
+- libnest2d: `libnest2d/LICENSE` from the bundled source. `libnest2d/GPL-3` is the GNU GPL text incorporated by the LGPL.
+- libigl: `libigl/MPL-2.0` is the license referenced by the bundled `random_points_on_mesh.h` and other source files.
 
-These notices cover only these dependencies. They do not replace the PrusaSlicer license or an audit of its other dependencies.
+The GPL and MPL texts come from `/usr/share/common-licenses`. The Linux binding contains symbols from these libraries, but the notices do not establish the exact linked source or complete the audit. Source distribution and relinking for libnest2d remain to be reviewed.
+These notices do not replace the PrusaSlicer license or an audit of its other dependencies.
 Line endings and trailing whitespace in the license files are normalized.

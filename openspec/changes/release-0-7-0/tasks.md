@@ -69,6 +69,7 @@
 ## 7. Native versions and UVTools
 
 - [ ] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
+  - The Linux Prusa binding also contains symbols from AGG, the GLU tessellator, ankerl::unordered_dense, libnest2d and libigl. Selected notices are included, but exact source provenance, libnest2d relinking and the remaining license audit are not established.
   - The Linux Prusa binding contains QOI encoder and decoder and semver.c symbols. Their licenses are included with its native notices; other static dependencies remain under review.
   - Native source builds now reject changes beyond the pinned revision and repository patches before and after compilation. A temporary Git index is used without changing the source checkout. Previously checking `HEAD` alone accepted unrelated edits. Prebuilt artifacts and external dependency prefixes are not verified by this check.
   - Orca's generator also copies the pinned 2.5.1 machine-model manifests and metadata for Prusa, Bambu Lab and Elegoo. The previous manifests retained older model lists even after the machine, process and filament presets were updated. This does not resolve the remaining source and license checks.
