@@ -24,7 +24,7 @@ Settings retain the existing profiles and grouped overrides. Their optional `opt
 
 Settings are applied in this order: native defaults, selected profiles, instance overrides, then explicitly supplied call overrides. Within either override layer, flat `options` take precedence over grouped options. A call's profile selectors replace the instance selectors; Orca selectors must belong to the instance's profile family. Partial groups preserve their other instance fields. An omitted field or an optional `None` inherits the earlier value; explicit `False` and `0` override it when the field accepts them. Lists replace the entire earlier list. A `None` element inside a native nullable list retains its upstream meaning (`nil`). Native option defaults are not applied over a selected profile unless explicitly supplied. Caller settings are not mutated.
 
-Prusa SLA's `branching` support strategy uses random sampling. Repeated estimates of the same model and settings can therefore report different support material, even with one thread. The default-tree routing fix does not affect branching supports; see [the comparison](docs/prusa-2.9.7-estimate-comparison.md) for the tested case.
+Prusa SLA's `branching` support strategy uses a locally seeded random sampler, independent of the process-wide C random state. Its sampled points can differ from upstream PrusaSlicer, and identical results across platforms or all models are not guaranteed; see [the comparison](docs/prusa-2.9.7-estimate-comparison.md) for the tested case.
 
 OrcaSlicer 2.5.1 provides a CORE One 0.4 mm nozzle profile with Prusament PLA and a 0.20 mm SPEED process:
 
