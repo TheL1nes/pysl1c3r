@@ -321,6 +321,14 @@ The initial `src/tests` run passed 527 tests on Linux and 525 on macOS, with two
 
 These results do not establish clean-system compatibility, validate a macOS 26 wheel, complete the dependency license review, or replace release-pipeline artifacts. The unresolved Prusa branching behavior and manufacturer-profile limitations still apply.
 
+## Orca 2.5.1 integrated CI
+
+Pipeline [3669](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/3669) tested commit `1b52fc1ec473cc365bd45e4acb3fbf0a90cd45b3` with Orca 2.5.1 and the Prusa, Dragonfruit and UVTools artifacts. The installed-wheel suite passed 584 tests with one skip on Linux x86_64 and 583 tests with two skips on macOS 27 arm64. Both reported 100% Python coverage and Pyright reported zero errors and warnings. The suite includes real projects and models, plate and material selection, STEP, painted supports, SLA support cases and Sappho.
+
+The Orca native archives used by CI were checksum-verified after upload: Linux SHA-256 `6bd7e679f669a96d143824fb7de2159d33b5f7137aac11803c7a288e1c015c6e`, macOS SHA-256 `b4497377b351eb8d6479523ad64f187a51cb7815745e2290fd5dc5e5126c1cc5`. The other backend artifacts were verified and reused from the parent revision. The Mac build used the pinned static GMP, MPFR and NLopt recipes with a reused SDK; it was not a clean SDK build. The first macOS job was canceled when free disk space fell below 1 GiB; the retry passed after temporary build files were backed up and removed.
+
+These are private CI artifacts, not release packages. They do not resolve the source and license audit, manufacturer-profile gaps, Prusa branching variability, or Orca's cross-platform timing and wipe-path differences tracked in issues [#8](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/8), [#9](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/9) and [#11](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/11).
+
 ## Clean Ubuntu 24.04 smoke test
 
 The Linux test wheel above was installed into a new virtual environment in `ubuntu:24.04` image `sha256:2198e4c65076e9cb0b3d695219df667c0e3b0072da64ca3c2648aca17dcecaf5` (glibc 2.39) with no network and a 4 GiB container memory limit. The container had no system ICU. A separately mounted Python 3.12.14 distribution and a wheelhouse supplied Python and dependencies; the installed versions included Pydantic 2.14.3. No host Python environment or native libraries were mounted.

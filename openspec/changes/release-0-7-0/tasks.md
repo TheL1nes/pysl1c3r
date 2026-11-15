@@ -91,8 +91,8 @@
 
 ## 9. Release integration
 
-- [ ] 9.1 Run integrated real-model and project regressions across supported backends and platforms; record results and unresolved limitations.
-  - The recorded runs predate the Orca 2.5.1 upgrade; repeat the integrated regressions against the new wheels.
+- [x] 9.1 Run integrated real-model and project regressions across supported backends and platforms; record results and unresolved limitations.
+  - Pipeline 3669 tested the upgraded Orca 2.5.1 with the other three backends: 584 passed and one skipped on Linux, 583 passed and two skipped on macOS 27 arm64. Both runs reported 100% Python coverage and no Pyright errors or warnings. Artifact provenance and remaining limitations are recorded in `docs/integrated-native-test-0.7.0.md`.
   - Combined installed wheels passed 584 Linux and 582 macOS 27 arm64 tests, including Sappho, painted supports, nearby SLA islands, support collisions, real multi-plate projects, CORE One profiles and multi-material Orca. The sequential Orca regression for [issue #14](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/14) passed on both hosts.
   - The Linux wheel passed an offline Ubuntu smoke check; the macOS wheel passed the smoke check with network, Homebrew and build directories denied. These are local candidates assembled from CI artifacts and independent draft branches, not published releases. Limitations and source hashes are in `docs/integrated-native-test-0.7.0.md`; release acceptance remains in 9.2.
 - [ ] 9.2 Verify release packages, licenses, migrations and per-platform artifacts before preparing version 0.7.0.
