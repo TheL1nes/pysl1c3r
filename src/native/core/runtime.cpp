@@ -384,6 +384,18 @@ static std::string manual_filament_map_error(const DynamicPrintConfig& config)
     return {};
 }
 
+static std::map<std::string, std::string> purge_configuration_errors(const DynamicPrintConfig& config)
+{
+    std::map<std::string, std::string> errors;
+    for (const char* name : {"flush_volumes_matrix", "flush_multiplier", "flush_multiplier_fast"}) {
+        const auto* values = config.option<ConfigOptionFloats>(name);
+        if (values && std::any_of(values->values.begin(), values->values.end(),
+                                  [](double value) { return !std::isfinite(value) || value < 0.; }))
+            errors.emplace(name, "Purge values must be finite and non-negative");
+    }
+    return errors;
+}
+
 static arrangement::ArrangePolygons bed_exclusions(const DynamicPrintConfig& config)
 {
     arrangement::ArrangePolygons exclusions;
@@ -729,6 +741,7 @@ std::map<std::string, std::string> validate_orca_configuration(
     auto errors = config.validate();
     if (auto error = manual_filament_map_error(config); !error.empty())
         errors.emplace("filament_map", std::move(error));
+    errors.merge(purge_configuration_errors(config));
     return errors;
 }
 
@@ -742,6 +755,8 @@ bool fits_orca_build_volume(const std::string& file, const std::string& options_
     auto config = load_configuration("fdm", profiles, options_json, filament_count);
     if (auto error = manual_filament_map_error(config); !error.empty())
         throw OrcaConfigurationError(error);
+    if (auto errors = purge_configuration_errors(config); !errors.empty())
+        throw OrcaConfigurationError(errors.begin()->first + ": " + errors.begin()->second);
     const auto* bed = config.option<ConfigOptionPoints>("printable_area");
     if (!bed || bed->values.empty()) throw std::invalid_argument("A build plate is required");
     const auto* areas = config.option<ConfigOptionPointsGroups>("extruder_printable_area");
@@ -829,6 +844,8 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
 #ifndef PRUSA
             if (auto error = manual_filament_map_error(config); !error.empty())
                 throw OrcaConfigurationError(error);
+            if (auto errors = purge_configuration_errors(config); !errors.empty())
+                throw OrcaConfigurationError(errors.begin()->first + ": " + errors.begin()->second);
 #endif
 #ifdef PRUSA
             boost::optional<Semver> project_version;
