@@ -69,6 +69,7 @@
 ## 7. Native versions and UVTools
 
 - [ ] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
+  - A Linux Prusa build from a clean checkout of the pinned revision produced installed Prusa and STEP modules byte-identical to the current CI archive. The build reused an existing dependency prefix and system packages; the source and relinking audit remains open. See `docs/integrated-native-test-0.7.0.md`.
   - The Linux Prusa binding also contains symbols from AGG, the GLU tessellator, ankerl::unordered_dense, libnest2d and libigl. Selected notices are included, but exact source provenance, libnest2d relinking and the remaining license audit are not established.
   - The Linux Prusa binding contains QOI encoder and decoder and semver.c symbols. Their licenses are included with its native notices; other static dependencies remain under review.
   - Native source builds now reject changes beyond the pinned revision and repository patches before and after compilation. A temporary Git index is used without changing the source checkout. Previously checking `HEAD` alone accepted unrelated edits. Prebuilt artifacts and external dependency prefixes are not verified by this check.
@@ -85,6 +86,7 @@
   - macOS builds use delocate to identify external Homebrew libraries and include their formula license files. Locally assembled Prusa, Orca and Dragonfruit stages were checked; an Orca test wheel and native archive retained the XZ and OpenSSL notices. Static dependencies and final release artifacts remain open.
   - The Prusa linker includes heatshrink, LibBGCode and miniz statically; their pinned source license files are now packaged with the Prusa backend. Other static and header-only dependencies still require review.
 - [ ] 7.2 Build and test backend-specific artifacts on Linux x86_64 and macOS arm64; document reproducible builds.
+  - A Linux Prusa source rebuild using the existing dependency prefix matched the current CI modules byte for byte and passed six selected FDM, SLA, STEP and profile tests. A clean dependency build and the other platforms remain unverified.
   - Pipeline 3669 assembled and tested wheels with Orca 2.5.1 on Linux and macOS 27 arm64; the results and reused artifact hashes are recorded under 9.1. The macOS Orca build reused an existing SDK, so a clean SDK build remains unverified.
   - All four backend archives built in CI for Linux x86_64 and macOS 27 arm64. Combined installed wheels passed 584 Linux tests and 582 macOS tests with two Linux-only skips, 100% Python coverage and zero Pyright errors/warnings. The Mac also passed 22 Rust library tests.
   - The Linux wheel passed an offline Ubuntu check; the Mac wheel passed the runtime smoke check with Homebrew, compiler, SDK directories and network access denied. These are the tested platforms, not verification of Intel or earlier macOS versions.

@@ -329,6 +329,14 @@ The Orca native archives used by CI were checksum-verified after upload: Linux S
 
 These are private CI artifacts, not release packages. They do not resolve the source and license audit, manufacturer-profile gaps, Prusa branching variability, or Orca's cross-platform timing and wipe-path differences tracked in issues [#8](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/8), [#9](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/9) and [#11](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/11).
 
+## Prusa Linux source rebuild
+
+A separate Linux x86_64 build used a clean checkout of PrusaSlicer 2.9.7 revision `450d70dd81c9b8990bc6bc8e690e31f82ddceb11` and the native source from commit `9dbb479852be5afd4fdd2db16a51722ca7af648d`. The source check passed before and after CMake applied the repository patches. The build ran without network access, using the existing LibBGCode, heatshrink and NanoSVG dependency prefix and the build image's system packages. The image ID was `sha256:7f40dcdb84ae0136fc986b6108f5f7db69a59c9693c1aa9074360129031433e3`; it supplied GCC 13.3.0, CMake 3.28.3, Python 3.12.3 and glibc 2.39. pybind11 was 3.1.0.
+
+After CMake installation, the Prusa binding SHA-256 was `0c7aa87d2af5b5f38b35c4796a37c793136efb2da6855a34297ac2b1b15be0bf` and the STEP wrapper SHA-256 was `5898054ef7a8fc3fc42f3e83c9afe7c741856db6e051aebd97f4a87b7743eaf6`. Both files were byte-identical to those in the current Linux Prusa CI archive. Six selected FDM, SLA, STEP, support-island and CORE One profile tests passed with the rebuilt modules. On an overhang model, estimates and resolved settings also matched the existing archive for FDM and SLA with supports enabled and disabled.
+
+This verifies these Linux modules for the stated toolchain and reused dependencies. It does not rebuild the dependencies, prove the archive's original source provenance, verify macOS, or complete the source, relinking and license review.
+
 ## Clean Ubuntu 24.04 smoke test
 
 The Linux test wheel above was installed into a new virtual environment in `ubuntu:24.04` image `sha256:2198e4c65076e9cb0b3d695219df667c0e3b0072da64ca3c2648aca17dcecaf5` (glibc 2.39) with no network and a 4 GiB container memory limit. The container had no system ICU. A separately mounted Python 3.12.14 distribution and a wheelhouse supplied Python and dependencies; the installed versions included Pydantic 2.14.3. No host Python environment or native libraries were mounted.
