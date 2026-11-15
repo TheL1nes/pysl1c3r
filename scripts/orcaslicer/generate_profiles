@@ -147,7 +147,7 @@ def generate_kind(
             if key in metadata_keys or value != base[key]
         }
         profile["inherits"] = base_name
-        destination = existing.get(name, entry)
+        destination: ProfileEntry = existing.get(name, entry)
         if name not in existing:
             path = Path(entry["sub_path"])
             if path.as_posix().casefold() in used_paths:
@@ -165,6 +165,31 @@ def generate_kind(
             json.dumps(profile, indent=4, ensure_ascii=False) + "\n"
         )
     entries.append(base_entry)
+
+
+def generate_models(
+    source: Path,
+    vendor: Vendor,
+    entries: list[ProfileEntry],
+    upstream: list[ProfileEntry],
+    used: set[str],
+) -> None:
+    destination = SYSTEM / vendor
+    model_paths = [entry["sub_path"].casefold() for entry in upstream]
+    if len(model_paths) != len(set(model_paths)) or used.intersection(
+        model_paths
+    ):
+        raise ValueError(f"Conflicting machine model path for {vendor}")
+    for entry in upstream:
+        path = Path(entry["sub_path"])
+        (destination / path).parent.mkdir(parents=True, exist_ok=True)
+        content = (source / vendor / path).read_bytes().rstrip(b"\n") + b"\n"
+        (destination / path).write_bytes(content)
+    for entry in entries:
+        path = entry["sub_path"]
+        if path.casefold() not in used and path.casefold() not in model_paths:
+            (destination / path).unlink(missing_ok=True)
+    entries[:] = upstream
 
 
 def main() -> None:
@@ -221,6 +246,17 @@ def main() -> None:
             upstream[f"{kind}_list"],
             library.get(kind, []),
         )
+    generate_models(
+        source,
+        vendor,
+        manifest["machine_model_list"],
+        upstream["machine_model_list"],
+        {
+            entry["sub_path"].casefold()
+            for kind in TYPES[vendor]
+            for entry in manifest[f"{kind}_list"]
+        },
+    )
     manifest_path.write_text(
         json.dumps(manifest, indent=4, ensure_ascii=False) + "\n"
     )

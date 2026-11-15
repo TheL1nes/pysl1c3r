@@ -69,6 +69,7 @@
 ## 7. Native versions and UVTools
 
 - [ ] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
+  - Orca's generator also copies the pinned 2.5.1 machine-model manifests and metadata for Prusa, Bambu Lab and Elegoo. The previous manifests retained older model lists even after the machine, process and filament presets were updated. This does not resolve the remaining source and license checks.
   - Restored pinned macOS dependency notices from the separate source audit for Prusa and Orca. The inspected shared-library builds used the same dependency prefix; selected installed headers and OCCT, libjpeg-turbo and Qhull license files were checked against it. Other dependency versions, source obligations and the final release audit remain open.
   - A local Dragonfruit source bundle containing the pinned Rust dependencies was extracted and rebuilt with an empty Cargo home and `--offline --locked`; all 22 Rust library tests passed on Linux. The procedure and limits are in `docs/dragonfruit-source-rebuild.md`. This does not verify release source distribution or the other backends.
   - Linux CI bindings dynamically load bundled GMP, MPFR and NLopt. Substituting different host GMP and MPFR builds in an extracted wheel preserved one Prusa and Orca estimate; macOS 27 bindings contain local symbols from all three. The scope and hashes are in `docs/integrated-native-test-0.7.0.md`; source and relinking arrangements remain open.

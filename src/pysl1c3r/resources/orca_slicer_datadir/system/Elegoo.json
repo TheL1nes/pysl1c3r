@@ -5,68 +5,76 @@
     "description": "Elegoo configurations",
     "machine_model_list": [
         {
-            "name": "Elegoo Centauri Carbon",
-            "sub_path": "machine/ECC/Elegoo Centauri Carbon.json"
-        },
-        {
             "name": "Elegoo Centauri",
             "sub_path": "machine/EC/Elegoo Centauri.json"
         },
         {
-            "name": "Elegoo Neptune",
-            "sub_path": "machine/Elegoo Neptune.json"
+            "name": "Elegoo Centauri 2",
+            "sub_path": "machine/EC2/Elegoo Centauri 2.json"
         },
         {
-            "name": "Elegoo Neptune X",
-            "sub_path": "machine/Elegoo Neptune X.json"
+            "name": "Elegoo Centauri Carbon",
+            "sub_path": "machine/ECC/Elegoo Centauri Carbon.json"
+        },
+        {
+            "name": "Elegoo Centauri Carbon 2",
+            "sub_path": "machine/ECC2/Elegoo Centauri Carbon 2.json"
+        },
+        {
+            "name": "Elegoo Neptune",
+            "sub_path": "machine/EN2SERIES/Elegoo Neptune.json"
         },
         {
             "name": "Elegoo Neptune 2",
-            "sub_path": "machine/Elegoo Neptune 2.json"
-        },
-        {
-            "name": "Elegoo Neptune 2S",
-            "sub_path": "machine/Elegoo Neptune 2S.json"
+            "sub_path": "machine/EN2SERIES/Elegoo Neptune 2.json"
         },
         {
             "name": "Elegoo Neptune 2D",
-            "sub_path": "machine/Elegoo Neptune 2D.json"
+            "sub_path": "machine/EN2SERIES/Elegoo Neptune 2D.json"
+        },
+        {
+            "name": "Elegoo Neptune 2S",
+            "sub_path": "machine/EN2SERIES/Elegoo Neptune 2S.json"
         },
         {
             "name": "Elegoo Neptune 3",
-            "sub_path": "machine/Elegoo Neptune 3.json"
-        },
-        {
-            "name": "Elegoo Neptune 3 Pro",
-            "sub_path": "machine/Elegoo Neptune 3 Pro.json"
-        },
-        {
-            "name": "Elegoo Neptune 3 Plus",
-            "sub_path": "machine/Elegoo Neptune 3 Plus.json"
+            "sub_path": "machine/EN2SERIES/Elegoo Neptune 3.json"
         },
         {
             "name": "Elegoo Neptune 3 Max",
-            "sub_path": "machine/Elegoo Neptune 3 Max.json"
+            "sub_path": "machine/EN3SERIES/Elegoo Neptune 3 Max.json"
         },
         {
-            "name": "Elegoo Neptune 4 Pro",
-            "sub_path": "machine/Elegoo Neptune 4 Pro.json"
+            "name": "Elegoo Neptune 3 Plus",
+            "sub_path": "machine/EN3SERIES/Elegoo Neptune 3 Plus.json"
+        },
+        {
+            "name": "Elegoo Neptune 3 Pro",
+            "sub_path": "machine/EN3SERIES/Elegoo Neptune 3 Pro.json"
         },
         {
             "name": "Elegoo Neptune 4",
-            "sub_path": "machine/Elegoo Neptune 4.json"
+            "sub_path": "machine/EN4SERIES/Elegoo Neptune 4.json"
         },
         {
             "name": "Elegoo Neptune 4 Max",
-            "sub_path": "machine/Elegoo Neptune 4 Max.json"
+            "sub_path": "machine/EN4SERIES/Elegoo Neptune 4 Max.json"
         },
         {
             "name": "Elegoo Neptune 4 Plus",
-            "sub_path": "machine/Elegoo Neptune 4 Plus.json"
+            "sub_path": "machine/EN4SERIES/Elegoo Neptune 4 Plus.json"
+        },
+        {
+            "name": "Elegoo Neptune 4 Pro",
+            "sub_path": "machine/EN4SERIES/Elegoo Neptune 4 Pro.json"
+        },
+        {
+            "name": "Elegoo Neptune X",
+            "sub_path": "machine/EN2SERIES/Elegoo Neptune X.json"
         },
         {
             "name": "Elegoo OrangeStorm Giga",
-            "sub_path": "machine/Elegoo OrangeStorm Giga.json"
+            "sub_path": "machine/EOSGIGA/Elegoo OrangeStorm Giga.json"
         }
     ],
     "process_list": [

@@ -6,16 +6,32 @@
     "description": "the initial version of BBL configurations",
     "machine_model_list": [
         {
-            "name": "Bambu Lab X1 Carbon",
-            "sub_path": "machine/Bambu Lab X1 Carbon.json"
+            "name": "Bambu Lab A1",
+            "sub_path": "machine/Bambu Lab A1.json"
         },
         {
-            "name": "Bambu Lab X1",
-            "sub_path": "machine/Bambu Lab X1.json"
+            "name": "Bambu Lab A1 mini",
+            "sub_path": "machine/Bambu Lab A1 mini.json"
         },
         {
-            "name": "Bambu Lab X1E",
-            "sub_path": "machine/Bambu Lab X1E.json"
+            "name": "Bambu Lab A2L",
+            "sub_path": "machine/Bambu Lab A2L.json"
+        },
+        {
+            "name": "Bambu Lab H2C",
+            "sub_path": "machine/Bambu Lab H2C.json"
+        },
+        {
+            "name": "Bambu Lab H2D",
+            "sub_path": "machine/Bambu Lab H2D.json"
+        },
+        {
+            "name": "Bambu Lab H2D Pro",
+            "sub_path": "machine/Bambu Lab H2D Pro.json"
+        },
+        {
+            "name": "Bambu Lab H2S",
+            "sub_path": "machine/Bambu Lab H2S.json"
         },
         {
             "name": "Bambu Lab P1P",
@@ -26,12 +42,24 @@
             "sub_path": "machine/Bambu Lab P1S.json"
         },
         {
-            "name": "Bambu Lab A1 mini",
-            "sub_path": "machine/Bambu Lab A1 mini.json"
+            "name": "Bambu Lab P2S",
+            "sub_path": "machine/Bambu Lab P2S.json"
         },
         {
-            "name": "Bambu Lab A1",
-            "sub_path": "machine/Bambu Lab A1.json"
+            "name": "Bambu Lab X1",
+            "sub_path": "machine/Bambu Lab X1.json"
+        },
+        {
+            "name": "Bambu Lab X1 Carbon",
+            "sub_path": "machine/Bambu Lab X1 Carbon.json"
+        },
+        {
+            "name": "Bambu Lab X1E",
+            "sub_path": "machine/Bambu Lab X1E.json"
+        },
+        {
+            "name": "Bambu Lab X2D",
+            "sub_path": "machine/Bambu Lab X2D.json"
         }
     ],
     "process_list": [

@@ -5,24 +5,68 @@
     "description": "Prusa configurations",
     "machine_model_list": [
         {
-            "name": "MK4IS",
-            "sub_path": "machine/Prusa MK4.json"
+            "name": "Prusa CORE One",
+            "sub_path": "machine/Prusa CORE One.json"
         },
         {
-            "name": "MINIIS",
-            "sub_path": "machine/Prusa MINIIS.json"
+            "name": "Prusa CORE One HF",
+            "sub_path": "machine/Prusa CORE One HF.json"
         },
         {
-            "name": "MK3S",
-            "sub_path": "machine/Prusa MK3S.json"
+            "name": "Prusa CORE One INDX 4T",
+            "sub_path": "machine/Prusa CORE One INDX 4T.json"
         },
         {
-            "name": "MINI",
+            "name": "Prusa CORE One INDX 8T",
+            "sub_path": "machine/Prusa CORE One INDX 8T.json"
+        },
+        {
+            "name": "Prusa CORE One L",
+            "sub_path": "machine/Prusa CORE One L.json"
+        },
+        {
+            "name": "Prusa CORE One L HF",
+            "sub_path": "machine/Prusa CORE One L HF.json"
+        },
+        {
+            "name": "Prusa CORE One MMU3",
+            "sub_path": "machine/Prusa CORE One MMU3.json"
+        },
+        {
+            "name": "Prusa MINI",
             "sub_path": "machine/Prusa MINI.json"
         },
         {
-            "name": "MK3.5",
+            "name": "Prusa MINI IS",
+            "sub_path": "machine/Prusa MINIIS.json"
+        },
+        {
+            "name": "Prusa MK3.5",
             "sub_path": "machine/Prusa MK3.5.json"
+        },
+        {
+            "name": "Prusa MK3S",
+            "sub_path": "machine/Prusa MK3S.json"
+        },
+        {
+            "name": "Prusa MK4",
+            "sub_path": "machine/Prusa MK4.json"
+        },
+        {
+            "name": "Prusa MK4 MMU3",
+            "sub_path": "machine/Prusa MK4 MMU3.json"
+        },
+        {
+            "name": "Prusa MK4 MMU3 HF",
+            "sub_path": "machine/Prusa MK4 MMU3 HF.json"
+        },
+        {
+            "name": "Prusa MK4S",
+            "sub_path": "machine/Prusa MK4S.json"
+        },
+        {
+            "name": "Prusa MK4S HF",
+            "sub_path": "machine/Prusa MK4S HF.json"
         },
         {
             "name": "Prusa XL",
@@ -31,14 +75,6 @@
         {
             "name": "Prusa XL 5T",
             "sub_path": "machine/Prusa XL 5T.json"
-        },
-        {
-            "name": "MK4S",
-            "sub_path": "machine/Prusa MK4S.json"
-        },
-        {
-            "name": "MK4S HF",
-            "sub_path": "machine/Prusa MK4S HF.json"
         }
     ],
     "process_list": [
