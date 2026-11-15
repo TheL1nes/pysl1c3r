@@ -278,6 +278,69 @@ def test_orca_rejects_unavailable_filament(tmp_path: Path, field: str):
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    ("field", "options"),
+    [
+        (
+            "flush_volumes_matrix",
+            PrintOptions(flush_volumes_matrix=[0, -1, 1, 0]),
+        ),
+        ("flush_multiplier", PrintOptions(flush_multiplier=[-0.1])),
+        ("flush_multiplier_fast", PrintOptions(flush_multiplier_fast=[-0.1])),
+    ],
+)
+def test_orca_rejects_negative_purge_values(
+    tmp_path: Path, field: str, options: PrintOptions
+):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 2))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P"],
+        options=options,
+        outputdir=tmp_path,
+    )
+    engine = OrcaSlicer()
+    report = engine.validate_configuration(settings=settings)
+    assert not report.valid
+    assert any(error.setting == field for error in report.errors)
+    report = engine.validate_model_configuration(model, settings=settings)
+    assert not report.valid
+    assert any(error.setting == field for error in report.errors)
+    for operation in (
+        engine.validate_build_volume,
+        engine.estimate,
+        engine.slice,
+    ):
+        with pytest.raises(InvalidSlicerSettingsError, match=field):
+            operation(model, settings=settings)
+
+
+@pytest.mark.native_slicer
+def test_orca_accepts_zero_purge_values(tmp_path: Path):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 2))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P"],
+        options=PrintOptions(
+            flush_volumes_matrix=[0],
+            flush_multiplier=[0],
+            flush_multiplier_fast=[0],
+        ),
+    )
+    engine = OrcaSlicer()
+    assert engine.validate_configuration(settings=settings).valid
+    assert engine.estimate(model, settings=settings).material_g > 0
+
+
+@pytest.mark.native_slicer
 @pytest.mark.parametrize("export", [False, True])
 def test_orca_validates_purge_matrix(tmp_path: Path, export: bool):
     model = (

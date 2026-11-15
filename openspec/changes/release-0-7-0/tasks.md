@@ -16,6 +16,7 @@
 ## 3. Materials and plates
 
 - [ ] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
+  - Native configuration validation rejects negative and non-finite purge volumes and multipliers. Previously a negative matrix was accepted and produced a different time and material estimate for a real multi-material project.
   - In the `kuwait-multiplate.3mf` comparison, the wrapper uses the filament profile's default colors unless the project colors are supplied explicitly. The resulting G-code colors and measured estimate are recorded in `docs/orca-bbl-2.5.1-profile-comparison.md`; project color precedence needs review.
   - Manual `filament_map` values are checked at the native binding against the resolved filament and nozzle counts before slicing. An incomplete map previously caused incorrect estimates or a process crash when a later filament was used. The same check reports errors during configuration and build-volume validation.
   - Explicit filament profile lists are checked against a supplied diameter list before validation, estimation or slicing. Without this check, an extra diameter can create a slot without a corresponding profile.
