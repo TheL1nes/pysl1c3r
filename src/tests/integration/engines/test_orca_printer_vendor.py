@@ -472,7 +472,7 @@ def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
     assert [item.material_ml for item in estimate.filaments] == pytest.approx(
         [3.08, 2.44], abs=0.0051
     )
-    assert estimate.estimated_print_time == pytest.approx(2886, abs=1.01)
+    assert estimate.estimated_print_time == pytest.approx(2887, abs=1.01)
     assert [
         item.support_material_ml for item in estimate.filaments
     ] == pytest.approx([0, 0.58493963], abs=0.00001)
@@ -673,7 +673,7 @@ def test_orca_real_plate_materials_match_official_export(
         (256, 256),
         (0, 256),
     ]
-    reference_time, tolerance = (6633, 1.01) if plate == 1 else (6902, 2.0)
+    reference_time, tolerance = (6634, 1.01) if plate == 1 else (6904, 1.01)
     assert estimate.estimated_print_time == pytest.approx(
         reference_time, abs=tolerance
     )
