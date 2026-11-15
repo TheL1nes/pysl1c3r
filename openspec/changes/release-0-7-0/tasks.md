@@ -15,7 +15,7 @@
 
 ## 3. Materials and plates
 
-- [x] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
+- [ ] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
   - Filament profiles, per-slot overrides and the purge matrix use typed settings. Object, part, painted-region, layer-range and feature-specific assignments are checked against the available slots; modifier checks use bounding-box overlap rather than exact mesh intersection.
   - A real painted four-filament project was compared to official Orca 2.5 exports after documented settings alignment. Per-slot totals matched footer rounding on both plates; model and tower volumes, flush attribution and two support/interface assignments passed the recorded tolerances. The regressions passed on Linux and macOS 27 arm64. See `docs/orca-2.5.0-estimate-comparison.md` for input changes, settings and tolerances.
   - A separate two-filament overhang with supports assigned to the second slot matched official Orca totals, support and flushing. Other configurations are not covered by these comparisons. The real project's second-plate toolpath and time difference remains open under 5.1 and [issue #11](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/11).
@@ -31,7 +31,7 @@
   - Pinned Prusa and Orca profile sources are recorded in `docs/planning/0.7.0/printer-profile-sources.md`; equivalence and unavailable resin parameters still need verification.
   - The Orca 2.5.0 CORE One 0.4 mm, Prusament PLA and 0.20 mm SPEED profiles are generated with its native resolver. One overhang estimate matched the official CLI; manufacturer equivalence and the resin profiles remain unverified.
   - A comparison of selected resolved Prusa and Orca settings found matching dimensions and temperatures but different infill patterns; see `docs/core-one-profile-comparison.md`. Complete profile equivalence remains unverified.
-  - Orca 2.5.0 Prusa presets are generated through the native resolver, while previously available names removed upstream retain their earlier settings. Other vendor profile updates and manufacturer equivalence remain open.
+  - Orca 2.5.1 Prusa presets are generated through the native resolver, while previously available names removed upstream retain their earlier settings. Other vendor profile updates and manufacturer equivalence remain open.
   - A Photon M7 Max Standard Resin settings constructor uses published dimensions and standard-speed process values and requires caller-supplied density and waits before and after exposure. Linux and macOS tests confirm that the supplied post-exposure wait affects the estimate. It is not a complete manufacturer-verified profile; Phrozen and the remaining values still need verification.
   - The Sonic Mega 8K V2 machine-volume settings are available separately from material settings. The manufacturer download does not identify an Anycubic resin profile; resin parameters and complete profile verification remain open.
 - [x] 4.2 Expose auto-orientation, Z rotation and centering in the requested order; test transforms and bounds.
@@ -44,7 +44,7 @@
 
 ## 5. Estimates and previews
 
-- [x] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
+- [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
   - Orca 2.5.1 estimates passed the three-model, support and multi-material comparisons described in `docs/orca-2.5.1-estimate-comparison.md`; the recorded scope and existing limitations still apply.
   - Installed-wheel lifecycle tests verify numeric seconds, typed settings, JSON round trips and estimates without output files for all four engines. The README documents unavailable values and attribution; Prusa and Orca snapshots cover global settings, not per-object project overrides or transform requests.
   - Orca 2.5 estimates were compared with official full exports for three models and a multi-material project; see `docs/orca-2.5.0-estimate-comparison.md`. The second plate still has a documented time and wipe-path difference, tracked in [issue #11](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/11).
@@ -71,7 +71,8 @@
   - macOS builds use delocate to identify external Homebrew libraries and include their formula license files. Locally assembled Prusa, Orca and Dragonfruit stages were checked; an Orca test wheel and native archive retained the XZ and OpenSSL notices. Static dependencies and final release artifacts remain open.
   - The Prusa linker includes heatshrink, LibBGCode and miniz statically; their pinned source license files are now packaged with the Prusa backend. Other static and header-only dependencies still require review.
 - [ ] 7.2 Build and test backend-specific artifacts on Linux x86_64 and macOS arm64; document reproducible builds.
-  - The previous combined wheels use Orca 2.5.0. The 2.5.1 Linux backend and a macOS test overlay passed selected integration cases; full assembled wheels still need both platform checks. The macOS overlay also contains the independent shared-library changes and is not an artifact of this branch alone.
+  - The previous combined wheels use Orca 2.5.0. The 2.5.1 Linux backend and a macOS test overlay passed selected integration cases; the assembled macOS wheel still needs full platform checks. The macOS overlay also contains the independent shared-library changes and is not an artifact of this branch alone.
+  - Pipeline 3663 assembled a Linux wheel with Orca 2.5.1 and passed 584 tests, with one skip and 100% Python coverage. Its macOS test job stopped before testing because the Orca artifact was missing.
   - All four backend archives built in CI for Linux x86_64 and macOS 27 arm64. Combined installed wheels passed 584 Linux tests and 582 macOS tests with two Linux-only skips, 100% Python coverage and zero Pyright errors/warnings. The Mac also passed 22 Rust library tests.
   - The Linux wheel passed an offline Ubuntu check; the Mac wheel passed the runtime smoke check with Homebrew, compiler, SDK directories and network access denied. These are the tested platforms, not verification of Intel or earlier macOS versions.
   - Pipeline 3609 passed separate-job Registry downloads, SHA-256 verification and Twine checks without Nexus publication. Source keys, hashes, build procedures and toolchain limitations are recorded in `docs/integrated-native-test-0.7.0.md`, `docs/macos-validation.md` and the README.

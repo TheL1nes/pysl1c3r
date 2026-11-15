@@ -1,6 +1,6 @@
 # Printer and material profile sources
 
-Source check: 2026-11-13. These observations are inputs to task 4.1, not complete slicer profiles. Select an exact printer revision, nozzle, material and process profile before claiming manufacturer equivalence.
+Initial source check: 2026-11-13; the Orca profile reference was updated on 2026-11-15. These observations are inputs to task 4.1, not complete slicer profiles. Select an exact printer revision, nozzle, material and process profile before claiming manufacturer equivalence.
 
 ## Prusa CORE One+ and Prusament PLA
 
@@ -10,7 +10,7 @@ Source check: 2026-11-13. These observations are inputs to task 4.1, not complet
 
 [PrusaSlicer 2.9.7's pinned manufacturer profiles](https://github.com/prusa3d/PrusaSlicer/blob/450d70dd81c9b8990bc6bc8e690e31f82ddceb11/resources/profiles/PrusaResearch.ini) identify `COREONE` as “CORE One && CORE One+” and also list the MMU3 variant. They provide separate printer, filament and process sections, including `Prusa CORE One 0.4 nozzle`, `Prusament PLA @COREONE` and `0.20mm SPEED @COREONE 0.4`; the filament and process sections inherit other settings. Resolve that inheritance before using their values.
 
-[OrcaSlicer 2.5.0's pinned 0.4 mm machine profile](https://github.com/OrcaSlicer/OrcaSlicer/blob/40ecc66f78ed72dc368e0c1ebe40d77f00cc8a19/resources/profiles/Prusa/machine/Prusa%20CORE%20One%200.4%20nozzle.json) selects Orca's `Prusament PLA @CORE One` and `0.20mm SPEED @CORE One 0.4` presets. It names the printer CORE One, without explicitly claiming CORE One+ or equivalence to the PrusaSlicer presets. Verify that mapping and the resolved settings before presenting an Orca configuration as manufacturer-equivalent.
+[OrcaSlicer 2.5.1's pinned 0.4 mm machine profile](https://github.com/OrcaSlicer/OrcaSlicer/blob/eef7710cb102fdb51a9bcdbd9efd61047f44774a/resources/profiles/Prusa/machine/Prusa%20CORE%20One%200.4%20nozzle.json) selects Orca's `Prusament PLA @CORE One` and `0.20mm SPEED @CORE One 0.4` presets. It names the printer CORE One, without explicitly claiming CORE One+ or equivalence to the PrusaSlicer presets. Verify that mapping and the resolved settings before presenting an Orca configuration as manufacturer-equivalent.
 
 ## Photon Mono M7 Max and Anycubic Standard Resin
 
