@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -26,12 +27,40 @@ def copy_notices(libraries: Path, output: Path) -> None:
         / "Cellar"
     )
     packages: dict[str, str] = {}
+    library_paths: dict[str, Path] = {}
     for library in dependencies:
         resolved = library.resolve(strict=True)
+        if (
+            library.name in library_paths
+            and library_paths[library.name] != resolved
+        ):
+            raise ValueError(f"Conflicting libraries: {library.name}")
+        library_paths[library.name] = resolved
         try:
             relative = resolved.relative_to(cellar.resolve(strict=True))
         except ValueError as error:
-            raise ValueError(f"Not a Homebrew library: {resolved}") from error
+            external_notices = os.environ.get("SLICER_ENGINE_MACOS_NOTICES")
+            if not external_notices:
+                raise ValueError(
+                    f"Not a Homebrew library: {resolved}"
+                ) from error
+            directory = Path(external_notices) / library.name
+            notices = sorted(
+                path
+                for pattern in ("LICENSE*", "LICENCE*", "COPYING*", "NOTICE*")
+                for path in directory.glob(pattern)
+                if path.is_file()
+            )
+            if not notices:
+                raise ValueError(
+                    f"No license files found for {resolved}"
+                ) from error
+            for notice in notices:
+                destination = output / "external" / library.name / notice.name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(notice, destination)
+            packages[library.name] = f"external/{library.name}"
+            continue
         if len(relative.parts) < 3:
             raise ValueError(f"Invalid Homebrew library path: {resolved}")
         formula, version = relative.parts[:2]
@@ -55,8 +84,6 @@ def copy_notices(libraries: Path, output: Path) -> None:
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(notice, destination)
         package_id = f"{formula}/{version}"
-        if library.name in packages and packages[library.name] != package_id:
-            raise ValueError(f"Conflicting Homebrew libraries: {library.name}")
         packages[library.name] = package_id
     output.mkdir(parents=True, exist_ok=True)
     (output / "libraries.json").write_text(
