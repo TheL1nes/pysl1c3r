@@ -19,6 +19,9 @@ from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSliceSettings,
 )
 from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.orca_slicer.material_assignment import (
+    OrcaMaterialAssignment,
+)
 from pysl1c3r.schemas.engines.orca_slicer.options import TransformOptions
 from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
     CoolingFanOptions,
@@ -88,6 +91,101 @@ def test_orca_checks_mutated_filament_profile_list():
     )
     report = engine.validate_configuration(settings=settings)
     assert any(error.setting == "filament_diameter" for error in report.errors)
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("mode", ["Manual", "Nozzle Manual"])
+@pytest.mark.parametrize(
+    "mapping", [None, [], [1], [0, 1], [-1, 1], [1, 1, 1], [1, 2]]
+)
+def test_orca_rejects_invalid_manual_filament_map(
+    tmp_path: Path, mode: str, mapping: list[int] | None
+):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (10, 10, 5))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Bambu PLA Basic @BBL P1P", "Generic PLA @BBL P1P"],
+        options=PrintOptions.model_validate(
+            {"filament_map_mode": mode}
+            if mapping is None
+            else {"filament_map_mode": mode, "filament_map": mapping}
+        ),
+        material_assignments=[
+            OrcaMaterialAssignment(object_index=0, filament_slot=2)
+        ],
+        outputdir=tmp_path,
+    )
+    engine = OrcaSlicer()
+    for report in (
+        engine.validate_configuration(settings=settings),
+        engine.validate_model_configuration(model, settings=settings),
+    ):
+        assert not report.valid
+        assert any(error.setting == "filament_map" for error in report.errors)
+    for operation in (engine.estimate, engine.slice):
+        with pytest.raises(InvalidSlicerSettingsError, match="filament_map"):
+            operation(model, settings=settings)
+
+
+@pytest.mark.native_slicer
+def test_orca_manual_filament_map_preserves_second_slot(tmp_path: Path):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (10, 10, 5))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Bambu PLA Basic @BBL P1P", "Generic PLA @BBL P1P"],
+        options=PrintOptions(filament_map_mode="Manual", filament_map=[1, 1]),
+        material_assignments=[
+            OrcaMaterialAssignment(object_index=0, filament_slot=2)
+        ],
+    )
+    engine = OrcaSlicer()
+    manual = engine.estimate(model, settings=settings)
+    assert settings.options is not None
+    settings.options.filament_map_mode = "Auto For Flush"
+    automatic = engine.estimate(model, settings=settings)
+    assert [item.extruder for item in manual.filaments] == [1]
+    assert manual.material_g == pytest.approx(automatic.material_g, rel=1e-6)
+
+
+@pytest.mark.native_slicer
+def test_orca_manual_map_accepts_two_nozzles(tmp_path: Path):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (10, 10, 5))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab H2D 0.4 nozzle",
+        process="0.20mm Standard @BBL H2D",
+        filaments=["Bambu PLA Basic @BBL H2D", "Bambu PLA Basic @BBL H2D"],
+        options=PrintOptions(filament_map_mode="Manual", filament_map=[1, 2]),
+        material_assignments=[
+            OrcaMaterialAssignment(object_index=0, filament_slot=2)
+        ],
+    )
+    engine = OrcaSlicer()
+    assert engine.validate_configuration(settings=settings).valid
+    assert [
+        item.extruder
+        for item in engine.estimate(model, settings=settings).filaments
+    ] == [1]
+    assert settings.options is not None
+    settings.options.nozzle_diameter = [0.4]
+    report = engine.validate_configuration(settings=settings)
+    assert any(error.setting == "filament_map" for error in report.errors)
 
 
 @pytest.mark.native_slicer
