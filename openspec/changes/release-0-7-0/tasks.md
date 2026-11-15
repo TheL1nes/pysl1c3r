@@ -16,7 +16,7 @@
 ## 3. Materials and plates
 
 - [ ] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
-  - Manual `filament_map` values are checked against the filament and nozzle counts before native slicing. An incomplete map previously caused incorrect estimates or a process crash when a later filament was used.
+  - Manual `filament_map` values are checked at the native binding against the resolved filament and nozzle counts before slicing. An incomplete map previously caused incorrect estimates or a process crash when a later filament was used. The same check reports errors during configuration and build-volume validation.
   - Explicit filament profile lists are checked against a supplied diameter list before validation, estimation or slicing. Without this check, an extra diameter can create a slot without a corresponding profile.
   - Filament profiles, per-slot overrides and the purge matrix use typed settings. Object, part, painted-region, layer-range and feature-specific assignments are checked against the available slots; modifier checks use bounding-box overlap rather than exact mesh intersection.
   - A real painted four-filament project was compared to official Orca 2.5 exports after documented settings alignment. Per-slot totals matched footer rounding on both plates; model and tower volumes, flush attribution and two support/interface assignments passed the recorded tolerances. The regressions passed on Linux and macOS 27 arm64. See `docs/orca-2.5.0-estimate-comparison.md` for input changes, settings and tolerances.

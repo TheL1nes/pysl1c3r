@@ -1,5 +1,7 @@
 import re
 import struct
+import subprocess
+import sys
 from io import BytesIO
 from pathlib import Path
 
@@ -186,6 +188,50 @@ def test_orca_manual_map_accepts_two_nozzles(tmp_path: Path):
     settings.options.nozzle_diameter = [0.4]
     report = engine.validate_configuration(settings=settings)
     assert any(error.setting == "filament_map" for error in report.errors)
+
+
+@pytest.mark.native_slicer
+def test_orca_native_binding_rejects_incomplete_manual_map(tmp_path: Path):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (10, 10, 5))
+    )
+    script = """
+import json
+import sys
+from pysl1c3r.engines.orca_slicer import orca
+
+options = json.dumps({
+    "filament_diameter": [1.75, 1.75],
+    "filament_colour": ["#ff0000", "#0000ff"],
+    "filament_map_mode": "Manual",
+    "filament_map": [1],
+})
+try:
+    orca.run([sys.argv[1]], options, [], "{}", "fdm", "", "", 1, True,
+             0, 0, False, [orca.MaterialAssignment(0, None, 2)])
+except orca.OrcaConfigurationError as error:
+    assert "filament_map" in str(error)
+else:
+    raise AssertionError("Native binding accepted an incomplete map")
+assert "filament_map" in orca.validate_orca_configuration(options, [], 0)
+try:
+    orca.fits_orca_build_volume(sys.argv[1], options, [], 0, "{}", 0)
+except orca.OrcaConfigurationError as error:
+    assert "filament_map" in str(error)
+else:
+    raise AssertionError("Build volume validation accepted an incomplete map")
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(model)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.native_slicer
