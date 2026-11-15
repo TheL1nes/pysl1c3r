@@ -16,6 +16,7 @@
 ## 3. Materials and plates
 
 - [ ] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
+  - Explicit filament profile lists are checked against a supplied diameter list before validation, estimation or slicing. Without this check, an extra diameter can create a slot without a corresponding profile.
   - Filament profiles, per-slot overrides and the purge matrix use typed settings. Object, part, painted-region, layer-range and feature-specific assignments are checked against the available slots; modifier checks use bounding-box overlap rather than exact mesh intersection.
   - A real painted four-filament project was compared to official Orca 2.5 exports after documented settings alignment. Per-slot totals matched footer rounding on both plates; model and tower volumes, flush attribution and two support/interface assignments passed the recorded tolerances. The regressions passed on Linux and macOS 27 arm64. See `docs/orca-2.5.0-estimate-comparison.md` for input changes, settings and tolerances.
   - A separate two-filament overhang with supports assigned to the second slot matched official Orca totals, support and flushing. Other configurations are not covered by these comparisons. The real project's second-plate toolpath and time difference remains open under 5.1 and [issue #11](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/11).
