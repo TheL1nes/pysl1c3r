@@ -68,6 +68,21 @@ These three files are generated from the pinned PrusaSlicer 2.9.7 `PrusaResearch
 
 The upstream CORE One L 0.6 mm machine preset points to a process and filament that the native compatibility check rejects for that printer. Use `validate_configuration()` on a selected profile combination before slicing.
 
+For Orca, the corresponding CORE One preset and Prusament PLA can be selected with an explicit High Temp Plate:
+
+```python
+from pathlib import Path
+
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerPrusaSlicerSettings
+from pysl1c3r.schemas.engines.orca_slicer.profiles import core_one_prusament_pla
+
+engine = OrcaSlicer(slicer_settings=OrcaSlicerPrusaSlicerSettings())
+estimate = engine.estimate(Path("model.stl"), settings=core_one_prusament_pla())
+```
+
+The helper uses Orca's 0.4 mm printer, 0.20 mm SPEED process and Prusament PLA presets. High Temp Plate selects their 60 °C bed setting; choose a different plate explicitly when needed. Selecting the presets without a bed type currently uses Orca's Cool Plate default, which produces 35 °C for this filament. Orca's profile and estimate are not identical to PrusaSlicer's; see [the comparison](docs/core-one-profile-comparison.md).
+
 For Orca, each selected filament profile supplies the corresponding material slot in the order given by `filaments`. `estimate.filaments` reports total, model, support, flush and wipe-tower consumption for each used slot, with zero-based `extruder` indices. Other auxiliary extrusion remains included in the total. Project material assignments are not yet reported by this interface.
 
 Orca uses `filament_colour` to size painted-material segmentation. If fewer colors than filament slots are supplied, the first color fills the missing entries; these visual defaults do not change filament profiles. An empty color list is rejected.

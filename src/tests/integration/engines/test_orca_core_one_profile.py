@@ -23,6 +23,9 @@ from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
 from pysl1c3r.schemas.engines.orca_slicer.material_assignment import (
     OrcaMaterialAssignment,
 )
+from pysl1c3r.schemas.engines.orca_slicer.profiles import (
+    core_one_prusament_pla,
+)
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
@@ -200,12 +203,16 @@ def test_core_one_prusament_pla_matches_orca_reference(
         + box_triangles((0, 0, 5), (20, 20, 7))
     )
     engine = OrcaSlicer(slicer_settings=OrcaSlicerPrusaSlicerSettings())
-    settings = OrcaSlicerPrusaSliceSettings(
-        printer=printer,
-        process=process,
-        filaments=["Prusament PLA @CORE One"],
-        outputdir=tmp_path,
+    settings = (
+        core_one_prusament_pla()
+        if printer == "Prusa CORE One 0.4 nozzle"
+        else OrcaSlicerPrusaSliceSettings(
+            printer=printer,
+            process=process,
+            filaments=["Prusament PLA @CORE One"],
+        )
     )
+    settings.outputdir = tmp_path
     assert engine.validate_configuration(settings=settings).valid
     estimate = engine.estimate(model, settings=settings)
     assert estimate.material_g == pytest.approx(1.0222, abs=0.0001)
@@ -229,6 +236,14 @@ def test_core_one_prusament_pla_matches_orca_reference(
     assert result.settings.wall_loops == 2
     assert result.settings.sparse_infill_density == 15
     assert result.settings.sparse_infill_pattern == "crosshatch"
+    if printer == "Prusa CORE One 0.4 nozzle":
+        assert result.settings.curr_bed_type == "High Temp Plate"
+        assert "M140 S60" in result.output_path.read_text()
+        assert settings.options is not None
+        settings.options.curr_bed_type = "Cool Plate"
+        override = engine.slice(model, settings=settings)
+        assert override.settings.curr_bed_type == "Cool Plate"
+        assert "M140 S35" in override.output_path.read_text()
 
 
 def test_retired_prusa_filament_remains_available() -> None:
