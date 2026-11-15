@@ -77,12 +77,25 @@ def filament_slot_errors(
     options: PrintOptions | None,
     filament_count: int,
     process_profile: Path | None,
+    *,
+    explicit_profiles: bool = False,
 ) -> list[ConfigurationError]:
     options = options or PrintOptions()
+    profile_count = filament_count
+    errors: list[ConfigurationError] = []
     if "filament_diameter" in options.model_fields_set:
         filament_count = len(options.filament_diameter)
+        if (
+            explicit_profiles or profile_count > 1
+        ) and filament_count != profile_count:
+            errors.append(
+                ConfigurationError(
+                    setting="filament_diameter",
+                    message="Filament diameters must match the number of filament profiles",
+                )
+            )
     if filament_count == 0:
-        return []
+        return errors
     selections = (
         ("support_filament", options.support_filament),
         ("support_interface_filament", options.support_interface_filament),
@@ -101,7 +114,6 @@ def filament_slot_errors(
         if process_profile is not None
         else {}
     )
-    errors: list[ConfigurationError] = []
     for name, slot in selections:
         if name not in options.model_fields_set and name in profile:
             slot = TypeAdapter(int).validate_python(profile[name])
@@ -197,6 +209,13 @@ class OrcaSlicerSlicer(
                 PrintOptions.model_validate_json(options_json),
                 len(effective.filaments or []),
                 profiles[1],
+                explicit_profiles=(
+                    "filaments" in self.slicer_settings.model_fields_set
+                    or (
+                        settings is not None
+                        and "filaments" in settings.model_fields_set
+                    )
+                ),
             )
             profile_paths = [
                 str(profile.resolve()) for profile in profiles if profile
@@ -477,6 +496,13 @@ class OrcaSlicerSlicer(
                 PrintOptions.model_validate(options),
                 len(effective.filaments or []),
                 process_profile,
+                explicit_profiles=(
+                    "filaments" in self.slicer_settings.model_fields_set
+                    or (
+                        settings is not None
+                        and "filaments" in settings.model_fields_set
+                    )
+                ),
             )
         ):
             error = slot_errors[0]

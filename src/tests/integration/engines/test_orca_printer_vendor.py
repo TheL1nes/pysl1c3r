@@ -38,6 +38,59 @@ def test_orca_defers_slot_validation_when_filaments_are_unspecified():
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize("diameters", [[], [1.75], [1.75, 1.75, 1.75]])
+@pytest.mark.parametrize("instance_settings", [False, True])
+def test_orca_rejects_filament_diameter_profile_count_mismatch(
+    tmp_path: Path, diameters: list[float], instance_settings: bool
+):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 2))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Bambu PLA Basic @BBL P1P", "Generic PLA @BBL P1P"],
+        options=PrintOptions(filament_diameter=diameters),
+        outputdir=tmp_path,
+    )
+    engine = OrcaSlicer(
+        slicer_settings=OrcaSlicerBBLSlicerSettings.model_validate(
+            settings.model_dump(exclude_unset=True, exclude={"outputdir"})
+        )
+        if instance_settings
+        else None
+    )
+    if instance_settings:
+        settings = OrcaSlicerBBLSliceSettings(outputdir=tmp_path)
+    for report in (
+        engine.validate_configuration(settings=settings),
+        engine.validate_model_configuration(model, settings=settings),
+    ):
+        assert not report.valid
+        assert any(
+            error.setting == "filament_diameter" for error in report.errors
+        )
+    for operation in (engine.estimate, engine.slice):
+        with pytest.raises(
+            InvalidSlicerSettingsError, match="filament_diameter"
+        ):
+            operation(model, settings=settings)
+
+
+@pytest.mark.native_slicer
+def test_orca_checks_mutated_filament_profile_list():
+    slicer_settings = OrcaSlicerBBLSlicerSettings()
+    slicer_settings.filaments.append("Bambu PLA Basic @BBL X1C")
+    engine = OrcaSlicer(slicer_settings=slicer_settings)
+    settings = OrcaSlicerBBLSliceSettings(
+        options=PrintOptions(filament_diameter=[1.75])
+    )
+    report = engine.validate_configuration(settings=settings)
+    assert any(error.setting == "filament_diameter" for error in report.errors)
+
+
+@pytest.mark.native_slicer
 @pytest.mark.parametrize(
     "field",
     [
