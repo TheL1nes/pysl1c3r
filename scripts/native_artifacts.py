@@ -37,6 +37,7 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
         "src/native/licenses/prusa",
         "scripts/linux_native_notices.py",
         "scripts/macos_native_notices.py",
+        "scripts/check_macos_shared_links.sh",
         ":(exclude)src/native/core/orca*",
         ":(exclude)src/native/core/nanosvg.cpp",
     ),
@@ -49,6 +50,7 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
         "src/native/licenses/orca",
         "scripts/linux_native_notices.py",
         "scripts/macos_native_notices.py",
+        "scripts/check_macos_shared_links.sh",
         ":(exclude)src/native/core/prusa*.patch",
     ),
     "dragonfruit": (

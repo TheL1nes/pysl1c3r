@@ -8,6 +8,7 @@ case "$backend" in
     *) echo "Unknown native backend: $backend" >&2; exit 1 ;;
 esac
 backend_selection="$backend"
+platform="$(uname -s)"
 if [[ "$backend" == all ]]; then
     backend_selection="prusa;orca;dragonfruit"
 fi
@@ -16,6 +17,9 @@ if [[ -n "${SLICER_ENGINE_UVTOOLS_BUNDLE:-}" ]]; then
     backend_settings+=(-C "cmake.define.SLICER_ENGINE_UVTOOLS_BUNDLE=$SLICER_ENGINE_UVTOOLS_BUNDLE")
 fi
 if [[ -n "${SLICER_ENGINE_NATIVE_DIRECTORY:-}" ]]; then
+    if [[ "$platform" == Darwin ]]; then
+        bash scripts/check_macos_shared_links.sh "$SLICER_ENGINE_NATIVE_DIRECTORY" "$backend"
+    fi
     uv build --wheel --out-dir "${1:-dist}" \
         -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY" "${backend_settings[@]}"
     uv build --sdist --out-dir "${1:-dist}"
@@ -35,7 +39,6 @@ output_directory="$(cd "$output_directory" && pwd)"
 export UV_PYTHON="${UV_PYTHON:-3.12}"
 export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-1}"
 export CMAKE_POLICY_VERSION_MINIMUM="${CMAKE_POLICY_VERSION_MINIMUM:-3.5}"
-platform="$(uname -s)"
 prefix_path="${CMAKE_PREFIX_PATH:-}"
 prefix_path="${prefix_path//:/;}"
 platform_settings=()
@@ -172,6 +175,10 @@ if [[ "$platform" == Darwin ]]; then
         all) library_directory="engines/lib" ;;
     esac
     uv build --wheel --out-dir "$raw_wheels" "${settings[@]}"
+    if [[ "$backend" != dragonfruit ]]; then
+        unzip -q "$raw_wheels"/*.whl 'pysl1c3r/engines/*/*.so' -d "$raw_wheels/native"
+        bash scripts/check_macos_shared_links.sh "$raw_wheels/native" "$backend"
+    fi
     uvx --from 'delocate>=0.13,<1' delocate-wheel \
         --require-archs "$(uname -m)" --lib-sdir "$library_directory" \
         -w "$output_directory" "$raw_wheels"/*.whl

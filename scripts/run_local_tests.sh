@@ -21,6 +21,7 @@ cp "$project_directory/src/tests/test_data/raw_data/fdm_stls/75mm_frances (1).st
 cp -R "$project_directory/src/native" "$suite_directory/src/native"
 cp -R "$project_directory/scripts/schema_generation" "$suite_directory/scripts/schema_generation"
 cp "$project_directory/scripts/"*.py "$suite_directory/scripts/"
+cp "$project_directory/scripts/check_macos_shared_links.sh" "$suite_directory/scripts/"
 mkdir -p "$suite_directory/scripts/uvtools"
 cp "$project_directory/scripts/uvtools/check_wheel.py" "$suite_directory/scripts/uvtools/"
 cp "$project_directory/scripts/uvtools/copy_licenses.py" "$suite_directory/scripts/uvtools/"
