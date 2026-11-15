@@ -1068,6 +1068,97 @@ def test_orca_project_purge_matrix_matches_selected_nozzles():
 
 
 @pytest.mark.native_slicer
+def test_orca_combines_project_and_mesh_material_settings(tmp_path: Path):
+    project = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    mesh = tmp_path / "box.stl"
+    mesh.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (5, 5, 2))
+    )
+    filaments: list[OrcaSlcierBBLFilamentProfileType] = [
+        "Generic PLA @BBL P1P"
+    ] * 4
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=filaments,
+        options=PrintOptions(enable_prime_tower=False),
+    )
+    result = OrcaSlicer().estimate(project, mesh, settings=settings)
+    assert result.settings.filament_colour == [
+        "#00793D",
+        "#000000",
+        "#CD1126",
+        "#FEFEFE",
+    ]
+    assert result.settings.flush_multiplier == [1.0]
+    assert result.settings.flush_volumes_matrix == [
+        0 if source == target else 280
+        for source in range(4)
+        for target in range(4)
+    ]
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("field", ["filament_colour", "flush_multiplier"])
+def test_orca_conflicting_project_materials_require_override(
+    tmp_path: Path, field: str
+):
+    source = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    project = tmp_path / "other.3mf"
+    with ZipFile(source) as original, ZipFile(project, "w") as modified:
+        for member in original.infolist():
+            data = original.read(member)
+            if member.filename == BAMBU_PROJECT_SETTINGS_PATH:
+                config = json.loads(data)
+                config[field] = (
+                    ["#123456"] * 4 if field == "filament_colour" else ["0.5"]
+                )
+                data = json.dumps(config).encode()
+            modified.writestr(member, data)
+    filaments: list[OrcaSlcierBBLFilamentProfileType] = [
+        "Generic PLA @BBL P1P"
+    ] * 4
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=filaments,
+    )
+    engine = OrcaSlicer()
+    with pytest.raises(InvalidSlicerSettingsError, match=field):
+        engine.estimate(source, project, settings=settings)
+    report = engine.validate_model_configuration(
+        source, project, settings=settings
+    )
+    assert not report.valid
+    assert any(field in error.message for error in report.errors)
+    settings.options = (
+        PrintOptions(
+            filament_colour=["#123456"] * 4,
+            flush_volumes_matrix=[
+                0 if source == target else 280
+                for source in range(4)
+                for target in range(4)
+            ],
+        )
+        if field == "filament_colour"
+        else PrintOptions(flush_multiplier=[0.7])
+    )
+    options = json.loads(
+        engine.slicer.options_configuration(settings, files=(source, project))
+    )
+    if field == "filament_colour":
+        assert options["filament_colour"] == ["#123456"] * 4
+    else:
+        assert options["flush_multiplier"] == [0.7]
+
+
+@pytest.mark.native_slicer
 @pytest.mark.parametrize(
     "problem",
     [

@@ -207,6 +207,39 @@ def project_material_configuration(
     return project
 
 
+def project_material_configurations(
+    files: tuple[Path, ...],
+    settings: OrcaSlicerSlicerSettingsType,
+    options: PrintOptions,
+    printer_profile: Path | None,
+) -> Project3MFMaterialConfiguration:
+    merged = Project3MFMaterialConfiguration()
+    for file in files:
+        if file.suffix.lower() != PROJECT_EXTENSION:
+            continue
+        project = project_material_configuration(
+            file, settings, options, printer_profile
+        )
+        values = project.model_dump(exclude_unset=True, exclude_none=True)
+        current = merged.model_dump(exclude_unset=True, exclude_none=True)
+        for name, value in values.items():
+            if (
+                name not in options.model_fields_set
+                and name in current
+                and current[name] != value
+            ):
+                raise InvalidSlicerSettingsError(
+                    None,
+                    f"Projects have conflicting {name}; override it explicitly",
+                    [],
+                    {},
+                )
+        merged = Project3MFMaterialConfiguration.model_validate(
+            current | values
+        )
+    return merged
+
+
 class OrcaSlicerSlicer(
     BaseSlicer[
         OrcaSlicerSlicerSettingsType,
@@ -592,9 +625,9 @@ class OrcaSlicerSlicer(
                 )
             )
         effective = self.resolve_settings(settings)
-        if len(files) == 1 and files[0].suffix.lower() == PROJECT_EXTENSION:
-            project = project_material_configuration(
-                files[0],
+        if files:
+            project = project_material_configurations(
+                files,
                 effective,
                 PrintOptions.model_validate(options),
                 printer_profile,
