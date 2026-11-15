@@ -18,5 +18,8 @@ The PrusaSlicer 2.9.7 build links the following libraries statically:
 - tcb::span: `tcbspan/NOTICE` preserves the bundled header notice. Its Boost Software License 1.0 is included in `clipper/LICENSE`.
 
 The GPL and MPL texts come from `/usr/share/common-licenses`. The Linux binding contains symbols from these libraries, but the notices do not establish the exact linked source or complete the audit. Source distribution and relinking for libnest2d remain to be reviewed.
+
+The checked Ubuntu 24.04 Linux rebuild also used `libeigen3-dev` 3.4.0-4build0.1, `nlohmann-json3-dev` 3.11.3-1 and `libcereal-dev` 1.3.2+dfsg-5. Their package copyright files are in `eigen-linux`, `nlohmann-json-linux` and `cereal-linux`; `libigl/MPL-2.0` supplies the referenced MPL text. Other dependency prefixes and macOS may use different versions and need separate verification.
+
 These notices do not replace the PrusaSlicer license or an audit of its other dependencies.
 Line endings and trailing whitespace in the license files are normalized.
