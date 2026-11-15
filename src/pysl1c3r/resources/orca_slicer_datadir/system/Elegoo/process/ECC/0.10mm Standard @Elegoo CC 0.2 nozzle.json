@@ -1,14 +1,57 @@
 {
-    "type": "process",
-    "name": "0.10mm Standard @Elegoo CC 0.2 nozzle",
-    "inherits": "fdm_process_ecc_02010",
-    "from": "system",
-    "setting_id": "PECC02010",
-    "instantiation": "true",
-	"sparse_infill_pattern": "zig-zag",
-    "filename_format": "ECC_{nozzle_diameter[0]}_{input_filename_base}_{filament_type[0]}{layer_height}_{print_time}.gcode",
-    "elefant_foot_compensation": "0.15",
+    "bottom_shell_layers": "5",
     "compatible_printers": [
         "Elegoo Centauri Carbon 0.2 nozzle"
-    ]
+    ],
+    "default_acceleration": [
+        "10000"
+    ],
+    "elefant_foot_compensation": "0.15",
+    "enable_prime_tower": "1",
+    "filename_format": "ECC_{nozzle_diameter[0]}_{input_filename_base}_{filament_name}_{layer_height}_{print_time}.gcode",
+    "gap_infill_speed": [
+        "50"
+    ],
+    "initial_layer_infill_speed": [
+        "60"
+    ],
+    "initial_layer_line_width": "0.3",
+    "initial_layer_print_height": "0.15",
+    "initial_layer_speed": [
+        "35"
+    ],
+    "inner_wall_line_width": "0.22",
+    "inner_wall_speed": [
+        "100"
+    ],
+    "internal_solid_infill_line_width": "0.22",
+    "internal_solid_infill_speed": [
+        "100"
+    ],
+    "layer_height": "0.1",
+    "line_width": "0.22",
+    "min_width_top_surface": "50%",
+    "name": "0.10mm Standard @Elegoo CC 0.2 nozzle",
+    "outer_wall_line_width": "0.22",
+    "outer_wall_speed": [
+        "60"
+    ],
+    "print_flow_ratio": "0.97",
+    "sparse_infill_line_width": "0.25",
+    "sparse_infill_pattern": "rectilinear",
+    "sparse_infill_speed": [
+        "100"
+    ],
+    "support_line_width": "0.22",
+    "top_shell_layers": "7",
+    "top_shell_thickness": "0.8",
+    "top_surface_line_width": "0.22",
+    "top_surface_speed": [
+        "80"
+    ],
+    "wall_loops": "4",
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "0ZFrD2yN2iKDfHMd",
+    "inherits": "Orca 2.5 Elegoo process base"
 }

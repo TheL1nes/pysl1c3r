@@ -44,7 +44,7 @@ engine = OrcaSlicer(
 estimate = engine.estimate(Path("model.stl"))
 ```
 
-These are OrcaSlicer's profiles. PrusaSlicer identifies CORE One and CORE One+ together, but the Orca profile does not establish exact equivalence to Prusa's profile. Prusa and Bambu Lab presets from the pinned Orca source are resolved with `scripts/orcaslicer/generate_profiles <source>/resources/profiles --vendor Prusa` or `--vendor BBL`. The earlier `generate_prusa_profiles` command remains available. Existing names still available upstream, including Bambu profiles moved to Orca's filament library, use the Orca 2.5.1 values. Names no longer available upstream retain their earlier settings. Elegoo presets have not yet been fully updated.
+These are OrcaSlicer's profiles. PrusaSlicer identifies CORE One and CORE One+ together, but the Orca profile does not establish exact equivalence to Prusa's profile. Prusa, Bambu Lab and Elegoo presets from the pinned Orca source are resolved with `scripts/orcaslicer/generate_profiles <source>/resources/profiles --vendor Prusa`, `--vendor BBL` or `--vendor Elegoo`. The earlier `generate_prusa_profiles` command remains available. Existing names still available upstream, including Bambu profiles moved to Orca's filament library, use the Orca 2.5.1 values. Names no longer available upstream retain their earlier settings.
 
 PrusaSlicer's manufacturer profiles for CORE One/One+ are available separately:
 

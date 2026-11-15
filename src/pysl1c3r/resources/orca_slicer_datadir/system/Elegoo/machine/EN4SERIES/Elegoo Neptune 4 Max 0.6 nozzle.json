@@ -1,0 +1,86 @@
+{
+    "bed_exclude_area": [
+        "0x0"
+    ],
+    "before_layer_change_gcode": ";BEFORE_LAYER_CHANGE\n;[layer_z]\nG92 E0\n",
+    "default_filament_profile": [
+        "Elegoo PLA @EN4 Series"
+    ],
+    "default_print_profile": "0.30mm Standard @Elegoo N4Max 0.6 nozzle",
+    "enable_filament_ramming": "1",
+    "extruder_clearance_height_to_lid": "34",
+    "extruder_clearance_height_to_rod": "34",
+    "extruder_clearance_radius": "47",
+    "extruder_offset": [
+        "-1.5x2"
+    ],
+    "fan_speedup_time": "0",
+    "layer_change_gcode": ";LAYER:{layer_num+1}\n",
+    "machine_end_gcode": ";PRINT_END\nG90 ;Absolute positionning\nM83 ; extruder relative mode\nG92 E0 ; zero the extruder\nG1 E-1.5 F1800\nG2 I1 J0 Z{max_layer_z+0.5} F3000 ; lower z a little\nG90\nG1 X10 Y{print_bed_max[1]*0.8} Z{min(max_layer_z+50, printable_height)} E-5 F{travel_speed*60} ; Move print head up\nM106 S0 ;Turn-off fan\nM104 S0 ;Turn-off hotend\nM140 S0 ;Turn-off bed\nM84 X Y E ;Disable all steppers but Z",
+    "machine_load_filament_time": "0",
+    "machine_max_jerk_e": [
+        "2.5",
+        "2.5"
+    ],
+    "machine_max_jerk_z": [
+        "3",
+        "3"
+    ],
+    "machine_max_speed_x": [
+        "500",
+        "500"
+    ],
+    "machine_max_speed_y": [
+        "500",
+        "500"
+    ],
+    "machine_max_speed_z": [
+        "20",
+        "20"
+    ],
+    "machine_start_gcode": ";;===== date: 20240520 =====================\nM400 ; wait for buffer to clear\n;[printer_model]\n;initial_filament:{filament_type[initial_extruder]}\n;curr_bed_type={curr_bed_type}\nM220 S100 ;Set the feed speed to 100%\nM221 S100 ;Set the flow rate to 100%\nM104 S140\nM190 S[bed_temperature_initial_layer_single]\nG90\nG28 ;home\nG1 Z10 F300\nG1 X{print_bed_max[0]*0.5-50} Y0.5 F6000\nG1 Z0.4 F300\nM109 S[nozzle_temperature_initial_layer]\nG92 E0 ;Reset Extruder\nG1 X{print_bed_max[0]*0.5+50} E30 F400 ;Draw the first line\nG1 Z0.6 F120.0 ;Move to side a little\nG1 X{print_bed_max[0]*0.5+47} F3000\nG92 E0 ;Reset Extruder\n;LAYER_COUNT:[total_layer_count]\n;LAYER:0\n",
+    "machine_unload_filament_time": "0",
+    "max_layer_height": [
+        "0.42"
+    ],
+    "min_layer_height": [
+        "0.12"
+    ],
+    "name": "Elegoo Neptune 4 Max 0.6 nozzle",
+    "nozzle_diameter": [
+        "0.6"
+    ],
+    "nozzle_height": "2.5",
+    "nozzle_volume": [
+        "110"
+    ],
+    "parallel_printheads_bed_exclude_areas": [],
+    "printable_area": [
+        "0x0",
+        "426x0",
+        "426x426",
+        "0x426"
+    ],
+    "printable_height": "480",
+    "printer_model": "Elegoo Neptune 4 Max",
+    "printer_variant": "0.6",
+    "retract_lift_below": [
+        "479"
+    ],
+    "retraction_minimum_travel": [
+        "1.2"
+    ],
+    "retraction_speed": [
+        "60"
+    ],
+    "support_parallel_printheads": "0",
+    "thumbnails": "320x320/COLPIC, 160x160/COLPIC, 160x160/PNG",
+    "use_relative_e_distances": "1",
+    "wipe_distance": [
+        "1.8"
+    ],
+    "type": "machine",
+    "instantiation": "true",
+    "setting_id": "DXxpsdZ4r73cfNT7",
+    "inherits": "Orca 2.5 Elegoo machine base"
+}

@@ -1,0 +1,54 @@
+{
+    "compatible_printers": [
+        "Elegoo Neptune 0.4 nozzle",
+        "Elegoo Neptune 0.6 nozzle",
+        "Elegoo Neptune 0.8 nozzle",
+        "Elegoo Neptune 2 0.4 nozzle",
+        "Elegoo Neptune 2 0.6 nozzle",
+        "Elegoo Neptune 2 0.8 nozzle",
+        "Elegoo Neptune 2S 0.4 nozzle",
+        "Elegoo Neptune 2S 0.6 nozzle",
+        "Elegoo Neptune 2S 0.8 nozzle",
+        "Elegoo Neptune 2D 0.4 nozzle",
+        "Elegoo Neptune 2D 0.6 nozzle",
+        "Elegoo Neptune 2D 0.8 nozzle",
+        "Elegoo Neptune X 0.4 nozzle",
+        "Elegoo Neptune X 0.6 nozzle",
+        "Elegoo Neptune X 0.8 nozzle",
+        "Elegoo Neptune 3 0.4 nozzle",
+        "Elegoo Neptune 3 0.6 nozzle",
+        "Elegoo Neptune 3 0.8 nozzle"
+    ],
+    "cool_plate_temp": [
+        "45"
+    ],
+    "cool_plate_temp_initial_layer": [
+        "45"
+    ],
+    "fan_min_speed": [
+        "80"
+    ],
+    "filament_density": [
+        "1.21"
+    ],
+    "filament_max_volumetric_speed": [
+        "8"
+    ],
+    "name": "Elegoo PLA-CF @EN2 Series",
+    "overhang_fan_threshold": [
+        "75%"
+    ],
+    "required_nozzle_HRC": [
+        "40"
+    ],
+    "slow_down_layer_time": [
+        "6"
+    ],
+    "slow_down_min_speed": [
+        "10"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "vmxHMRDkf1EpLGx1",
+    "inherits": "Orca 2.5 Elegoo filament base"
+}

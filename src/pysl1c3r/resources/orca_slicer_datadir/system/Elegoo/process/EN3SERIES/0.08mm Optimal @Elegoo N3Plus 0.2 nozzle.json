@@ -1,0 +1,79 @@
+{
+    "bottom_shell_layers": "5",
+    "compatible_printers": [
+        "Elegoo Neptune 3 Plus 0.2 nozzle"
+    ],
+    "default_acceleration": [
+        "1000"
+    ],
+    "elefant_foot_compensation": "0.15",
+    "filename_format": "EN3Plus_{nozzle_diameter[0]}_{input_filename_base}_{filament_name}_{layer_height}_{print_time}.gcode",
+    "gap_infill_speed": [
+        "30"
+    ],
+    "initial_layer_infill_speed": [
+        "50"
+    ],
+    "initial_layer_line_width": "0.3",
+    "initial_layer_print_height": "0.15",
+    "initial_layer_speed": [
+        "30"
+    ],
+    "inner_wall_line_width": "0.22",
+    "inner_wall_speed": [
+        "60"
+    ],
+    "internal_bridge_speed": [
+        "100%"
+    ],
+    "internal_solid_infill_line_width": "0.22",
+    "internal_solid_infill_speed": [
+        "60"
+    ],
+    "layer_height": "0.08",
+    "line_width": "0.22",
+    "name": "0.08mm Optimal @Elegoo N3Plus 0.2 nozzle",
+    "outer_wall_acceleration": [
+        "500"
+    ],
+    "outer_wall_line_width": "0.22",
+    "outer_wall_speed": [
+        "30"
+    ],
+    "overhang_2_4_speed": [
+        "30"
+    ],
+    "overhang_3_4_speed": [
+        "20"
+    ],
+    "print_flow_ratio": "0.97",
+    "skirt_speed": "30",
+    "sparse_infill_line_width": "0.25",
+    "sparse_infill_speed": [
+        "60"
+    ],
+    "support_interface_speed": [
+        "30"
+    ],
+    "support_line_width": "0.22",
+    "support_speed": [
+        "60"
+    ],
+    "top_shell_layers": "7",
+    "top_shell_thickness": "0.8",
+    "top_surface_acceleration": [
+        "1000"
+    ],
+    "top_surface_line_width": "0.22",
+    "top_surface_speed": [
+        "30"
+    ],
+    "travel_speed": [
+        "200"
+    ],
+    "wall_loops": "4",
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "oRNlKaMaOZS6N4pT",
+    "inherits": "Orca 2.5 Elegoo process base"
+}

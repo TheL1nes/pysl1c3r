@@ -1,0 +1,19 @@
+{
+    "filament_max_volumetric_speed": [
+        "21"
+    ],
+    "name": "Elegoo PLA Basic @Elegoo Giga",
+    "nozzle_temperature_range_high": [
+        "230"
+    ],
+    "pressure_advance": [
+        "0.024"
+    ],
+    "slow_down_layer_time": [
+        "4"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "vdtyGUjloveBjsGV",
+    "inherits": "Orca 2.5 Elegoo filament base"
+}

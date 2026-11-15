@@ -1,6 +1,22 @@
 {
-    "inherits": "0.20mm Standard @Elegoo CC 0.4 nozzle",
+    "bottom_shell_layers": "3",
+    "bottom_shell_thickness": "0.6",
+    "compatible_printers": [
+        "Elegoo Centauri Carbon 0.4 nozzle"
+    ],
+    "default_acceleration": [
+        "10000"
+    ],
+    "enable_prime_tower": "1",
+    "filename_format": "ECC_{nozzle_diameter[0]}_{input_filename_base}_{filament_name}_{layer_height}_{print_time}.gcode",
+    "initial_layer_print_height": "0.2",
     "layer_height": "0.24",
+    "min_width_top_surface": "50%",
     "name": "0.24mm Draft @Elegoo CC 0.4 nozzle",
-	"instantiation": "true"
+    "print_flow_ratio": "0.97",
+    "sparse_infill_pattern": "rectilinear",
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "PMeZoCKetIP9VQZM",
+    "inherits": "Orca 2.5 Elegoo process base"
 }

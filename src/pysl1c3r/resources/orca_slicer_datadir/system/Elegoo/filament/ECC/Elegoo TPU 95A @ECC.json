@@ -1,19 +1,82 @@
 {
-    "type": "filament",
-    "name": "Elegoo TPU 95A @ECC",
-    "inherits": "Elegoo TPU 95A @base",
-    "from": "system",
-    "setting_id": "ETPU95AECC",
-    "instantiation": "true",
+    "compatible_printers": [
+        "Elegoo Centauri Carbon 0.2 nozzle",
+        "Elegoo Centauri Carbon 0.4 nozzle",
+        "Elegoo Centauri Carbon 0.6 nozzle",
+        "Elegoo Centauri Carbon 0.8 nozzle"
+    ],
+    "cool_plate_temp": [
+        "30"
+    ],
+    "cool_plate_temp_initial_layer": [
+        "30"
+    ],
+    "eng_plate_temp": [
+        "30"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "30"
+    ],
+    "fan_cooling_layer_time": [
+        "100"
+    ],
+    "fan_min_speed": [
+        "100"
+    ],
+    "filament_density": [
+        "1.21"
+    ],
+    "filament_flow_ratio": [
+        "0.96"
+    ],
     "filament_max_volumetric_speed": [
         "3.2"
+    ],
+    "filament_retraction_length": [
+        "0.4"
+    ],
+    "filament_type": [
+        "TPU"
+    ],
+    "hot_plate_temp": [
+        "35"
+    ],
+    "hot_plate_temp_initial_layer": [
+        "35"
+    ],
+    "name": "Elegoo TPU 95A @ECC",
+    "nozzle_temperature": [
+        "225"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "225"
+    ],
+    "nozzle_temperature_range_high": [
+        "250"
+    ],
+    "nozzle_temperature_range_low": [
+        "200"
+    ],
+    "overhang_fan_threshold": [
+        "95%"
     ],
     "pressure_advance": [
         "0.024"
     ],
-    "compatible_printers": [
-        "Elegoo Centauri Carbon 0.4 nozzle",
-        "Elegoo Centauri Carbon 0.6 nozzle",
-        "Elegoo Centauri Carbon 0.8 nozzle"
-    ]
+    "slow_down_min_speed": [
+        "10"
+    ],
+    "temperature_vitrification": [
+        "30"
+    ],
+    "textured_plate_temp": [
+        "35"
+    ],
+    "textured_plate_temp_initial_layer": [
+        "35"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "cOI05FCm8wrkqtDD",
+    "inherits": "Orca 2.5 Elegoo filament base"
 }

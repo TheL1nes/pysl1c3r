@@ -1,13 +1,29 @@
 {
-    "inherits": "0.20mm Standard @Elegoo C 0.4 nozzle",
-    "name": "0.20mm Strength @Elegoo C 0.4 nozzle",
-    "wall_sequence": "inner-outer-inner wall",
-    "reduce_crossing_wall": "1",
     "bottom_shell_layers": "5",
-    "outer_wall_speed": "120",
+    "bottom_shell_thickness": "0.6",
+    "compatible_printers": [
+        "Elegoo Centauri 0.4 nozzle"
+    ],
+    "default_acceleration": [
+        "10000"
+    ],
+    "enable_prime_tower": "1",
+    "filename_format": "EC_{nozzle_diameter[0]}_{input_filename_base}_{filament_name}_{layer_height}_{print_time}.gcode",
+    "initial_layer_print_height": "0.2",
+    "min_width_top_surface": "50%",
+    "name": "0.20mm Strength @Elegoo C 0.4 nozzle",
+    "outer_wall_speed": [
+        "120"
+    ],
     "print_flow_ratio": "0.95",
+    "reduce_crossing_wall": "1",
     "sparse_infill_density": "20%",
+    "sparse_infill_pattern": "rectilinear",
     "top_shell_layers": "6",
     "wall_loops": "6",
-	"instantiation": "true"
+    "wall_sequence": "inner-outer-inner wall",
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "ICxi69TCESAQTBVb",
+    "inherits": "Orca 2.5 Elegoo process base"
 }

@@ -1,0 +1,113 @@
+{
+    "chamber_temperature": [
+        "60"
+    ],
+    "close_fan_the_first_x_layers": [
+        "5"
+    ],
+    "compatible_printers": [
+        "Elegoo Neptune 4 0.4 nozzle",
+        "Elegoo Neptune 4 0.6 nozzle",
+        "Elegoo Neptune 4 0.8 nozzle",
+        "Elegoo Neptune 4 1.0 nozzle",
+        "Elegoo Neptune 4 Max 0.4 nozzle",
+        "Elegoo Neptune 4 Max 0.6 nozzle",
+        "Elegoo Neptune 4 Max 0.8 nozzle",
+        "Elegoo Neptune 4 Max 1.0 nozzle",
+        "Elegoo Neptune 4 Plus 0.4 nozzle",
+        "Elegoo Neptune 4 Plus 0.6 nozzle",
+        "Elegoo Neptune 4 Plus 0.8 nozzle",
+        "Elegoo Neptune 4 Plus 1.0 nozzle",
+        "Elegoo Neptune 4 Pro 0.4 nozzle",
+        "Elegoo Neptune 4 Pro 0.6 nozzle",
+        "Elegoo Neptune 4 Pro 0.8 nozzle",
+        "Elegoo Neptune 4 Pro 1.0 nozzle",
+        "Elegoo Centauri 0.4 nozzle",
+        "Elegoo Centauri 0.6 nozzle",
+        "Elegoo Centauri 0.8 nozzle",
+        "Elegoo Centauri Carbon 0.4 nozzle",
+        "Elegoo Centauri Carbon 0.6 nozzle",
+        "Elegoo Centauri Carbon 0.8 nozzle",
+        "Elegoo Centauri Carbon 2 0.4 nozzle",
+        "Elegoo Centauri Carbon 2 0.6 nozzle",
+        "Elegoo Centauri Carbon 2 0.8 nozzle",
+        "Elegoo OrangeStorm Giga 0.4 nozzle",
+        "Elegoo OrangeStorm Giga 0.6 nozzle",
+        "Elegoo OrangeStorm Giga 0.8 nozzle",
+        "Elegoo OrangeStorm Giga 1.0 nozzle"
+    ],
+    "cool_plate_temp": [
+        "0"
+    ],
+    "cool_plate_temp_initial_layer": [
+        "0"
+    ],
+    "eng_plate_temp": [
+        "100"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "100"
+    ],
+    "fan_cooling_layer_time": [
+        "60"
+    ],
+    "fan_min_speed": [
+        "80"
+    ],
+    "filament_density": [
+        "1.04"
+    ],
+    "filament_max_volumetric_speed": [
+        "8"
+    ],
+    "filament_start_gcode": [
+        "; Filament start gcode\n"
+    ],
+    "filament_type": [
+        "PA"
+    ],
+    "filament_vendor": [
+        "Generic"
+    ],
+    "hot_plate_temp": [
+        "100"
+    ],
+    "hot_plate_temp_initial_layer": [
+        "100"
+    ],
+    "name": "Generic PA @Elegoo",
+    "nozzle_temperature": [
+        "250"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "250"
+    ],
+    "nozzle_temperature_range_high": [
+        "290"
+    ],
+    "nozzle_temperature_range_low": [
+        "240"
+    ],
+    "overhang_fan_threshold": [
+        "0%"
+    ],
+    "slow_down_layer_time": [
+        "12"
+    ],
+    "slow_down_min_speed": [
+        "10"
+    ],
+    "temperature_vitrification": [
+        "108"
+    ],
+    "textured_plate_temp": [
+        "100"
+    ],
+    "textured_plate_temp_initial_layer": [
+        "100"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "Fgy6uWnAWGPzt8Kn",
+    "inherits": "Orca 2.5 Elegoo filament base"
+}
