@@ -1,5 +1,22 @@
 # PrusaSlicer 2.9.7 estimate comparison
 
+## Signed macOS release comparison
+
+The macOS 27 arm64 candidate from [!218](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/merge_requests/218), including the default-tree routing change from !201, was also compared with an independently installed PrusaSlicer 2.9.7. The universal application passed `codesign --verify --deep --strict` with Developer ID `Prusa Research a.s.`; its executable SHA-256 was `3cd83fba86b4e4f1293412e907f4deede8bbe01600de0dde0a165bb57327495d`.
+
+Both paths used `cap.stl` (SHA-256 `ac846489d96529e820d5f4e1618b8f191e68406bf763dcfad122f4a8269a33ae`), default supports and pad, a 256 × 256 SLA display, and center `(148.75, 82)` mm. The signed application used an isolated data directory. The exported `prusaslicer.ini` files were byte-identical (SHA-256 `dfcfd1e7d5edec102d59d109143c9357041c086d7fc3c3218f15e1e75f46e719`). Eleven nullable `material_ow_*` overrides absent from the saved INI had to be explicitly set to `nil` before loading it in the release application; otherwise its defaults changed the exported configuration.
+
+| Export | Threads | Stored total (ml) | Stored time (s) |
+|---|---:|---:|---:|
+| Candidate binding | 2 | 69.540926 | 8966.450004 |
+| Signed release | 1 | 69.540926 | 8966.450004 |
+| Signed release | 2 | 69.554760 | 8966.450004 |
+| Signed release, repeat | 2 | 69.554760 | 8966.450004 |
+
+The two candidate estimates and its SL1 export also agreed before archive rounding: 60.76682869430499 ml of model, 8.77409704054694 ml of supports and pad, and 8966.450004310096 seconds. The SL1 metadata records only total material; it cannot independently verify that split. These runs cover one model and configuration and do not establish the cause of the difference, a general error bound, or physical print quality. The artifact hashes and additional investigation are recorded in [issue #6](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/6).
+
+## Patched Linux reference comparisons
+
 On 2026-11-13, the Linux x86_64 binding was compared with a full PrusaSlicer 2.9.7 export for three existing STL models, with supports off and on. The fast estimate itself did not export G-code or rasterized layers. The reference executable was built from revision `450d70dd81c9b8990bc6bc8e690e31f82ddceb11` with the repository's patches applied; it is not a pristine release binary. Its SHA-256 was `f653352b17894208d87ef95a74b1767823daffe8c3fafb41b95ed70cdf3fa5a8`.
 
 The setup follows [the 0.6.1 comparison](upstream-comparison-0.6.1.md): the same three models and bundled profiles, two native threads, FDM G-code and SL1 references, a 256 × 256 SLA display, and enabled pad when supports are on. Reference processes were restricted to two CPUs. The input and profile hashes match the 0.6.1 report. Deltas below are fast estimate minus full export. FDM tolerances are 0.0051 g, 0.0051 ml and 1.01 s; SLA tolerances are 0.00001 g, 0.00001 ml and 0.00001 s. They were not changed to make these results pass.
