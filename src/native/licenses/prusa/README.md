@@ -14,6 +14,8 @@ The PrusaSlicer 2.9.7 build links the following libraries statically:
 - libigl: `libigl/MPL-2.0` is the license referenced by the bundled `random_points_on_mesh.h` and other source files. `libigl/PLY-NOTICE` is from the bundled PLY header and states a condition concerning sale. A patch excludes the debug-only PLY writer from release builds; the header remains in the source distribution, so review its distribution implications.
 - ADMesh: `admesh/NOTICE` preserves the bundled source notice and `admesh/COPYING` provides GPL-2.0-or-later terms. The source refers to an AUTHORS file absent from the checked Prusa and upstream trees; `admesh/debian-copyright` is supplementary provenance, not proof of authorship for the bundled version.
 - Clipper 6.4.2: `clipper/NOTICE` preserves the bundled source notice and `clipper/LICENSE` provides the Boost Software License 1.0.
+- Int128: `int128/NOTICE` preserves the bundled header attribution for the Clipper 6.2.9 excerpt and Prusa modifications; its Boost Software License 1.0 is included in `clipper/LICENSE`.
+- stb_truetype 1.20: `stb-truetype/LICENSE` preserves both license options from the bundled `imstb_truetype.h`.
 - NanoSVG: `nanosvg/NOTICE` preserves the license notice from the dependency header.
 - tcb::span: `tcbspan/NOTICE` preserves the bundled header notice. Its Boost Software License 1.0 is included in `clipper/LICENSE`.
 - prusa-fdm-mixer: `prusa-fdm-mixer/NOTICE` is from the bundled header and its `LICENSE` from upstream revision `812b153cfbffb56f24c0d6deba59fb4b4e056458`.
