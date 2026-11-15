@@ -83,7 +83,7 @@ if [[ "$backend" != dragonfruit ]]; then
         git -C "$prusa_source" fetch --depth 1 origin "$prusa_revision"
         git -C "$prusa_source" checkout --detach FETCH_HEAD
     fi
-    [[ "$(git -c safe.directory="$prusa_source" -C "$prusa_source" rev-parse HEAD)" == "$prusa_revision" ]]
+    uv run --no-project --python "$UV_PYTHON" python scripts/check_native_source.py prusa "$prusa_source"
     if [[ "$platform" == Darwin && -z "${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-}" ]]; then
         dependency_patch="$project_directory/src/native/core/macos-shared-deps.patch"
         if ! git -c safe.directory="$prusa_source" -C "$prusa_source" apply --reverse --check "$dependency_patch" 2>/dev/null; then
@@ -100,7 +100,7 @@ if [[ "$backend" != dragonfruit ]]; then
             git -C "$orca_source" fetch --depth 1 origin "$orca_revision"
             git -C "$orca_source" checkout --detach FETCH_HEAD
         fi
-        [[ "$(git -c safe.directory="$orca_source" -C "$orca_source" rev-parse HEAD)" == "$orca_revision" ]]
+        uv run --no-project --python "$UV_PYTHON" python scripts/check_native_source.py orca "$orca_source"
     fi
 
     if [[ -z "${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-}" ]]; then
@@ -184,5 +184,11 @@ if [[ "$platform" == Darwin ]]; then
         -w "$output_directory" "$raw_wheels"/*.whl
 else
     uv build --wheel --out-dir "$output_directory" "${settings[@]}"
+fi
+if [[ "$backend" != dragonfruit ]]; then
+    uv run --no-project --python "$UV_PYTHON" python scripts/check_native_source.py prusa "$prusa_source"
+    if [[ "$backend" != prusa ]]; then
+        uv run --no-project --python "$UV_PYTHON" python scripts/check_native_source.py orca "$orca_source"
+    fi
 fi
 uv build --sdist --out-dir "$output_directory"
