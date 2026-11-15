@@ -79,6 +79,7 @@ def filament_slot_errors(
     process_profile: Path | None,
     *,
     explicit_profiles: bool = False,
+    printer_profile: Path | None = None,
 ) -> list[ConfigurationError]:
     options = options or PrintOptions()
     profile_count = filament_count
@@ -96,6 +97,28 @@ def filament_slot_errors(
             )
     if filament_count == 0:
         return errors
+    if options.filament_map_mode in ("Manual", "Nozzle Manual"):
+        nozzles = options.nozzle_diameter
+        if (
+            "nozzle_diameter" not in options.model_fields_set
+            and printer_profile
+        ):
+            printer = TypeAdapter(dict[str, JsonValue]).validate_json(
+                printer_profile.read_text()
+            )
+            nozzles = TypeAdapter(list[float]).validate_python(
+                printer.get("nozzle_diameter", nozzles)
+            )
+        if len(options.filament_map) != filament_count or any(
+            extruder < 1 or extruder > len(nozzles)
+            for extruder in options.filament_map
+        ):
+            errors.append(
+                ConfigurationError(
+                    setting="filament_map",
+                    message="Manual filament mapping requires one available extruder number per filament",
+                )
+            )
     selections = (
         ("support_filament", options.support_filament),
         ("support_interface_filament", options.support_interface_filament),
@@ -154,7 +177,9 @@ class OrcaSlicerSlicer(
                     result = orca.run(
                         [str(file.resolve()) for file in files],
                         self.options_configuration(
-                            settings, process_profile=profiles[1]
+                            settings,
+                            printer_profile=profiles[0],
+                            process_profile=profiles[1],
                         ),
                         [
                             str(profile.resolve())
@@ -209,6 +234,7 @@ class OrcaSlicerSlicer(
                 PrintOptions.model_validate_json(options_json),
                 len(effective.filaments or []),
                 profiles[1],
+                printer_profile=profiles[0],
                 explicit_profiles=(
                     "filaments" in self.slicer_settings.model_fields_set
                     or (
@@ -312,7 +338,9 @@ class OrcaSlicerSlicer(
                 fits = orca.fits_orca_build_volume(
                     str(file.resolve()),
                     self.options_configuration(
-                        settings, process_profile=profiles[1]
+                        settings,
+                        printer_profile=profiles[0],
+                        process_profile=profiles[1],
                     ),
                     [str(profile.resolve()) for profile in profiles if profile],
                     sum(profile is not None for profile in profiles[2:]),
@@ -396,7 +424,9 @@ class OrcaSlicerSlicer(
                 result = orca.run(
                     [str(file.resolve()) for file in files],
                     self.options_configuration(
-                        settings, process_profile=profiles[1]
+                        settings,
+                        printer_profile=profiles[0],
+                        process_profile=profiles[1],
                     ),
                     [str(file.resolve()) for file in profiles if file],
                     transforms_json,
@@ -435,7 +465,9 @@ class OrcaSlicerSlicer(
                 result = orca.run(
                     [str(file.resolve()) for file in files],
                     self.options_configuration(
-                        settings, process_profile=profiles[1]
+                        settings,
+                        printer_profile=profiles[0],
+                        process_profile=profiles[1],
                     ),
                     [str(file.resolve()) for file in profiles if file],
                     transforms_json,
@@ -468,6 +500,7 @@ class OrcaSlicerSlicer(
         settings: OrcaSlicerSliceSettingsType | None,
         *,
         validate_slots: bool = True,
+        printer_profile: Path | None = None,
         process_profile: Path | None = None,
     ) -> str:
         excluded = set(BaseSlicerSchema.model_fields)
@@ -496,6 +529,7 @@ class OrcaSlicerSlicer(
                 PrintOptions.model_validate(options),
                 len(effective.filaments or []),
                 process_profile,
+                printer_profile=printer_profile,
                 explicit_profiles=(
                     "filaments" in self.slicer_settings.model_fields_set
                     or (
