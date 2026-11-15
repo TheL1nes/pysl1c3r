@@ -25,4 +25,6 @@ Additional notices for the pinned 2.5.0 source and the inspected Linux build:
 
 OrcaSlicer 2.5.1 retains the same 1,824 `deps_src` files as 2.5.0 outside the removed `deps_src/expat` directory and its top-level CMake file. The file comparison does not establish which dependencies are linked into a 2.5.1 build or resolve the remaining license questions above.
 
-The copied and extracted notices have normalized trailing whitespace and final newlines. This directory does not replace the OrcaSlicer license or a review of the other bundled dependencies.
+The versioned Boost, oneTBB, Open CASCADE, OpenVDB, libjpeg-turbo, libpng and Qhull directories contain notices for the pinned PrusaSlicer macOS dependency recipe used by the inspected Orca build. Each directory records its source and the limits of that check. Other builds and custom prefixes may use different versions.
+
+Some extracted notices above have normalized trailing whitespace and final newlines; the versioned dependency license files retain their upstream bytes. This directory does not replace the OrcaSlicer license or a review of the other bundled dependencies.
