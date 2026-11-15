@@ -55,8 +55,15 @@ if(cpp_engines)
         string(TOUPPER "${engine}" ENGINE)
         set(SLICER_ENGINE_${ENGINE}_SOURCE "" CACHE PATH "Pinned ${engine} source checkout")
         set(engine_prefix "${CMAKE_PREFIX_PATH}")
+        set(engine_dependencies)
         if(engine STREQUAL "orca" AND SLICER_ENGINE_ORCA_DEPS_PREFIX)
             list(PREPEND engine_prefix "${SLICER_ENGINE_ORCA_DEPS_PREFIX}")
+            if(EXISTS "${SLICER_ENGINE_ORCA_DEPS_PREFIX}/include/expat.h" AND
+               EXISTS "${SLICER_ENGINE_ORCA_DEPS_PREFIX}/lib/libexpat.a")
+                list(APPEND engine_dependencies
+                    "-DEXPAT_INCLUDE_DIR:PATH=${SLICER_ENGINE_ORCA_DEPS_PREFIX}/include"
+                    "-DEXPAT_LIBRARY:FILEPATH=${SLICER_ENGINE_ORCA_DEPS_PREFIX}/lib/libexpat.a")
+            endif()
         endif()
         string(REPLACE ";" "|" dependency_prefix "${engine_prefix}")
         ExternalProject_Add(${engine}
@@ -67,6 +74,7 @@ if(cpp_engines)
                 -DSLICER_ENGINE_BACKEND=${engine}
                 -DSLICER_ENGINE_SOURCE=${SLICER_ENGINE_${ENGINE}_SOURCE}
                 "-DCMAKE_PREFIX_PATH:STRING=${dependency_prefix}"
+                ${engine_dependencies}
                 -DOPENVDB_FIND_MODULE_PATH=${OPENVDB_FIND_MODULE_PATH}
                 -DLIBNOISE_LIBRARY=${LIBNOISE_LIBRARY}
                 -Dpybind11_DIR=${pybind11_DIR}

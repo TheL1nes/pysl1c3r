@@ -112,7 +112,7 @@ if [[ "$backend" != dragonfruit ]]; then
                 -DSLICER_ENGINE_DEPS_PREFIX="$orca_deps_prefix" \
                 -DCMAKE_BUILD_TYPE=Release \
                 "${platform_settings[@]}"
-            orca_dependency_targets=(dep_Eigen dep_Draco dep_CGAL)
+            orca_dependency_targets=(dep_Eigen dep_Draco dep_CGAL dep_EXPAT)
             if [[ "$platform" == Darwin ]]; then
                 orca_dependency_targets+=(dep_libnoise dep_GLFW)
             fi

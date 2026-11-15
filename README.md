@@ -26,7 +26,7 @@ Settings are applied in this order: native defaults, selected profiles, instance
 
 Prusa SLA's `branching` support strategy uses random sampling. Repeated estimates of the same model and settings can therefore report different support material, even with one thread. The default-tree routing fix does not affect branching supports; see [the comparison](docs/prusa-2.9.7-estimate-comparison.md) for the tested case.
 
-OrcaSlicer 2.5.0 provides a CORE One 0.4 mm nozzle profile with Prusament PLA and a 0.20 mm SPEED process:
+OrcaSlicer 2.5.1 provides a CORE One 0.4 mm nozzle profile with Prusament PLA and a 0.20 mm SPEED process:
 
 ```python
 from pathlib import Path
@@ -44,7 +44,7 @@ engine = OrcaSlicer(
 estimate = engine.estimate(Path("model.stl"))
 ```
 
-These are OrcaSlicer's profiles. PrusaSlicer identifies CORE One and CORE One+ together, but the Orca profile does not establish exact equivalence to Prusa's profile. Prusa presets from the pinned Orca source are resolved with `scripts/orcaslicer/generate_prusa_profiles <source>/resources/profiles`. Existing profile names removed upstream remain available with their earlier settings; names still present use the Orca 2.5.0 values. Bambu Lab and Elegoo presets have not yet been fully updated.
+These are OrcaSlicer's profiles. PrusaSlicer identifies CORE One and CORE One+ together, but the Orca profile does not establish exact equivalence to Prusa's profile. Prusa presets from the pinned Orca source are resolved with `scripts/orcaslicer/generate_prusa_profiles <source>/resources/profiles`. Existing profile names removed upstream remain available with their earlier settings; names still present use the Orca 2.5.1 values. Bambu Lab and Elegoo presets have not yet been fully updated.
 
 PrusaSlicer's manufacturer profiles for CORE One/One+ are available separately:
 
@@ -172,7 +172,7 @@ bash scripts/run_local_tests.sh dist/*.whl
 
 `CMAKE_BUILD_PARALLEL_LEVEL` defaults to one compiler job. Existing source checkouts and Prusa dependency installations can be selected with `SLICER_ENGINE_PRUSA_SOURCE`, `SLICER_ENGINE_ORCA_SOURCE` and `SLICER_ENGINE_PRUSA_DEPS_PREFIX`.
 
-The Orca backend uses OrcaSlicer 2.5.0. It builds Eigen 5, Draco and CGAL 6 in a separate prefix so that they do not replace Prusa's dependencies; set `SLICER_ENGINE_ORCA_DEPS_PREFIX` to reuse an existing installation. The headless backend supports STEP import but does not include the GUI design workspace or GUI texture-to-filament conversion; GLB, glTF and FBX import is unavailable. Its placement checks treat collision volumes conservatively in XY, including volumes above the bed.
+The Orca backend uses OrcaSlicer 2.5.1. It builds Eigen 5, Draco, CGAL 6 and Expat 2.10 in a separate prefix so that they do not replace Prusa's dependencies; set `SLICER_ENGINE_ORCA_DEPS_PREFIX` to reuse an existing installation. The headless backend supports STEP import but does not include the GUI design workspace or GUI texture-to-filament conversion; GLB, glTF and FBX import is unavailable. Its placement checks treat collision volumes conservatively in XY, including volumes above the bed.
 
 On Linux, native builds use `dpkg-query` to associate each bundled shared library with its installed package and include its copyright file and the system's common license texts. On macOS, builds use delocate to identify external libraries and include the license files from their Homebrew formulae. A build fails if a bundled library cannot be matched to an installed package or its license files are missing. This does not cover statically linked dependencies; their license review remains separate.
 

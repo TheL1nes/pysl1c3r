@@ -12,7 +12,7 @@ __all__: list[str] = []
 ROOT = Path(__file__).resolve().parents[2]
 SYSTEM = ROOT / "src/pysl1c3r/resources/orca_slicer_datadir/system"
 SOURCE_DIGEST = (
-    "284af56850bdfa43f878fcde8a03664ae061ffa10e1d1fb67149b1b310736da9"
+    "f898fb8308a809f0489e3f51d696c057bff4916a78fcacb3294687f2f3dab451"
 )
 type ProfileKind = Literal["machine", "filament", "process"]
 
@@ -114,7 +114,7 @@ def main() -> None:
     parser.add_argument(
         "source",
         type=Path,
-        help="OrcaSlicer 2.5.0 resources/profiles directory",
+        help="OrcaSlicer 2.5.1 resources/profiles directory",
     )
     source = parser.parse_args().source.resolve()
     digest = sha256()
@@ -126,7 +126,7 @@ def main() -> None:
         digest.update(path.read_bytes() + b"\0")
     if digest.hexdigest() != SOURCE_DIGEST:
         raise ValueError(
-            "Expected Prusa profiles from the pinned OrcaSlicer 2.5.0 source"
+            "Expected Prusa profiles from the pinned OrcaSlicer 2.5.1 source"
         )
     manifest_path = SYSTEM / "Prusa.json"
     manifest = json.loads(manifest_path.read_text())

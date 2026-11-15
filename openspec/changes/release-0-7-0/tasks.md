@@ -44,7 +44,8 @@
 
 ## 5. Estimates and previews
 
-- [x] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
+- [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
+  - The recorded Orca comparisons use 2.5.0 and must be repeated for the 2.5.1 upgrade.
   - Installed-wheel lifecycle tests verify numeric seconds, typed settings, JSON round trips and estimates without output files for all four engines. The README documents unavailable values and attribution; Prusa and Orca snapshots cover global settings, not per-object project overrides or transform requests.
   - Orca 2.5 estimates were compared with official full exports for three models and a multi-material project; see `docs/orca-2.5.0-estimate-comparison.md`. The second plate still has a documented time and wipe-path difference, tracked in [issue #11](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/11).
   - PrusaSlicer 2.9.7 estimates were compared with patched full-export references, not a pristine release executable. The `cap.stl` SLA support discrepancy, subsequent sequential-routing comparison and branching variability are documented in `docs/prusa-2.9.7-estimate-comparison.md`, [issue #6](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/6) and [issue #9](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/9). The independent branching fix [!218](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/merge_requests/218) remains to be reviewed.
@@ -65,15 +66,16 @@
   - Linux CI bindings dynamically load bundled GMP, MPFR and NLopt. Substituting different host GMP and MPFR builds in an extracted wheel preserved one Prusa and Orca estimate; macOS 27 bindings contain local symbols from all three. The scope and hashes are in `docs/integrated-native-test-0.7.0.md`; source and relinking arrangements remain open.
   - An unpublished macOS prototype linked both bindings to shared GMP, MPFR and NLopt and passed 20 selected integration cases. Replacing a deliberately modified NLopt changed a direct call without relinking either binding. Its temporary paths and SDK dependencies still require a reproducible build and package; see `docs/integrated-native-test-0.7.0.md`.
   - Regenerated shared C++ output schemas include `ModelPartDiagnostics` and `ModelGeometryDiagnostics`. The geometry regression validates actual Orca binding data and a serialized round trip, including a literal `none` object name. The remaining version/license and platform checks below are still open.
-  - OrcaSlicer 2.5.0 is pinned with regenerated settings and rebased patches. Schema generation produced identical Python models on Linux and macOS. STEP, painted supports and model validation have been tested. Six estimates agreed with full G-code exports from the official 2.5.0 release within footer rounding: `docs/orca-2.5.0-estimate-comparison.md`. Further configurations and the full license audit remain open.
+  - The prior OrcaSlicer 2.5.0 integration had matching generated schemas on Linux and macOS; STEP, painted supports and model validation were tested. Six estimates agreed with official 2.5.0 exports within footer rounding: `docs/orca-2.5.0-estimate-comparison.md`. The 2.5.1 upgrade still needs equivalent verification.
   - Linux builds associate bundled shared libraries with installed packages and include their copyright files and common license texts. A locally built Orca wheel and its native archive retained the notices. The audit of static dependencies, macOS and final release artifacts remains open: [issue #8](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/8).
   - macOS builds use delocate to identify external Homebrew libraries and include their formula license files. Locally assembled Prusa, Orca and Dragonfruit stages were checked; an Orca test wheel and native archive retained the XZ and OpenSSL notices. Static dependencies and final release artifacts remain open.
   - The Prusa linker includes heatshrink, LibBGCode and miniz statically; their pinned source license files are now packaged with the Prusa backend. Other static and header-only dependencies still require review.
-- [x] 7.2 Build and test backend-specific artifacts on Linux x86_64 and macOS arm64; document reproducible builds.
+- [ ] 7.2 Build and test backend-specific artifacts on Linux x86_64 and macOS arm64; document reproducible builds.
+  - The recorded wheels use Orca 2.5.0. The upgraded Orca backend and assembled wheels still need both platform checks.
   - All four backend archives built in CI for Linux x86_64 and macOS 27 arm64. Combined installed wheels passed 584 Linux tests and 582 macOS tests with two Linux-only skips, 100% Python coverage and zero Pyright errors/warnings. The Mac also passed 22 Rust library tests.
   - The Linux wheel passed an offline Ubuntu check; the Mac wheel passed the runtime smoke check with Homebrew, compiler, SDK directories and network access denied. These are the tested platforms, not verification of Intel or earlier macOS versions.
   - Pipeline 3609 passed separate-job Registry downloads, SHA-256 verification and Twine checks without Nexus publication. Source keys, hashes, build procedures and toolchain limitations are recorded in `docs/integrated-native-test-0.7.0.md`, `docs/macos-validation.md` and the README.
-  - Source/relinking/license arrangements remain in 7.1 and 9.2. This closes platform artifact construction and testing, not release approval.
+  - Source/relinking/license arrangements remain in 7.1 and 9.2. Those checks covered the previous platform artifacts, not release approval.
 - [x] 7.3 Prototype UVTools Native AOT with C ABI and pybind11; test archive access on Linux and macOS and record package size, startup time and memory.
 - [x] 7.4 If Native AOT is infeasible, evaluate in-process hostfxr; document the selected approach and its runtime dependencies.
 - [x] 7.5 Implement typed archive metadata, time, layers, previews, diagnostics, conversion and explicit repair for supported formats; test originals remain unchanged and document limitations.
@@ -88,7 +90,8 @@
 
 ## 9. Release integration
 
-- [x] 9.1 Run integrated real-model and project regressions across supported backends and platforms; record results and unresolved limitations.
+- [ ] 9.1 Run integrated real-model and project regressions across supported backends and platforms; record results and unresolved limitations.
+  - The recorded runs predate the Orca 2.5.1 upgrade; repeat the integrated regressions against the new wheels.
   - Combined installed wheels passed 584 Linux and 582 macOS 27 arm64 tests, including Sappho, painted supports, nearby SLA islands, support collisions, real multi-plate projects, CORE One profiles and multi-material Orca. The sequential Orca regression for [issue #14](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/14) passed on both hosts.
   - The Linux wheel passed an offline Ubuntu smoke check; the macOS wheel passed the smoke check with network, Homebrew and build directories denied. These are local candidates assembled from CI artifacts and independent draft branches, not published releases. Limitations and source hashes are in `docs/integrated-native-test-0.7.0.md`; release acceptance remains in 9.2.
 - [ ] 9.2 Verify release packages, licenses, migrations and per-platform artifacts before preparing version 0.7.0.
