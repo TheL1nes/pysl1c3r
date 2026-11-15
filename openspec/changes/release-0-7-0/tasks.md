@@ -61,6 +61,7 @@
 ## 7. Native versions and UVTools
 
 - [ ] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
+  - A local Dragonfruit source bundle containing the pinned Rust dependencies was extracted and rebuilt with an empty Cargo home and `--offline --locked`; all 22 Rust library tests passed on Linux. The procedure and limits are in `docs/dragonfruit-source-rebuild.md`. This does not verify release source distribution or the other backends.
   - Linux CI bindings dynamically load bundled GMP, MPFR and NLopt. Substituting different host GMP and MPFR builds in an extracted wheel preserved one Prusa and Orca estimate; macOS 27 bindings contain local symbols from all three. The scope and hashes are in `docs/integrated-native-test-0.7.0.md`; source and relinking arrangements remain open.
   - An unpublished macOS prototype linked both bindings to shared GMP, MPFR and NLopt and passed 20 selected integration cases. Replacing a deliberately modified NLopt changed a direct call without relinking either binding. Its temporary paths and SDK dependencies still require a reproducible build and package; see `docs/integrated-native-test-0.7.0.md`.
   - Regenerated shared C++ output schemas include `ModelPartDiagnostics` and `ModelGeometryDiagnostics`. The geometry regression validates actual Orca binding data and a serialized round trip, including a literal `none` object name. The remaining version/license and platform checks below are still open.
