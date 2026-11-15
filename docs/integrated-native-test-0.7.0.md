@@ -25,6 +25,24 @@ relink experiment is documented on its [independent draft branch](https://gitlab
 Source distribution and relinking arrangements
 for the final release remain open in tasks 7.1 and 9.2.
 
+On macOS 27 arm64, an unpublished prototype built shared GMP 6.2.1,
+MPFR 4.2.1 and NLopt 2.5.0 from the same dependency archives used by the
+native SDK. The current Prusa and Orca object files were relinked with those
+libraries; the resulting bindings loaded all four shared libraries, including
+GMP's C++ library. A CaliCat estimate matched the original installed wheel
+for each backend. Twenty selected integration cases passed, including STEP,
+painted supports, SLA display bounds and multi-plate material attribution.
+
+To check replacement without relinking, a separate NLopt build was changed
+to return `NLOPT_FORCED_STOP` from `nlopt_optimize`. After substituting that
+shared library, a direct call changed from `-2` to `-5`; the Prusa and Orca
+binding hashes remained unchanged. The original library was restored. This
+diagnostic build deliberately changed behavior and was not distributed or
+used in the integration tests. The prototype still references temporary
+absolute library paths and the existing SDK; it is not a releasable wheel or
+a complete license audit. Integrating pinned shared builds, packaging,
+clean-machine validation and source availability remains open.
+
 ## Current Linux and macOS artifact verification
 
 The combined source tree `41137567de57329ad6c3949e4b19845546f0a7d1` was
