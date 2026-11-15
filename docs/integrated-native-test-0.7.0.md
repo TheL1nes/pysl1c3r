@@ -335,7 +335,11 @@ A separate Linux x86_64 build used a clean checkout of PrusaSlicer 2.9.7 revisio
 
 After CMake installation, the Prusa binding SHA-256 was `0c7aa87d2af5b5f38b35c4796a37c793136efb2da6855a34297ac2b1b15be0bf` and the STEP wrapper SHA-256 was `5898054ef7a8fc3fc42f3e83c9afe7c741856db6e051aebd97f4a87b7743eaf6`. Both files were byte-identical to those in the current Linux Prusa CI archive. Six selected FDM, SLA, STEP, support-island and CORE One profile tests passed with the rebuilt modules. On an overhang model, estimates and resolved settings also matched the existing archive for FDM and SLA with supports enabled and disabled.
 
-This verifies these Linux modules for the stated toolchain and reused dependencies. It does not rebuild the dependencies, prove the archive's original source provenance, verify macOS, or complete the source, relinking and license review.
+This verifies these Linux modules for the stated toolchain and reused dependencies. It does not prove the archive's original source provenance, verify macOS, or complete the source, relinking and license review.
+
+The three non-system dependencies were subsequently built in a fresh directory using the same image, one build job, a 2 GiB memory limit and no network. The cached source archives matched the hashes in the pinned Prusa dependency definitions: LibBGCode `68f82acf1855227d0db8b2af847638dfba0973dab6f568ce879bbb418b732266`, heatshrink `2e2db2366bdf36cb450f0b3229467cbc6ea81a8c690723e4227b0b46f92584fe`, and NanoSVG `e859938fbaee4b351bd8a8b3d3c7a75b40c36885ce00b73faa1ce0b98aa0ad34`. The dependency definitions and CMake modules matched the pinned source. All 36 installed files were byte-identical to the previously used prefix; neither prefix contained symlinks. A SHA-256 of the JSON map from relative filename to file SHA-256, serialized with sorted keys and compact separators, was `8c75f99d07c01c0a2b94f9ac3caf5c7193a9451f61de32a540e7aafa8d574a3e` for both prefixes.
+
+The CMake configuration selected only those three dependencies and used `DEP_MAX_THREADS=1`, `CMAKE_BUILD_TYPE=Release`, `PrusaSlicer_deps_SELECT_ALL=OFF`, and separate `PrusaSlicer_deps_DEP_DOWNLOAD_DIR` and `PrusaSlicer_deps_DEP_INSTALL_PREFIX` directories. The build used the image's system packages; it did not rebuild them or relink Prusa again against the new prefix. Byte-identical files establish equivalence to the prefix used in the preceding module build, not provenance for the originally published archive or a clean macOS build.
 
 ## Clean Ubuntu 24.04 smoke test
 
