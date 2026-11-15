@@ -170,7 +170,7 @@ bash scripts/build_wheel.sh dist
 bash scripts/run_local_tests.sh dist/*.whl
 ```
 
-`CMAKE_BUILD_PARALLEL_LEVEL` defaults to one compiler job. Existing source checkouts and Prusa dependency installations can be selected with `SLICER_ENGINE_PRUSA_SOURCE`, `SLICER_ENGINE_ORCA_SOURCE` and `SLICER_ENGINE_PRUSA_DEPS_PREFIX`.
+`CMAKE_BUILD_PARALLEL_LEVEL` defaults to one compiler job. Existing source checkouts and Prusa dependency installations can be selected with `SLICER_ENGINE_PRUSA_SOURCE`, `SLICER_ENGINE_ORCA_SOURCE` and `SLICER_ENGINE_PRUSA_DEPS_PREFIX`. Use a fresh `SLICER_ENGINE_BUILD_DIRECTORY` when changing dependency prefixes because CMake caches library paths.
 
 The Orca backend uses OrcaSlicer 2.5.1. It builds Eigen 5, Draco, CGAL 6 and Expat 2.10 in a separate prefix so that they do not replace Prusa's dependencies; set `SLICER_ENGINE_ORCA_DEPS_PREFIX` to reuse an existing installation. The headless backend supports STEP import but does not include the GUI design workspace or GUI texture-to-filament conversion; GLB, glTF and FBX import is unavailable. Its placement checks treat collision volumes conservatively in XY, including volumes above the bed.
 
