@@ -1,0 +1,61 @@
+{
+    "bridge_speed": [
+        "30",
+        "30"
+    ],
+    "compatible_printers": [
+        "Bambu Lab H2S 0.8 nozzle"
+    ],
+    "gap_infill_speed": [
+        "50",
+        "50"
+    ],
+    "initial_layer_line_width": "0.82",
+    "initial_layer_print_height": "0.4",
+    "inner_wall_line_width": "0.82",
+    "inner_wall_speed": [
+        "300",
+        "600"
+    ],
+    "internal_solid_infill_line_width": "0.82",
+    "internal_solid_infill_speed": [
+        "250",
+        "600"
+    ],
+    "ironing_inset": "0.41",
+    "layer_height": "0.4",
+    "line_width": "0.82",
+    "name": "0.40mm Standard @BBL H2S 0.8 nozzle",
+    "outer_wall_line_width": "0.82",
+    "outer_wall_speed": [
+        "120",
+        "500"
+    ],
+    "prime_tower_flat_ironing": "1",
+    "prime_tower_width": "60",
+    "skeleton_infill_line_width": "0.82",
+    "skin_infill_line_width": "0.82",
+    "sparse_infill_line_width": "0.82",
+    "sparse_infill_speed": [
+        "350",
+        "600"
+    ],
+    "support_line_width": "0.82",
+    "top_color_penetration_layers": "3",
+    "top_shell_layers": "4",
+    "top_shell_thickness": "0.8",
+    "top_surface_line_width": "0.82",
+    "top_surface_pattern": "monotonic",
+    "top_surface_speed": [
+        "200",
+        "200"
+    ],
+    "travel_speed": [
+        "1000",
+        "1000"
+    ],
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "GP156",
+    "inherits": "Orca 2.5 BBL process base"
+}

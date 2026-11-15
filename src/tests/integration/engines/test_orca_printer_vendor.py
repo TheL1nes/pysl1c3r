@@ -154,13 +154,16 @@ def test_orca_identifies_bambu_printer(tmp_path: Path):
         ("", "Bambu Lab P1P 0.4 nozzle", True),
         ("Generic printer", "Bambu Lab P1P 0.4 nozzle", False),
     ):
+        options = PrintOptions(
+            printer_model=model_name,
+            printer_settings_id=preset_name,
+            gcode_label_objects=True,
+        )
+        if not bambu:
+            options.before_layer_change_gcode = "G92 E0"
         settings = OrcaSlicerBBLSliceSettings(
             outputdir=tmp_path,
-            options=PrintOptions(
-                printer_model=model_name,
-                printer_settings_id=preset_name,
-                gcode_label_objects=True,
-            ),
+            options=options,
         )
         result = engine.slice(model, settings=settings)
         gcode = result.output_path.read_text()
@@ -292,8 +295,8 @@ def test_orca_reports_unprintable_object(tmp_path: Path, export: bool):
 @pytest.mark.parametrize(
     ("interface_filament", "reference_volumes"),
     [
-        (2, [0, 1.87908459, 0, 0]),
-        (3, [0, 1.60231347, 0.27911117, 0]),
+        (2, [0, 2.1377840, 0, 0]),
+        (3, [0, 2.0131470, 0.1185344, 0]),
     ],
 )
 def test_orca_real_plate_support_material_matches_official_export(
@@ -376,6 +379,8 @@ def test_orca_uses_each_filament_profile(
             support_interface_filament=2,
             enable_prime_tower=True,
             skirt_loops=0,
+            wipe_tower_x=[15],
+            wipe_tower_y=[150],
             curr_bed_type="Textured PEI Plate",
             nozzle_temperature=[230, 230],
             nozzle_temperature_range_low=[190, 190],
@@ -467,15 +472,15 @@ def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
     )
     estimate = OrcaSlicer().estimate(model, settings=settings)
     assert [item.material_g for item in estimate.filaments] == pytest.approx(
-        [3.88, 3.03], abs=0.0051
+        [3.72, 3.14], abs=0.0051
     )
     assert [item.material_ml for item in estimate.filaments] == pytest.approx(
-        [3.08, 2.44], abs=0.0051
+        [2.95, 2.53], abs=0.0051
     )
-    assert estimate.estimated_print_time == pytest.approx(2887, abs=1.01)
+    assert estimate.estimated_print_time == pytest.approx(2994, abs=1.01)
     assert [
         item.support_material_ml for item in estimate.filaments
-    ] == pytest.approx([0, 0.58493963], abs=0.00001)
+    ] == pytest.approx([0, 0.67142073], abs=0.00001)
     assert [
         item.flush_material_ml for item in estimate.filaments
     ] == pytest.approx([1.25772686, 1.25772686], abs=0.00001)
@@ -485,8 +490,13 @@ def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
         )
     )
     common = OrcaSlicer().estimate(model, settings=settings)
+    assert estimate.filaments[0].material_ml is not None
+    assert estimate.filaments[1].material_ml is not None
     assert [item.material_g for item in common.filaments] == pytest.approx(
-        [3.081586 * 1.3, 2.442585 * 2.0]
+        [
+            estimate.filaments[0].material_ml * 1.3,
+            estimate.filaments[1].material_ml * 2.0,
+        ]
     )
     assert settings.options is not None
     settings.options = PrintOptions.model_validate(
@@ -585,16 +595,16 @@ def test_orca_two_filament_estimate_matches_official_export(tmp_path: Path):
     [
         (
             1,
-            [5.65, 4.81, 2.74, 2.55],
-            [4.55, 3.88, 2.21, 2.06],
-            [0.9035095, 0.8060649, 0.6160603, 0.5119270],
+            [5.64, 4.81, 2.73, 2.56],
+            [4.55, 3.88, 2.20, 2.06],
+            [0.8995781, 0.8074496, 0.6087157, 0.5148380],
             [1.4785381, 0.9733825, 0.5451509, 0.4975696],
         ),
         (
             2,
-            [4.88, 4.79, 2.65, 4.76],
-            [3.94, 3.86, 2.14, 3.84],
-            [0.8878540, 0.8131961, 0.6136056, 0.9935968],
+            [4.90, 4.78, 2.65, 4.76],
+            [3.95, 3.85, 2.14, 3.84],
+            [0.9009314, 0.8065376, 0.6113375, 0.9913037],
             [0.9516257, 0.9516257, 0.4758129, 1.7207326],
         ),
     ],
@@ -673,7 +683,7 @@ def test_orca_real_plate_materials_match_official_export(
         (256, 256),
         (0, 256),
     ]
-    reference_time, tolerance = (6634, 1.01) if plate == 1 else (6904, 1.01)
+    reference_time, tolerance = (6619, 1.01) if plate == 1 else (6897, 1.01)
     assert estimate.estimated_print_time == pytest.approx(
         reference_time, abs=tolerance
     )

@@ -1,12 +1,155 @@
 {
-    "type": "filament",
-    "name": "Bambu ABS @BBL X1E",
-    "inherits": "Bambu ABS @BBL X1C",
-    "from": "system",
-    "setting_id": "GFSB00_04",
-    "instantiation": "true",
+    "activate_air_filtration": [
+        "1",
+        "1"
+    ],
+    "additional_cooling_fan_speed": [
+        "0",
+        "0"
+    ],
+    "close_additional_fan_first_x_layers": [
+        "3"
+    ],
+    "close_fan_the_first_x_layers": [
+        "3"
+    ],
     "compatible_printers": [
         "Bambu Lab X1E 0.4 nozzle",
         "Bambu Lab X1E 0.6 nozzle"
-    ]
+    ],
+    "cool_plate_temp": [
+        "0"
+    ],
+    "cool_plate_temp_initial_layer": [
+        "0"
+    ],
+    "eng_plate_temp": [
+        "90"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "90"
+    ],
+    "fan_cooling_layer_time": [
+        "30"
+    ],
+    "fan_max_speed": [
+        "60",
+        "60"
+    ],
+    "fan_min_speed": [
+        "10",
+        "10"
+    ],
+    "filament_adhesiveness_category": [
+        "200"
+    ],
+    "filament_change_length": [
+        "10"
+    ],
+    "filament_density": [
+        "1.04"
+    ],
+    "filament_dev_ams_drying_ams_limitations": [
+        "1"
+    ],
+    "filament_dev_ams_drying_heat_distortion_temperature": [
+        "90"
+    ],
+    "filament_dev_ams_drying_temperature": [
+        "65",
+        "80",
+        "65",
+        "75"
+    ],
+    "filament_dev_ams_drying_time": [
+        "12",
+        "8",
+        "12",
+        "8"
+    ],
+    "filament_dev_chamber_drying_bed_temperature": [
+        "90"
+    ],
+    "filament_dev_drying_cooling_temperature": [
+        "75"
+    ],
+    "filament_dev_drying_softening_temperature": [
+        "80"
+    ],
+    "filament_flow_ratio": [
+        "0.95",
+        "0.95"
+    ],
+    "filament_max_volumetric_speed": [
+        "16",
+        "16"
+    ],
+    "filament_prime_volume": [
+        "45"
+    ],
+    "filament_retraction_length": [
+        "0.4",
+        "nil"
+    ],
+    "filament_start_gcode": [
+        "; Filament gcode\n{if activate_air_filtration[current_extruder] && support_air_filtration}\nM106 P3 S{during_print_exhaust_fan_speed_num[current_extruder]} \n{endif}"
+    ],
+    "filament_type": [
+        "ABS"
+    ],
+    "filament_z_hop": [
+        "nil",
+        "nil"
+    ],
+    "hot_plate_temp": [
+        "90"
+    ],
+    "hot_plate_temp_initial_layer": [
+        "90"
+    ],
+    "name": "Bambu ABS @BBL X1E",
+    "nozzle_temperature": [
+        "270",
+        "270"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "260",
+        "260"
+    ],
+    "nozzle_temperature_range_high": [
+        "280",
+        "280"
+    ],
+    "nozzle_temperature_range_low": [
+        "240",
+        "240"
+    ],
+    "overhang_fan_speed": [
+        "80"
+    ],
+    "overhang_fan_threshold": [
+        "25%"
+    ],
+    "slow_down_layer_time": [
+        "12"
+    ],
+    "supertack_plate_temp": [
+        "0"
+    ],
+    "supertack_plate_temp_initial_layer": [
+        "0"
+    ],
+    "temperature_vitrification": [
+        "100"
+    ],
+    "textured_plate_temp": [
+        "90"
+    ],
+    "textured_plate_temp_initial_layer": [
+        "90"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "GFSB00_04",
+    "inherits": "Orca 2.5 BBL filament base"
 }

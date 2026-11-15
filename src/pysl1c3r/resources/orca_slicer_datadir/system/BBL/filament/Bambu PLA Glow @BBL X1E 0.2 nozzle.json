@@ -1,14 +1,34 @@
 {
-    "type": "filament",
-    "name": "Bambu PLA Glow @BBL X1E 0.2 nozzle",
-    "inherits": "Bambu PLA Glow @BBL X1E",
-    "from": "system",
-    "setting_id": "GFSA12_05",
-    "instantiation": "true",
-    "filament_max_volumetric_speed": [
-        "1"
-    ],
     "compatible_printers": [
         "Bambu Lab X1E 0.2 nozzle"
-    ]
+    ],
+    "filament_change_length": [
+        "10"
+    ],
+    "filament_cost": [
+        "21.99"
+    ],
+    "filament_max_volumetric_speed": [
+        "1",
+        "1"
+    ],
+    "filament_prime_volume": [
+        "45"
+    ],
+    "filament_retraction_length": [
+        "nil",
+        "nil"
+    ],
+    "filament_z_hop": [
+        "nil",
+        "nil"
+    ],
+    "name": "Bambu PLA Glow @BBL X1E 0.2 nozzle",
+    "required_nozzle_HRC": [
+        "40"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "GFSA12_05",
+    "inherits": "Orca 2.5 BBL filament base"
 }

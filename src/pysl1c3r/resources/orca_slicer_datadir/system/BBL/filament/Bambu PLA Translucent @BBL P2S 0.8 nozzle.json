@@ -1,0 +1,72 @@
+{
+    "compatible_printers": [
+        "Bambu Lab P2S 0.8 nozzle"
+    ],
+    "eng_plate_temp": [
+        "55"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "60"
+    ],
+    "filament_change_length": [
+        "10"
+    ],
+    "filament_cooling_before_tower": [
+        "10",
+        "10"
+    ],
+    "filament_density": [
+        "1.22"
+    ],
+    "filament_long_retractions_when_cut": [
+        "nil",
+        "nil"
+    ],
+    "filament_max_volumetric_speed": [
+        "12",
+        "12"
+    ],
+    "filament_prime_volume": [
+        "45"
+    ],
+    "filament_retract_before_wipe": [
+        "0%",
+        "0%"
+    ],
+    "filament_retraction_distances_when_cut": [
+        "nil",
+        "nil"
+    ],
+    "filament_retraction_length": [
+        "0.8",
+        "0.8"
+    ],
+    "filament_start_gcode": [
+        "; filament start gcode\n"
+    ],
+    "filament_z_hop": [
+        "nil",
+        "nil"
+    ],
+    "name": "Bambu PLA Translucent @BBL P2S 0.8 nozzle",
+    "nozzle_temperature_range_low": [
+        "200",
+        "200"
+    ],
+    "slow_down_layer_time": [
+        "8"
+    ],
+    "supertack_plate_temp": [
+        "40"
+    ],
+    "supertack_plate_temp_initial_layer": [
+        "40"
+    ],
+    "textured_plate_temp_initial_layer": [
+        "60"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "GFSA17_23",
+    "inherits": "Orca 2.5 BBL filament base"
+}

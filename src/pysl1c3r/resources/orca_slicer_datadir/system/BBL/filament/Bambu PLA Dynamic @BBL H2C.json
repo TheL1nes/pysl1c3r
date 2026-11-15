@@ -1,0 +1,356 @@
+{
+    "activate_air_filtration": [
+        "0",
+        "0",
+        "0"
+    ],
+    "activate_air_filtration_during_print": [
+        "1",
+        "1",
+        "1"
+    ],
+    "activate_air_filtration_on_completion": [
+        "1",
+        "1",
+        "1"
+    ],
+    "adaptive_pressure_advance": [
+        "0",
+        "0",
+        "0"
+    ],
+    "adaptive_pressure_advance_bridges": [
+        "0",
+        "0",
+        "0"
+    ],
+    "adaptive_pressure_advance_model": [
+        "0,0,0\n0,0,0",
+        "0,0,0\n0,0,0",
+        "0,0,0\n0,0,0"
+    ],
+    "adaptive_pressure_advance_overhangs": [
+        "0",
+        "0",
+        "0"
+    ],
+    "additional_cooling_fan_speed": [
+        "75",
+        "75",
+        "75"
+    ],
+    "compatible_printers": [
+        "Bambu Lab H2C 0.6 nozzle",
+        "Bambu Lab H2C 0.8 nozzle"
+    ],
+    "complete_print_exhaust_fan_speed": [
+        "70",
+        "70",
+        "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+        "70",
+        "70",
+        "70"
+    ],
+    "enable_pressure_advance": [
+        "0",
+        "0",
+        "0"
+    ],
+    "eng_plate_temp": [
+        "55"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "55"
+    ],
+    "fan_max_speed": [
+        "100",
+        "100",
+        "100"
+    ],
+    "fan_min_speed": [
+        "100",
+        "100",
+        "100"
+    ],
+    "filament_adaptive_volumetric_speed": [
+        "0",
+        "0",
+        "0"
+    ],
+    "filament_change_length": [
+        "4"
+    ],
+    "filament_change_length_nc": [
+        "4"
+    ],
+    "filament_cooling_before_tower": [
+        "10",
+        "10",
+        "10"
+    ],
+    "filament_cost": [
+        "31.99"
+    ],
+    "filament_deretraction_speed": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_end_gcode": [
+        "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+        "Direct Drive Standard",
+        "Direct Drive High Flow",
+        "Direct Drive E3D High Flow"
+    ],
+    "filament_flow_ratio": [
+        "0.99",
+        "0.99",
+        "0.99"
+    ],
+    "filament_flush_temp": [
+        "0",
+        "0",
+        "0"
+    ],
+    "filament_flush_volumetric_speed": [
+        "0",
+        "0",
+        "0"
+    ],
+    "filament_ironing_flow": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_ironing_inset": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_ironing_spacing": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_ironing_speed": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_long_retractions_when_cut": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_max_volumetric_speed": [
+        "21",
+        "21",
+        "21"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+        "15",
+        "15",
+        "15"
+    ],
+    "filament_multitool_ramming": [
+        "0",
+        "0",
+        "0"
+    ],
+    "filament_multitool_ramming_flow": [
+        "10",
+        "10",
+        "10"
+    ],
+    "filament_multitool_ramming_volume": [
+        "10",
+        "10",
+        "10"
+    ],
+    "filament_pre_cooling_temperature": [
+        "0",
+        "0",
+        "0"
+    ],
+    "filament_pre_cooling_temperature_nc": [
+        "180",
+        "180",
+        "180"
+    ],
+    "filament_preheat_temperature_delta": [
+        "20",
+        "20",
+        "20"
+    ],
+    "filament_prime_volume_nc": [
+        "30"
+    ],
+    "filament_ramming_travel_time": [
+        "0",
+        "0",
+        "0"
+    ],
+    "filament_ramming_travel_time_nc": [
+        "1",
+        "1",
+        "1"
+    ],
+    "filament_ramming_volumetric_speed": [
+        "-1",
+        "-1",
+        "-1"
+    ],
+    "filament_ramming_volumetric_speed_nc": [
+        "-1",
+        "-1",
+        "-1"
+    ],
+    "filament_retract_after_wipe": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_retract_before_wipe": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_retract_length_nc": [
+        "18",
+        "18",
+        "18"
+    ],
+    "filament_retract_length_toolchange": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_retract_lift_above": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_retract_lift_below": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_retract_lift_enforce": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_retract_restart_extra": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_retract_restart_extra_toolchange": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_retract_when_changing_layer": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_retraction_length": [
+        "0.4",
+        "0.4",
+        "0.4"
+    ],
+    "filament_retraction_minimum_travel": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_retraction_speed": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_start_gcode": [
+        "; filament start gcode\n"
+    ],
+    "filament_wipe": [
+        "1",
+        "1",
+        "1"
+    ],
+    "filament_wipe_distance": [
+        "1",
+        "1",
+        "1"
+    ],
+    "filament_z_hop": [
+        "nil",
+        "nil",
+        "nil"
+    ],
+    "filament_z_hop_types": [
+        "Spiral Lift",
+        "Spiral Lift",
+        "Spiral Lift"
+    ],
+    "long_retractions_when_ec": [
+        "1",
+        "1",
+        "1"
+    ],
+    "name": "Bambu PLA Dynamic @BBL H2C",
+    "nozzle_temperature": [
+        "220",
+        "220",
+        "220"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "220",
+        "220",
+        "220"
+    ],
+    "nozzle_temperature_range_high": [
+        "240",
+        "240",
+        "240"
+    ],
+    "nozzle_temperature_range_low": [
+        "190",
+        "190",
+        "190"
+    ],
+    "pressure_advance": [
+        "0.02",
+        "0.02",
+        "0.02"
+    ],
+    "retraction_distances_when_ec": [
+        "10",
+        "10",
+        "10"
+    ],
+    "supertack_plate_temp": [
+        "40"
+    ],
+    "supertack_plate_temp_initial_layer": [
+        "40"
+    ],
+    "volumetric_speed_coefficients": [
+        "0 0 0 0 0 0",
+        "0 0 0 0 0 0",
+        "0 0 0 0 0 0"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "GFSA13_24",
+    "inherits": "Orca 2.5 BBL filament base"
+}

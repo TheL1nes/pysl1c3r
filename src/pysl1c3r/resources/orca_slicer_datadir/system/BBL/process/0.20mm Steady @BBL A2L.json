@@ -1,0 +1,60 @@
+{
+    "compatible_printers": [
+        "Bambu Lab A2L 0.4 nozzle"
+    ],
+    "default_acceleration": [
+        "3500",
+        "6000"
+    ],
+    "enable_arc_fitting": "disabled",
+    "gap_infill_speed": [
+        "150",
+        "250"
+    ],
+    "initial_layer_speed": [
+        "50",
+        "100"
+    ],
+    "initial_layer_travel_acceleration": [
+        "5000",
+        "6000"
+    ],
+    "inner_wall_speed": [
+        "150",
+        "300"
+    ],
+    "internal_solid_infill_speed": [
+        "150",
+        "250"
+    ],
+    "name": "0.20mm Steady @BBL A2L",
+    "outer_wall_acceleration": [
+        "3500",
+        "5000"
+    ],
+    "outer_wall_speed": [
+        "150",
+        "200"
+    ],
+    "prime_tower_brim_width": "-1",
+    "sparse_infill_speed": [
+        "150",
+        "270"
+    ],
+    "top_surface_speed": [
+        "150",
+        "200"
+    ],
+    "travel_acceleration": [
+        "4000",
+        "8000"
+    ],
+    "travel_speed": [
+        "300",
+        "500"
+    ],
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "GP195",
+    "inherits": "Orca 2.5 BBL process base"
+}

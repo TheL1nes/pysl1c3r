@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+import argparse
+import json
+from hashlib import sha256
+from pathlib import Path
+from typing import Literal, TypedDict
+
+from pysl1c3r.engines.orca_slicer import orca
+
+__all__: list[str] = []
+
+ROOT = Path(__file__).resolve().parents[2]
+SYSTEM = ROOT / "src/pysl1c3r/resources/orca_slicer_datadir/system"
+type ProfileKind = Literal["machine", "filament", "process"]
+type Vendor = Literal["Prusa", "BBL", "Elegoo"]
+
+SOURCE_DIGEST: dict[Vendor, str] = {
+    "Prusa": "f898fb8308a809f0489e3f51d696c057bff4916a78fcacb3294687f2f3dab451",
+    "BBL": "ff6c2a276f1c89d25ae39bc3575a2b5d41284f0a1aa4d827b91a863ee5965895",
+    "Elegoo": "1d6fc8461616b0ccb4de347e129241b2f6bfba2d6eed1f364552527e0d7ac056",
+}
+LIBRARY_DIGEST = (
+    "f44893ee9c259c93436508cf903c860dc2b6ae41012f6390fd5e0c3cb057cb6d"
+)
+
+
+class ProfileEntry(TypedDict):
+    name: str
+    sub_path: str
+
+
+TYPES: dict[Vendor, dict[ProfileKind, str]] = {
+    "Prusa": {
+        "machine": "OrcaSlicerPrusaPrinterProfileType",
+        "filament": "OrcaSlicerPrusaFilemantProfileType",
+        "process": "OrcaSlicerPrusaProcessProfileType",
+    },
+    "BBL": {
+        "machine": "OrcaSlicerBBLPrinterProfileType",
+        "filament": "OrcaSlcierBBLFilamentProfileType",
+        "process": "OrcaSlicerBBLProcessProfileType",
+    },
+    "Elegoo": {
+        "machine": "OrcaSlicerElegooPrinterProfileType",
+        "filament": "OrcaSlicerElegooFilamentProfileType",
+        "process": "OrcaSlicerElegooProcessProfileType",
+    },
+}
+BASE_PROFILES: dict[Vendor, dict[ProfileKind, str]] = {
+    "Prusa": {
+        "machine": "Prusa CORE One 0.4 nozzle",
+        "filament": "Prusament PLA @CORE One",
+        "process": "0.20mm SPEED @CORE One 0.4",
+    },
+    "BBL": {
+        "machine": "Bambu Lab X1 0.4 nozzle",
+        "filament": "Bambu PLA Basic @BBL X1C",
+        "process": "0.20mm Standard @BBL X1C",
+    },
+    "Elegoo": {
+        "machine": "Elegoo OrangeStorm Giga 0.4 nozzle",
+        "filament": "Elegoo PLA @Elegoo Giga",
+        "process": "0.20mm Standard @Elegoo Giga 0.4 nozzle",
+    },
+}
+
+
+def resolve_profile(source_path: Path, kind: ProfileKind) -> str:
+    metadata = json.loads(source_path.read_text())
+    resolved = json.loads(orca.resolve_orca_preset(str(source_path), kind))
+    for key in ("type", "instantiation", "setting_id", "filament_id"):
+        if key in metadata:
+            resolved[key] = metadata[key]
+    resolved.pop("inherits", None)
+    return json.dumps(resolved, indent=4, ensure_ascii=False) + "\n"
+
+
+def generate_kind(
+    source: Path,
+    vendor: Vendor,
+    kind: ProfileKind,
+    entries: list[ProfileEntry],
+    upstream_entries: list[ProfileEntry],
+    library_entries: list[ProfileEntry],
+) -> None:
+    existing = {entry["name"]: entry for entry in entries}
+    upstream_names = {entry["name"] for entry in upstream_entries}
+    sources = [(source / vendor, entry) for entry in upstream_entries]
+    sources.extend(
+        (source / "OrcaFilamentLibrary", entry)
+        for entry in library_entries
+        if entry["name"] in existing and entry["name"] not in upstream_names
+    )
+    base_name = f"Orca 2.5 {vendor} {kind} base"
+    base_entry: ProfileEntry = {
+        "name": base_name,
+        "sub_path": f"{kind}/{base_name}.json",
+    }
+    entries[:] = [entry for entry in entries if entry["name"] != base_name]
+    used_paths = {entry["sub_path"].casefold() for entry in entries}
+    used_paths.add(base_entry["sub_path"].casefold())
+    metadata_keys = {
+        "name",
+        "type",
+        "instantiation",
+        "setting_id",
+        "filament_id",
+    }
+    base_root, base_entry_source = next(
+        (root, entry)
+        for root, entry in sources
+        if entry["name"] == BASE_PROFILES[vendor][kind]
+    )
+    base_source = base_root / base_entry_source["sub_path"]
+    base_resolved = json.loads(resolve_profile(base_source, kind))
+    base = {
+        key: value
+        for key, value in base_resolved.items()
+        if key not in metadata_keys
+    }
+    base_profile = {
+        "name": base_name,
+        "type": kind,
+        "instantiation": "false",
+        **base,
+    }
+    (SYSTEM / vendor / base_entry["sub_path"]).write_text(
+        json.dumps(base_profile, indent=4, ensure_ascii=False) + "\n"
+    )
+    for source_root, entry in sources:
+        name = entry["name"]
+        source_path = source_root / entry["sub_path"]
+        metadata = json.loads(source_path.read_text())
+        if metadata.get("instantiation") != "true":
+            continue
+        resolved = json.loads(resolve_profile(source_path, kind))
+        values = {
+            key: value
+            for key, value in resolved.items()
+            if key not in metadata_keys
+        }
+        if values.keys() != base.keys():
+            raise ValueError(f"Unexpected fields in {source_path}")
+        profile = {
+            key: value
+            for key, value in resolved.items()
+            if key in metadata_keys or value != base[key]
+        }
+        profile["inherits"] = base_name
+        destination = existing.get(name, entry)
+        if name not in existing:
+            path = Path(entry["sub_path"])
+            if path.as_posix().casefold() in used_paths:
+                path = path.with_stem(
+                    f"{path.stem}-{sha256(name.encode()).hexdigest()}"
+                )
+            if path.as_posix().casefold() in used_paths:
+                raise ValueError(f"Conflicting profile path: {path}")
+            destination = {"name": name, "sub_path": path.as_posix()}
+            used_paths.add(destination["sub_path"].casefold())
+            entries.append(destination)
+        output_path = SYSTEM / vendor / destination["sub_path"]
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(
+            json.dumps(profile, indent=4, ensure_ascii=False) + "\n"
+        )
+    entries.append(base_entry)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "source",
+        type=Path,
+        help="OrcaSlicer 2.5.1 resources/profiles directory",
+    )
+    parser.add_argument(
+        "--vendor", choices=("Prusa", "BBL", "Elegoo"), default="Prusa"
+    )
+    args = parser.parse_args()
+    source = args.source.resolve()
+    vendor: Vendor = args.vendor
+    digest = sha256()
+    for path in [
+        source / f"{vendor}.json",
+        *sorted((source / vendor).rglob("*.json")),
+    ]:
+        digest.update(path.relative_to(source).as_posix().encode() + b"\0")
+        digest.update(path.read_bytes() + b"\0")
+    if digest.hexdigest() != SOURCE_DIGEST[vendor]:
+        raise ValueError(
+            f"Expected {vendor} profiles from the pinned OrcaSlicer 2.5.1 source"
+        )
+    library: dict[ProfileKind, list[ProfileEntry]] = {}
+    if vendor == "BBL":
+        digest = sha256()
+        for path in [
+            source / "OrcaFilamentLibrary.json",
+            *sorted((source / "OrcaFilamentLibrary").rglob("*.json")),
+        ]:
+            digest.update(path.relative_to(source).as_posix().encode() + b"\0")
+            digest.update(path.read_bytes() + b"\0")
+        if digest.hexdigest() != LIBRARY_DIGEST:
+            raise ValueError("Expected the pinned Orca filament library")
+        library_manifest = json.loads(
+            (source / "OrcaFilamentLibrary.json").read_text()
+        )
+        library = {
+            kind: library_manifest[f"{kind}_list"] for kind in TYPES[vendor]
+        }
+    manifest_path = SYSTEM / f"{vendor}.json"
+    manifest = json.loads(manifest_path.read_text())
+    upstream = json.loads((source / f"{vendor}.json").read_text())
+    manifest["version"] = upstream["version"]
+    for kind in TYPES[vendor]:
+        generate_kind(
+            source,
+            vendor,
+            kind,
+            manifest[f"{kind}_list"],
+            upstream[f"{kind}_list"],
+            library.get(kind, []),
+        )
+    manifest_path.write_text(
+        json.dumps(manifest, indent=4, ensure_ascii=False) + "\n"
+    )
+    output = ["from typing import Literal", "", "__all__ = ["]
+    output.extend(f'    "{name}",' for name in sorted(TYPES[vendor].values()))
+    output.extend(["]", ""])
+    for kind, alias in TYPES[vendor].items():
+        output.extend(["", f"type {alias} = Literal["])
+        for entry in manifest[f"{kind}_list"]:
+            profile = json.loads(
+                (SYSTEM / vendor / entry["sub_path"]).read_text()
+            )
+            if profile.get("instantiation") == "true":
+                output.append(
+                    f"    {json.dumps(entry['name'], ensure_ascii=False)},"
+                )
+        output.extend(["]", ""])
+    (
+        ROOT / f"src/pysl1c3r/core/types/orca_slicer/{vendor.lower()}.py"
+    ).write_text("\n".join(output))
+
+
+if __name__ == "__main__":
+    main()

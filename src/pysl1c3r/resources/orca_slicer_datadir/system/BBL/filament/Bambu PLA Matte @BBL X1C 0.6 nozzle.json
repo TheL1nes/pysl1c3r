@@ -1,0 +1,31 @@
+{
+    "compatible_printers": [
+        "Bambu Lab X1 Carbon 0.6 nozzle"
+    ],
+    "filament_change_length": [
+        "10"
+    ],
+    "filament_density": [
+        "1.32"
+    ],
+    "filament_flow_ratio": [
+        "0.98",
+        "0.985"
+    ],
+    "filament_max_volumetric_speed": [
+        "22",
+        "29"
+    ],
+    "filament_prime_volume": [
+        "45"
+    ],
+    "filament_retraction_length": [
+        "nil",
+        "0.6"
+    ],
+    "name": "Bambu PLA Matte @BBL X1C 0.6 nozzle",
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "GFSA01_33",
+    "inherits": "Orca 2.5 BBL filament base"
+}

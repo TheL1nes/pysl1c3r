@@ -1,0 +1,44 @@
+{
+    "compatible_printers": [
+        "Bambu Lab X1 Carbon 0.6 nozzle",
+        "Bambu Lab P1S 0.6 nozzle"
+    ],
+    "filament_change_length": [
+        "10"
+    ],
+    "filament_cost": [
+        "21.99"
+    ],
+    "filament_deretraction_speed": [
+        "nil",
+        "50"
+    ],
+    "filament_flow_ratio": [
+        "0.98",
+        "0.985"
+    ],
+    "filament_long_retractions_when_cut": [
+        "nil",
+        "nil"
+    ],
+    "filament_max_volumetric_speed": [
+        "12",
+        "25"
+    ],
+    "filament_prime_volume": [
+        "45"
+    ],
+    "filament_retraction_distances_when_cut": [
+        "nil",
+        "nil"
+    ],
+    "filament_retraction_speed": [
+        "nil",
+        "50"
+    ],
+    "name": "Bambu PLA Sparkle @BBL X1C 0.6 nozzle",
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "GFSA08_16",
+    "inherits": "Orca 2.5 BBL filament base"
+}

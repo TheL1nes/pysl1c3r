@@ -1,0 +1,22 @@
+{
+    "compatible_printers": [
+        "Bambu Lab X1 Carbon 0.6 nozzle"
+    ],
+    "filament_deretraction_speed": [
+        "nil",
+        "50"
+    ],
+    "filament_flow_ratio": [
+        "0.98",
+        "0.985"
+    ],
+    "filament_retraction_speed": [
+        "nil",
+        "50"
+    ],
+    "name": "Bambu PLA Basic @BBL X1C 0.6 nozzle",
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "GFSA00_33",
+    "inherits": "Orca 2.5 BBL filament base"
+}

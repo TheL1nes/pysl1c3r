@@ -1,21 +1,111 @@
 {
-    "type": "filament",
-    "name": "Bambu PC @BBL P1P 0.2 nozzle",
-    "inherits": "Bambu PC @base",
-    "from": "system",
-    "setting_id": "GFSC00_03",
-    "instantiation": "true",
+    "additional_cooling_fan_speed": [
+        "0",
+        "0"
+    ],
+    "close_additional_fan_first_x_layers": [
+        "3"
+    ],
+    "close_fan_the_first_x_layers": [
+        "3"
+    ],
+    "compatible_printers": [
+        "Bambu Lab P1P 0.2 nozzle"
+    ],
+    "cool_plate_temp": [
+        "0"
+    ],
+    "cool_plate_temp_initial_layer": [
+        "0"
+    ],
     "eng_plate_temp": [
         "100"
     ],
     "eng_plate_temp_initial_layer": [
         "100"
     ],
+    "fan_cooling_layer_time": [
+        "30"
+    ],
     "fan_max_speed": [
+        "20",
         "20"
     ],
-    "filament_max_volumetric_speed": [
+    "fan_min_speed": [
+        "10",
+        "10"
+    ],
+    "filament_adhesiveness_category": [
+        "500"
+    ],
+    "filament_change_length": [
+        "10"
+    ],
+    "filament_cost": [
+        "36.99"
+    ],
+    "filament_density": [
+        "1.185"
+    ],
+    "filament_dev_ams_drying_ams_limitations": [
         "1"
+    ],
+    "filament_dev_ams_drying_heat_distortion_temperature": [
+        "105"
+    ],
+    "filament_dev_ams_drying_temperature": [
+        "65",
+        "80",
+        "65",
+        "80"
+    ],
+    "filament_dev_ams_drying_time": [
+        "12",
+        "8",
+        "12",
+        "8"
+    ],
+    "filament_dev_chamber_drying_bed_temperature": [
+        "90"
+    ],
+    "filament_dev_drying_cooling_temperature": [
+        "90"
+    ],
+    "filament_dev_drying_softening_temperature": [
+        "90"
+    ],
+    "filament_flow_ratio": [
+        "0.94",
+        "0.94"
+    ],
+    "filament_long_retractions_when_cut": [
+        "nil",
+        "nil"
+    ],
+    "filament_max_volumetric_speed": [
+        "1",
+        "1"
+    ],
+    "filament_prime_volume": [
+        "45"
+    ],
+    "filament_retraction_distances_when_cut": [
+        "nil",
+        "nil"
+    ],
+    "filament_retraction_length": [
+        "nil",
+        "nil"
+    ],
+    "filament_start_gcode": [
+        "; Filament gcode\n{if activate_air_filtration[current_extruder] && support_air_filtration}\nM106 P3 S{during_print_exhaust_fan_speed_num[current_extruder]} \n{endif}"
+    ],
+    "filament_type": [
+        "PC"
+    ],
+    "filament_z_hop": [
+        "nil",
+        "nil"
     ],
     "hot_plate_temp": [
         "100"
@@ -23,8 +113,28 @@
     "hot_plate_temp_initial_layer": [
         "100"
     ],
+    "name": "Bambu PC @BBL P1P 0.2 nozzle",
     "nozzle_temperature": [
+        "260",
         "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "270",
+        "270"
+    ],
+    "nozzle_temperature_range_high": [
+        "290",
+        "290"
+    ],
+    "nozzle_temperature_range_low": [
+        "260",
+        "260"
+    ],
+    "overhang_fan_speed": [
+        "60"
+    ],
+    "overhang_fan_threshold": [
+        "25%"
     ],
     "reduce_fan_stop_start_freq": [
         "0"
@@ -32,13 +142,23 @@
     "slow_down_layer_time": [
         "12"
     ],
+    "supertack_plate_temp": [
+        "0"
+    ],
+    "supertack_plate_temp_initial_layer": [
+        "0"
+    ],
+    "temperature_vitrification": [
+        "120"
+    ],
     "textured_plate_temp": [
         "100"
     ],
     "textured_plate_temp_initial_layer": [
         "100"
     ],
-    "compatible_printers": [
-        "Bambu Lab P1P 0.2 nozzle"
-    ]
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "GFSC00_03",
+    "inherits": "Orca 2.5 BBL filament base"
 }

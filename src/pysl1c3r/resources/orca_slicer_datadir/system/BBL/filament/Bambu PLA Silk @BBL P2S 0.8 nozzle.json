@@ -1,0 +1,95 @@
+{
+    "additional_cooling_fan_speed": [
+        "100",
+        "100"
+    ],
+    "compatible_printers": [
+        "Bambu Lab P2S 0.8 nozzle"
+    ],
+    "eng_plate_temp": [
+        "55"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "55"
+    ],
+    "filament_change_length": [
+        "10"
+    ],
+    "filament_cooling_before_tower": [
+        "10",
+        "10"
+    ],
+    "filament_cost": [
+        "21.99"
+    ],
+    "filament_density": [
+        "1.32"
+    ],
+    "filament_flush_temp": [
+        "200",
+        "200"
+    ],
+    "filament_long_retractions_when_cut": [
+        "nil",
+        "nil"
+    ],
+    "filament_max_volumetric_speed": [
+        "12",
+        "12"
+    ],
+    "filament_prime_volume": [
+        "45"
+    ],
+    "filament_retraction_distances_when_cut": [
+        "nil",
+        "nil"
+    ],
+    "filament_retraction_length": [
+        "0.4",
+        "nil"
+    ],
+    "filament_start_gcode": [
+        "; filament start gcode\n"
+    ],
+    "filament_wipe": [
+        "1",
+        "nil"
+    ],
+    "filament_wipe_distance": [
+        "1",
+        "nil"
+    ],
+    "filament_z_hop": [
+        "nil",
+        "nil"
+    ],
+    "filament_z_hop_types": [
+        "Spiral Lift",
+        "nil"
+    ],
+    "first_x_layer_fan_speed": [
+        "40"
+    ],
+    "name": "Bambu PLA Silk @BBL P2S 0.8 nozzle",
+    "nozzle_temperature": [
+        "230",
+        "230"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "230",
+        "230"
+    ],
+    "slow_down_layer_time": [
+        "10"
+    ],
+    "supertack_plate_temp": [
+        "0"
+    ],
+    "supertack_plate_temp_initial_layer": [
+        "0"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "GFSA05_27",
+    "inherits": "Orca 2.5 BBL filament base"
+}

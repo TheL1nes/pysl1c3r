@@ -13,6 +13,7 @@ from pysl1c3r.core import (
     generate_inherits_system_file,
     get_orca_slicer_system_files,
 )
+from pysl1c3r.core.types.orca_slicer.bbl import OrcaSlcierBBLFilamentProfileType
 from pysl1c3r.core.types.orca_slicer.prusa import (
     OrcaSlicerPrusaFilemantProfileType,
     OrcaSlicerPrusaPrinterProfileType,
@@ -252,3 +253,66 @@ def test_generated_prusa_profiles_resolve_and_have_typed_names() -> None:
             assert adapter.validate_python(name) == name
             checked += 1
         assert checked == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "filament_type", "temperature", "vendor"),
+    [
+        ("AliZ PA-CF @P1-X1", "PA-CF", "290", "Aliz"),
+        ("AliZ PETG @P1-X1", "PETG", "250", "Aliz"),
+        ("AliZ PETG-CF @P1-X1", "PETG-CF", "275", "Aliz"),
+        ("AliZ PETG-Metal @P1-X1", "PETG", "260", "Aliz"),
+        ("AliZ PLA @P1-X1", "PLA", "220", "Aliz"),
+        ("Bambu PLA Impact @BBL X1C", "PLA", "220", "Bambu Lab"),
+        ("Generic SBS", "SBS", "235", "Generic"),
+    ],
+)
+def test_bbl_moved_and_retired_profiles_resolve(
+    name: str, filament_type: str, temperature: str, vendor: str
+) -> None:
+    filament = TypeAdapter(OrcaSlcierBBLFilamentProfileType).validate_python(
+        name
+    )
+    settings = OrcaSlicerBBLSlicerSettings(filaments=[filament])
+    system = get_orca_slicer_system_files()[OrcaSlicerProfileEnum.BBL]
+    profile = generate_inherits_system_file(
+        Path(ORCA_SLICER_SYSTEM_PATH, "BBL"),
+        system.map_name_filament_path[settings.filaments[0]],
+        system.map_name_filament_path,
+    )
+    assert profile["filament_type"] == [filament_type]
+    assert profile["nozzle_temperature"] == [temperature]
+    assert profile["filament_vendor"] == [vendor]
+
+
+def test_bbl_p2s_profile_matches_upstream_settings() -> None:
+    settings = OrcaSlicerBBLSlicerSettings(
+        printer="Bambu Lab P2S 0.4 nozzle",
+        filaments=["Bambu PLA Basic @BBL P2S"],
+        process="0.20mm Standard @BBL P2S",
+    )
+    system = get_orca_slicer_system_files()[OrcaSlicerProfileEnum.BBL]
+    root = Path(ORCA_SLICER_SYSTEM_PATH, "BBL")
+    machine = generate_inherits_system_file(
+        root,
+        system.map_name_machine_path[settings.printer],
+        system.map_name_machine_path,
+    )
+    filament = generate_inherits_system_file(
+        root,
+        system.map_name_filament_path[settings.filaments[0]],
+        system.map_name_filament_path,
+    )
+    process = generate_inherits_system_file(
+        root,
+        system.map_name_process_path[settings.process],
+        system.map_name_process_path,
+    )
+    assert machine["nozzle_diameter"] == ["0.4"]
+    assert machine["printable_area"] == ["0x0", "256x0", "256x256", "0x256"]
+    assert machine["printable_height"] == "256"
+    assert filament["filament_type"] == ["PLA"]
+    assert filament["filament_density"] == ["1.26"]
+    assert filament["nozzle_temperature"] == ["220", "220", "220"]
+    assert process["layer_height"] == "0.2"
+    assert process["sparse_infill_density"] == "15%"

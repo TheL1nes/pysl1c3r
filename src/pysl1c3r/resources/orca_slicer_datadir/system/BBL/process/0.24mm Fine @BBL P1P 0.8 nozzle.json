@@ -1,13 +1,71 @@
 {
-    "type": "process",
-    "name": "0.24mm Fine @BBL P1P 0.8 nozzle",
-    "inherits": "fdm_process_bbl_0.24_nozzle_0.8",
-    "from": "system",
-    "setting_id": "GP068",
-    "instantiation": "true",
-    "description": "Compared with the default profile of a 0.8 mm nozzle, it has a smaller layer height, and results in less but still apparent layer lines and slightly higher printing quality, but longer printing time in some printing cases.",
-    "elefant_foot_compensation": "0.15",
+    "bridge_speed": [
+        "30",
+        "30"
+    ],
     "compatible_printers": [
         "Bambu Lab P1P 0.8 nozzle"
-    ]
+    ],
+    "gap_infill_speed": [
+        "50",
+        "50"
+    ],
+    "initial_layer_infill_speed": [
+        "55",
+        "55"
+    ],
+    "initial_layer_line_width": "0.82",
+    "initial_layer_print_height": "0.4",
+    "initial_layer_speed": [
+        "35",
+        "35"
+    ],
+    "inner_wall_line_width": "0.82",
+    "inner_wall_speed": [
+        "150",
+        "150"
+    ],
+    "internal_solid_infill_line_width": "0.82",
+    "internal_solid_infill_speed": [
+        "150",
+        "150"
+    ],
+    "ironing_inset": "0.41",
+    "layer_height": "0.24",
+    "line_width": "0.82",
+    "name": "0.24mm Fine @BBL P1P 0.8 nozzle",
+    "outer_wall_line_width": "0.82",
+    "outer_wall_speed": [
+        "120",
+        "120"
+    ],
+    "overhang_3_4_speed": [
+        "25",
+        "25"
+    ],
+    "overhang_4_4_speed": [
+        "5",
+        "5"
+    ],
+    "skeleton_infill_line_width": "0.82",
+    "skin_infill_line_width": "0.82",
+    "sparse_infill_line_width": "0.82",
+    "sparse_infill_speed": [
+        "100",
+        "100"
+    ],
+    "support_line_width": "0.82",
+    "top_color_penetration_layers": "3",
+    "top_shell_layers": "3",
+    "top_shell_thickness": "0.8",
+    "top_surface_line_width": "0.82",
+    "top_surface_pattern": "monotonic",
+    "top_surface_speed": [
+        "150",
+        "150"
+    ],
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "GP068",
+    "inherits": "Orca 2.5 BBL process base"
 }

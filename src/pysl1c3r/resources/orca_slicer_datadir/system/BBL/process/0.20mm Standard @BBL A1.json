@@ -1,15 +1,152 @@
 {
-    "type": "process",
-    "name": "0.20mm Standard @BBL A1",
-    "inherits": "fdm_process_bbl_0.20",
-    "from": "system",
-    "setting_id": "GP079",
-    "instantiation": "true",
-    "description": "It has a general layer height, and results in general layer lines and printing quality. It is suitable for most general printing cases.",
-    "default_acceleration": "6000",
-    "elefant_foot_compensation": "0.075",
-    "travel_speed": "700",
+    "bridge_acceleration": [
+        "50%"
+    ],
+    "bridge_speed": [
+        "50"
+    ],
     "compatible_printers": [
         "Bambu Lab A1 0.4 nozzle"
-    ]
+    ],
+    "default_acceleration": [
+        "6000"
+    ],
+    "default_jerk": [
+        "0"
+    ],
+    "default_junction_deviation": [
+        "0"
+    ],
+    "elefant_foot_compensation": "0.075",
+    "enable_overhang_speed": [
+        "1"
+    ],
+    "gap_infill_speed": [
+        "250"
+    ],
+    "infill_jerk": [
+        "9"
+    ],
+    "initial_layer_acceleration": [
+        "500"
+    ],
+    "initial_layer_infill_speed": [
+        "105"
+    ],
+    "initial_layer_jerk": [
+        "9"
+    ],
+    "initial_layer_speed": [
+        "50"
+    ],
+    "initial_layer_travel_acceleration": [
+        "6000"
+    ],
+    "initial_layer_travel_jerk": [
+        "100%"
+    ],
+    "initial_layer_travel_speed": [
+        "100%"
+    ],
+    "inner_wall_acceleration": [
+        "0"
+    ],
+    "inner_wall_jerk": [
+        "9"
+    ],
+    "inner_wall_speed": [
+        "300"
+    ],
+    "internal_bridge_speed": [
+        "150%"
+    ],
+    "internal_solid_infill_acceleration": [
+        "100%"
+    ],
+    "internal_solid_infill_speed": [
+        "250"
+    ],
+    "name": "0.20mm Standard @BBL A1",
+    "outer_wall_acceleration": [
+        "5000"
+    ],
+    "outer_wall_jerk": [
+        "9"
+    ],
+    "outer_wall_speed": [
+        "200"
+    ],
+    "overhang_1_4_speed": [
+        "0"
+    ],
+    "overhang_2_4_speed": [
+        "50"
+    ],
+    "overhang_3_4_speed": [
+        "30"
+    ],
+    "overhang_4_4_speed": [
+        "10"
+    ],
+    "print_extruder_id": [
+        "1"
+    ],
+    "print_extruder_variant": [
+        "Direct Drive Standard"
+    ],
+    "slowdown_for_curled_perimeters": [
+        "0"
+    ],
+    "small_perimeter_speed": [
+        "50%"
+    ],
+    "small_perimeter_threshold": [
+        "0"
+    ],
+    "small_support_perimeter_speed": [
+        "50%"
+    ],
+    "small_support_perimeter_threshold": [
+        "0"
+    ],
+    "sparse_infill_acceleration": [
+        "100%"
+    ],
+    "sparse_infill_speed": [
+        "270"
+    ],
+    "support_interface_speed": [
+        "80"
+    ],
+    "support_speed": [
+        "150"
+    ],
+    "top_solid_infill_flow_ratio": [
+        "1"
+    ],
+    "top_surface_acceleration": [
+        "2000"
+    ],
+    "top_surface_jerk": [
+        "9"
+    ],
+    "top_surface_speed": [
+        "200"
+    ],
+    "travel_acceleration": [
+        "10000"
+    ],
+    "travel_jerk": [
+        "12"
+    ],
+    "travel_speed": [
+        "700"
+    ],
+    "travel_speed_z": [
+        "0"
+    ],
+    "type": "process",
+    "instantiation": "true",
+    "setting_id": "GP079",
+    "inherits": "Orca 2.5 BBL process base"
 }

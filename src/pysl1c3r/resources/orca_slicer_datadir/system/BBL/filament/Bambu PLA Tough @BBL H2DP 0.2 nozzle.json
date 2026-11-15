@@ -1,0 +1,69 @@
+{
+    "compatible_printers": [
+        "Bambu Lab H2D Pro 0.2 nozzle"
+    ],
+    "eng_plate_temp": [
+        "55"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "55"
+    ],
+    "filament_change_length": [
+        "10"
+    ],
+    "filament_cooling_before_tower": [
+        "10",
+        "10"
+    ],
+    "filament_cost": [
+        "28.99"
+    ],
+    "filament_end_gcode": [
+        "; filament end gcode \n"
+    ],
+    "filament_long_retractions_when_cut": [
+        "nil",
+        "nil"
+    ],
+    "filament_max_volumetric_speed": [
+        "2",
+        "2"
+    ],
+    "filament_prime_volume": [
+        "45"
+    ],
+    "filament_retraction_distances_when_cut": [
+        "nil",
+        "nil"
+    ],
+    "filament_retraction_length": [
+        "nil",
+        "nil"
+    ],
+    "filament_start_gcode": [
+        "; filament start gcode\n"
+    ],
+    "filament_z_hop": [
+        "nil",
+        "nil"
+    ],
+    "long_retractions_when_ec": [
+        "1",
+        "1"
+    ],
+    "name": "Bambu PLA Tough @BBL H2DP 0.2 nozzle",
+    "retraction_distances_when_ec": [
+        "10",
+        "10"
+    ],
+    "supertack_plate_temp": [
+        "40"
+    ],
+    "supertack_plate_temp_initial_layer": [
+        "40"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "GFSA09_16",
+    "inherits": "Orca 2.5 BBL filament base"
+}

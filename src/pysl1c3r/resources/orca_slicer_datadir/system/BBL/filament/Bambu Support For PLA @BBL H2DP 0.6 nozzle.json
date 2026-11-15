@@ -1,0 +1,111 @@
+{
+    "compatible_printers": [
+        "Bambu Lab H2D Pro 0.6 nozzle"
+    ],
+    "cool_plate_temp": [
+        "40"
+    ],
+    "cool_plate_temp_initial_layer": [
+        "40"
+    ],
+    "eng_plate_temp": [
+        "55"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "55"
+    ],
+    "fan_max_speed": [
+        "30",
+        "30"
+    ],
+    "fan_min_speed": [
+        "20",
+        "20"
+    ],
+    "filament_adhesiveness_category": [
+        "702"
+    ],
+    "filament_change_length": [
+        "10"
+    ],
+    "filament_cooling_before_tower": [
+        "10",
+        "10"
+    ],
+    "filament_cost": [
+        "39.98"
+    ],
+    "filament_density": [
+        "1.3"
+    ],
+    "filament_dev_ams_drying_heat_distortion_temperature": [
+        "50"
+    ],
+    "filament_dev_ams_drying_temperature": [
+        "60",
+        "60",
+        "50",
+        "50"
+    ],
+    "filament_dev_drying_softening_temperature": [
+        "55"
+    ],
+    "filament_end_gcode": [
+        "; filament end gcode \n"
+    ],
+    "filament_flow_ratio": [
+        "1",
+        "1"
+    ],
+    "filament_is_support": [
+        "1"
+    ],
+    "filament_long_retractions_when_cut": [
+        "nil",
+        "nil"
+    ],
+    "filament_max_volumetric_speed": [
+        "6",
+        "6"
+    ],
+    "filament_prime_volume": [
+        "45"
+    ],
+    "filament_retraction_distances_when_cut": [
+        "nil",
+        "nil"
+    ],
+    "filament_retraction_length": [
+        "nil",
+        "nil"
+    ],
+    "filament_start_gcode": [
+        "; filament start gcode\n"
+    ],
+    "filament_z_hop": [
+        "nil",
+        "nil"
+    ],
+    "long_retractions_when_ec": [
+        "1",
+        "1"
+    ],
+    "name": "Bambu Support For PLA @BBL H2DP 0.6 nozzle",
+    "retraction_distances_when_ec": [
+        "10",
+        "10"
+    ],
+    "slow_down_layer_time": [
+        "8"
+    ],
+    "supertack_plate_temp": [
+        "40"
+    ],
+    "supertack_plate_temp_initial_layer": [
+        "40"
+    ],
+    "type": "filament",
+    "instantiation": "true",
+    "setting_id": "GFSS02_37",
+    "inherits": "Orca 2.5 BBL filament base"
+}
