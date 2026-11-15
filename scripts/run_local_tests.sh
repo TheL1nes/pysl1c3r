@@ -14,6 +14,10 @@ trap 'rm -rf -- "$suite_directory"' EXIT
 mkdir -p "$suite_directory/scripts" "$suite_directory/src"
 tar -C "$project_directory/src" --exclude='tests/test_data/raw_data/*_stls' -cf - tests \
     | tar -C "$suite_directory" -xf -
+mkdir -p "$suite_directory/tests/test_data/raw_data/fdm_stls"
+cp "$project_directory/src/tests/test_data/raw_data/fdm_stls/75mm_frances (1).stl" \
+    "$project_directory/src/tests/test_data/raw_data/fdm_stls/CaliCat_Platform.stl" \
+    "$suite_directory/tests/test_data/raw_data/fdm_stls/"
 cp -R "$project_directory/src/native" "$suite_directory/src/native"
 cp -R "$project_directory/scripts/schema_generation" "$suite_directory/scripts/schema_generation"
 cp "$project_directory/scripts/native_artifacts.py" "$suite_directory/scripts/"

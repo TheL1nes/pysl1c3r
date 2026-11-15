@@ -42,10 +42,16 @@ def test_support_estimates_repeat_with_multiple_threads(tmp_path: Path) -> None:
 
 
 @pytest.mark.native_slicer
-def test_branching_support_estimate_matches_export(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "model_name", ["75mm_frances (1).stl", "CaliCat_Platform.stl"]
+)
+def test_branching_support_estimate_matches_export(
+    tmp_path: Path, model_name: str
+) -> None:
     model = (
         Path(__file__).resolve().parents[2]
-        / "test_data/raw_data/fdm_stls/75mm_frances (1).stl"
+        / "test_data/raw_data/fdm_stls"
+        / model_name
     )
     settings = PSSLASliceSettings(
         output=tmp_path,
