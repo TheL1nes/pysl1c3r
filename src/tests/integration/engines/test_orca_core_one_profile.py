@@ -239,8 +239,11 @@ def test_core_one_prusament_pla_matches_orca_reference(
     if printer == "Prusa CORE One 0.4 nozzle":
         assert result.settings.curr_bed_type == "High Temp Plate"
         assert "M140 S60" in result.output_path.read_text()
-        assert settings.options is not None
-        settings.options.curr_bed_type = "Cool Plate"
+        settings.options = None
+        default = engine.slice(model, settings=settings)
+        assert default.settings.curr_bed_type == "High Temp Plate"
+        assert "M140 S60" in default.output_path.read_text()
+        settings.options = PrintOptions(curr_bed_type="Cool Plate")
         override = engine.slice(model, settings=settings)
         assert override.settings.curr_bed_type == "Cool Plate"
         assert "M140 S35" in override.output_path.read_text()

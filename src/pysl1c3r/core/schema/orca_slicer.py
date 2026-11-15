@@ -17,6 +17,8 @@ __all__ = [
     "BaseOrcaSlicerProcessOptions",
     "BaseOrcaSlicerSchema",
     "OrcaSlicerFilamentSystemPath",
+    "OrcaSlicerMachineModelData",
+    "OrcaSlicerMachinePresetData",
     "OrcaSlicerMachineSystemPath",
     "OrcaSlicerProcessSystemPath",
     "OrcaSlicerSystemFileData",
@@ -29,6 +31,16 @@ class BaseOrcaSlicerSystemPath(BaseModel):
 
 
 class OrcaSlicerMachineSystemPath(BaseOrcaSlicerSystemPath): ...
+
+
+class OrcaSlicerMachinePresetData(BaseModel):
+    printer_model: str = ""
+    default_bed_type: str = ""
+
+
+class OrcaSlicerMachineModelData(BaseModel):
+    name: str
+    model_id: str = ""
 
 
 class OrcaSlicerFilamentSystemPath(BaseOrcaSlicerSystemPath): ...
@@ -50,6 +62,9 @@ class OrcaSlicerSystemFileData(BaseModel):
         default_factory=list
     )
     machine_list: list[OrcaSlicerMachineSystemPath] = Field(
+        default_factory=list
+    )
+    machine_model_list: list[OrcaSlicerMachineSystemPath] = Field(
         default_factory=list
     )
 

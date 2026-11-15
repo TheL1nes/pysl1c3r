@@ -81,7 +81,7 @@ engine = OrcaSlicer(slicer_settings=OrcaSlicerPrusaSlicerSettings())
 estimate = engine.estimate(Path("model.stl"), settings=core_one_prusament_pla())
 ```
 
-The helper uses Orca's 0.4 mm printer, 0.20 mm SPEED process and Prusament PLA presets. High Temp Plate selects their 60 °C bed setting; choose a different plate explicitly when needed. Selecting the presets without a bed type currently uses Orca's Cool Plate default, which produces 35 °C for this filament. Orca's profile and estimate are not identical to PrusaSlicer's; see [the comparison](docs/core-one-profile-comparison.md).
+The helper uses Orca's 0.4 mm printer, 0.20 mm SPEED process and Prusament PLA presets. High Temp Plate selects their 60 °C bed setting; choose a different plate explicitly when needed. When complete Orca presets are selected without a bed type, the wrapper uses Orca's default for the printer and its model metadata. An explicit `curr_bed_type` takes precedence. Orca's profile and estimate are not identical to PrusaSlicer's; see [the comparison](docs/core-one-profile-comparison.md).
 
 For Orca, each selected filament profile supplies the corresponding material slot in the order given by `filaments`. `estimate.filaments` reports total, model, support, flush and wipe-tower consumption for each used slot, with zero-based `extruder` indices. Other auxiliary extrusion remains included in the total. Project material assignments are not yet reported by this interface.
 

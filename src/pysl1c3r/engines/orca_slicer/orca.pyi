@@ -35,6 +35,7 @@ __all__ = [
     "list_preview_objects",
     "prepare_mesh",
     "render_model_pixels",
+    "resolve_orca_bed_type",
     "resolve_orca_preset",
     "run",
     "validate_orca_configuration",
@@ -178,4 +179,7 @@ def list_preview_objects(
 def export_project(files: list[str], output_path: str, /) -> None: ...
 def resolve_orca_preset(
     file: str, type: Literal["machine", "process", "filament"]
+) -> str: ...
+def resolve_orca_bed_type(
+    printer_model: str, model_id: str, default_bed_type: str, /
 ) -> str: ...

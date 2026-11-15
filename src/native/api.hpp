@@ -9,6 +9,8 @@
 namespace slicer_engine {
 #ifndef PRUSA
 std::string resolve_orca_preset(const std::string& file, const std::string& type);
+std::string resolve_orca_bed_type(const std::string& printer_model, const std::string& model_id,
+                                   const std::string& default_bed_type);
 #endif
 struct PlacementError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct PlateNotFoundError : std::runtime_error { using std::runtime_error::runtime_error; };

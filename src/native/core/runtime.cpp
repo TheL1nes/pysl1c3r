@@ -256,6 +256,21 @@ ModelGeometryDiagnostics inspect_model_geometry(const std::string& file, bool ch
     return result;
 }
 
+std::string resolve_orca_bed_type(const std::string& printer_model, const std::string& model_id,
+                                   const std::string& default_bed_type)
+{
+    std::lock_guard<std::mutex> guard(mutex);
+    PresetBundle bundle;
+    auto& printer = bundle.printers.get_edited_preset();
+    printer.config.set_key_value("printer_model", new ConfigOptionString(printer_model));
+    printer.config.set_key_value("default_bed_type", new ConfigOptionString(default_bed_type));
+    VendorProfile::PrinterModel model;
+    model.name = printer_model;
+    model.model_id = model_id;
+    bundle.vendors["printer"].models.push_back(std::move(model));
+    return ConfigOptionEnum<BedType>(printer.get_default_bed_type(&bundle)).serialize();
+}
+
 std::string resolve_orca_preset(const std::string& file, const std::string& type)
 {
     std::lock_guard<std::mutex> guard(mutex);

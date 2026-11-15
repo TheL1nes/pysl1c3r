@@ -9,10 +9,16 @@ from pysl1c3r.core import (
     generate_inherits_system_file,
     get_orca_slicer_system_files,
 )
+from pysl1c3r.core.schema.orca_slicer import (
+    OrcaSlicerMachineModelData,
+    OrcaSlicerMachinePresetData,
+)
 from pysl1c3r.schemas.engines.orca_slicer.settings.mixin import (
     BaseOrcaSlicerSettings,
 )
 from pysl1c3r.utils import save_json_temporary
+
+from . import orca
 
 __all__ = [
     "apply_filament_overrides",
@@ -161,6 +167,39 @@ def generate_orca_slicer_slice_files(
             slicer_settings.printer
         ],
         orca_slicer_system_files[slicer_settings.profile].map_name_machine_path,
+    )
+    printer = OrcaSlicerMachinePresetData.model_validate(
+        printer_dict
+        | (
+            slicer_settings.options.model_dump(
+                include={"printer_model", "default_bed_type"},
+                exclude_unset=True,
+            )
+            if slicer_settings.options is not None
+            else {}
+        )
+    )
+    model_entry = next(
+        (
+            item
+            for item in orca_slicer_system_files[
+                slicer_settings.profile
+            ].machine_model_list
+            if item.name == printer.printer_model
+        ),
+        None,
+    )
+    model_id = (
+        OrcaSlicerMachineModelData.model_validate_json(
+            (
+                base_path / slicer_settings.profile.value / model_entry.sub_path
+            ).read_text()
+        ).model_id
+        if model_entry is not None
+        else ""
+    )
+    printer_dict["curr_bed_type"] = orca.resolve_orca_bed_type(
+        printer.printer_model, model_id, printer.default_bed_type
     )
 
     # Generate process config with optional overrides

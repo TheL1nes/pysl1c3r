@@ -31,6 +31,7 @@ from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerElegooSlicerSettings,
     OrcaSlicerPrusaSlicerSettings,
 )
+from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
 from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
     CoolingFanOptions,
     FilamentPropertiesOptions,
@@ -150,6 +151,51 @@ def test_slot_overrides_require_profiles():
     ):
         with generate_orca_slicer_slice_files(settings):
             pass
+
+
+@pytest.mark.parametrize(
+    ("settings", "bed"),
+    [
+        (OrcaSlicerBBLSlicerSettings(), "Cool Plate"),
+        (
+            OrcaSlicerBBLSlicerSettings(printer="Bambu Lab P1P 0.4 nozzle"),
+            "High Temp Plate",
+        ),
+        (
+            OrcaSlicerBBLSlicerSettings(
+                options=PrintOptions(default_bed_type="Textured PEI Plate")
+            ),
+            "Textured PEI Plate",
+        ),
+        (
+            OrcaSlicerBBLSlicerSettings(
+                options=PrintOptions(printer_model="Custom printer")
+            ),
+            "High Temp Plate",
+        ),
+        (
+            OrcaSlicerPrusaSlicerSettings(printer="Prusa CORE One 0.4 nozzle"),
+            "High Temp Plate",
+        ),
+        (
+            OrcaSlicerPrusaSlicerSettings(
+                printer="Prusa CORE One INDX 4T HF 0.4 nozzle"
+            ),
+            "Textured PEI Plate",
+        ),
+        (OrcaSlicerElegooSlicerSettings(), "High Temp Plate"),
+    ],
+)
+def test_profile_uses_orca_default_bed(
+    settings: OrcaSlicerBBLSlicerSettings
+    | OrcaSlicerPrusaSlicerSettings
+    | OrcaSlicerElegooSlicerSettings,
+    bed: str,
+):
+    with generate_orca_slicer_slice_files(settings) as paths:
+        assert paths[0] is not None
+        printer = json.loads(paths[0].read_text())
+    assert printer["curr_bed_type"] == bed
 
 
 @pytest.mark.parametrize("empty", [None, OrcaSlicerProcessOptions()])
