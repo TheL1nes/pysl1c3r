@@ -347,6 +347,27 @@ The three non-system dependencies were subsequently built in a fresh directory u
 
 The CMake configuration selected only those three dependencies and used `DEP_MAX_THREADS=1`, `CMAKE_BUILD_TYPE=Release`, `PrusaSlicer_deps_SELECT_ALL=OFF`, and separate `PrusaSlicer_deps_DEP_DOWNLOAD_DIR` and `PrusaSlicer_deps_DEP_INSTALL_PREFIX` directories. A subsequent offline link reused the object files and link flags from the preceding Prusa build, replacing the four dependency archive paths with paths under the new prefix. The linked module before installation was byte-identical to the previous build output; both had SHA-256 `ad6f7adc7b5c5f7fd0c620a2917514e3e0f833f61e8991dd46d07fd6255c9596`. The image's system packages and previously compiled object files were reused. This does not establish provenance for the originally published archive or a clean macOS build.
 
+## Prusa Linux rebuild with both support patches
+
+On 2026-11-16, a fresh checkout of PrusaSlicer `450d70dd81c9b8990bc6bc8e690e31f82ddceb11` and an empty build directory were configured for the native sources in commit `7beee45`. CMake applied the repository patches, including the PLY and branching-sampling patches; the corrected source checker in `2f92535` passed on an equivalent clean checkout and on the patched checkout after the build. The same Ubuntu 24.04 build image and the independently rebuilt three-library prefix described above were reused. Compilation ran offline, one job at a time, with GCC 13.3.0 and pybind11 3.1.0.
+
+With absolute `PRUSA_SOURCE`, `BUILD_DIR`, `DEPS_PREFIX`, `PYBIND11_DIR` and `INSTALL_DIR` paths prepared in that image, the native build used:
+
+```sh
+python3.12 scripts/check_native_source.py prusa "$PRUSA_SOURCE"
+cmake -S src/native/core -B "$BUILD_DIR" -G Ninja \
+  -DSLICER_ENGINE_SOURCE="$PRUSA_SOURCE" -DSLICER_ENGINE_BACKEND=prusa \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$DEPS_PREFIX" \
+  -DPython_EXECUTABLE=/usr/bin/python3.12 -Dpybind11_DIR="$PYBIND11_DIR"
+cmake --build "$BUILD_DIR" --parallel 1
+python3.12 scripts/check_native_source.py prusa "$PRUSA_SOURCE"
+cmake --install "$BUILD_DIR" --prefix "$INSTALL_DIR" --component python
+```
+
+The installed STEP module matched the CI artifact byte for byte (`5898054ef7a8fc3fc42f3e83c9afe7c741856db6e051aebd97f4a87b7743eaf6`). The freshly installed Prusa module had SHA-256 `1db14305b92ebcf244d0c70bfc604b399333ff27feef1f4814df9b6a2e0d6616` and contained the same path twice in its RPATH. After replacing the duplicate `$ORIGIN/../lib` entry with one entry, its SHA-256 was `990a3c7f112982ba7fd557a433c0ab7f01d5acc79ec5b4618507a54c124cf6e5`, identical to the CI archive module. Its `.text` and `.rodata` sections matched before RPATH normalization.
+
+Ten selected FDM, SLA, STEP, CORE One and support regressions passed, including branching estimate/export comparisons for two real models. Four single-threaded FDM/SLA estimates with supports on and off exactly matched the CI candidate. Tests used the packaged shared libraries; the 81 library names common to the fresh install and package matched byte for byte. The image's system packages and the previously rebuilt dependency prefix were reused; this does not establish a clean system-dependency build, macOS reproducibility or complete license provenance.
+
 ## Clean Ubuntu 24.04 smoke test
 
 The Linux test wheel above was installed into a new virtual environment in `ubuntu:24.04` image `sha256:2198e4c65076e9cb0b3d695219df667c0e3b0072da64ca3c2648aca17dcecaf5` (glibc 2.39) with no network and a 4 GiB container memory limit. The container had no system ICU. A separately mounted Python 3.12.14 distribution and a wheelhouse supplied Python and dependencies; the installed versions included Pydantic 2.14.3. No host Python environment or native libraries were mounted.
