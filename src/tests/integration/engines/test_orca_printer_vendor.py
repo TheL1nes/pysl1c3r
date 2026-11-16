@@ -978,6 +978,8 @@ def test_orca_uses_project_colors_and_purge_settings(tmp_path: Path):
             bottom_color_penetration_layers=0,
             top_color_penetration_layers=0,
             filament_cooling_before_tower=[10] * 4,
+            filament_long_retractions_when_cut=[False] * 4,
+            filament_retraction_distances_when_cut=[18] * 4,
             filament_retract_length_nc=[10] * 4,
             initial_layer_travel_acceleration=["100%"],
             inner_wall_acceleration=[10000],
@@ -1011,6 +1013,8 @@ def test_orca_uses_project_colors_and_purge_settings(tmp_path: Path):
         [5.696199121, 5.696199121, 2.848099560, 2.848099560], abs=0.00001
     )
     assert estimate.estimated_print_time == pytest.approx(8250, abs=1.01)
+    assert estimate.settings.filament_long_retractions_when_cut == [False] * 4
+    assert estimate.settings.filament_retraction_distances_when_cut == [18] * 4
     assert estimate.settings.filament_colour == [
         "#00793D",
         "#000000",
