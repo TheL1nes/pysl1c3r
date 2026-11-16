@@ -16,7 +16,7 @@
 ## 3. Materials and plates
 
 - [ ] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
-  - For a four-filament project retaining its saved colors and purge matrix, Linux estimates matched model, tower and flush volumes per slot derived from a repeated official Orca 2.5.1 export; see `docs/orca-bbl-2.5.1-profile-comparison.md`. This comparison has not been repeated on macOS.
+  - For a four-filament project retaining its saved colors and purge matrix, Linux and macOS estimates matched model, tower and flush volumes per slot derived from official Orca 2.5.1 exports; see `docs/orca-bbl-2.5.1-profile-comparison.md`.
   - Native configuration validation rejects negative and non-finite purge volumes and multipliers. Previously a negative matrix was accepted and produced a different time and material estimate for a real multi-material project.
   - Bambu- and Orca-compatible 3MF inputs supply their saved colors, purge matrix and multipliers unless explicitly overridden. Conflicting projects require explicit values. The matrix is checked against the selected filament and nozzle counts. Changing project colors or using a multi-color project without a saved matrix requires an explicit matrix; automatic color-based recalculation and other project settings remain unsupported. A real project comparison is recorded in `docs/orca-bbl-2.5.1-profile-comparison.md`.
   - Manual `filament_map` values are checked at the native binding against the resolved filament and nozzle counts before slicing. An incomplete map previously caused incorrect estimates or a process crash when a later filament was used. The same check reports errors during configuration and build-volume validation.
