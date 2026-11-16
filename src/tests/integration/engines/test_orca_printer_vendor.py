@@ -995,6 +995,21 @@ def test_orca_uses_project_colors_and_purge_settings(tmp_path: Path):
     assert [item.material_g for item in estimate.filaments] == pytest.approx(
         [9.36, 9.24, 4.88, 6.99], abs=0.0051
     )
+    assert [
+        item.model_material_ml for item in estimate.filaments
+    ] == pytest.approx(
+        [0.900931447, 0.806537627, 0.611337506, 0.991303708], abs=0.00015
+    )
+    assert [
+        item.wipe_tower_material_ml for item in estimate.filaments
+    ] == pytest.approx(
+        [0.951625721, 0.951625721, 0.475812861, 1.720732640], abs=0.00001
+    )
+    assert [
+        item.flush_material_ml for item in estimate.filaments
+    ] == pytest.approx(
+        [5.696199121, 5.696199121, 2.848099560, 2.848099560], abs=0.00001
+    )
     assert estimate.estimated_print_time == pytest.approx(8250, abs=1.01)
     assert estimate.settings.filament_colour == [
         "#00793D",
