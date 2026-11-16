@@ -52,7 +52,7 @@
 ## 5. Estimates and previews
 
 - [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
-  - A fuzzy-skin Voronoi estimate differs between Linux and macOS on one model despite matching resolved settings. An isolated libnoise prototype has signed integer overflow; its relationship to the native estimates is not yet established. See `docs/orca-2.5.1-estimate-comparison.md`.
+  - A fuzzy-skin Voronoi estimate differs between Linux and macOS on one model despite matching resolved settings. Three official Orca exports on each platform exhibit a similar difference. An isolated libnoise prototype has signed integer overflow; its relationship to the native estimates is not yet established. See `docs/orca-2.5.1-estimate-comparison.md`.
   - The current Orca 2.5.1 profiles reproduce a 1.498 s Linux/macOS estimate difference on plate 2 of `kuwait-multiplate.3mf`; changing the seam to `back` reduced it to 0.156 s. Configurations, repetition and wipe counts are in `docs/orca-bbl-2.5.1-profile-comparison.md`. The cause and full project-setting equivalence remain unverified.
   - Official Orca 2.5.1 exports on Linux and macOS show the same 638/630 wipe-block counts as the respective bindings for the current-profile comparison; each binding's estimate is within 1.01 s of its platform's official rounded time. The official and binding configurations still differ in some fields.
   - Orca 2.5.1 estimates passed the three-model, support and multi-material comparisons described in `docs/orca-2.5.1-estimate-comparison.md`; the recorded scope and existing limitations still apply.
