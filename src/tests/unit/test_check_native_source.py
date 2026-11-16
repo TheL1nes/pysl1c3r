@@ -1,11 +1,32 @@
+import re
 import subprocess
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
-from scripts.check_native_source import check_native_source
+from scripts.check_native_source import PATCHES, ROOT, check_native_source
 
 __all__: list[str] = []
+
+
+@pytest.mark.parametrize(("backend", "branch"), [("prusa", 1), ("orca", 2)])
+def test_source_checker_uses_cmake_patches(
+    backend: Literal["prusa", "orca"], branch: int
+) -> None:
+    cmake = (ROOT / "src/native/core/CMakeLists.txt").read_text()
+    branches = re.search(
+        r'if\(SLICER_ENGINE_BACKEND STREQUAL "prusa"\)(.*?)'
+        r"else\(\)(.*?)endif\(\)",
+        cmake,
+        re.DOTALL,
+    )
+    assert branches is not None
+    names = re.findall(
+        r'"\$\{CMAKE_CURRENT_SOURCE_DIR\}/([^"/]+\.patch)"',
+        branches.group(branch),
+    )
+    assert set(PATCHES[backend]) == {f"{backend}.patch", *names}
 
 
 def test_native_source_allows_only_pinned_patches(tmp_path: Path):

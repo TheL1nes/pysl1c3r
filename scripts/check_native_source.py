@@ -16,6 +16,8 @@ PATCHES: dict[Backend, tuple[str, ...]] = {
         "prusa-step.patch",
         "prusa-stl-detection.patch",
         "prusa-orca-gcode.patch",
+        "prusa-debug-ply.patch",
+        "prusa-branching-random.patch",
     ),
     "orca": (
         "orca.patch",
