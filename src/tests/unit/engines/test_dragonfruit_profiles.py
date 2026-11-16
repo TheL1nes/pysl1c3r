@@ -14,7 +14,9 @@ __all__: list[str] = []
 
 def test_photon_m7_max_standard_resin():
     settings = photon_mono_m7_max_standard_resin(
-        material_density_g_ml=1.13, wait_before_exposure_s=0.5
+        material_density_g_ml=1.13,
+        wait_before_exposure_s=0.5,
+        wait_after_exposure_s=1.25,
     )
     assert (settings.build_width_mm, settings.build_depth_mm) == (297.5, 164)
     assert settings.max_print_height_mm == 300
@@ -28,10 +30,19 @@ def test_photon_m7_max_standard_resin():
     assert settings.retract_speed_mm_min == 360
     assert settings.material_density_g_ml == 1.13
     assert settings.wait_before_exposure_s == 0.5
+    assert settings.wait_after_exposure_s == 1.25
 
     with pytest.raises(ValidationError):
         photon_mono_m7_max_standard_resin(
-            material_density_g_ml=0, wait_before_exposure_s=0.5
+            material_density_g_ml=0,
+            wait_before_exposure_s=0.5,
+            wait_after_exposure_s=1.25,
+        )
+    with pytest.raises(ValidationError):
+        photon_mono_m7_max_standard_resin(
+            material_density_g_ml=1.13,
+            wait_before_exposure_s=0.5,
+            wait_after_exposure_s=-1,
         )
 
 
