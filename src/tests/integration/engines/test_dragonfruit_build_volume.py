@@ -109,7 +109,9 @@ def test_dragonfruit_height_includes_support_elevation(tmp_path: Path):
 def test_photon_profile_uses_manual_build_width(tmp_path: Path):
     file = tmp_path / "box.stl"
     profile = photon_mono_m7_max_standard_resin(
-        material_density_g_ml=1.1, wait_before_exposure_s=0.5
+        material_density_g_ml=1.1,
+        wait_before_exposure_s=0.5,
+        wait_after_exposure_s=0,
     )
     profile.auto_supports = False
     engine = DragonfruitSlicer(slicer_settings=profile)
