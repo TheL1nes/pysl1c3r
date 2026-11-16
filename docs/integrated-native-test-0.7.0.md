@@ -368,6 +368,28 @@ The installed STEP module matched the CI artifact byte for byte (`5898054ef7a8fc
 
 Ten selected FDM, SLA, STEP, CORE One and support regressions passed, including branching estimate/export comparisons for two real models. Four single-threaded FDM/SLA estimates with supports on and off exactly matched the CI candidate. Tests used the packaged shared libraries; the 81 library names common to the fresh install and package matched byte for byte. The image's system packages and the previously rebuilt dependency prefix were reused; this does not establish a clean system-dependency build, macOS reproducibility or complete license provenance.
 
+## Orca Linux source rebuild
+
+On 2026-11-16, OrcaSlicer 2.5.1 revision `eef7710cb102fdb51a9bcdbd9efd61047f44774a` was built from a fresh checkout and empty object directory using the headless sources and patches at commit `f26f91a`. Configuration, compilation and installation ran without network access in the same Ubuntu 24.04 image used for the Prusa rebuild. The source checker passed before configuration and after the patches were applied. The build used GCC 13.3.0, CMake 3.28.3, Python 3.12.3, pybind11 3.1.0 and one compiler job. It reused the existing Orca and Prusa dependency prefixes and the image's system packages; no `uv` executable was downloaded for the disabled GUI.
+
+With absolute paths to the checkout, build and install directories and both existing dependency prefixes, the native build used:
+
+```sh
+python3.12 scripts/check_native_source.py orca "$ORCA_SOURCE"
+cmake -S src/native/core -B "$BUILD_DIR" -G Ninja \
+  -DSLICER_ENGINE_SOURCE="$ORCA_SOURCE" -DSLICER_ENGINE_BACKEND=orca \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH="$ORCA_DEPS_PREFIX;$PRUSA_DEPS_PREFIX" \
+  -DPython_EXECUTABLE=/usr/bin/python3.12 -Dpybind11_DIR="$PYBIND11_DIR"
+cmake --build "$BUILD_DIR" --parallel 1
+python3.12 scripts/check_native_source.py orca "$ORCA_SOURCE"
+cmake --install "$BUILD_DIR" --prefix "$INSTALL_DIR" --component python
+```
+
+The installed binding SHA-256 was `305033ead9b9d6af741b25a8f55edbdbc80bc33b0c5f6f8d79c285d0d823ac7b`, versus `5cc958fb44a3e025ab9e64ff384a341df2994dbb68c940830efb3bdb856e0386` in the CI archive. The installed RPATH contained `$ORIGIN/../lib` twice; normalizing it to one entry still produced a different file. The `.text` and `.rodata` sections and dynamic-library dependency names matched. After RPATH normalization, the only compared file-backed ELF sections with different bytes were `.note.gnu.build-id`, `.dynstr` and `.dynamic`. This is not a byte-for-byte reproduction.
+
+The freshly built binding passed four selected Linux integration cases: both plates of the real multi-material project, native estimate/slice/project export, and STEP import through a Unicode path. The test overlay used the existing packaged shared libraries; the 78 library names common to that overlay and the fresh install matched byte for byte. An initial test run failed because the user's `/tmp` quota was exhausted; the passing run used a temporary directory on the project filesystem. These checks do not establish a clean dependency build, macOS reproducibility or complete license provenance.
+
 ## Clean Ubuntu 24.04 smoke test
 
 The Linux test wheel above was installed into a new virtual environment in `ubuntu:24.04` image `sha256:2198e4c65076e9cb0b3d695219df667c0e3b0072da64ca3c2648aca17dcecaf5` (glibc 2.39) with no network and a 4 GiB container memory limit. The container had no system ICU. A separately mounted Python 3.12.14 distribution and a wheelhouse supplied Python and dependencies; the installed versions included Pydantic 2.14.3. No host Python environment or native libraries were mounted.
