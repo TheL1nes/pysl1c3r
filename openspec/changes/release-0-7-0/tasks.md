@@ -71,7 +71,7 @@
 ## 7. Native versions and UVTools
 
 - [ ] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
-  - Include the pybind11 3.1.0 license in the Python package. This version was used in the checked Prusa Linux rebuild and is pinned for UVTools; other native builds still need version verification.
+  - The Python package includes the pybind11 3.1.0 license and the build requirement is pinned to that version. Checked Linux and macOS Prusa/Orca build logs report 3.1.0; UVTools also pins it. Complete artifact provenance remains open.
   - Added package copyright files for Eigen, nlohmann/json and cereal used by the checked Ubuntu 24.04 Prusa build; macOS and other dependency prefixes remain unverified.
   - Added notices for ADMesh, Clipper 6.4.2, NanoSVG and tcb::span to Prusa. The checked Linux binding contains ADMesh, Clipper and NanoSVG symbols; the build also uses the tcb::span header. Source and complete distribution obligations remain open.
   - A Linux Prusa build from a clean checkout of the pinned revision produced installed Prusa and STEP modules byte-identical to the current CI archive. The build reused an existing dependency prefix and system packages; the source and relinking audit remains open. See `docs/integrated-native-test-0.7.0.md`.
