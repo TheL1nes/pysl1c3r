@@ -1043,6 +1043,7 @@ pub enum DragonfruitError {
     NoContacts(String),
     BuildPlateExceeded(String),
     InvalidSettings(String),
+    UnsupportedCtbTiming(String),
     ModelRead(String),
     InvalidGeometry(String),
     ModelWrite(String),

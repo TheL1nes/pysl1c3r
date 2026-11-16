@@ -33,6 +33,8 @@ use ctb_metadata::decode_embedded_disclaimer_bytes;
 #[cfg(test)]
 use ctb_types::{CtbPreparedLayer, CTB_DISCLAIMER_SIZE, CTB_HEADER_SIZE};
 
+pub use ctb_encoder::estimate_print_time;
+
 pub struct CtbPluginEncoder;
 
 fn choose_ctb_encode_threads() -> usize {
@@ -1461,6 +1463,9 @@ mod tests {
                 "normalExposureSec": 2.0,
                 "bottomExposureSec": 20.0,
                 "bottomLayerCount": 2,
+                "bottomLiftDistanceMm": 1.0,
+                "bottomLiftSpeedMmMin": 60.0,
+                "bottomRetractSpeedMmMin": 150.0,
                 "retractDistance2Mm": 1.0,
                 "retractSpeed2MmMin": 60.0
             },
@@ -1497,7 +1502,7 @@ mod tests {
         };
 
         // Global print-parameter lift heights store TOTAL heights (stage1 + stage2).
-        assert!((read_f32(84) - 4.0).abs() < f32::EPSILON); // bottom total = 0 + 4 (no bottom stage1 provided)
+        assert!((read_f32(84) - 5.0).abs() < f32::EPSILON); // bottom total = 1 + 4
         assert!((read_f32(92) - 5.0).abs() < f32::EPSILON); // normal total = 1 + 4
 
         // SlicerSettings fields 33..39 in UVTools mapping.

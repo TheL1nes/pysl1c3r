@@ -92,6 +92,8 @@ pub(super) struct CtbResinModel {
     pub resin_name: String,
     pub resin_type: String,
     pub resin_density: f32,
+    pub material_ml: f32,
+    pub material_g: f32,
     pub color_rgba: [u8; 4],
 }
 

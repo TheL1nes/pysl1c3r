@@ -17,6 +17,7 @@ from pysl1c3r.core import (
     SupportProjectionWorkerError,
     SupportScanMissedComponentError,
     SupportScanTooLargeError,
+    UnsupportedCtbTimingError,
     UnsupportedLayerPreviewError,
 )
 
@@ -30,6 +31,7 @@ DRAGONFRUIT_ERRORS: dict[type[Exception], type[BaseSlicerError]] = {
     bindings.EstimateSerializationError: EstimateSerializationError,
     bindings.InvalidModelGeometryError: InvalidModelGeometryError,
     bindings.InvalidSlicerSettingsError: InvalidSlicerSettingsError,
+    bindings.UnsupportedCtbTimingError: UnsupportedCtbTimingError,
     bindings.ModelReadError: ModelReadError,
     bindings.ModelWriteError: ModelWriteError,
     bindings.NoSupportContactsError: NoSupportContactsError,

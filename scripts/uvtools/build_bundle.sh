@@ -39,6 +39,18 @@ if [[ "$rid" == linux-x64 ]]; then
         printf 'OpenSSL 3 libssl is required to build the UVTools bundle\n' >&2
         exit 1
     fi
+    if ! "${PYTHON:-python3}" - "$ssl" <<'PY'
+import ctypes
+import sys
+
+library = ctypes.CDLL(sys.argv[1])
+library.OpenSSL_version_num.restype = ctypes.c_ulong
+sys.exit(library.OpenSSL_version_num() >> 28 != 3)
+PY
+    then
+        printf 'UVTools requires an OpenSSL 3 build environment\n' >&2
+        exit 1
+    fi
     cp -L "$ssl" "$output/libssl.so.3"
     mkdir -p "$output/licenses/system-linux/openssl"
     cp /usr/share/doc/libssl3t64/copyright "$output/licenses/system-linux/openssl/copyright"

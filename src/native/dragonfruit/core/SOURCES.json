@@ -7,6 +7,8 @@
     "The column support estimator exposes prepare() instead of a command.",
     "Line endings and trailing whitespace normalized in vendored Rust sources.",
     "The CLI I/O helpers retain zip 0.6 for the wrapper and 3MF export.",
+    "CTB export preserves a zero or unspecified second lift distance.",
+    "CTB material fields use the slice estimate in plain and encrypted settings.",
     "CTB preview decoding expands nonzero 7-bit grayscale values and rejects malformed RLE runs."
   ],
   "submodules": {

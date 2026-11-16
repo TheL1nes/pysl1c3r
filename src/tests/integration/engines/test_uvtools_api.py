@@ -185,7 +185,10 @@ for attempt in range(2):
 @pytest.mark.skipif(
     sys.platform != "linux", reason="Linux uses bundled OpenSSL"
 )
-def test_uvtools_missing_ssl_does_not_terminate_process(tmp_path: Path) -> None:
+@pytest.mark.parametrize("invalid", [False, True])
+def test_uvtools_missing_ssl_does_not_terminate_process(
+    tmp_path: Path, invalid: bool
+) -> None:
     package = Path(pysl1c3r.__file__).resolve().parent
     runtime = package / "engines/uvtools"
     if not (runtime / "uvtools_probe.so").is_file():
@@ -193,6 +196,8 @@ def test_uvtools_missing_ssl_does_not_terminate_process(tmp_path: Path) -> None:
     for name in ("data", "uc", "i18n"):
         library = f"libicu{name}.so.72.1.0.3"
         (tmp_path / library).symlink_to(runtime / library)
+    if invalid:
+        (tmp_path / "libssl.so.3").symlink_to(runtime / "uvtools_probe.so")
     code = """\
 import sys
 from pysl1c3r.engines.uvtools import SslRuntimeError, uvtools_probe
@@ -217,7 +222,8 @@ for attempt in range(2):
         check=True,
         timeout=60,
     )
-    assert result.stdout.count("libssl.so.3") == 2
+    message = "compatible OpenSSL 3" if invalid else "libssl.so.3"
+    assert result.stdout.count(message) == 2
 
 
 @pytest.mark.native_slicer

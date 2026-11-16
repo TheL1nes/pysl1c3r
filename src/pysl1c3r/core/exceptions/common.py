@@ -23,6 +23,7 @@ __all__ = [
     "SupportProjectionWorkerError",
     "SupportScanMissedComponentError",
     "SupportScanTooLargeError",
+    "UnsupportedCtbTimingError",
     "UnsupportedLayerPreviewError",
 ]
 
@@ -72,6 +73,10 @@ class UnsupportedLayerPreviewError(LayerPreviewError):
 
 class InvalidSlicerSettingsError(NativeSlicerError):
     """The native slicer rejected its configuration."""
+
+
+class UnsupportedCtbTimingError(InvalidSlicerSettingsError):
+    """The CTB version cannot represent the requested timing settings."""
 
 
 class GCodeTemplateError(NativeSlicerError):

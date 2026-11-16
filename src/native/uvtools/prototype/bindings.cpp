@@ -133,8 +133,14 @@ void* load_method(const std::string& runtime_config, const std::string& assembly
     static void* ssl = nullptr;
     if (!ssl) {
         const auto file = std::filesystem::path(runtime_config).parent_path() / "libssl.so.3";
-        ssl = dlopen(file.c_str(), RTLD_NOW | RTLD_LOCAL);
-        if (!ssl) throw SslRuntimeError(dlerror());
+        void* candidate = dlopen(file.c_str(), RTLD_NOW | RTLD_LOCAL);
+        if (!candidate) throw SslRuntimeError(dlerror());
+        const auto version = reinterpret_cast<unsigned long (*)()>(dlsym(candidate, "OpenSSL_version_num"));
+        if (!version || (version() >> 28) != 3) {
+            dlclose(candidate);
+            throw SslRuntimeError("UVTools requires a compatible OpenSSL 3 library");
+        }
+        ssl = candidate;
     }
 #endif
     get_hostfxr_parameters options{sizeof(get_hostfxr_parameters), nullptr, dotnet_root.c_str()};
