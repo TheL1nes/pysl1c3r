@@ -228,7 +228,10 @@ class DragonfruitSlicerSlicer(
         if any(layer < 1 for layer in layers):
             raise ValueError("Layer numbers start at one")
         with native_errors(LayerPreviewError):
-            images = bindings.preview_layers(archive.resolve(), list(layers))
+            with dragonfruit_errors():
+                images = bindings.preview_layers(
+                    archive.resolve(), list(layers)
+                )
         return {
             layer: bytes(image)
             for layer, image in zip(layers, images, strict=True)

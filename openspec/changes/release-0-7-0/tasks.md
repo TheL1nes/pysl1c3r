@@ -64,6 +64,7 @@
   - Dragonfruit has no equivalent upstream support-estimate command. Its unexported box estimates, with and without one support, match independent analytic volume and single-stage timing calculations on Linux and macOS 27; see `docs/dragonfruit-estimate-comparison.md`. These comparisons do not establish physical print accuracy or a general error bound.
 - [x] 5.2 Expose embedded thumbnails and generated model PNGs; test their provenance and image output.
 - [x] 5.3 Implement supported archive layer range previews; test range boundaries and output images.
+  - CTB preview regression tests cover grayscale and malformed RLE; unsupported decoders raise a specific preview error. The native preview tests pass on Linux x86_64 and macOS arm64.
 - [x] 5.4 Render G-code previews with available move and material distinctions; test representative layers and document the API.
 
 ## 6. 3MF normalization

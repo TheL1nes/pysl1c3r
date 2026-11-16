@@ -6,7 +6,7 @@ import pytest
 from PIL import Image
 
 from pysl1c3r import DragonfruitSlicer
-from pysl1c3r.core import LayerPreviewError
+from pysl1c3r.core import LayerPreviewError, UnsupportedLayerPreviewError
 from pysl1c3r.schemas.engines.dragonfruit import (
     DragonfruitSlicerSettings,
     DragonfruitSliceSettings,
@@ -15,6 +15,39 @@ from pysl1c3r.schemas.engines.dragonfruit import (
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
+
+
+@pytest.mark.native_slicer
+def test_ctb_layer_preview_grayscale_and_invalid_runs(tmp_path: Path):
+    source = (
+        Path(__file__).parents[2] / "test_data/models/sla/cube-80-layers.ctb"
+    )
+    data = bytearray(source.read_bytes())
+    definition = struct.unpack_from("<I", data, 64)[0]
+    offset, _, page = struct.unpack_from("<III", data, definition + 12)
+    assert page == 0
+    struct.pack_into("<II", data, 52, 1, 1)
+    struct.pack_into("<I", data, 100, 0)
+    struct.pack_into("<I", data, definition + 16, 1)
+    archive = tmp_path / "one-pixel.ctb"
+    engine = DragonfruitSlicer()
+    for encoded, expected in ((0, 0), (1, 3), (63, 127), (127, 255)):
+        data[offset] = encoded
+        archive.write_bytes(data)
+        image = Image.open(
+            BytesIO(engine.preview_layers(archive, range(1, 2))[1])
+        )
+        assert image.getpixel((0, 0)) == expected
+
+    struct.pack_into("<I", data, definition + 16, 2)
+    for encoded, message in (
+        (b"\xff\xc0", "Truncated CTB RLE"),
+        (b"\xff\x02", "CTB RLE run exceeds"),
+    ):
+        data[offset : offset + 2] = encoded
+        archive.write_bytes(data)
+        with pytest.raises(LayerPreviewError, match=message):
+            engine.preview_layers(archive, range(1, 2))
 
 
 @pytest.mark.native_slicer
@@ -51,7 +84,9 @@ def test_dragonfruit_layer_preview_ranges(tmp_path: Path, output_format: str):
     )
     last = result.estimate.layers
     if output_format == ".aff":
-        with pytest.raises(LayerPreviewError, match="does not implement"):
+        with pytest.raises(
+            UnsupportedLayerPreviewError, match="does not implement"
+        ):
             engine.preview_layers(result.output_path, range(1, 2))
         return
     images = engine.preview_layers(result.output_path, range(1, last + 1))

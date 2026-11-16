@@ -5,7 +5,7 @@ mod supports;
 #[path = "sla/layers.rs"]
 mod layers;
 
-use dragonfruit_slicing_engine::{engine::slice_with_progress_v3_to_path, SliceJobV3};
+use dragonfruit_slicing_engine::{engine::slice_with_progress_v3_to_path, SliceJobV3, SlicerV3Error};
 use pyo3::{exceptions::PyValueError, prelude::*};
 use std::path::PathBuf;
 
@@ -23,6 +23,7 @@ pyo3::create_exception!(bindings, InvalidModelGeometryError, PyValueError);
 pyo3::create_exception!(bindings, ModelWriteError, PyValueError);
 pyo3::create_exception!(bindings, SliceArchiveError, PyValueError);
 pyo3::create_exception!(bindings, EstimateSerializationError, PyValueError);
+pyo3::create_exception!(bindings, UnsupportedLayerPreviewError, PyValueError);
 
 fn dragonfruit_error(error: supports::DragonfruitError) -> PyErr {
     match error {
@@ -131,8 +132,11 @@ fn export_project(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, ou
 #[pyfunction]
 fn preview_layers(py: Python<'_>, file: PathBuf, layers: Vec<u32>) -> PyResult<Vec<Vec<u8>>> {
     py.detach(move || layers.into_iter().map(|layer|
-        dragonfruit_slicing_engine::engine::read_layer_preview_png_by_format_hint(&file, layer, "").map_err(|e| e.to_string())
-    ).collect::<Result<Vec<_>, _>>()).map_err(PyValueError::new_err)
+        dragonfruit_slicing_engine::engine::read_layer_preview_png_by_format_hint(&file, layer, "")
+    ).collect::<Result<Vec<_>, _>>()).map_err(|error| match &error {
+        SlicerV3Error::UnsupportedOutput(_) => UnsupportedLayerPreviewError::new_err(error.to_string()),
+        _ => PyValueError::new_err(error.to_string()),
+    })
 }
 
 #[pymodule]
@@ -151,6 +155,7 @@ fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("ModelWriteError", m.py().get_type::<ModelWriteError>())?;
     m.add("SliceArchiveError", m.py().get_type::<SliceArchiveError>())?;
     m.add("EstimateSerializationError", m.py().get_type::<EstimateSerializationError>())?;
+    m.add("UnsupportedLayerPreviewError", m.py().get_type::<UnsupportedLayerPreviewError>())?;
     m.add_function(wrap_pyfunction!(estimate, m)?)?;
     m.add_function(wrap_pyfunction!(fits_build_volume, m)?)?;
     m.add_function(wrap_pyfunction!(validate_settings, m)?)?;
@@ -158,6 +163,6 @@ fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(info, m)?)?;
     m.add_function(wrap_pyfunction!(export_project, m)?)?;
     m.add_function(wrap_pyfunction!(preview_layers, m)?)?;
-    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "estimate", "export_project", "fits_build_volume", "info", "preview_layers", "slice", "validate_settings"])?;
+    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "UnsupportedLayerPreviewError", "estimate", "export_project", "fits_build_volume", "info", "preview_layers", "slice", "validate_settings"])?;
     Ok(())
 }
