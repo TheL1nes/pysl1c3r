@@ -1,0 +1,12 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -163,7 +163,7 @@ if(FLATPAK AND NOT ORCA_BUNDLED_UV_EXECUTABLE AND EXISTS "${ORCA_UV_FLATPAK_BINA
+     set(ORCA_BUNDLED_UV_EXECUTABLE "${ORCA_UV_FLATPAK_BINARY}")
+ endif()
+ 
+-if(NOT ORCA_BUNDLED_UV_EXECUTABLE)
++if(SLIC3R_GUI AND NOT ORCA_BUNDLED_UV_EXECUTABLE)
+     if(NOT EXISTS "${ORCA_UV_BINARY}")
+         # Select uv by TARGET arch. On macOS universal builds each leg sets a single
+         # CMAKE_OSX_ARCHITECTURES (and the x86_64 leg cross-builds on an arm64 runner),

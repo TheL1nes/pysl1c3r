@@ -22,6 +22,7 @@ PATCHES: dict[Backend, tuple[str, ...]] = {
     "orca": (
         "orca.patch",
         "orca-headless.patch",
+        "orca-no-gui-uv.patch",
         "orca-plate.patch",
         "orca-orient.patch",
         "orca-stl-detection.patch",
