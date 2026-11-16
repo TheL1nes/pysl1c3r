@@ -132,7 +132,7 @@ void* load_method(const std::string& runtime_config, const std::string& assembly
 #ifdef __linux__
     static void* ssl = nullptr;
     if (!ssl) {
-        const auto file = std::filesystem::path(runtime_config).parent_path() / "libssl.so.3";
+        const auto file = std::filesystem::path(runtime_config).parent_path() / ".dylibs/libssl.so.3";
         void* candidate = dlopen(file.c_str(), RTLD_NOW | RTLD_LOCAL);
         if (!candidate) throw SslRuntimeError(dlerror());
         const auto version = reinterpret_cast<unsigned long (*)()>(dlsym(candidate, "OpenSSL_version_num"));

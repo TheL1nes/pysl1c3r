@@ -197,7 +197,10 @@ def test_uvtools_missing_ssl_does_not_terminate_process(
         library = f"libicu{name}.so.72.1.0.3"
         (tmp_path / library).symlink_to(runtime / library)
     if invalid:
-        (tmp_path / "libssl.so.3").symlink_to(runtime / "uvtools_probe.so")
+        (tmp_path / ".dylibs").mkdir()
+        (tmp_path / ".dylibs/libssl.so.3").symlink_to(
+            runtime / "uvtools_probe.so"
+        )
     code = """\
 import sys
 from pysl1c3r.engines.uvtools import SslRuntimeError, uvtools_probe

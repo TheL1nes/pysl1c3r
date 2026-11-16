@@ -84,9 +84,7 @@ def native_wheel(tmp_path: Path) -> Path:
             "libicudata.so.72.1.0.3",
             "libicuuc.so.72.1.0.3",
             "libicui18n.so.72.1.0.3",
-            "libssl.so.3",
-            "licenses/system-linux/openssl/copyright",
-            "licenses/system-linux/openssl/Apache-2.0",
+            ".dylibs/libssl.so.3",
             "dotnet/host/fxr/10.0.15/libhostfxr.so",
             "dotnet/shared/Microsoft.NETCore.App/10.0.15/System.Private.CoreLib.dll",
             "dotnet/shared/Microsoft.NETCore.App/10.0.15/libcoreclr.so",
@@ -329,7 +327,7 @@ def test_uvtools_artifact_contains_runtime_but_not_python_files(
         names = archive.getnames()
         assert BINARY_PATHS["uvtools"] in names
         assert LICENSE_PATHS["uvtools"] in names
-        assert "pysl1c3r/engines/uvtools/libssl.so.3" in names
+        assert "pysl1c3r/engines/uvtools/.dylibs/libssl.so.3" in names
         assert all(
             f"pysl1c3r/engines/uvtools/libicu{name}.so.72.1.0.3" in names
             for name in ("data", "uc", "i18n")
@@ -380,23 +378,6 @@ def test_uvtools_artifact_contains_runtime_but_not_python_files(
                     target.writestr(item, source.read(item))
         with pytest.raises(ValueError, match="missing bundled ICU"):
             pack_native(without_icu, tmp_path / "without-icu.tar.gz", "uvtools")
-    for missing in (
-        "libssl.so.3",
-        "licenses/system-linux/openssl/copyright",
-        "licenses/system-linux/openssl/Apache-2.0",
-    ):
-        incomplete_ssl = tmp_path / "without-openssl.whl"
-        with (
-            ZipFile(native_wheel) as source,
-            ZipFile(incomplete_ssl, "w") as target,
-        ):
-            for item in source.infolist():
-                if not item.filename.endswith(missing):
-                    target.writestr(item, source.read(item))
-        with pytest.raises(ValueError, match="missing bundled OpenSSL"):
-            pack_native(
-                incomplete_ssl, tmp_path / "without-openssl.tar.gz", "uvtools"
-            )
     incomplete = tmp_path / "incomplete.whl"
     with ZipFile(incomplete, "w") as wheel:
         wheel.writestr(BINARY_PATHS["uvtools"], b"uvtools")

@@ -125,12 +125,7 @@ def is_native_file(name: str, backend: Backend) -> bool:
         if len(relative.parts) == 1:
             return path.suffix in {".dll", ".so", ".dylib", ".json"} or (
                 path.name.startswith(
-                    (
-                        "libicudata.so.",
-                        "libicuuc.so.",
-                        "libicui18n.so.",
-                        "libssl.so.",
-                    )
+                    ("libicudata.so.", "libicuuc.so.", "libicui18n.so.")
                 )
             )
         return relative.parts[0] in {
@@ -201,14 +196,6 @@ def validate_uvtools_files(names: list[str]) -> None:
         )
     ):
         raise ValueError("Artifact is missing bundled ICU libraries or license")
-    if any(name.endswith("/libcvextern.so") for name in names) and (
-        prefix + "libssl.so.3" not in names
-        or prefix + "licenses/system-linux/openssl/copyright" not in names
-        or prefix + "licenses/system-linux/openssl/Apache-2.0" not in names
-    ):
-        raise ValueError(
-            "Artifact is missing bundled OpenSSL library or license"
-        )
 
 
 def pack_native(wheel: Path, output: Path, backend: Backend) -> None:

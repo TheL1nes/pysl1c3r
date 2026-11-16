@@ -51,7 +51,8 @@ PY
         printf 'UVTools requires an OpenSSL 3 build environment\n' >&2
         exit 1
     fi
-    cp -L "$ssl" "$output/libssl.so.3"
+    mkdir -p "$output/.dylibs"
+    cp -L "$ssl" "$output/.dylibs/libssl.so.3"
     mkdir -p "$output/licenses/system-linux/openssl"
     cp /usr/share/doc/libssl3t64/copyright "$output/licenses/system-linux/openssl/copyright"
     cp /usr/share/common-licenses/Apache-2.0 "$output/licenses/system-linux/openssl/Apache-2.0"
