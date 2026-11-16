@@ -329,6 +329,12 @@ The Orca native archives used by CI were checksum-verified after upload: Linux S
 
 These are private CI artifacts, not release packages. They do not resolve the source and license audit, manufacturer-profile gaps, Prusa branching variability, or Orca's cross-platform timing and wipe-path differences tracked in issues [#8](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/8), [#9](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/9) and [#11](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/11).
 
+## Combined CI candidate after Prusa support and notice changes
+
+[Pipeline 3839](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/3839), commit `7296bb4909ea58b06d1cf2e5ca501c7c7c2e6de2`, passed Python quality and installed-wheel tests. Linux job 19013 passed 661 tests with four skips; macOS 27 arm64 job 19121 passed 663 with two skips. Both reported 100% Python coverage, and the Mac job reported zero Pyright errors and warnings. These are private test packages, not a release.
+
+The Linux and macOS Prusa native archive SHA-256 values were `09ec1940b504b214a3763ffa26055a1a9b41725580a3f29fadbc0750bc0f9c9b` and `2d6404fd4d29a08076159d7bd9a979ddfb05e83da5e6fb4c3dc9cd11dd7da0ab`. Each reused the preceding verified build and dependencies. The changed mesh-boolean and branching-sampling objects were rebuilt and relinked; the macOS binding and runtime objects were also rebuilt from the current source. The Mac library dependencies matched the parent archive byte for byte. Local tests using the macOS candidate also passed with network, Homebrew and the build prefix denied. These incremental builds do not establish a clean build or complete the source and license audit.
+
 ## Prusa Linux source rebuild
 
 A separate Linux x86_64 build used a clean checkout of PrusaSlicer 2.9.7 revision `450d70dd81c9b8990bc6bc8e690e31f82ddceb11` and the native source from commit `9dbb479852be5afd4fdd2db16a51722ca7af648d`. The source check passed before and after CMake applied the repository patches. The build ran without network access, using the existing LibBGCode, heatshrink and NanoSVG dependency prefix and the build image's system packages. The image ID was `sha256:7f40dcdb84ae0136fc986b6108f5f7db69a59c9693c1aa9074360129031433e3`; it supplied GCC 13.3.0, CMake 3.28.3, Python 3.12.3 and glibc 2.39. pybind11 was 3.1.0.
