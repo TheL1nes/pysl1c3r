@@ -10,6 +10,7 @@
 
 - [x] 2.1 Implement typed geometry findings and skipped-check reporting; test damaged and valid meshes without slicing.
   - STL and loaded 3MF, OBJ and STEP model parts have typed mesh diagnostics. An optional check detects intersections between transformed surfaces, but STEP CAD topology and full inter-part collisions, including containment, are not checked.
+  - Dragonfruit model information counts distinct connected mesh components. Its component labels are triangle indices, so the previous maximum-label calculation overcounted disconnected meshes.
 - [x] 2.2 Validate models against FDM and SLA configurations; test dimensions and incompatible settings.
 - [x] 2.3 Implement opt-in repair to a separate file with a change report; test preservation of the original and document supported repairs.
 

@@ -1040,6 +1040,26 @@ def test_orca_imports_colored_obj_geometry(tmp_path):
     assert slicer.estimate(model).material_g > 0
 
 
+@pytest.mark.parametrize("count", [1, 2, 3])
+@pytest.mark.parametrize("extension", ["stl", "bin"])
+def test_dragonfruit_info_counts_disconnected_meshes(
+    tmp_path, count, extension
+):
+    file = tmp_path / f"disconnected.{extension}"
+    triangles = b"".join(
+        box_triangles((3 * i, 0, 0), (3 * i + 1, 1, 1)) for i in range(count)
+    )
+    if extension == "stl":
+        file.write_bytes(bytes(80) + struct.pack("<I", 12 * count) + triangles)
+    else:
+        file.write_bytes(
+            b"".join(
+                triangles[i + 12 : i + 48] for i in range(0, len(triangles), 50)
+            )
+        )
+    assert DragonfruitSlicer().info(file)[0].number_of_parts == count
+
+
 def test_dragonfruit_supports_for_disconnected_islands(tmp_path):
     file = tmp_path / "nearby islands.stl"
     file.write_bytes(
