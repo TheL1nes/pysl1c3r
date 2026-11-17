@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+    printf 'Usage: %s OUTPUT.tar.gz\n' "$0" >&2
+    exit 1
+fi
+
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+output="$(cd -- "$(dirname -- "$1")" && pwd -P)/$(basename -- "$1")"
+if [[ -e "$output" || -L "$output" ]]; then
+    printf 'Output already exists: %s\n' "$output" >&2
+    exit 1
+fi
+
+temporary="$(mktemp -d)"
+trap 'rm -rf -- "$temporary"' EXIT
+cp -R "$root/src/native/dragonfruit" "$temporary/project"
+cp "$root/rust-toolchain.toml" "$temporary/project/"
+cd "$temporary/project"
+cargo vendor --locked --respect-source-config ../vendor > /dev/null
+mkdir -p .cargo
+cat > .cargo/config.toml <<'EOF'
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "../vendor"
+EOF
+tar -czf "$output" -C "$temporary" project vendor

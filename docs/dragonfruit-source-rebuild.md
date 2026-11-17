@@ -15,24 +15,15 @@ Rust 1.97.0, Python 3.12 and Cargo's `--offline --locked` options, a fresh
 build ran all 22 Rust library tests successfully. The test used the Linux C
 compiler and system libraries; it did not produce or verify a release wheel.
 
-The bundle can be prepared from the repository root with Cargo and `tar`:
+To create a source bundle from the current checkout, install the Rust toolchain
+specified in `rust-toolchain.toml` and run:
 
 ```sh
-mkdir -p /path/to/source-bundle
-cp -R src/native/dragonfruit /path/to/source-bundle/project
-cd /path/to/source-bundle/project
-cargo vendor --locked ../vendor
-mkdir -p .cargo
-cat > .cargo/config.toml <<'EOF'
-[source.crates-io]
-replace-with = "vendored-sources"
-
-[source.vendored-sources]
-directory = "../vendor"
-EOF
-cd ..
-tar -czf dragonfruit-sources.tar.gz project vendor
+scripts/dragonfruit/package_sources /path/to/dragonfruit-sources.tar.gz
 ```
+
+The command includes the Dragonfruit source, the pinned toolchain file and the
+locked Cargo dependencies. It refuses to overwrite an existing archive.
 
 On the receiving machine, extract the archive, enter `project` and run
 `cargo test --offline --locked --lib` with a Rust toolchain, Python development
@@ -41,7 +32,7 @@ the working directory; invoking it from elsewhere with only `--manifest-path`
 does not select this configuration. Archive timestamps and file ordering are
 not normalized, so rebuilding the archive need not yield the recorded hash.
 
-This is an unpublished experiment, not an automated release artifact. It
-does not include the Python package, Prusa, Orca, UVTools or their dependencies,
-and does not establish license compliance. Release source availability,
-license review, reproducible wheels and macOS validation remain open.
+The generated archive is not yet included in release artifacts. It does not
+include the Python package, Prusa, Orca, UVTools or their dependencies, and
+does not establish license compliance. Release source availability, license
+review, reproducible wheels and macOS validation remain open.
