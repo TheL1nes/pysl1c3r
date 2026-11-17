@@ -54,7 +54,7 @@ class ModelGeometryPart(BaseSlicerResult):
 
 
 class ModelGeometryReport(BaseSlicerResult):
-    source_format: Literal["stl", "3mf", "obj", "step"]
+    source_format: Literal["stl", "3mf", "obj", "step", "bin"]
     parts: list[ModelGeometryPart]
     placed_surface_intersections: bool | None
     skipped: list[
