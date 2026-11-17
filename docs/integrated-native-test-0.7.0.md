@@ -25,6 +25,15 @@ time. The test used the other backends from the rehearsal wheel and an
 existing Python environment; it does not prove byte-reproducible binaries,
 clean dependency builds, macOS behavior or license compliance.
 
+A second offline rebuild used an existing Ubuntu 24.04 build image with GCC
+13.3, matching the GCC version recorded by CI. Its binding SHA-256 was
+`917072d99df86a1429a133a8cf247e14d6c3d89f8d5e74f1e6b8b7a8632fc87e`.
+Its `.text` section had the same size as CI's, but different bytes; using the
+same recorded compiler version therefore did not reproduce the CI binary.
+Substituting this binding in the same rehearsal wheel passed the same 31
+selected integration cases. This build reused cached Cargo dependencies and
+a host Python environment, so it is not a clean toolchain or dependency build.
+
 ## Local Linux release candidate
 
 A candidate assembled from commit `7f68d49` used existing Prusa and UVTools
