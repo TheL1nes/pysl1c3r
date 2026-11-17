@@ -51,13 +51,41 @@ release:
       artifacts: true
     - job: test-macos-arm64
       artifacts: true
+    - job: dragonfruit-sources
+      artifacts: true
   script:
     - cat /etc/ssl/certs/ca-certificates.crt "$THREE_DCRA_CA" > /tmp/slicer-engine-ca-bundle.crt
     - export SSL_CERT_FILE=/tmp/slicer-engine-ca-bundle.crt
     - uv run --no-project --python 3.12 python scripts/release_artifacts.py download dist/linux-manifest.txt dist
     - uv run --no-project --python 3.12 python scripts/release_artifacts.py download dist/macos-manifest.txt dist/macos
+    - uv run --no-project --python 3.12 python scripts/release_artifacts.py download dist/dragonfruit-sources-manifest.txt dist/sources
     - uvx twine check dist/*.whl dist/*.tar.gz dist/macos/*.whl
     - if [ "${SLICER_ENGINE_RELEASE_REHEARSAL:-}" != 1 ]; then uvx twine upload --non-interactive dist/*.whl dist/*.tar.gz dist/macos/*.whl; fi
+
+dragonfruit-sources:
+  stage: native
+  image:
+    name: harbor.3dcra.net/dockerhub-proxy/library/ubuntu:24.04
+  rules:
+    - if: $CI_COMMIT_TAG || $SLICER_ENGINE_RELEASE_REHEARSAL == "1"
+  variables:
+    KUBERNETES_CPU_REQUEST: "250m"
+    KUBERNETES_CPU_LIMIT: "1"
+    KUBERNETES_MEMORY_REQUEST: "512Mi"
+    KUBERNETES_MEMORY_LIMIT: "2Gi"
+    KUBERNETES_HELPER_MEMORY_REQUEST: "256Mi"
+    KUBERNETES_HELPER_MEMORY_LIMIT: "1Gi"
+  script:
+    - apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git python3
+    - if [ -f "${THREE_DCRA_CA:-}" ]; then cp "$THREE_DCRA_CA" /usr/local/share/ca-certificates/3dcra-net-ca.crt; update-ca-certificates; fi
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+    - export PATH="$HOME/.cargo/bin:$PATH"
+    - mkdir -p dist/sources
+    - bash scripts/dragonfruit/package_sources dist/sources/dragonfruit-sources.tar.gz
+    - python3 scripts/release_artifacts.py upload dist/dragonfruit-sources-manifest.txt dist/sources/*.tar.gz
+  artifacts:
+    paths: [dist/dragonfruit-sources-manifest.txt]
+    expire_in: 1 week
 
 native-build:
   stage: native
