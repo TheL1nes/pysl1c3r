@@ -6,6 +6,7 @@ endif()
 set(SLICER_ENGINE_NATIVE_DIRECTORY "" CACHE PATH "Previously built native libraries and licenses")
 set(SLICER_ENGINE_UVTOOLS_BUNDLE "" CACHE PATH "Previously built UVTools runtime bundle")
 set(SLICER_ENGINE_BACKENDS "prusa;orca;dragonfruit" CACHE STRING "Native backends to build")
+find_package(Python REQUIRED COMPONENTS Interpreter)
 foreach(engine IN LISTS SLICER_ENGINE_BACKENDS)
     if(NOT engine MATCHES "^(prusa|orca|dragonfruit)$")
         message(FATAL_ERROR "Unknown native backend: ${engine}")
@@ -21,11 +22,14 @@ if("prusa" IN_LIST SLICER_ENGINE_BACKENDS AND "orca" IN_LIST SLICER_ENGINE_BACKE
     endif()
 endif()
 if(uvtools_directory)
-    foreach(file IN ITEMS uvtools_probe.so Probe.dll Probe.deps.json Probe.runtimeconfig.json UVtools.Core.dll Emgu.CV.dll dotnet/host/fxr dotnet/shared/Microsoft.NETCore.App)
-        if(NOT EXISTS "${uvtools_directory}/${file}")
-            message(FATAL_ERROR "Incomplete UVTools bundle: ${file}")
-        endif()
-    endforeach()
+    execute_process(COMMAND "${Python_EXECUTABLE}" -c
+        "import sys
+from pathlib import Path
+from scripts.native_artifacts import validate_uvtools_directory
+validate_uvtools_directory(Path(sys.argv[1]))"
+        "${uvtools_directory}"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        COMMAND_ERROR_IS_FATAL ANY)
 endif()
 if(SLICER_ENGINE_UVTOOLS_BUNDLE)
     install(DIRECTORY "${SLICER_ENGINE_UVTOOLS_BUNDLE}/"
@@ -50,7 +54,6 @@ if(SLICER_ENGINE_NATIVE_DIRECTORY)
     install(FILES LICENSE DESTINATION pysl1c3r/licenses COMPONENT python)
     return()
 endif()
-find_package(Python REQUIRED COMPONENTS Interpreter)
 set(cpp_engines ${SLICER_ENGINE_BACKENDS})
 list(REMOVE_ITEM cpp_engines dragonfruit)
 if(cpp_engines)

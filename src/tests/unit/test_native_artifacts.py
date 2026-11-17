@@ -1,5 +1,6 @@
 import shutil
 import subprocess
+import sys
 import tarfile
 import urllib.request
 from importlib.machinery import EXTENSION_SUFFIXES
@@ -462,6 +463,7 @@ def test_full_native_package_requires_uvtools(tmp_path: Path) -> None:
                 "-B",
                 str(tmp_path / name),
                 f"-DSLICER_ENGINE_NATIVE_DIRECTORY={native}",
+                f"-DPython_EXECUTABLE={sys.executable}",
                 *options,
             ],
             capture_output=True,
@@ -471,7 +473,7 @@ def test_full_native_package_requires_uvtools(tmp_path: Path) -> None:
 
     incomplete = configure("incomplete")
     assert incomplete.returncode != 0
-    assert "Incomplete UVTools bundle" in incomplete.stderr
+    assert "missing UVTools runtime files" in incomplete.stderr
     partial = configure("partial", "-DSLICER_ENGINE_BACKENDS=prusa")
     assert partial.returncode == 0, partial.stderr
 
@@ -488,6 +490,24 @@ def test_full_native_package_requires_uvtools(tmp_path: Path) -> None:
         (uvtools / name).touch()
     (uvtools / "dotnet/host/fxr").mkdir(parents=True)
     (uvtools / "dotnet/shared/Microsoft.NETCore.App").mkdir(parents=True)
+    empty_runtime = configure("empty-runtime")
+    assert empty_runtime.returncode != 0
+    assert "missing UVTools runtime files" in empty_runtime.stderr
+    for name in (
+        "dotnet/host/fxr/10.0.15/libhostfxr.dylib",
+        "dotnet/shared/Microsoft.NETCore.App/10.0.15/System.Private.CoreLib.dll",
+        "dotnet/shared/Microsoft.NETCore.App/10.0.15/libcoreclr.dylib",
+        "runtimes/osx-arm64/native/libcvextern.dylib",
+    ):
+        file = uvtools / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.touch()
+    missing_license = configure("missing-license")
+    assert missing_license.returncode != 0
+    assert "missing uvtools license" in missing_license.stderr
+    license_file = uvtools / "licenses/UVtools-LICENSE"
+    license_file.parent.mkdir(parents=True, exist_ok=True)
+    license_file.touch()
     missing_notices = configure("missing-notices")
     assert missing_notices.returncode != 0
     assert "Missing Dragonfruit crate notices" in missing_notices.stderr

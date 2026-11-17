@@ -16,7 +16,14 @@ from pathlib import Path, PurePosixPath
 from typing import Literal
 from zipfile import ZipFile
 
-__all__ = ["BACKENDS", "Backend", "main", "native_revision", "pack_native"]
+__all__ = [
+    "BACKENDS",
+    "Backend",
+    "main",
+    "native_revision",
+    "pack_native",
+    "validate_uvtools_directory",
+]
 
 ROOT = Path(__file__).resolve().parents[1]
 type Backend = Literal["prusa", "orca", "dragonfruit", "uvtools"]
@@ -204,6 +211,17 @@ def validate_uvtools_files(names: list[str]) -> None:
         )
     ):
         raise ValueError("Artifact is missing bundled ICU libraries or license")
+
+
+def validate_uvtools_directory(directory: Path) -> None:
+    names = [
+        "pysl1c3r/engines/uvtools/" + path.relative_to(directory).as_posix()
+        for path in directory.rglob("*")
+        if path.is_file()
+    ]
+    validate_uvtools_files(names)
+    if LICENSES["uvtools"] not in names:
+        raise ValueError("Artifact is missing uvtools license")
 
 
 def pack_native(wheel: Path, output: Path, backend: Backend) -> None:
