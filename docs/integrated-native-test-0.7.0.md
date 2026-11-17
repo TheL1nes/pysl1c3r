@@ -44,6 +44,20 @@ path differences affect the artifact; this test changes multiple paths and
 does not isolate each one. It used cached Cargo dependencies and a host Python
 environment, and does not establish a clean system or dependency build.
 
+A fourth offline build started with an empty Cargo home and used the separately
+prepared `dragonfruit-sources.tar.gz` vendor directory described in
+[Dragonfruit source rebuild](dragonfruit-source-rebuild.md). Its 162-package
+vendor set and the rehearsal source distribution contain the same `Cargo.lock`
+(SHA-256 `71b30c37921ba19e719e970c619063a8a5a5e37dc16ca8a61e4903cc17a193dc`).
+The resulting binding SHA-256 was
+`9f23dd95562e32965a24aa0509ae9bb4d141f59fdf34e09c253b8c6aa4215f0f`,
+and replacing the rehearsal wheel's binding with it passed the same 31
+selected integration cases. The hash differs from CI; the vendored dependency
+paths also differ. The vendor archive is a local experiment and is not included
+in the release source distribution. The build reused the container image,
+Rust toolchain and host Python build environment; it does not establish a clean
+system build or source-distribution compliance.
+
 ## Local Linux release candidate
 
 A candidate assembled from commit `7f68d49` used existing Prusa and UVTools
