@@ -365,6 +365,8 @@ Layer ranges are zero-based and exclude `end`. Metadata distinguishes UVTools es
 
 `DragonfruitSlicer` uses native Rust libraries without Node.js or CLI subprocesses. It accepts binary STL and triangle position buffers (`.bin`). `DragonfruitSliceSettings` configures both `estimate` and `slice`; its `estimate` field contains resin timing, density and automatic support settings, while `job` configures rasterization and the output format. Explicit job dimensions and layer height apply to both operations.
 
+`info()` reports the number of edge-connected components and whether the closed mesh has manifold vertices. It does not check geometric self-intersections; meshes that are open or have inconsistent edge winding cannot provide the enclosed volume and raise an error.
+
 CTB exports store estimated material and rounded print time. CTB estimates apply the same timing overrides without rasterizing the model. Legacy CTB versions reject unsupported waits and motion with `UnsupportedCtbTimingError`; other formats may handle timing overrides differently.
 
 ```python
