@@ -136,3 +136,5 @@ def test_support_volume_matches_official_box_export(tmp_path: Path) -> None:
     assert results[1].support_material_ml == pytest.approx(
         0.038581, abs=0.000001
     )
+    assert results[0].estimated_print_time == pytest.approx(1091.8, abs=0.00001)
+    assert results[1].estimated_print_time == pytest.approx(1836.8, abs=0.00001)
