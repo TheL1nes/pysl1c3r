@@ -1,5 +1,20 @@
 # Integrated native test for 0.7.0
 
+## Local Linux release candidate
+
+A candidate assembled from commit `7f68d49` used existing Prusa and UVTools
+libraries and locally rebuilt Orca and Dragonfruit bindings. Its installed
+wheel passed 727 tests with three macOS-only skips and 100% Python coverage.
+An offline Ubuntu 24.04 smoke test passed for all four backends, STEP, CORE One
+and UVTools. Twine checks passed for the wheel and source distribution; both
+also survived a local HTTP upload and download with matching SHA-256 digests.
+
+The wheel and source distribution SHA-256 digests were
+`2ce45bcc462620a6e6346391dbe529e4f109c761c071b1465e15fe8410c8dbef` and
+`3911c3101516e798c083882e94fdccfec29ef0a772818beb2a0b78fc78c2a83c`.
+This was a local candidate, not a clean dependency build, GitLab release
+rehearsal, published package or macOS verification.
+
 ## Native dependency replacement check
 
 The Linux Prusa and Orca bindings in the combined wheel below each declare
