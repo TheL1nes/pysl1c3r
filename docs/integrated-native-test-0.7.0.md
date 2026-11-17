@@ -457,3 +457,9 @@ The wheel used the CI Dragonfruit and UVTools artifacts and the current Orca art
 The installed wheel passed `scripts/validate_clean_install.py` for all four engines, STEP import, the CORE One profile, geometry validation, UVTools archive inspection and slice export. The test also passed with macOS sandbox rules denying network access and reads from Homebrew and the native build directory. It used the existing Python environment and its installed dependencies; it was not a clean macOS installation.
 
 With the wheel installed and the source test fixtures available, the full suite passed: 725 passed, six Linux-specific tests skipped, and 100% Python coverage. The initial run failed the benchmark test because `psutil` was absent from the test environment; after installing that development dependency, the full suite was rerun successfully. These tests do not replace a current-key Prusa artifact or release-pipeline rehearsal.
+
+## Source archive with prebuilt native artifacts
+
+On Linux, the source archive generated from commit `745ed5d` was extracted and `scripts/build_wheel.sh` was run from the extracted directory with `SLICER_ENGINE_NATIVE_DIRECTORY` pointing at the earlier combined CI artifacts. The resulting wheel SHA-256 was `4d7bbe892a2a8a140d5da265d6238f65a1e946dd07100e5b7ba88bde704bd161`. The Prusa, Orca, Dragonfruit and UVTools bindings and `Probe.dll` matched the supplied artifacts byte for byte. The wheel was extracted and its package passed the UVTools integration check on the SL1 and CTB fixtures using the existing Python environment.
+
+The first build attempt exhausted the `/tmp` quota; the passing build used `TMPDIR` on the project filesystem. This verifies the source archive and wheel assembly with prebuilt artifacts. It does not verify a clean native source build, artifact provenance or a release wheel.
