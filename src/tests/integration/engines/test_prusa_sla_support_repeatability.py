@@ -100,3 +100,39 @@ def test_branching_support_estimate_matches_export(
     assert exported.support_material_ml == pytest.approx(
         estimate.support_material_ml, rel=0, abs=0.00001
     )
+
+
+@pytest.mark.native_slicer
+def test_support_volume_matches_official_box_export(tmp_path: Path) -> None:
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (10, 10, 5))
+    )
+    slicer = PrusaSlicerSLA(slicer_settings=PSSLASlicerSettings(threads=1))
+    results = []
+    for enabled in (False, True):
+        settings = PSSLASliceSettings(
+            output=tmp_path,
+            options=PrintOptions(
+                sla_archive_format="SL1",
+                display_pixels_x=256,
+                display_pixels_y=256,
+                supports_enable=enabled,
+                pad_enable=False,
+                hollowing_enable=False,
+                layer_height=0.05,
+                initial_layer_height=0.05,
+                elefant_foot_compensation=0,
+                support_object_elevation=5,
+            ),
+        )
+        results.append(slicer.estimate(model, settings=settings))
+
+    assert results[0].model_material_ml == pytest.approx(0.5, abs=0.000001)
+    assert results[1].model_material_ml == pytest.approx(0.5, abs=0.000001)
+    assert results[0].support_material_ml == 0
+    assert results[1].support_material_ml == pytest.approx(
+        0.038581, abs=0.000001
+    )

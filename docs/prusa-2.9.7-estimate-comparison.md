@@ -15,6 +15,12 @@ Both paths used `cap.stl` (SHA-256 `ac846489d96529e820d5f4e1618b8f191e68406bf763
 
 The two candidate estimates and its SL1 export also agreed before archive rounding: 60.76682869430499 ml of model, 8.77409704054694 ml of supports and pad, and 8966.450004310096 seconds. The SL1 metadata records only total material; it cannot independently verify that split. These runs cover one model and configuration and do not establish the cause of the difference, a general error bound, or physical print quality. The artifact hashes and additional investigation are recorded in [issue #6](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/6).
 
+## Box material split against the signed release
+
+A 10 × 10 × 5 mm solid box (STL SHA-256 `a9054df1a3a5110eac45eaed4678332518641b2fba19b2a500dea194e5579a12`) was estimated without an archive and exported separately with the signed PrusaSlicer 2.9.7 macOS application above. Both paths used one thread, 0.05 mm layers, a 256 × 256 display, default supports with 5 mm elevation, no pad or hollowing, and zero elephant-foot compensation. A second run disabled supports. The selected settings were checked against both exported `prusaslicer.ini` files.
+
+The official archives recorded 0.500000 ml without supports and 0.538581 ml with supports. The solid box has an analytic volume of 0.500000 ml; subtracting it from the supported total gives 0.038581 ml attributable to supports in this setup. The binding reported 0.500000007 ml for the model in both runs and 0.038580934 ml for supports. Its Linux and macOS estimates agreed to the displayed precision. The official archives' SHA-256 values were `832e4bf89598a0f2dc7360741d31b0190514ebb4be6c2810004afd8954ad3285` without supports and `318b4323050d2b9b2e9aaa1f85b58c23944bee3ceeb223c8693f1719e2b0e825` with supports. This verifies one simple configuration; it does not independently establish attribution for hollowed models, pads or variable support trees.
+
 ## Patched Linux reference comparisons
 
 On 2026-11-13, the Linux x86_64 binding was compared with a full PrusaSlicer 2.9.7 export for three existing STL models, with supports off and on. The fast estimate itself did not export G-code or rasterized layers. The reference executable was built from revision `450d70dd81c9b8990bc6bc8e690e31f82ddceb11` with the repository's patches applied; it is not a pristine release binary. Its SHA-256 was `f653352b17894208d87ef95a74b1767823daffe8c3fafb41b95ed70cdf3fa5a8`.
