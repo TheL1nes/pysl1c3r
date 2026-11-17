@@ -14,6 +14,10 @@ The rebuilt binding SHA-256 was
 `153a4002a2ea1eb10e3170b09e27af6802a3e17904faa3bfa0ccb109bf679d32`,
 different from the CI binding's
 `201065413fbc765041c319a51e82cf4cd2b2f45dad53c5400e89cb59138a19fc`.
+Both ELF comment sections identify Rust 1.97.0 and LLD 22.1.6, but the
+CI binding records Ubuntu GCC 13.3 and the rebuild records Ubuntu GCC 15.2.
+Their `.text` and `.rodata` sections also differ in size. This identifies
+a toolchain difference but does not establish the cause of every binary change.
 Replacing the Dragonfruit binding in the independently verified rehearsal
 wheel with the rebuilt file passed 31 selected Dragonfruit integration tests.
 Both bindings produced the same CaliCat estimate after excluding calculation
