@@ -19,6 +19,10 @@ Initial source check: 2026-11-13; the Orca profile reference was updated on 2026
 
 The source calls the 0.5 s value light-off time; it must not be equated to a particular wait-before-exposure field without verifying the printer and slicer timing semantics. The table alone does not establish the selected grey resin's density or a complete profile.
 
+Anycubic's [general troubleshooting guide](https://us.anycubic3d.com/blogs/3d-printing-guides/fix-incomplete-resin-prints) describes Photon Workshop off time as a delay after the UV light turns off and before the platform moves. It does not identify an M7 Max firmware or Workshop version, or establish how the table value maps to this engine's separate waits, so the helper still requires those waits explicitly.
+
+The [Anycubic resin settings page](https://wiki.anycubic.com/en/filament-and-resin/resin-settings) additionally recommends increasing exposure time by 30% and reducing Z-axis speed by 30% below 20 °C. The helper uses the table values and does not detect or compensate for temperature.
+
 The [M7 Max manual, pages 20–21](https://wiki.anycubic.com/m7-max/photon_mono_m7_max-en-v0.0.2.pdf), says the default off compensation can add time and adjust speed for large layer areas; optional intelligent release can also change printing speed. Dragonfruit's estimate uses fixed movement and wait settings, so it does not model these printer-side adjustments. Its calculated time should not be presented as an exact prediction with those functions enabled.
 
 Anycubic's [Standard Resin user manual](https://cdn.shopify.com/s/files/1/0245/5519/2380/files/Anycubic_Standard_Resin_User_Manual_V1.0-EN_1.pdf?ref=loox-pr&v=1663574587) gives a density range of 1.05–1.25 g/cm³, while its [2024 safety data sheet](https://cdn.shopify.com/s/files/1/0245/5519/2380/files/EN_SDS_Standard_Resin___SDS_SGS_GHS_ANNEXII_CLP_20241014_SGS-SHENZHEN-38_Shenzhen_Anycubic_Technology_Co._Ltd_df02f237-004e-497d-b10f-db32fb5d9bd9.pdf?v=1753970739) says density is unavailable. Neither source specifies an exact value for the selected grey resin.
