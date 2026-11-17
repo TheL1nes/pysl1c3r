@@ -1,6 +1,7 @@
 {
   "repository": "https://github.com/Open-Resin-Alliance/DragonFruit",
   "revision": "188df823d128e035bd0ea14c27b2f89396aac937",
+  "core_license": "AGPL-3.0-or-later",
   "adaptations": [
     "lumen-format dependency points to the vendored crate.",
     "I/O utility functions extracted without the CLI crate.",

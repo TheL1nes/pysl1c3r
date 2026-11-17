@@ -47,6 +47,7 @@ def native_wheel(tmp_path: Path) -> Path:
                 backend.encode(),
             )
         archive.writestr("pysl1c3r/engines/lib/libexample.so.1", b"dependency")
+        archive.writestr("pysl1c3r/engines/lib/../../injected.so", b"invalid")
         archive.writestr(
             "pysl1c3r/licenses/prusa/heatshrink/LICENSE", b"heatshrink"
         )
@@ -132,6 +133,7 @@ def native_repository(tmp_path: Path) -> Path:
         ("src/native/licenses/prusa/heatshrink/LICENSE", {"prusa"}),
         ("src/native/core/prusa-revision.txt", {"prusa", "orca"}),
         ("src/native/api.hpp", {"prusa", "orca"}),
+        ("LICENSE", {"dragonfruit"}),
         ("src/native/dragonfruit/bindings.rs", {"dragonfruit"}),
         ("rust-toolchain.toml", {"dragonfruit"}),
         ("src/native/uvtools/prototype/Probe.cs", {"uvtools"}),
@@ -219,6 +221,96 @@ def test_native_archive_contains_only_selected_backend(
         )
     with pytest.raises(ValueError, match="missing native binding"):
         pack_native(native_wheel, output, backend)
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_native_artifact_requires_backend_license(
+    native_wheel: Path, tmp_path: Path, monkeypatch, backend: Backend
+):
+    incomplete_wheel = tmp_path / "without-license.whl"
+    with (
+        ZipFile(native_wheel) as source,
+        ZipFile(incomplete_wheel, "w") as target,
+    ):
+        for item in source.infolist():
+            if item.filename != LICENSE_PATHS[backend]:
+                target.writestr(item, source.read(item))
+    with pytest.raises(ValueError, match=f"missing {backend} license"):
+        pack_native(incomplete_wheel, tmp_path / "incomplete.tar.gz", backend)
+
+    complete = tmp_path / "complete.tar.gz"
+    incomplete = tmp_path / "incomplete.tar.gz"
+    pack_native(native_wheel, complete, backend)
+    with (
+        tarfile.open(complete) as source,
+        tarfile.open(incomplete, "w:gz") as target,
+    ):
+        for member in source:
+            if member.name != LICENSE_PATHS[backend]:
+                target.addfile(member, source.extractfile(member))
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda request, timeout: BytesIO(incomplete.read_bytes()),
+    )
+    with pytest.raises(ValueError, match=f"missing {backend} license"):
+        download_native(
+            urllib.request.Request("http://localhost/native"),
+            tmp_path / "downloaded",
+            backend,
+        )
+
+
+@pytest.mark.parametrize("backend", ("prusa", "orca", "dragonfruit"))
+def test_download_rejects_archive_without_binding(
+    native_wheel: Path, tmp_path: Path, monkeypatch, backend: Backend
+):
+    complete = tmp_path / "complete.tar.gz"
+    incomplete = tmp_path / "incomplete.tar.gz"
+    pack_native(native_wheel, complete, backend)
+    with (
+        tarfile.open(complete) as source,
+        tarfile.open(incomplete, "w:gz") as target,
+    ):
+        for member in source:
+            if member.name != BINARY_PATHS[backend]:
+                target.addfile(member, source.extractfile(member))
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda request, timeout: BytesIO(incomplete.read_bytes()),
+    )
+    with pytest.raises(ValueError, match="missing native binding"):
+        download_native(
+            urllib.request.Request("http://localhost/native"),
+            tmp_path / "downloaded",
+            backend,
+        )
+
+
+@pytest.mark.parametrize("backend", ("prusa", "orca", "dragonfruit"))
+def test_download_rejects_native_path_traversal(
+    tmp_path: Path, monkeypatch, backend: Backend
+):
+    archive = tmp_path / "malicious.tar.gz"
+    with tarfile.open(archive, "w:gz") as target:
+        member = tarfile.TarInfo("pysl1c3r/engines/lib/../../injected.so")
+        member.size = 1
+        target.addfile(member, BytesIO(b"x"))
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda request, timeout: BytesIO(archive.read_bytes()),
+    )
+    destination = tmp_path / "downloaded"
+    (destination / "pysl1c3r/engines/lib").mkdir(parents=True)
+    with pytest.raises(ValueError, match="Unexpected native artifact member"):
+        download_native(
+            urllib.request.Request("http://localhost/native"),
+            destination,
+            backend,
+        )
+    assert not (destination / "pysl1c3r/injected.so").exists()
 
 
 def test_native_archive_rejects_old_package_layout(tmp_path: Path):
@@ -363,3 +455,36 @@ def test_uvtools_artifact_contains_runtime_but_not_python_files(
             tmp_path / "partial",
             "uvtools",
         )
+
+
+def test_macos_native_revision_distinguishes_deployment_targets(
+    native_repository: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr("scripts.native_artifacts.sys.platform", "darwin")
+    monkeypatch.setattr(
+        "scripts.native_artifacts.platform.mac_ver",
+        lambda: ("27.0", ("", "", ""), "arm64"),
+    )
+    monkeypatch.setattr(
+        "scripts.native_artifacts.sysconfig.get_platform",
+        lambda: "macosx-11.0-arm64",
+    )
+    monkeypatch.delenv("MACOSX_DEPLOYMENT_TARGET", raising=False)
+    default = native_revision(native_repository, "orca")
+    monkeypatch.setenv("MACOSX_DEPLOYMENT_TARGET", "27.0")
+    assert native_revision(native_repository, "orca") == default
+    monkeypatch.setenv("MACOSX_DEPLOYMENT_TARGET", "26.0")
+    older = native_revision(native_repository, "orca")
+    assert older != default
+    monkeypatch.setenv("MACOSX_DEPLOYMENT_TARGET", "26")
+    assert native_revision(native_repository, "orca") == older
+    monkeypatch.setenv("MACOSX_DEPLOYMENT_TARGET", "26.0.0")
+    assert native_revision(native_repository, "orca") == older
+    monkeypatch.setattr(
+        "scripts.native_artifacts.platform.mac_ver",
+        lambda: ("26.0", ("", "", ""), "arm64"),
+    )
+    assert native_revision(native_repository, "orca") != older
+    monkeypatch.setenv("MACOSX_DEPLOYMENT_TARGET", "../invalid")
+    with pytest.raises(ValueError, match="Invalid macOS deployment target"):
+        native_revision(native_repository, "orca")
