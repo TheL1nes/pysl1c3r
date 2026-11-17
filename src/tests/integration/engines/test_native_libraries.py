@@ -1060,6 +1060,18 @@ def test_dragonfruit_info_counts_disconnected_meshes(
     assert DragonfruitSlicer().info(file)[0].number_of_parts == count
 
 
+def test_dragonfruit_info_detects_non_manifold_vertex(tmp_path):
+    file = tmp_path / "vertex-contact.stl"
+    first = box_triangles((0, 0, 0), (1, 1, 1))
+    touching = box_triangles((1, 1, 1), (2, 2, 2))
+    separated = box_triangles((2, 2, 2), (3, 3, 3))
+    header = bytes(80) + struct.pack("<I", 24)
+    file.write_bytes(header + first + touching)
+    assert not DragonfruitSlicer().info(file)[0].manifold
+    file.write_bytes(header + first + separated)
+    assert DragonfruitSlicer().info(file)[0].manifold
+
+
 def test_dragonfruit_supports_for_disconnected_islands(tmp_path):
     file = tmp_path / "nearby islands.stl"
     file.write_bytes(

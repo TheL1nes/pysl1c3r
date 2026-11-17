@@ -114,7 +114,7 @@ fn info(py: Python<'_>, file: PathBuf) -> PyResult<String> {
             number_of_facets: flat.len() / 9,
             volume,
             number_of_parts: components.iter().copied().collect::<HashSet<_>>().len(),
-            manifold: true,
+            manifold: supports::vertices_manifold(&flat),
         }).map_err(|e| e.to_string())
     }).map_err(PyValueError::new_err)
 }

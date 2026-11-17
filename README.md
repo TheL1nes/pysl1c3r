@@ -282,6 +282,8 @@ Layer ranges are zero-based and exclude `end`. Metadata distinguishes UVTools es
 
 `DragonfruitSlicer` uses native Rust libraries without Node.js or CLI subprocesses. It accepts binary STL and triangle position buffers (`.bin`). `DragonfruitSliceSettings` configures both `estimate` and `slice`; its `estimate` field contains resin timing, density and automatic support settings, while `job` configures rasterization and the output format. Explicit job dimensions and layer height apply to both operations.
 
+`info()` reports the number of edge-connected components and whether the closed mesh has manifold vertices. It does not check geometric self-intersections; meshes that are open or have inconsistent edge winding cannot provide the enclosed volume and raise an error.
+
 ```python
 from pysl1c3r import DragonfruitSlicer
 from pysl1c3r.schemas.engines.dragonfruit import DragonfruitSliceSettings, EstimateSettings
