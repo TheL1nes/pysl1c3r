@@ -62,7 +62,8 @@ arbitrary replacement builds. NLopt was not replaced. The macOS 27 Prusa and Orc
 listed no GMP, MPFR or NLopt dynamic dependencies; `nm` showed local symbols
 from those libraries in each. Later builds use shared versions of these
 dependencies; the current macOS Prusa artifact contains the corresponding
-dynamic libraries, while the current Orca build is still running. The earlier macOS
+dynamic libraries; the Orca build in CI job 20863 was still running when this
+was checked. The earlier macOS
 relink experiment is documented on its [independent draft branch](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/blob/fix/macos-blosc-z3-notices/docs/macos-native-source-audit.md).
 Source distribution and relinking arrangements
 for the final release remain open in tasks 7.1 and 9.2.
