@@ -135,7 +135,7 @@ def read_cpp_settings(
         link = link[: link.index("&&")]
     link = [
         arg
-        for arg in link
+        for index, arg in enumerate(link)
         if not arg.endswith(".o")
         and arg
         not in (
@@ -147,6 +147,11 @@ def read_cpp_settings(
         )
         and not arg.startswith(
             ("-Wl,--version-script=", "-Wl,-exported_symbols_list,")
+        )
+        and not (
+            arg == "-Xlinker"
+            and index + 1 < len(link)
+            and link[index + 1] in ("-undefined", "dynamic_lookup")
         )
     ]
     link[link.index("-o") + 1] = str(work / "schema")

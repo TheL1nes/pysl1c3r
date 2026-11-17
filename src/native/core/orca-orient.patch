@@ -1,7 +1,8 @@
 diff --git a/src/libslic3r/Orient.cpp b/src/libslic3r/Orient.cpp
+index 4af8ffe..38555dd 100644
 --- a/src/libslic3r/Orient.cpp
 +++ b/src/libslic3r/Orient.cpp
-@@ -130,7 +130,6 @@
+@@ -152,7 +152,6 @@ public:
  
          std::unordered_map<Vec3f, CostItems, VecHash> results;
          BOOST_LOG_TRIVIAL(info) << CostItems::field_names();
@@ -9,7 +10,7 @@ diff --git a/src/libslic3r/Orient.cpp b/src/libslic3r/Orient.cpp
          for (int i = 0; i < orientations.size();i++) {
              Vec3f orientation = -orientations[i];
  
-@@ -143,7 +142,6 @@
+@@ -165,7 +164,6 @@ public:
              results[orientation] = cost_items;
  
              BOOST_LOG_TRIVIAL(info) << std::fixed << std::setprecision(4) << "orientation:" << orientation.transpose() << ", cost:" << std::fixed << std::setprecision(4) << cost_items.field_values();
@@ -17,8 +18,8 @@ diff --git a/src/libslic3r/Orient.cpp b/src/libslic3r/Orient.cpp
          }
          if (progressind)
              progressind(60);
-@@ -173,7 +171,6 @@
-         }
+@@ -200,7 +198,6 @@ public:
+         areas_cooling = results_vector[best_index].second.areas_cooling;
  
          BOOST_LOG_TRIVIAL(info) << std::fixed << std::setprecision(6) << "best:" << best_orientation.transpose() << ", costs:" << results_vector[0].second.field_values();
 -        std::cout << std::fixed << std::setprecision(6) << "best:" << best_orientation.transpose() << ", costs:" << results_vector[0].second.field_values() << std::endl;

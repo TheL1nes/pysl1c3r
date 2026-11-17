@@ -29,6 +29,8 @@ def test_orca_validates_purge_matrix(tmp_path: Path, export: bool):
     )
     options = PrintOptions(
         enable_prime_tower=True,
+        wipe_tower_x=[15.0],
+        wipe_tower_y=[150.0],
         skirt_loops=0,
         detect_thin_wall=True,
         layer_height=0.1,

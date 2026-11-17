@@ -1,10 +1,17 @@
 {
   "repository": "https://github.com/Open-Resin-Alliance/DragonFruit",
-  "revision": "8b551788384b3dd55aec1ea15701185d970bcc8b",
+  "revision": "188df823d128e035bd0ea14c27b2f89396aac937",
   "adaptations": [
     "lumen-format dependency points to the vendored crate.",
     "I/O utility functions extracted without the CLI crate.",
     "The column support estimator exposes prepare() instead of a command.",
-    "Line endings and trailing whitespace normalized in vendored Rust sources."
-  ]
+    "Line endings and trailing whitespace normalized in vendored Rust sources.",
+    "The CLI I/O helpers retain zip 0.6 for the wrapper and 3MF export."
+  ],
+  "submodules": {
+    "anycubic": "cb7b9c92e66d5904ba1afbdd955c74c8697dca20",
+    "ctb": "44861de1509584c3d8c3c58172d863dc79d376ab",
+    "elegoo": "be59b1597ac5f5551ddbdae97145f584f05be056",
+    "lumen": "109d7d444c9714d8d41f3e3e0ddb47e21eaa1eda"
+  }
 }

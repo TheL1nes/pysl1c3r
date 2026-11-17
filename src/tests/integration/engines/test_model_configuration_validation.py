@@ -205,6 +205,31 @@ def test_prusa_sla_validates_support_settings_for_model(
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize("height", ["", "15..20;"])
+def test_orca_collision_volumes_during_model_validation(
+    models: tuple[Path, Path], height: str
+) -> None:
+    engine = OrcaSlicer(
+        slicer_settings=OrcaSlicerBBLSlicerSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle"
+        )
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        options=OrcaPrintOptions(
+            printable_area=[(0, 0), (40, 0), (40, 40), (0, 40)],
+            printable_height=30,
+            bed_exclude_area=[],
+            bed_exclude_volumes=f"{height}0x0,40x0,40x40,0x40",
+        )
+    )
+    report = engine.validate_model_configuration(models[0], settings=settings)
+    assert not report.valid
+    assert any(
+        "build volume" in error.message.lower() for error in report.errors
+    )
+
+
+@pytest.mark.native_slicer
 def test_orca_validates_multiple_models_without_slicing(
     models: tuple[Path, Path], tmp_path: Path
 ) -> None:

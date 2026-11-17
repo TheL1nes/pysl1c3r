@@ -1,7 +1,8 @@
 diff --git a/src/libslic3r/Format/bbs_3mf.cpp b/src/libslic3r/Format/bbs_3mf.cpp
+index d00349f..150fff1 100644
 --- a/src/libslic3r/Format/bbs_3mf.cpp
 +++ b/src/libslic3r/Format/bbs_3mf.cpp
-@@ -1926,6 +1926,10 @@
+@@ -2207,6 +2207,10 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
                  current_plate_data = it->second;
              }
          }
@@ -12,7 +13,7 @@ diff --git a/src/libslic3r/Format/bbs_3mf.cpp b/src/libslic3r/Format/bbs_3mf.cpp
          for (const IdToModelObjectMap::value_type& object : m_objects) {
              if (object.second >= int(m_model->objects.size())) {
                  add_error("invalid object, id: "+std::to_string(object.first.second));
-@@ -2205,11 +2209,25 @@
+@@ -2501,11 +2505,25 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
          }
  
          if ((plate_id > 0) && (plate_id <= m_plater_data.size())) {
@@ -39,7 +40,7 @@ diff --git a/src/libslic3r/Format/bbs_3mf.cpp b/src/libslic3r/Format/bbs_3mf.cpp
                      //remove this model objects
                      delete_ids.push_back(index);
                  }
-@@ -4408,6 +4426,7 @@
+@@ -4999,6 +5017,7 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
              return true;
          }
  

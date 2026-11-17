@@ -9,6 +9,10 @@
   <ItemGroup>
     <ProjectReference Include="$(UvtoolsSource)/UVtools.Core/UVtools.Core.csproj" />
   </ItemGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'linux-x64'">
+    <PackageReference Include="Microsoft.ICU.ICU4C.Runtime.linux-x64" Version="72.1.0.3" />
+    <RuntimeHostConfigurationOption Include="System.Globalization.AppLocalIcu" Value="72" />
+  </ItemGroup>
   <ItemGroup Condition="'$(PreserveDynamicTypes)' == 'true'">
     <TrimmerRootAssembly Include="BinarySerializer" />
     <TrimmerRootAssembly Include="UVtools.Core" />

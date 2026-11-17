@@ -497,7 +497,10 @@ def test_orca_part_assignment_overrides_object_assignment():
             "Generic PLA @BBL P1P",
         ],
         options=PrintOptions(
-            curr_bed_type="Textured PEI Plate", enable_prime_tower=True
+            curr_bed_type="Textured PEI Plate",
+            enable_prime_tower=True,
+            wipe_tower_x=[15.0],
+            wipe_tower_y=[150.0],
         ),
         material_assignments=[
             OrcaMaterialAssignment(object_index=0, filament_slot=1)
@@ -538,7 +541,10 @@ def test_orca_real_painted_multiplate_uses_all_filaments(tmp_path: Path):
                 "Generic PLA @BBL P1P",
             ],
             options=PrintOptions(
-                curr_bed_type="Textured PEI Plate", enable_prime_tower=True
+                curr_bed_type="Textured PEI Plate",
+                enable_prime_tower=True,
+                wipe_tower_x=[15.0],
+                wipe_tower_y=[150.0],
             ),
         )
         estimate = engine.estimate(project, settings=settings)

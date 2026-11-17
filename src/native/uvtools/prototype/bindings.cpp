@@ -5,6 +5,7 @@
 #include <nethost.h>
 #include <dlfcn.h>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -18,6 +19,7 @@ struct UnsupportedArchiveError : std::runtime_error { using std::runtime_error::
 struct UnrecognizedArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct InvalidArchiveError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct UnsupportedConversionError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct IcuRuntimeError : std::runtime_error { using std::runtime_error::runtime_error; };
 
 [[noreturn]] void raise_runtime_error(const std::string& detail) {
     PyErr_SetString(PyExc_RuntimeError, detail.c_str());
@@ -95,6 +97,25 @@ void* load_method(const std::string& runtime_config, const std::string& assembly
                   const std::string& dotnet_root, const char* method) {
     static std::mutex mutex;
     std::lock_guard<std::mutex> lock(mutex);
+#ifdef __linux__
+    static bool icu_loaded = false;
+    if (!icu_loaded) {
+        const auto directory = std::filesystem::path(runtime_config).parent_path();
+        std::vector<void*> loaded;
+        for (const auto* name : {"libicudata.so.72.1.0.3", "libicuuc.so.72.1.0.3", "libicui18n.so.72.1.0.3"}) {
+            const auto file = directory / name;
+            void* handle = dlopen(file.c_str(), RTLD_NOW | RTLD_LOCAL);
+            if (!handle) {
+                const std::string error = dlerror();
+                for (auto* library : loaded) dlclose(library);
+                throw IcuRuntimeError(error);
+            }
+            loaded.push_back(handle);
+        }
+        // The embedded runtime needs these handles for the lifetime of the process.
+        icu_loaded = true;
+    }
+#endif
     get_hostfxr_parameters options{sizeof(get_hostfxr_parameters), nullptr, dotnet_root.c_str()};
     std::vector<char> path(4096); size_t size = path.size();
     if (get_hostfxr_path(path.data(), &size, &options) != 0) raise_runtime_error("hostfxr not found");
@@ -335,6 +356,7 @@ PYBIND11_MODULE(uvtools_probe, m) {
     pybind11::register_exception<UnrecognizedArchiveError>(m, "UnrecognizedArchiveError", PyExc_ValueError);
     pybind11::register_exception<InvalidArchiveError>(m, "InvalidArchiveError", PyExc_ValueError);
     pybind11::register_exception<UnsupportedConversionError>(m, "UnsupportedConversionError", PyExc_ValueError);
+    pybind11::register_exception<IcuRuntimeError>(m, "IcuRuntimeError", PyExc_RuntimeError);
     pybind11::enum_<IssueType>(m, "IssueType")
       .value("ISLAND", IssueType::Island).value("OVERHANG", IssueType::Overhang)
       .value("RESIN_TRAP", IssueType::ResinTrap).value("SUCTION_CUP", IssueType::SuctionCup)
@@ -386,5 +408,5 @@ PYBIND11_MODULE(uvtools_probe, m) {
     m.def("convert", &convert);
     m.def("diagnostics", &diagnostics);
     m.def("remove_empty_layers", &remove_empty_layers);
-    m.attr("__all__") = pybind11::make_tuple("ConversionResult", "Diagnostics", "Issue", "IssueType", "InvalidArchiveError", "Metadata", "RepairResult", "Thumbnail", "UnrecognizedArchiveError", "UnsupportedArchiveError", "UnsupportedConversionError", "convert", "diagnostics", "metadata", "preview_layers", "remove_empty_layers", "thumbnails");
+    m.attr("__all__") = pybind11::make_tuple("ConversionResult", "Diagnostics", "IcuRuntimeError", "Issue", "IssueType", "InvalidArchiveError", "Metadata", "RepairResult", "Thumbnail", "UnrecognizedArchiveError", "UnsupportedArchiveError", "UnsupportedConversionError", "convert", "diagnostics", "metadata", "preview_layers", "remove_empty_layers", "thumbnails");
 }

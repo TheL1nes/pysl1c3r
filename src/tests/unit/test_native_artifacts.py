@@ -49,6 +49,12 @@ def native_wheel(tmp_path: Path) -> Path:
         archive.writestr(
             "slicer_engine/engines/lib/libexample.so.1", b"dependency"
         )
+        archive.writestr(
+            "slicer_engine/licenses/orca/mcut/LICENSE.txt", b"mcut"
+        )
+        archive.writestr(
+            "slicer_engine/licenses/orca/../../injected.txt", b"invalid"
+        )
         archive.writestr("slicer_engine/licenses/", b"")
         archive.writestr(
             "slicer_engine/licenses/LICENSE", b"old project license"
@@ -65,6 +71,9 @@ def native_wheel(tmp_path: Path) -> Path:
             "Probe.runtimeconfig.json",
             "UVtools.Core.dll",
             "Emgu.CV.dll",
+            "libicudata.so.72.1.0.3",
+            "libicuuc.so.72.1.0.3",
+            "libicui18n.so.72.1.0.3",
             "dotnet/host/fxr/10.0.15/libhostfxr.so",
             "dotnet/shared/Microsoft.NETCore.App/10.0.15/System.Private.CoreLib.dll",
             "dotnet/shared/Microsoft.NETCore.App/10.0.15/libcoreclr.so",
@@ -81,6 +90,11 @@ def native_wheel(tmp_path: Path) -> Path:
         archive.writestr(
             "slicer_engine/engines/uvtools/licenses/nuget/NUGet-NOTICES.md",
             b"notices",
+        )
+        archive.writestr(
+            "slicer_engine/engines/uvtools/licenses/nuget/"
+            "Microsoft.ICU.ICU4C.Runtime.linux-x64-72.1.0.3/LICENSE",
+            b"ICU license",
         )
         archive.writestr(
             "slicer_engine/engines/uvtools/__init__.py", b"old Python"
@@ -106,6 +120,7 @@ def native_repository(tmp_path: Path) -> Path:
         ("src/native/core/prusa.patch", {"prusa"}),
         ("src/native/core/orca.patch", {"orca"}),
         ("src/native/core/orca-revision.txt", {"orca"}),
+        ("src/native/licenses/orca/mcut/LICENSE.txt", {"orca"}),
         ("src/native/core/prusa-revision.txt", {"prusa", "orca"}),
         ("src/native/api.hpp", {"prusa", "orca"}),
         ("src/native/dragonfruit/bindings.rs", {"dragonfruit"}),
@@ -173,6 +188,8 @@ def test_native_archive_contains_only_selected_backend(
         ): backend.encode(),
         "slicer_engine/engines/lib/libexample.so.1": b"dependency",
     }
+    if backend == "orca":
+        expected["slicer_engine/licenses/orca/mcut/LICENSE.txt"] = b"mcut"
     with tarfile.open(output) as archive:
         assert set(archive.getnames()) == set(expected)
         for member in archive:
@@ -245,6 +262,10 @@ def test_uvtools_artifact_contains_runtime_but_not_python_files(
         names = archive.getnames()
         assert BINARY_PATHS["uvtools"] in names
         assert LICENSE_PATHS["uvtools"] in names
+        assert all(
+            f"slicer_engine/engines/uvtools/libicu{name}.so.72.1.0.3" in names
+            for name in ("data", "uc", "i18n")
+        )
         assert (
             "slicer_engine/engines/uvtools/licenses/nuget/NUGet-NOTICES.md"
             in names
@@ -279,6 +300,20 @@ def test_uvtools_artifact_contains_runtime_but_not_python_files(
         "uvtools",
     )
     assert (destination / BINARY_PATHS["uvtools"]).read_bytes() == b"uvtools"
+    for missing in (
+        "libicudata.so.72.1.0.3",
+        "Microsoft.ICU.ICU4C.Runtime.linux-x64-72.1.0.3/LICENSE",
+    ):
+        without_icu = tmp_path / "without-icu.whl"
+        with (
+            ZipFile(native_wheel) as source,
+            ZipFile(without_icu, "w") as target,
+        ):
+            for item in source.infolist():
+                if not item.filename.endswith(missing):
+                    target.writestr(item, source.read(item))
+        with pytest.raises(ValueError, match="missing bundled ICU"):
+            pack_native(without_icu, tmp_path / "without-icu.tar.gz", "uvtools")
     incomplete = tmp_path / "incomplete.whl"
     with ZipFile(incomplete, "w") as wheel:
         wheel.writestr(BINARY_PATHS["uvtools"], b"uvtools")

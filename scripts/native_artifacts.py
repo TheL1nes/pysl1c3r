@@ -43,6 +43,7 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
         "src/native/fdm",
         "src/native/core",
         "src/native/deps",
+        "src/native/licenses/orca",
         ":(exclude)src/native/core/prusa*.patch",
     ),
     "dragonfruit": ("src/native/dragonfruit", "rust-toolchain.toml"),
@@ -106,7 +107,11 @@ def is_native_file(name: str, backend: Backend) -> bool:
             return False
         relative = path.relative_to(prefix)
         if len(relative.parts) == 1:
-            return path.suffix in {".dll", ".so", ".dylib", ".json"}
+            return path.suffix in {".dll", ".so", ".dylib", ".json"} or (
+                path.name.startswith(
+                    ("libicudata.so.", "libicuuc.so.", "libicui18n.so.")
+                )
+            )
         return relative.parts[0] in {
             "dotnet",
             "runtimes",
@@ -119,6 +124,8 @@ def is_native_file(name: str, backend: Backend) -> bool:
         if backend == "dragonfruit"
         else name == f"slicer_engine/licenses/{backend}-LICENSE"
     )
+    if backend == "orca" and ".." not in PurePosixPath(name).parts:
+        license_file |= name.startswith("slicer_engine/licenses/orca/")
     return license_file or (
         name.startswith(
             (f"slicer_engine/engines/{folder}/", "slicer_engine/engines/lib/")
@@ -162,6 +169,20 @@ def validate_uvtools_files(names: list[str]) -> None:
         )
     ):
         raise ValueError("Artifact is missing UVTools runtime files")
+    if any(name.endswith("/libcvextern.so") for name in names) and (
+        any(
+            prefix + f"libicu{name}.so.72.1.0.3" not in names
+            for name in ("data", "uc", "i18n")
+        )
+        or not any(
+            name.startswith(
+                prefix
+                + "licenses/nuget/Microsoft.ICU.ICU4C.Runtime.linux-x64-72.1.0.3/"
+            )
+            for name in names
+        )
+    ):
+        raise ValueError("Artifact is missing bundled ICU libraries or license")
 
 
 def pack_native(wheel: Path, output: Path, backend: Backend) -> None:

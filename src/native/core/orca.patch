@@ -1,9 +1,9 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 8dcd4cf..7508756 100644
+index 6a3405b..655b682 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -925,7 +925,7 @@ else ()
-     install(DIRECTORY "${SLIC3R_RESOURCES_DIR}/" DESTINATION "${CMAKE_INSTALL_PREFIX}/resources")
+@@ -1353,7 +1353,7 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+     install(FILES ${LIBRARY_FILES} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin")
  endif ()
  
 -install(FILES ${CMAKE_SOURCE_DIR}/LICENSE.txt DESTINATION ".")
@@ -11,21 +11,21 @@ index 8dcd4cf..7508756 100644
  configure_file(${LIBDIR}/dev-utils/platform/unix/fhs.hpp.in ${LIBDIR_BIN}/dev-utils/platform/unix/fhs.hpp)
  
  set (CPACK_PACKAGE_NAME "OrcaSlicer")
-@@ -958,7 +958,7 @@ set (CPACK_NSIS_EXECUTABLES_DIRECTORY ".")
+@@ -1387,7 +1387,7 @@ set (CPACK_NSIS_EXECUTABLES_DIRECTORY ".")
  # set (CPACK_NSIS_MODIFY_PATH "ON")
  set(CPACK_PACKAGE_EXECUTABLES "orca-slicer;OrcaSlicer")
  set(CPACK_CREATE_DESKTOP_LINKS "orca-slicer")
 -set (CPACK_RESOURCE_FILE_LICENSE ${CMAKE_SOURCE_DIR}/LICENSE.txt) # must also include in install command
 +set (CPACK_RESOURCE_FILE_LICENSE ${PROJECT_SOURCE_DIR}/LICENSE.txt) # must also include in install command
  
- set(CPACK_WIX_UPGRADE_GUID "058245e8-20e0-4a95-9ab7-1acfe17ad511")
- set(CPACK_GENERATOR NSIS)
+ # CI release builds Authenticode-sign the installer as makensis builds it: the payload before it is
+ # compressed, the uninstaller the installer writes, and the installer itself. Only a configure run
 diff --git a/src/libslic3r/GCode.cpp b/src/libslic3r/GCode.cpp
-index b9a81c5..2c88af7 100644
+index 7e4f5b9..0cdcd9c 100644
 --- a/src/libslic3r/GCode.cpp
 +++ b/src/libslic3r/GCode.cpp
-@@ -2027,6 +2027,25 @@ WipeTowerType GCode::wipe_tower_type()
-     return WipeTowerType::Type2;
+@@ -2847,6 +2847,28 @@ static void set_mass_locator(GCodeProcessor &processor, const Print &print)
+     processor.set_mass_locator(std::move(locate), std::move(object_masses));
  }
  
 +void GCode::estimate(Print* print, GCodeProcessorResult& result)
@@ -33,6 +33,8 @@ index b9a81c5..2c88af7 100644
 +    CNumericLocalesSetter locales_setter;
 +    m_curr_print = print;
 +    m_skirt_group_done.clear();
++    m_pending_start_gcode_position.reset();
++    m_exclusion_volume_travel_avoidance.init(print->config(), print->get_plate_origin());
 +    GCodeWriter::full_gcode_comment = print->config().gcode_comments;
 +    GCodeProcessor::s_IsBBLPrinter = print->is_BBL_printer();
 +    m_writer.set_is_bbl_machine(print->is_BBL_printer());
@@ -42,6 +44,7 @@ index b9a81c5..2c88af7 100644
 +    GCodeOutputStream stream(nullptr, m_processor);
 +    this->_do_export(*print, stream, nullptr);
 +    check_placeholder_parser_failed();
++    m_processor.result().nozzle_group_result = print->get_layered_nozzle_group_result();
 +    m_processor.finalize(false);
 +    DoExport::update_print_estimated_stats(m_processor, m_writer.extruders(), print->m_print_statistics, print->config());
 +    result = std::move(m_processor.extract_result());
@@ -50,7 +53,7 @@ index b9a81c5..2c88af7 100644
  void GCode::do_export(Print* print, const char* path, GCodeProcessorResult* result, ThumbnailsGeneratorCallback thumbnail_cb)
  {
      PROFILE_CLEAR();
-@@ -6236,12 +6255,12 @@ std::string GCode::extrude_support(const ExtrusionEntityCollection &support_fill
+@@ -9093,12 +9115,12 @@ std::string GCode::extrude_support(const ExtrusionEntityCollection &support_fill
  
  bool GCode::GCodeOutputStream::is_error() const
  {
@@ -65,7 +68,7 @@ index b9a81c5..2c88af7 100644
  }
  
  void GCode::GCodeOutputStream::close()
-@@ -6257,7 +6276,7 @@ void GCode::GCodeOutputStream::write(const char *what)
+@@ -9114,7 +9136,7 @@ void GCode::GCodeOutputStream::write(const char *what)
      if (what != nullptr) {
          const char* gcode = what;
          // writes string to file
@@ -75,10 +78,10 @@ index b9a81c5..2c88af7 100644
          m_processor.process_buffer(std::string(gcode));
      }
 diff --git a/src/libslic3r/GCode.hpp b/src/libslic3r/GCode.hpp
-index 176af4c..61c8f0e 100644
+index 03c5325..03c85c5 100644
 --- a/src/libslic3r/GCode.hpp
 +++ b/src/libslic3r/GCode.hpp
-@@ -213,6 +213,7 @@ public:
+@@ -259,6 +259,7 @@ public:
      // throws std::runtime_exception on error,
      // throws CanceledException through print->throw_if_canceled().
      void            do_export(Print* print, const char* path, GCodeProcessorResult* result = nullptr, ThumbnailsGeneratorCallback thumbnail_cb = nullptr);
@@ -87,10 +90,10 @@ index 176af4c..61c8f0e 100644
      //BBS: set offset for gcode writer
      void set_gcode_offset(double x, double y) { m_writer.set_xy_offset(x, y); m_processor.set_xy_offset(x, y);}
 diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
-index 44cb185..68061d4 100644
+index 0157c8c..a45d879 100644
 --- a/src/libslic3r/GCode/GCodeProcessor.cpp
 +++ b/src/libslic3r/GCode/GCodeProcessor.cpp
-@@ -3904,9 +3904,13 @@ void GCodeProcessor::process_G1(const std::array<std::optional<double>, 4>& axes
+@@ -5341,9 +5341,13 @@ void GCodeProcessor::process_G1(const std::array<std::optional<double>, 4>& axes
          else if (m_extrusion_role==ExtrusionRole::erWipeTower) {
              m_used_filaments.increase_wipe_tower_caches(volume_extruded_filament);
          }
