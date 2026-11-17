@@ -34,6 +34,16 @@ Substituting this binding in the same rehearsal wheel passed the same 31
 selected integration cases. This build reused cached Cargo dependencies and
 a host Python environment, so it is not a clean toolchain or dependency build.
 
+A third offline rebuild used the same Ubuntu image and GCC version, but mounted
+the extracted source at `/builds/l1nes/slicer-engine`, Cargo home at
+`/tmp/.cargo`, and the build directory at the paths recorded by CI job 20860.
+The resulting binding was byte-identical to the CI binding: both SHA-256
+values were `201065413fbc765041c319a51e82cf4cd2b2f45dad53c5400e89cb59138a19fc`.
+The prior two binaries contain absolute Cargo registry source paths, so build
+path differences affect the artifact; this test changes multiple paths and
+does not isolate each one. It used cached Cargo dependencies and a host Python
+environment, and does not establish a clean system or dependency build.
+
 ## Local Linux release candidate
 
 A candidate assembled from commit `7f68d49` used existing Prusa and UVTools
