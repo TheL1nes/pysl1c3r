@@ -447,3 +447,13 @@ docker run --rm --network none --memory 4g \
   -v "$PWD/scripts/validate_clean_install.py:/smoke.py:ro" ubuntu:24.04 \
   sh -ec '/python/bin/python3 -m venv /tmp/venv; /tmp/venv/bin/python -m ensurepip; /tmp/venv/bin/python -m pip install --no-index --find-links=/wheelhouse /wheel/*.whl; cd /tmp; /tmp/venv/bin/python /smoke.py /fixtures/raw_data/fdm_stls/CaliCat_Platform.stl /fixtures/models/box.step /fixtures/models/sla/prusa-native-estimate.sl1 /tmp/slices'
 ```
+
+## Combined macOS arm64 candidate
+
+On macOS 27 arm64, a local wheel was assembled from commit `8dab90c`, with the Photon M7 Max profile and its tests from commit `3f6b3b8` overlaid. This composition is not an existing branch or a published release. Its SHA-256 was `a0cecac96e7978552319cdf26c46830cda60a0d15ffa8b955792524a3f725bc9`.
+
+The wheel used the CI Dragonfruit and UVTools artifacts and the current Orca artifact from [job 20397](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/jobs/20397). Orca was rebuilt with existing dependency prefixes, not from clean dependencies. The Prusa archive used the older cache key because an archive for the current key was unavailable. The only changed Prusa-keyed source was Orca-only code in `runtime.cpp`: compiling it with the Prusa flags on this Mac produced the same object as the cached Prusa build. This is evidence about that object, not a current-key CI artifact or a clean Prusa rebuild.
+
+The installed wheel passed `scripts/validate_clean_install.py` for all four engines, STEP import, the CORE One profile, geometry validation, UVTools archive inspection and slice export. The test also passed with macOS sandbox rules denying network access and reads from Homebrew and the native build directory. It used the existing Python environment and its installed dependencies; it was not a clean macOS installation.
+
+With the wheel installed and the source test fixtures available, the full suite passed: 725 passed, six Linux-specific tests skipped, and 100% Python coverage. The initial run failed the benchmark test because `psutil` was absent from the test environment; after installing that development dependency, the full suite was rerun successfully. These tests do not replace a current-key Prusa artifact or release-pipeline rehearsal.
