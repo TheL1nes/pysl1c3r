@@ -348,7 +348,7 @@ print(report.valid, report.errors, report.skipped)
 
 For resin, use `PrusaSlicerSLA` and `PSSLASliceSettings`. A valid result only covers the checks performed; examine `skipped` and validate geometry separately.
 
-Dragonfruit exposes the same methods using its native settings and build-plate checks. It does not generate supports or check the layer count during validation and has no maximum-height or manufacturer-profile compatibility check; the result lists those omissions.
+Dragonfruit exposes the same methods using its native settings and build-plate checks. Build-volume validation checks maximum height when configured; configuration validation does not. Neither generates supports or checks layer count or manufacturer-profile compatibility. The result lists skipped checks.
 
 The default Orca printer is `Bambu Lab X1 0.4 nozzle`, while the default `Bambu PLA Basic @BBL X1C` profile does not list that printer as compatible. Select a compatible printer or filament profile before relying on the configuration.
 
@@ -369,7 +369,7 @@ Layer ranges are zero-based and exclude `end`. Metadata distinguishes UVTools es
 
 ## DragonFruit SLA
 
-`DragonfruitSlicer` uses native Rust libraries without Node.js or CLI subprocesses. It accepts binary STL and triangle position buffers (`.bin`). `DragonfruitSliceSettings` configures both `estimate` and `slice`; its `estimate` field contains resin timing, density and automatic support settings, while `job` configures rasterization and the output format. Explicit job dimensions and layer height apply to both operations.
+`DragonfruitSlicer` uses native Rust libraries without Node.js or CLI subprocesses. It accepts binary STL and triangle position buffers (`.bin`). `DragonfruitSliceSettings` configures both `estimate` and `slice`; its `estimate` field contains resin timing, density and automatic support settings, while `job` configures rasterization and the output format. Explicit job dimensions and layer height apply to both operations. Printer helpers configure estimation and build volume, not raster dimensions or printer file compatibility; the job defaults to 640 × 480 pixels.
 
 `info()` reports the number of edge-connected components and whether the closed mesh has manifold vertices. It does not check geometric self-intersections; meshes that are open or have inconsistent edge winding cannot provide the enclosed volume and raise an error.
 

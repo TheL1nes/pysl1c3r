@@ -8,6 +8,7 @@ from pysl1c3r.core import BuildPlateExceededError
 from pysl1c3r.schemas.engines.dragonfruit import (
     DragonfruitSliceSettings,
     EstimateSettings,
+    photon_mono_m7_max_standard_resin,
 )
 from tests.fixtures.meshes import box_triangles
 
@@ -102,3 +103,22 @@ def test_dragonfruit_height_includes_support_elevation(tmp_path: Path):
     settings.estimate.max_print_height_mm = 2.05
     assert engine.validate_build_volume(file, settings=settings).fits
     assert engine.estimate(file, settings=settings).layers == 41
+
+
+@pytest.mark.native_slicer
+def test_photon_profile_uses_manual_build_width(tmp_path: Path):
+    file = tmp_path / "box.stl"
+    profile = photon_mono_m7_max_standard_resin(
+        material_density_g_ml=1.1,
+        wait_before_exposure_s=0.5,
+        wait_after_exposure_s=0,
+    )
+    profile.auto_supports = False
+    engine = DragonfruitSlicer(slicer_settings=profile)
+    for width, fits in ((297.4, True), (297.75, False)):
+        file.write_bytes(
+            bytes(80)
+            + struct.pack("<I", 12)
+            + box_triangles((0, 0, 0), (width, 1, 1))
+        )
+        assert engine.validate_build_volume(file).fits is fits

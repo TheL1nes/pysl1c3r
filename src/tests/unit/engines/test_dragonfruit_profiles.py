@@ -18,7 +18,7 @@ def test_photon_m7_max_standard_resin():
         wait_before_exposure_s=0.5,
         wait_after_exposure_s=1.25,
     )
-    assert (settings.build_width_mm, settings.build_depth_mm) == (298, 164)
+    assert (settings.build_width_mm, settings.build_depth_mm) == (297.5, 164)
     assert settings.max_print_height_mm == 300
     assert settings.layer_height_mm == 0.05
     assert (settings.exposure_time_s, settings.bottom_exposure_time_s) == (
