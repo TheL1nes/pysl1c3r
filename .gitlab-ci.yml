@@ -94,7 +94,19 @@ native-build:
     - export UV_NATIVE_TLS=true UV_PYTHON=3.12
   script:
     - bash scripts/build_wheel.sh dist
-    - uv run --no-project --python 3.12 python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/*.whl
+    - uv run --no-project --python 3.12 python scripts/native_artifacts.py pack "$SLICER_ENGINE_BACKEND" dist/*.whl dist/native.tar.gz
+    - |
+      for attempt in 1 2 3; do
+        if uv run --no-project --python 3.12 python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/*.whl; then
+          break
+        fi
+        if [ "$attempt" = 3 ]; then exit 1; fi
+        sleep 5
+      done
+  artifacts:
+    when: on_failure
+    paths: [dist/native.tar.gz]
+    expire_in: 1 day
 
 native-build-uvtools:
   stage: native
