@@ -375,6 +375,8 @@ def test_orca_uses_each_filament_profile(
             support_interface_filament=2,
             enable_prime_tower=True,
             skirt_loops=0,
+            wipe_tower_x=[15],
+            wipe_tower_y=[150],
             curr_bed_type="Textured PEI Plate",
             nozzle_temperature=[230, 230],
             nozzle_temperature_range_low=[190, 190],
