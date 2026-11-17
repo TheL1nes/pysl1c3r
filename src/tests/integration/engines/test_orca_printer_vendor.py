@@ -458,6 +458,62 @@ def test_orca_uses_selected_filament_flow(tmp_path: Path, profiles: bool):
 
 
 @pytest.mark.native_slicer
+def test_orca_maps_filament_flow_to_nozzle_variants(tmp_path: Path):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 2))
+    )
+    options = PrintOptions(
+        filament_diameter=[1.75, 1.75],
+        filament_colour=["#ff0000", "#0000ff"],
+        filament_extruder_variant=[
+            "Direct Drive Standard",
+            "Direct Drive High Flow",
+            "Direct Drive Standard",
+            "Direct Drive High Flow",
+        ],
+        filament_flow_ratio=[0.5, 1.0],
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        material_assignments=[
+            OrcaMaterialAssignment(object_index=0, filament_slot=2)
+        ],
+        options=options,
+    )
+    engine = OrcaSlicer()
+    report = engine.validate_configuration(settings=settings)
+    assert any(
+        error.setting == "filament_self_index" for error in report.errors
+    )
+    with pytest.raises(InvalidSlicerSettingsError, match="filament_self_index"):
+        engine.estimate(model, settings=settings)
+    with pytest.raises(InvalidSlicerSettingsError, match="filament_self_index"):
+        engine.validate_build_volume(model, settings=settings)
+    with pytest.raises(InvalidSlicerSettingsError, match="filament_self_index"):
+        engine.slice(model, settings=settings)
+
+    options.filament_self_index = [1, 1, 2, 3]
+    report = engine.validate_configuration(settings=settings)
+    assert any(
+        error.setting == "filament_self_index" for error in report.errors
+    )
+
+    options.filament_self_index = [1, 1, 2, 2]
+    selected = engine.estimate(model, settings=settings)
+    options.filament_flow_ratio = [1.0, 1.0]
+    unchanged = engine.estimate(model, settings=settings)
+    options.filament_flow_ratio = [1.0, 0.5]
+    reduced = engine.estimate(model, settings=settings)
+    assert selected.model_material_ml is not None
+    assert unchanged.model_material_ml == pytest.approx(
+        selected.model_material_ml
+    )
+    assert reduced.model_material_ml == pytest.approx(
+        selected.model_material_ml / 2, rel=1e-5
+    )
+
+
+@pytest.mark.native_slicer
 def test_orca_identifies_bambu_printer(tmp_path: Path):
     model = tmp_path / "box.stl"
     model.write_bytes(
