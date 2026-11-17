@@ -9,7 +9,9 @@
 ## 2. Model validation and repair
 
 - [x] 2.1 Implement typed geometry findings and skipped-check reporting; test damaged and valid meshes without slicing.
-  - STL and loaded 3MF, OBJ and STEP model parts have typed mesh diagnostics. An optional check detects intersections between transformed surfaces, but STEP CAD topology and full inter-part collisions, including containment, are not checked.
+  - STL, Dragonfruit triangle-position BIN, and loaded 3MF, OBJ and STEP model parts have typed mesh diagnostics. BIN orientation and self-intersections are skipped. An optional check detects intersections between transformed surfaces, but STEP CAD topology and full inter-part collisions, including containment, are not checked.
+  - Dragonfruit model information counts distinct connected mesh components. Its component labels are triangle indices, so the previous maximum-label calculation overcounted disconnected meshes.
+  - Dragonfruit `info().manifold` and BIN geometry validation also check whether incident faces form one connected fan at each vertex. Vertex manifoldness is skipped for BIN meshes with non-manifold edges, and for the other formats. BIN self-intersections are not checked.
 - [x] 2.2 Validate models against FDM and SLA configurations; test dimensions and incompatible settings.
 - [x] 2.3 Implement opt-in repair to a separate file with a change report; test preservation of the original and document supported repairs.
 
@@ -17,6 +19,8 @@
 
 - [ ] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
   - When multiple slots are supplied without filament profiles, default filament indices now follow the slot order. A regression checks the selected slot's flow and explicit index overrides with and without profiles.
+  - Multiple nozzle variants require a valid slot index for each variant. Orca's native normalization expands per-slot values to those variants; ambiguous or invalid mappings fail before slicing.
+  - A single filament can supply several nozzle variants without an explicit mapping: all variants unambiguously refer to that filament. This also preserves build-volume validation for the default profile.
   - For a four-filament project retaining its saved colors and purge matrix, Linux and macOS estimates matched model, tower and flush volumes per slot derived from official Orca 2.5.1 exports; see `docs/orca-bbl-2.5.1-profile-comparison.md`.
   - Native configuration validation rejects negative and non-finite purge volumes and multipliers. Previously a negative matrix was accepted and produced a different time and material estimate for a real multi-material project.
   - Bambu- and Orca-compatible 3MF inputs supply their saved colors, purge matrix and multipliers unless explicitly overridden. Conflicting projects require explicit values. The matrix is checked against the selected filament and nozzle counts. Changing project colors or using a multi-color project without a saved matrix requires an explicit matrix; automatic color-based recalculation and other project settings remain unsupported. A real project comparison is recorded in `docs/orca-bbl-2.5.1-profile-comparison.md`.

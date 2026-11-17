@@ -367,17 +367,23 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
         config.def()->get("filament_extruder_variant")->default_value.get());
     const auto* index_default = static_cast<const ConfigOptionInts*>(
         config.def()->get("filament_self_index")->default_value.get());
-    if (diameters && diameters->size() > 1 && variants && self_index && variant_default && index_default &&
-        !overrides.contains("filament_self_index") && self_index->values == index_default->values) {
+    if (diameters && diameters->size() > 1 && variants && self_index && variant_default && index_default) {
         const size_t count = diameters->size();
-        if (!overrides.contains("filament_extruder_variant") && !variants->values.empty() &&
-            variants->values == variant_default->values)
-            variants->values.resize(count, variants->values.front());
-        if (variants->values.size() == count) {
+        if (!variant_default->values.empty() && variants->size() < count)
+            variants->values.resize(count, variant_default->values.front());
+        if (!overrides.contains("filament_self_index") && self_index->values == index_default->values &&
+            variants->values.size() == count) {
             self_index->values.resize(count);
             for (size_t i = 0; i < count; ++i) self_index->values[i] = static_cast<int>(i + 1);
         }
     }
+    if (diameters && diameters->size() == 1 && variants && self_index && index_default &&
+        !overrides.contains("filament_self_index") && self_index->values == index_default->values)
+        self_index->values.resize(variants->size(), 1);
+    if (diameters && variants && self_index && variants->size() == self_index->size() &&
+        std::all_of(self_index->values.begin(), self_index->values.end(),
+                    [diameters](int index) { return index >= 1 && static_cast<size_t>(index) <= diameters->size(); }))
+        normalize_filament_values_to_variants(config);
     auto* matrix = config.option<ConfigOptionFloats>("flush_volumes_matrix");
     const auto* multiplier = config.option<ConfigOptionFloats>("flush_multiplier");
     const auto* matrix_definition = config.def()->get("flush_volumes_matrix");
@@ -417,7 +423,7 @@ static std::string manual_filament_map_error(const DynamicPrintConfig& config)
     return {};
 }
 
-static std::map<std::string, std::string> purge_configuration_errors(const DynamicPrintConfig& config)
+static std::map<std::string, std::string> orca_configuration_errors(const DynamicPrintConfig& config)
 {
     std::map<std::string, std::string> errors;
     for (const char* name : {"flush_volumes_matrix", "flush_multiplier", "flush_multiplier_fast"}) {
@@ -426,6 +432,14 @@ static std::map<std::string, std::string> purge_configuration_errors(const Dynam
                                   [](double value) { return !std::isfinite(value) || value < 0.; }))
             errors.emplace(name, "Purge values must be finite and non-negative");
     }
+    const auto* variants = config.option<ConfigOptionStrings>("filament_extruder_variant");
+    const auto* indices = config.option<ConfigOptionInts>("filament_self_index");
+    const auto* diameters = config.option<ConfigOptionFloats>("filament_diameter");
+    if (variants && diameters &&
+        (!indices || indices->size() != variants->size() ||
+         std::any_of(indices->values.begin(), indices->values.end(),
+                     [diameters](int index) { return index < 1 || static_cast<size_t>(index) > diameters->size(); })))
+        errors.emplace("filament_self_index", "Assign each filament variant to an available filament slot");
     return errors;
 }
 
@@ -774,7 +788,7 @@ std::map<std::string, std::string> validate_orca_configuration(
     auto errors = config.validate();
     if (auto error = manual_filament_map_error(config); !error.empty())
         errors.emplace("filament_map", std::move(error));
-    errors.merge(purge_configuration_errors(config));
+    errors.merge(orca_configuration_errors(config));
     return errors;
 }
 
@@ -788,7 +802,7 @@ bool fits_orca_build_volume(const std::string& file, const std::string& options_
     auto config = load_configuration("fdm", profiles, options_json, filament_count);
     if (auto error = manual_filament_map_error(config); !error.empty())
         throw OrcaConfigurationError(error);
-    if (auto errors = purge_configuration_errors(config); !errors.empty())
+    if (auto errors = orca_configuration_errors(config); !errors.empty())
         throw OrcaConfigurationError(errors.begin()->first + ": " + errors.begin()->second);
     const auto* bed = config.option<ConfigOptionPoints>("printable_area");
     if (!bed || bed->values.empty()) throw std::invalid_argument("A build plate is required");
@@ -877,7 +891,7 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
 #ifndef PRUSA
             if (auto error = manual_filament_map_error(config); !error.empty())
                 throw OrcaConfigurationError(error);
-            if (auto errors = purge_configuration_errors(config); !errors.empty())
+            if (auto errors = orca_configuration_errors(config); !errors.empty())
                 throw OrcaConfigurationError(errors.begin()->first + ": " + errors.begin()->second);
 #endif
 #ifdef PRUSA

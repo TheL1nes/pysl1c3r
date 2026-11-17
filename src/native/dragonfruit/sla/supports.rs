@@ -247,15 +247,15 @@ pub fn mesh_volume(flat: &[f32], components: &[usize]) -> Result<f64, String> {
     Ok(volume.abs())
 }
 
-pub fn mesh_components(triangles: &[Triangle]) -> Vec<usize> {
-    fn root(parents: &mut [usize], mut id: usize) -> usize {
-        while parents[id] != id {
-            parents[id] = parents[parents[id]];
-            id = parents[id];
-        }
-        id
+fn component_root(parents: &mut [usize], mut id: usize) -> usize {
+    while parents[id] != id {
+        parents[id] = parents[parents[id]];
+        id = parents[id];
     }
+    id
+}
 
+pub fn mesh_components(triangles: &[Triangle]) -> Vec<usize> {
     let mut parents: Vec<_> = (0..triangles.len()).collect();
     let mut edges = HashMap::new();
     for (id, triangle) in triangles.iter().enumerate() {
@@ -268,8 +268,8 @@ pub fn mesh_components(triangles: &[Triangle]) -> Vec<usize> {
         ] {
             let edge = if a < b { (a, b) } else { (b, a) };
             if let Some(&neighbor) = edges.get(&edge) {
-                let a = root(&mut parents, id);
-                let b = root(&mut parents, neighbor);
+                let a = component_root(&mut parents, id);
+                let b = component_root(&mut parents, neighbor);
                 parents[a.max(b)] = a.min(b);
             } else {
                 edges.insert(edge, id);
@@ -277,8 +277,95 @@ pub fn mesh_components(triangles: &[Triangle]) -> Vec<usize> {
         }
     }
     (0..triangles.len())
-        .map(|id| root(&mut parents, id))
+        .map(|id| component_root(&mut parents, id))
         .collect()
+}
+
+pub fn vertices_manifold(flat: &[f32]) -> bool {
+    let mut parents: Vec<_> = (0..flat.len() / 3).collect();
+    let mut edges = HashMap::new();
+    let mut vertices = HashMap::new();
+    for (id, triangle) in flat.chunks_exact(9).enumerate() {
+        let v = [vertex_key(&triangle[0..3]), vertex_key(&triangle[3..6]), vertex_key(&triangle[6..9])];
+        if v[0] == v[1] || v[1] == v[2] || v[2] == v[0] { continue; }
+        for corner in 0..3 { vertices.entry(v[corner]).or_insert(id * 3 + corner); }
+        for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+            let (key, corners) = if v[a] < v[b] {
+                ((v[a], v[b]), (id * 3 + a, id * 3 + b))
+            } else {
+                ((v[b], v[a]), (id * 3 + b, id * 3 + a))
+            };
+            if let Some(&(other_a, other_b)) = edges.get(&key) {
+                for (current, other) in [(corners.0, other_a), (corners.1, other_b)] {
+                    let a = component_root(&mut parents, current);
+                    let b = component_root(&mut parents, other);
+                    parents[a.max(b)] = a.min(b);
+                }
+            } else {
+                edges.insert(key, corners);
+            }
+        }
+    }
+    for (id, triangle) in flat.chunks_exact(9).enumerate() {
+        let v = [vertex_key(&triangle[0..3]), vertex_key(&triangle[3..6]), vertex_key(&triangle[6..9])];
+        if v[0] == v[1] || v[1] == v[2] || v[2] == v[0] { continue; }
+        for corner in 0..3 {
+            if component_root(&mut parents, id * 3 + corner) != component_root(&mut parents, vertices[&v[corner]]) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+#[pyo3::pyclass(get_all)]
+pub struct GeometryDiagnostics {
+    pub open_edges: usize,
+    pub non_manifold_edges: usize,
+    pub non_manifold_vertices: Option<bool>,
+    pub inconsistent_winding_edges: usize,
+    pub degenerate_faces: usize,
+    pub disconnected: Option<bool>,
+    pub outward_orientation: Option<bool>,
+    pub self_intersections: Option<bool>,
+}
+
+pub fn inspect_geometry(flat: &[f32]) -> GeometryDiagnostics {
+    let mut edges: HashMap<(Vertex, Vertex), (usize, i64)> = HashMap::new();
+    let mut valid = Vec::with_capacity(flat.len());
+    let mut degenerate_faces = 0;
+    for triangle in flat.chunks_exact(9) {
+        let u = [0, 1, 2].map(|i| triangle[i + 3] as f64 - triangle[i] as f64);
+        let v = [0, 1, 2].map(|i| triangle[i + 6] as f64 - triangle[i] as f64);
+        let cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        if cross.iter().all(|value| *value == 0.0) {
+            degenerate_faces += 1;
+            continue;
+        }
+        valid.extend_from_slice(triangle);
+        let a = vertex_key(&triangle[0..3]);
+        let b = vertex_key(&triangle[3..6]);
+        let c = vertex_key(&triangle[6..9]);
+        for (u, v) in [(a, b), (b, c), (c, a)] {
+            let (key, direction) = if u < v { ((u, v), 1) } else { ((v, u), -1) };
+            let edge = edges.entry(key).or_default();
+            edge.0 += 1;
+            edge.1 += direction;
+        }
+    }
+    let components = mesh_components(&parse_triangles(&valid));
+    let non_manifold_edges = edges.values().filter(|(count, _)| *count > 2).count();
+    GeometryDiagnostics {
+        open_edges: edges.values().filter(|(count, _)| *count == 1).count(),
+        non_manifold_edges,
+        non_manifold_vertices: (non_manifold_edges == 0).then(|| !vertices_manifold(&valid)),
+        inconsistent_winding_edges: edges.values().filter(|(count, winding)| *count == 2 && *winding != 0).count(),
+        degenerate_faces,
+        disconnected: (non_manifold_edges == 0)
+            .then(|| components.into_iter().collect::<std::collections::HashSet<_>>().len() > 1),
+        outward_orientation: None,
+        self_intersections: None,
+    }
 }
 
 struct XYIndex<'a> {

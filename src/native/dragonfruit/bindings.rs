@@ -8,6 +8,7 @@ mod layers;
 use dragonfruit_slicing_engine::{engine::slice_with_progress_v3_to_path, SliceJobV3, SlicerV3Error};
 use dragonfruit_slicing_engine::encoders::generated_plugin_encoders::ctb_encoder::estimate_print_time;
 use pyo3::{exceptions::PyValueError, prelude::*};
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 pyo3::create_exception!(bindings, SupportScanTooLargeError, PyValueError);
@@ -144,10 +145,21 @@ fn info(py: Python<'_>, file: PathBuf) -> PyResult<String> {
             max_x: bbox.max_x, max_y: bbox.max_y, max_z: bbox.max_z,
             number_of_facets: flat.len() / 9,
             volume,
-            number_of_parts: components.iter().max().map(|n| n + 1).unwrap_or(0),
-            manifold: true,
+            number_of_parts: components.iter().copied().collect::<HashSet<_>>().len(),
+            manifold: supports::vertices_manifold(&flat),
         }).map_err(|e| e.to_string())
     }).map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+fn inspect_bin(py: Python<'_>, file: PathBuf) -> PyResult<supports::GeometryDiagnostics> {
+    py.detach(move || {
+        let flat = core_io::read_positions_bin(&file).map_err(ModelReadError::new_err)?;
+        if flat.is_empty() || flat.len() % 9 != 0 || flat.iter().any(|value| !value.is_finite()) {
+            return Err(InvalidModelGeometryError::new_err("Invalid triangle coordinates"));
+        }
+        Ok(supports::inspect_geometry(&flat))
+    })
 }
 
 #[pyfunction]
@@ -172,6 +184,7 @@ fn preview_layers(py: Python<'_>, file: PathBuf, layers: Vec<u32>) -> PyResult<V
 
 #[pymodule]
 fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<supports::GeometryDiagnostics>()?;
     m.add("SupportScanTooLargeError", m.py().get_type::<SupportScanTooLargeError>())?;
     m.add("AmbiguousSupportGeometryError", m.py().get_type::<AmbiguousSupportGeometryError>())?;
     m.add("SupportProjectionWorkerError", m.py().get_type::<SupportProjectionWorkerError>())?;
@@ -193,8 +206,9 @@ fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(validate_settings, m)?)?;
     m.add_function(wrap_pyfunction!(slice, m)?)?;
     m.add_function(wrap_pyfunction!(info, m)?)?;
+    m.add_function(wrap_pyfunction!(inspect_bin, m)?)?;
     m.add_function(wrap_pyfunction!(export_project, m)?)?;
     m.add_function(wrap_pyfunction!(preview_layers, m)?)?;
-    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "UnsupportedCtbTimingError", "UnsupportedLayerPreviewError", "estimate", "export_project", "fits_build_volume", "info", "preview_layers", "slice", "validate_settings"])?;
+    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "GeometryDiagnostics", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "UnsupportedCtbTimingError", "UnsupportedLayerPreviewError", "estimate", "export_project", "fits_build_volume", "info", "inspect_bin", "preview_layers", "slice", "validate_settings"])?;
     Ok(())
 }
