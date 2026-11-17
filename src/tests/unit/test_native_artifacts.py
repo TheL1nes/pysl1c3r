@@ -143,6 +143,7 @@ def native_repository(tmp_path: Path) -> Path:
         ("src/native/api.hpp", {"prusa", "orca"}),
         ("LICENSE", {"dragonfruit"}),
         ("src/native/dragonfruit/bindings.rs", {"dragonfruit"}),
+        ("src/native/dragonfruit/Cargo.toml", {"dragonfruit"}),
         ("rust-toolchain.toml", {"dragonfruit"}),
         ("src/native/uvtools/prototype/Probe.cs", {"uvtools"}),
         ("src/native/uvtools/ctb-stored-settings.patch", {"uvtools"}),

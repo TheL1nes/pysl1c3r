@@ -23,7 +23,11 @@ scripts/dragonfruit/package_sources /path/to/dragonfruit-sources.tar.gz
 ```
 
 The command includes the Dragonfruit source, the pinned toolchain file and the
-locked Cargo dependencies. It refuses to overwrite an existing archive.
+locked Cargo dependencies. It refuses to overwrite an existing archive. Rustup
+selects the pinned toolchain; standalone Cargo installations may ignore the
+toolchain file. A macOS 27 test with Homebrew Cargo 1.100 generated the same
+10,990 file paths, modes and contents as the Linux bundle, with networking
+disabled.
 
 On the receiving machine, extract the archive, enter `project` and run
 `cargo test --offline --locked --lib` with a Rust toolchain, Python development

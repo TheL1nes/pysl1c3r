@@ -175,6 +175,17 @@ native-build-macos-arm64:
       - SLICER_ENGINE_BACKEND: [prusa, orca, dragonfruit]
   script:
     - bash scripts/install_build_dependencies.sh "$SLICER_ENGINE_BACKEND"
+    - |
+      if [ "$SLICER_ENGINE_BACKEND" = dragonfruit ]; then
+        export CARGO_HOME="$CI_PROJECT_DIR/build/native-macos-arm64/cargo"
+        export RUSTUP_HOME="$CI_PROJECT_DIR/build/native-macos-arm64/rustup"
+        if [ ! -x "$CARGO_HOME/bin/rustup" ]; then
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
+        fi
+        export PATH="$CARGO_HOME/bin:$PATH"
+        unset RUSTUP_TOOLCHAIN
+        rustc --version
+      fi
     - uv python install 3.12
     - uv venv --allow-existing --python 3.12 "$CI_PROJECT_DIR/build/native-macos-arm64/cmake-4.1.2"
     - uv pip install --python "$CI_PROJECT_DIR/build/native-macos-arm64/cmake-4.1.2/bin/python" 'cmake==4.1.2'
