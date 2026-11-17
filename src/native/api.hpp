@@ -73,6 +73,7 @@ struct GCodeMove {
 struct STLDiagnostics {
     size_t open_edges;
     size_t non_manifold_edges;
+    std::optional<bool> non_manifold_vertices;
     size_t inconsistent_winding_edges;
     size_t degenerate_faces;
     std::optional<bool> disconnected;

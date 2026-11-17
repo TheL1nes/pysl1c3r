@@ -188,6 +188,7 @@ class STLDiagnostics(BaseSlicerResult):
     )
     open_edges: Annotated[int, Field(ge=0, le=18446744073709551615)]
     non_manifold_edges: Annotated[int, Field(ge=0, le=18446744073709551615)]
+    non_manifold_vertices: bool | None
     inconsistent_winding_edges: Annotated[
         int, Field(ge=0, le=18446744073709551615)
     ]

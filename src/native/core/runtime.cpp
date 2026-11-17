@@ -53,16 +53,18 @@ STLDiagnostics inspect_geometry(indexed_triangle_set mesh, size_t degenerate_fac
             if (face[i] < 0 || static_cast<size_t>(face[i]) >= mesh.vertices.size())
                 throw std::invalid_argument("Model triangle index is out of range");
     its_merge_vertices(mesh);
-    std::vector<std::pair<std::pair<int, int>, bool>> edges;
+    using Edge = std::pair<std::pair<int, int>, size_t>;
+    std::vector<Edge> edges;
     edges.reserve(mesh.indices.size() * 3);
-    for (const auto& face : mesh.indices) {
+    for (size_t face_index = 0; face_index < mesh.indices.size(); ++face_index) {
+        const auto& face = mesh.indices[face_index];
         const auto& a = mesh.vertices[face[0]];
         const auto& b = mesh.vertices[face[1]];
         const auto& c = mesh.vertices[face[2]];
         if ((b - a).cross(c - a).squaredNorm() == 0) ++degenerate_faces;
         for (int i = 0; i < 3; ++i) {
             const auto [first, second] = std::minmax(face[i], face[(i + 1) % 3]);
-            edges.emplace_back(std::make_pair(first, second), face[i] < face[(i + 1) % 3]);
+            edges.emplace_back(std::make_pair(first, second), face_index * 3 + i);
         }
     }
     std::sort(edges.begin(), edges.end());
@@ -72,15 +74,58 @@ STLDiagnostics inspect_geometry(indexed_triangle_set mesh, size_t degenerate_fac
         while (last != edges.end() && last->first == first->first) ++last;
         const auto count = last - first;
         if (count == 1) ++open_edges;
-        else if (count == 2 && first->second == (first + 1)->second) ++inconsistent_winding_edges;
-        else if (count > 2) ++non_manifold_edges;
+        else if (count == 2) {
+            const auto direction = [&](const Edge& edge) {
+                return mesh.indices[edge.second / 3][edge.second % 3] == edge.first.first;
+            };
+            if (direction(*first) == direction(*(first + 1))) ++inconsistent_winding_edges;
+        } else if (count > 2) ++non_manifold_edges;
         first = last;
+    }
+    std::optional<bool> non_manifold_vertices;
+    if (!non_manifold_edges && !degenerate_faces) {
+        std::vector<size_t> parent(mesh.indices.size() * 3);
+        for (size_t i = 0; i < parent.size(); ++i) parent[i] = i;
+        const auto root = [&](size_t index) {
+            while (parent[index] != index) {
+                parent[index] = parent[parent[index]];
+                index = parent[index];
+            }
+            return index;
+        };
+        for (auto first = edges.begin(); first != edges.end();) {
+            auto last = first + 1;
+            while (last != edges.end() && last->first == first->first) ++last;
+            if (last - first == 2) {
+                const auto corners = [&](const Edge& edge) {
+                    const auto start = edge.second;
+                    const auto end = (start / 3) * 3 + (start + 1) % 3;
+                    return mesh.indices[start / 3][start % 3] == edge.first.first
+                        ? std::make_pair(start, end) : std::make_pair(end, start);
+                };
+                const auto a = corners(*first), b = corners(*(first + 1));
+                parent[root(a.first)] = root(b.first);
+                parent[root(a.second)] = root(b.second);
+            }
+            first = last;
+        }
+        std::vector<size_t> first_corner(mesh.vertices.size(), parent.size());
+        bool invalid = false;
+        for (size_t face_index = 0; face_index < mesh.indices.size() && !invalid; ++face_index) {
+            for (size_t corner = 0; corner < 3; ++corner) {
+                const auto vertex = mesh.indices[face_index][corner];
+                const auto index = face_index * 3 + corner;
+                if (first_corner[vertex] == parent.size()) first_corner[vertex] = index;
+                else if (root(first_corner[vertex]) != root(index)) { invalid = true; break; }
+            }
+        }
+        non_manifold_vertices = invalid;
     }
     std::optional<bool> disconnected;
     if (!non_manifold_edges) disconnected = its_is_splittable(mesh);
     std::optional<bool> self_intersections;
     if (check_self_intersections && !mesh.indices.empty() && !non_manifold_edges &&
-        !inconsistent_winding_edges && !degenerate_faces) {
+        non_manifold_vertices == false && !inconsistent_winding_edges && !degenerate_faces) {
         auto converted = MeshBoolean::cgal::triangle_mesh_to_cgal(mesh);
         if (MeshBoolean::cgal::cgal_to_indexed_triangle_set(*converted).indices.size() == mesh.indices.size())
             self_intersections = MeshBoolean::cgal::does_self_intersect(*converted);
@@ -105,7 +150,7 @@ STLDiagnostics inspect_geometry(indexed_triangle_set mesh, size_t degenerate_fac
             std::abs(sum) > magnitude * std::numeric_limits<double>::epsilon() * 64)
             outward_orientation = sum > 0;
     }
-    return {open_edges, non_manifold_edges, inconsistent_winding_edges, degenerate_faces, disconnected, outward_orientation, self_intersections};
+    return {open_edges, non_manifold_edges, non_manifold_vertices, inconsistent_winding_edges, degenerate_faces, disconnected, outward_orientation, self_intersections};
 }
 
 #ifdef PRUSA
