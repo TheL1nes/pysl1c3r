@@ -606,7 +606,17 @@ impl<'a> XYIndex<'a> {
                 }
             }
         }
-        false
+        // Surface clipping alone misses a column fully enclosed by the model.
+        let z = (bottom + top) / 2.0;
+        let (x, y) = column.center(z, settings);
+        let jitter = 1.0 / WELD_SCALE;
+        [(0.0, 0.0), (jitter, jitter / 2.0), (-jitter, jitter / 2.0)]
+            .into_iter()
+            .find_map(|(dx, dy)| self.intersections(x + dx, y + dy))
+            .is_some_and(|hits| {
+                hits.chunks_exact(2)
+                    .any(|solid| solid[0].0 < z && z < solid[1].0)
+            })
     }
 
     fn route_column(&self, contact: Column, settings: &Settings) -> Option<Column> {
@@ -1731,6 +1741,47 @@ mod tests {
                 x: -2.0,
                 base_x: -2.0,
                 tip_x: -2.0,
+                ..column
+            },
+            &settings()
+        ));
+    }
+
+    #[test]
+    fn collision_check_rejects_a_column_inside_a_solid() {
+        let triangles = box_mesh([-5.0, -5.0, -1.0], [5.0, 5.0, 10.0]);
+        let components = mesh_components(&triangles);
+        let index = XYIndex::new(&triangles, &components, 2.0);
+        let column = Column {
+            x: 0.0,
+            y: 0.0,
+            base_x: 0.0,
+            base_y: 0.0,
+            tip_x: 0.0,
+            tip_y: 0.0,
+            bottom: 0.0,
+            top: 5.0,
+            component: 0,
+            inclined: false,
+        };
+        assert!(index.obstructs(&column, &settings()));
+
+        let mut hollow = triangles.clone();
+        let mut cavity = box_mesh([-2.0, -2.0, -0.5], [2.0, 2.0, 8.0]);
+        for triangle in &mut cavity {
+            std::mem::swap(&mut triangle.b, &mut triangle.c);
+            triangle.dir_x = -triangle.dir_x;
+            triangle.dir_y = -triangle.dir_y;
+        }
+        hollow.extend(cavity);
+        let components = mesh_components(&hollow);
+        let index = XYIndex::new(&hollow, &components, 2.0);
+        assert!(!index.obstructs(&column, &settings()));
+        assert!(index.obstructs(
+            &Column {
+                x: 3.0,
+                base_x: 3.0,
+                tip_x: 3.0,
                 ..column
             },
             &settings()

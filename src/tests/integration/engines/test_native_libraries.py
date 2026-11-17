@@ -3,13 +3,17 @@ import lzma
 import math
 import struct
 import zlib
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 from threading import Event
+from typing import Literal
 from zipfile import ZipFile
 
 import pytest
+from PIL import Image, ImageChops
 from pydantic import ValidationError
 
 from pysl1c3r import (
@@ -799,7 +803,10 @@ def test_painted_support_enforcers_and_blockers(case, tmp_path):
     assert amounts[1] > 0 and amounts[2] > 0
 
 
-def test_supports_for_disconnected_resin_islands(tmp_path):
+@pytest.mark.parametrize("support_tree_type", ["default", "branching"])
+def test_supports_for_disconnected_resin_islands(
+    tmp_path: Path, support_tree_type: Literal["default", "branching"]
+):
     file = tmp_path / "nearby islands.stl"
     file.write_bytes(
         bytes(80)
@@ -812,20 +819,41 @@ def test_supports_for_disconnected_resin_islands(tmp_path):
         output=tmp_path,
         options=PrusaOptions(
             supports_enable=True,
+            support_tree_type=support_tree_type,
             hollowing_enable=False,
             pad_enable=False,
             layer_height=0.1,
             initial_layer_height=0.1,
-            display_pixels_x=128,
-            display_pixels_y=128,
+            sla_archive_format="SL1",
+            bed_shape=[(0, 0), (20, 0), (20, 20), (0, 20)],
+            display_width=20,
+            display_height=20,
+            display_pixels_x=400,
+            display_pixels_y=400,
+            support_object_elevation=5,
         ),
     )
     estimate = prusa.estimate(file, settings=settings)
     assert estimate.support_material_g > 0
-    sliced = prusa.slice(file, settings=settings).estimate
-    assert sliced.support_material_g == pytest.approx(
-        estimate.support_material_g
-    )
+    result = prusa.slice(file, settings=settings)
+    sliced = result.estimate
+    with ZipFile(result.output_path) as archive:
+        layers = sorted(
+            name for name in archive.namelist() if name.endswith(".png")
+        )
+        assert len(layers) == 70
+        support_layer = Image.open(BytesIO(archive.read(layers[49]))).convert(
+            "L"
+        )
+        model_layer = Image.open(BytesIO(archive.read(layers[50]))).convert("L")
+        contact = ImageChops.multiply(support_layer, model_layer)
+        assert contact.crop((0, 0, 200, 400)).getbbox() is not None
+        assert contact.crop((200, 0, 400, 400)).getbbox() is not None
+    assert sliced.support_material_g > 0
+    if support_tree_type == "default":
+        assert sliced.support_material_g == pytest.approx(
+            estimate.support_material_g
+        )
     assert sliced.model_material_g == pytest.approx(estimate.model_material_g)
     assert sliced.estimated_print_time == pytest.approx(
         estimate.estimated_print_time, rel=1e-3, abs=0.01
@@ -912,14 +940,17 @@ def test_prusa_filament_compensation_matches_gcode(model, tmp_path):
 
 def test_dragonfruit_rejects_colliding_supports_and_recovers(tmp_path):
     file = tmp_path / "narrow support clearance.stl"
+    boxes = (
+        ((-2, -1, 0), (-0.1, 3, 6)),
+        ((0.7, -1, 0), (2.7, 3, 6)),
+        ((0, 0, 5), (0.6, 2, 6)),
+        ((-1.9, -0.9, 0), (2.6, -0.1, 6)),
+        ((-1.9, 2.1, 0), (2.6, 2.9, 6)),
+    )
     file.write_bytes(
         bytes(80)
         + struct.pack("<I", 60)
-        + box_triangles((-2, -1, 0), (-0.1, 3, 6))
-        + box_triangles((0.7, -1, 0), (2.7, 3, 6))
-        + box_triangles((0, 0, 5), (0.6, 2, 6))
-        + box_triangles((-1.9, -0.9, 0), (2.6, -0.1, 6))
-        + box_triangles((-1.9, 2.1, 0), (2.6, 2.9, 6))
+        + b"".join(box_triangles(low, high) for low, high in boxes)
     )
     engine = DragonfruitSlicer()
     supported = tmp_path / "supported.stl"
@@ -927,19 +958,61 @@ def test_dragonfruit_rejects_colliding_supports_and_recovers(tmp_path):
         engine.estimate(file, output_mesh=supported)
     assert isinstance(error.value.__cause__, ValueError)
     assert not supported.exists()
+    support_settings = EstimateSettings(
+        support_pillar_diameter_mm=0.3,
+        support_tip_diameter_mm=0.2,
+        support_base_diameter_mm=0.5,
+    )
     estimate = engine.estimate(
         file,
-        settings=DragonfruitSliceSettings(
-            estimate=EstimateSettings(
-                support_pillar_diameter_mm=0.3,
-                support_tip_diameter_mm=0.2,
-                support_base_diameter_mm=0.5,
-            )
-        ),
+        settings=DragonfruitSliceSettings(estimate=support_settings),
         output_mesh=supported,
     )
     assert estimate.support_count >= 3
-    assert supported.is_file()
+    facets = list(struct.iter_unpack("<12fH", supported.read_bytes()[84:]))
+    support_facets = facets[estimate.model_triangle_count :]
+    assert support_facets
+    geometry = engine.info(file)[0]
+    center_x = (geometry.min_x + geometry.max_x) / 2
+    center_y = (geometry.min_y + geometry.max_y) / 2
+    contact = support_settings.support_tip_diameter_mm / 2 + 1e-4
+    for facet in support_facets:
+        triangle = [
+            (
+                facet[i] + center_x,
+                facet[i + 1] + center_y,
+                facet[i + 2] - support_settings.object_elevation_mm,
+            )
+            for i in (3, 6, 9)
+        ]
+        for low, high in boxes:
+            # Clip the entire face, including edges that cross an obstacle.
+            polygon = triangle
+            for axis, margin in enumerate((1e-4, 1e-4, contact)):
+                for bound, direction in (
+                    (low[axis] + margin, 1),
+                    (high[axis] - margin, -1),
+                ):
+                    clipped = []
+                    for start, end in zip(
+                        polygon, polygon[1:] + polygon[:1], strict=True
+                    ):
+                        start_distance = direction * (start[axis] - bound)
+                        end_distance = direction * (end[axis] - bound)
+                        if start_distance >= 0:
+                            clipped.append(start)
+                        if (start_distance >= 0) != (end_distance >= 0):
+                            ratio = start_distance / (
+                                start_distance - end_distance
+                            )
+                            clipped.append(
+                                tuple(
+                                    a + ratio * (b - a)
+                                    for a, b in zip(start, end, strict=True)
+                                )
+                            )
+                    polygon = clipped
+            assert not polygon
 
 
 def test_dragonfruit_scans_small_components_locally(tmp_path):
@@ -1025,6 +1098,89 @@ def test_dragonfruit_scan_resolution_does_not_limit_model_size(model):
         )
 
 
+def support_tip_distances(
+    data: bytes, model_count: int, support_count: int
+) -> list[float]:
+    facets = memoryview(data)[84:]
+    support_facets = len(facets) // 50 - model_count
+    assert support_facets % support_count == 0
+    facets_per_support = support_facets // support_count
+    points = []
+    for index in range(support_count):
+        start = (model_count + index * facets_per_support) * 50
+        end = start + facets_per_support * 50
+        vertices = [
+            record[offset : offset + 3]
+            for record in struct.iter_unpack("<12fH", facets[start:end])
+            for offset in (3, 6, 9)
+        ]
+        top = max(vertex[2] for vertex in vertices)
+        tip = [vertex for vertex in vertices if abs(vertex[2] - top) < 1e-6]
+        points.append(
+            (
+                (
+                    min(vertex[0] for vertex in tip)
+                    + max(vertex[0] for vertex in tip)
+                )
+                / 2,
+                (
+                    min(vertex[1] for vertex in tip)
+                    + max(vertex[1] for vertex in tip)
+                )
+                / 2,
+                top,
+            )
+        )
+
+    cells: defaultdict[
+        tuple[int, int], list[tuple[int, float, float, float]]
+    ] = defaultdict(list)
+    for index, (x, y, z) in enumerate(points):
+        cells[(math.floor(x), math.floor(y))].append((index, x, y, z))
+    distances = [math.inf] * support_count
+    for facet in struct.iter_unpack("<12fH", facets[: model_count * 50]):
+        ax, ay, az, bx, by, bz, cx, cy, cz = facet[3:12]
+        xmin, xmax = min(ax, bx, cx), max(ax, bx, cx)
+        ymin, ymax = min(ay, by, cy), max(ay, by, cy)
+        determinant = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(determinant) < 1e-14:
+            continue
+        for cell_x in range(math.floor(xmin), math.floor(xmax) + 1):
+            for cell_y in range(math.floor(ymin), math.floor(ymax) + 1):
+                for index, x, y, z in cells.get((cell_x, cell_y), ()):
+                    if not (xmin <= x <= xmax and ymin <= y <= ymax):
+                        continue
+                    u = (
+                        (by - cy) * (x - cx) + (cx - bx) * (y - cy)
+                    ) / determinant
+                    v = (
+                        (cy - ay) * (x - cx) + (ax - cx) * (y - cy)
+                    ) / determinant
+                    w = 1 - u - v
+                    if min(u, v, w) >= -1e-6:
+                        distances[index] = min(
+                            distances[index], abs(u * az + v * bz + w * cz - z)
+                        )
+    return distances
+
+
+def test_dragonfruit_alien_support_tips_reach_model(tmp_path):
+    model = Path(__file__).parents[2] / "test_data/raw_data/fdm_stls/Alien.stl"
+    supported = tmp_path / "supported.stl"
+    estimate = DragonfruitSlicer().estimate(model, output_mesh=supported)
+    assert estimate.support_count > 1000
+    assert (
+        max(
+            support_tip_distances(
+                supported.read_bytes(),
+                estimate.model_triangle_count,
+                estimate.support_count,
+            )
+        )
+        < 0.002
+    )
+
+
 def test_dragonfruit_sappho_supports_estimate_and_export_agree(tmp_path):
     fixture = (
         Path(__file__).parents[2]
@@ -1039,8 +1195,19 @@ def test_dragonfruit_sappho_supports_estimate_and_export_agree(tmp_path):
     assert estimate.model_triangle_count == 498_018
     assert estimate.model_material_ml == pytest.approx(0.2633156, rel=1e-6)
     assert estimate.support_count > 0
+    assert estimate.support_strategy == "columns_v1"
     assert estimate.support_material_g > 0
     assert supported.is_file()
+    assert (
+        max(
+            support_tip_distances(
+                supported.read_bytes(),
+                estimate.model_triangle_count,
+                estimate.support_count,
+            )
+        )
+        < 0.001
+    )
     supported_info = engine.info(supported)[0]
     assert supported_info.manifold
     assert estimate.model_material_ml is not None
@@ -1254,6 +1421,7 @@ def test_dragonfruit_supports_for_disconnected_islands(tmp_path):
             minimum_x < facet[i] + center_x < maximum_x
             and 0 < facet[i + 1] + center_y < 1
             and facet[i + 2] == pytest.approx(5)
+            and any(facet[j + 2] < 5 for j in (3, 6, 9))
             for facet in facets
             for i in (3, 6, 9)
         )
