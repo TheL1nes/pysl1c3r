@@ -57,6 +57,7 @@
 ## 5. Estimates and previews
 
 - [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
+  - After the single-filament variant fix, Linux estimates for CaliCat and support-enabled cap matched official Orca 2.5.1 exports within footer precision; feature-grouped model and support volumes also matched for cap. See `docs/orca-2.5.1-estimate-comparison.md`.
   - CTB estimates apply the archive timing overrides without rasterization, and exports reject motion that the selected legacy format cannot encode. Tests cover supported CTB versions and invalid motion; other formats remain to be verified.
   - Encrypted CTB v3–v5 round trips preserve Dragonfruit's total material volume and rounded print time through UVTools on Linux and macOS, with and without supports and with exposure waits. This covers generated boxes, not all printer formats or physical print behavior.
   - A fuzzy-skin Voronoi estimate differs between Linux and macOS on one model despite matching resolved settings. Three official Orca exports on each platform exhibit a similar difference. An isolated libnoise prototype has signed integer overflow; its relationship to the native estimates is not yet established. See `docs/orca-2.5.1-estimate-comparison.md`.
