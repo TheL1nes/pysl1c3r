@@ -19,9 +19,20 @@ if [[ -n "${SLICER_ENGINE_NATIVE_DIRECTORY:-}" ]]; then
     fi
     if [[ "$platform" == Darwin ]]; then
         bash scripts/check_macos_shared_links.sh "$SLICER_ENGINE_NATIVE_DIRECTORY" "$backend"
+        export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-$(sw_vers -productVersion | cut -d. -f1).0}"
+        output_directory="${1:-dist}"
+        mkdir -p "$output_directory"
+        output_directory="$(cd "$output_directory" && pwd)"
+        raw_wheels="$(mktemp -d)"
+        trap 'rm -rf -- "$raw_wheels"' EXIT
+        uv build --wheel --out-dir "$raw_wheels" \
+            -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY" "${backend_settings[@]}"
+        uvx --from 'delocate>=0.13,<1' delocate-wheel \
+            --require-archs "$(uname -m)" -w "$output_directory" "$raw_wheels"/*.whl
+    else
+        uv build --wheel --out-dir "${1:-dist}" \
+            -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY" "${backend_settings[@]}"
     fi
-    uv build --wheel --out-dir "${1:-dist}" \
-        -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY" "${backend_settings[@]}"
     uv build --sdist --out-dir "${1:-dist}"
     exit 0
 fi

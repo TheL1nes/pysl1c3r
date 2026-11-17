@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 import sys
@@ -567,3 +568,86 @@ def test_macos_native_revision_distinguishes_deployment_targets(
     monkeypatch.setenv("MACOSX_DEPLOYMENT_TARGET", "../invalid")
     with pytest.raises(ValueError, match="Invalid macOS deployment target"):
         native_revision(native_repository, "orca")
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="Requires macOS tools")
+def test_prebuilt_wheel_rejects_newer_macos_library(tmp_path: Path) -> None:
+    major = int(
+        subprocess.check_output(
+            ["sw_vers", "-productVersion"], text=True
+        ).split(".")[0]
+    )
+    arch = subprocess.check_output(["uname", "-m"], text=True).strip()
+    binary = tmp_path / "sample.so"
+    subprocess.run(
+        [
+            "clang",
+            "-dynamiclib",
+            f"-mmacosx-version-min={major}.0",
+            "-x",
+            "c",
+            "-",
+            "-o",
+            str(binary),
+        ],
+        input="int sample(void) { return 1; }\n",
+        text=True,
+        check=True,
+    )
+    older = f"{major - 1}.0"
+    tag = f"cp312-cp312-macosx_{major - 1}_0_{arch}"
+    wheel = tmp_path / f"probe-1.0-{tag}.whl"
+    with ZipFile(wheel, "w") as archive:
+        archive.write(binary, "probe/sample.so")
+        archive.writestr(
+            "probe-1.0.dist-info/WHEEL",
+            f"Wheel-Version: 1.0\nRoot-Is-Purelib: false\nTag: {tag}\n",
+        )
+        archive.writestr(
+            "probe-1.0.dist-info/METADATA",
+            "Metadata-Version: 2.1\nName: probe\nVersion: 1.0\n",
+        )
+        archive.writestr("probe-1.0.dist-info/RECORD", "")
+
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    fake_uv = fake_bin / "uv"
+    fake_uv.write_text(
+        '#!/bin/bash\nset -eu\nkind="$2"\n'
+        'while [[ "$1" != --out-dir ]]; do shift; done\n'
+        'mkdir -p "$2"\n'
+        'if [[ "$kind" == --wheel ]]; then cp "$TEST_WHEEL" "$2/"; '
+        'else touch "$2/probe-1.0.tar.gz"; fi\n'
+    )
+    fake_uv.chmod(0o755)
+    native = tmp_path / "native"
+    native.mkdir()
+    env = os.environ.copy()
+    env.pop("SLICER_ENGINE_UVTOOLS_BUNDLE", None)
+    env.update(
+        PATH=f"{fake_bin}{os.pathsep}{env['PATH']}",
+        TEST_WHEEL=str(wheel),
+        SLICER_ENGINE_BACKEND="dragonfruit",
+        SLICER_ENGINE_NATIVE_DIRECTORY=str(native),
+    )
+    output = tmp_path / "output"
+    script = ROOT / "scripts/build_wheel.sh"
+    env["MACOSX_DEPLOYMENT_TARGET"] = older
+    rejected = subprocess.run(
+        ["bash", str(script), str(output)],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert rejected.returncode != 0
+    assert "minimum target" in rejected.stderr
+    assert not list(output.glob("*.whl"))
+    env["MACOSX_DEPLOYMENT_TARGET"] = f"{major}.0"
+    accepted = subprocess.run(
+        ["bash", str(script), str(output)],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert accepted.returncode == 0, accepted.stderr
+    assert len(list(output.glob("*.whl"))) == 1
