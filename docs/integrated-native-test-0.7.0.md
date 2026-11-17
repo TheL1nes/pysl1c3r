@@ -66,10 +66,12 @@ configured to use that directory as a vendored source. Built with the recorded
 CI source and build paths, the resulting binding was byte-identical to the CI
 binding, SHA-256
 `201065413fbc765041c319a51e82cf4cd2b2f45dad53c5400e89cb59138a19fc`.
-This proves the binding can be reproduced from that local vendored source set
-under the tested conditions. The vendor archive is not currently included in
-the release source distribution, and the existing image, Rust toolchain and
-host Python environment were reused.
+The 162 package checksums in the vendor archive match `Cargo.lock`, and all
+10,973 files listed in their Cargo checksum manifests match their SHA-256
+values. This proves the binding can be reproduced from that local vendored
+source set under the tested conditions. The vendor archive is not currently
+included in the release source distribution, and the existing image, Rust
+toolchain and host Python environment were reused.
 
 ## Local Linux release candidate
 
