@@ -1,4 +1,5 @@
 import lzma
+import math
 import struct
 from pathlib import Path
 from zipfile import ZipFile
@@ -337,6 +338,67 @@ def test_repair_stl_preserves_original_and_reports_changes(tmp_path: Path):
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize("suffix", ["stl", "obj"])
+def test_validate_model_geometry_detects_vertex_only_contact(
+    tmp_path: Path, suffix: str
+) -> None:
+    triangles = box_triangles((0, 0, 0), (1, 1, 1)) + box_triangles(
+        (1, 1, 1), (2, 2, 2)
+    )
+    model = tmp_path / f"touching.{suffix}"
+    if suffix == "stl":
+        model.write_bytes(bytes(80) + struct.pack("<I", 24) + triangles)
+    else:
+        vertices = []
+        faces = []
+        for offset in range(0, len(triangles), 50):
+            values = struct.unpack_from("<9f", triangles, offset + 12)
+            vertices.extend(
+                f"v {values[i]} {values[i + 1]} {values[i + 2]}"
+                for i in (0, 3, 6)
+            )
+            first = len(vertices) - 2
+            faces.append(f"f {first} {first + 1} {first + 2}")
+        model.write_text("\n".join(vertices + faces) + "\n")
+
+    report = validate_model_geometry(model).parts[0].geometry
+    assert "non_manifold_vertices" in report.checked
+    assert any(f.code == "non_manifold_vertices" for f in report.findings)
+    assert "self_intersections" in report.skipped
+
+
+@pytest.mark.native_slicer
+def test_validate_model_geometry_detects_pinched_connected_mesh(
+    tmp_path: Path,
+) -> None:
+    size = 7
+    vertices = []
+    for i in range(size):
+        for j in range(size):
+            u, v = 2 * math.pi * i / size, 2 * math.pi * j / size
+            radius = 3 + math.cos(v)
+            vertices.append(
+                (radius * math.cos(u), radius * math.sin(u), math.sin(v))
+            )
+    vertices[3 * size + 3] = vertices[0]
+    lines = [f"v {x} {y} {z}" for x, y, z in vertices]
+    for i in range(size):
+        for j in range(size):
+            a = i * size + j + 1
+            b = ((i + 1) % size) * size + j + 1
+            c = ((i + 1) % size) * size + (j + 1) % size + 1
+            d = i * size + (j + 1) % size + 1
+            lines.extend((f"f {a} {b} {c}", f"f {a} {c} {d}"))
+    model = tmp_path / "pinched.obj"
+    model.write_text("\n".join(lines) + "\n")
+
+    report = validate_model_geometry(model).parts[0].geometry
+    assert any(f.code == "non_manifold_vertices" for f in report.findings)
+    assert all(f.code != "disconnected_components" for f in report.findings)
+    assert all(f.code != "non_manifold_edges" for f in report.findings)
+
+
+@pytest.mark.native_slicer
 def test_validate_stl_geometry(tmp_path: Path):
     file = tmp_path / "model.stl"
     cube = box_triangles((0, 0, 0), (8, 8, 8))
@@ -349,11 +411,12 @@ def test_validate_stl_geometry(tmp_path: Path):
         "non_manifold_edges",
         "inconsistent_winding",
         "degenerate_faces",
+        "non_manifold_vertices",
         "self_intersections",
         "disconnected_components",
         "orientation",
     ]
-    assert report.skipped == ["non_manifold_vertices"]
+    assert report.skipped == []
     assert file.read_bytes() == original
     quick = validate_stl_geometry(file, check_self_intersections=False)
     assert "self_intersections" in quick.skipped
@@ -394,6 +457,8 @@ def test_validate_stl_geometry(tmp_path: Path):
     file.write_bytes(bytes(80) + struct.pack("<I", 24) + cube + other)
     report = validate_stl_geometry(file)
     assert any(f.code == "disconnected_components" for f in report.findings)
+    assert "non_manifold_vertices" in report.checked
+    assert all(f.code != "non_manifold_vertices" for f in report.findings)
     assert "orientation" in report.skipped
     assert "self_intersections" in report.checked
     assert not any(f.code == "self_intersections" for f in report.findings)
@@ -415,6 +480,7 @@ def test_validate_stl_geometry(tmp_path: Path):
     assert any(
         f.code == "degenerate_faces" and f.count == 1 for f in report.findings
     )
+    assert "non_manifold_vertices" in report.skipped
 
     file.write_bytes(bytes(80) + struct.pack("<I", 13) + cube + cube[:50])
     report = validate_stl_geometry(file)
