@@ -156,6 +156,7 @@ else()
 endif()
 install(FILES LICENSE DESTINATION pysl1c3r/licenses COMPONENT python)
 if(build_dragonfruit)
+    install(FILES LICENSE DESTINATION pysl1c3r/licenses/dragonfruit COMPONENT python)
     install(CODE "
         execute_process(COMMAND \"${Python_EXECUTABLE}\"
             \"${CMAKE_CURRENT_SOURCE_DIR}/scripts/rust_native_notices.py\"

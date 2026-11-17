@@ -27,6 +27,12 @@ BINDINGS: dict[Backend, str] = {
     "dragonfruit": "dragonfruit/bindings",
     "uvtools": "uvtools/uvtools_probe",
 }
+LICENSES: dict[Backend, str] = {
+    "prusa": "pysl1c3r/licenses/prusa-LICENSE",
+    "orca": "pysl1c3r/licenses/orca-LICENSE",
+    "dragonfruit": "pysl1c3r/licenses/dragonfruit/LICENSE",
+    "uvtools": "pysl1c3r/engines/uvtools/licenses/UVtools-LICENSE",
+}
 INPUTS: dict[Backend, tuple[str, ...]] = {
     "prusa": (
         "src/native/api.hpp",
@@ -56,6 +62,7 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
         ":(exclude)src/native/core/prusa*.patch",
     ),
     "dragonfruit": (
+        "LICENSE",
         "src/native/dragonfruit",
         "scripts/rust_native_notices.py",
         "rust-toolchain.toml",
@@ -214,6 +221,8 @@ def pack_native(wheel: Path, output: Path, backend: Backend) -> None:
             raise ValueError(f"Wheel is missing native binding: {binding}")
         if backend == "uvtools":
             validate_uvtools_files(names)
+        if LICENSES[backend] not in names:
+            raise ValueError(f"Artifact is missing {backend} license")
         with tarfile.open(output, "w:gz") as archive:
             for name in names:
                 member = tarfile.TarInfo(name)
@@ -267,6 +276,8 @@ def download_native(
         raise ValueError(f"Artifact is missing native binding: {binding}")
     if backend == "uvtools":
         validate_uvtools_files(names)
+    if LICENSES[backend] not in names:
+        raise ValueError(f"Artifact is missing {backend} license")
 
 
 def artifact_request(
