@@ -17,7 +17,7 @@
 
 ## 3. Materials and plates
 
-- [ ] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
+- [x] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
   - When multiple slots are supplied without filament profiles, default filament indices now follow the slot order. A regression checks the selected slot's flow and explicit index overrides with and without profiles.
   - Multiple nozzle variants require a valid slot index for each variant. Orca's native normalization expands per-slot values to those variants; ambiguous or invalid mappings fail before slicing.
   - A single filament can supply several nozzle variants without an explicit mapping: all variants unambiguously refer to that filament. This preserves build-volume validation for the default profile; resolved settings contain per-variant values after Orca's normalization.
