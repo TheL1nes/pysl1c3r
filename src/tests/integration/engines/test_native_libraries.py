@@ -1119,7 +1119,9 @@ def test_slice_applies_profile_overrides(case, tmp_path):
     else:
         assert overridden.settings.sparse_infill_density == 80
         assert overridden.settings.wall_loops == 5
-        assert overridden.settings.nozzle_temperature == [230]
+        assert overridden.settings.nozzle_temperature == [230] * len(
+            overridden.settings.filament_extruder_variant
+        )
         assert overridden.settings.enable_support is False
         assert overridden.settings.brim_width == 0
     assert estimate.material_g == pytest.approx(
