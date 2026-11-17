@@ -15,7 +15,10 @@ fi
 
 temporary="$(mktemp -d)"
 trap 'rm -rf -- "$temporary"' EXIT
-cp -R "$root/src/native/dragonfruit" "$temporary/project"
+mkdir -p "$temporary/project"
+tar -C "$root/src/native/dragonfruit" \
+    --exclude='./target' --exclude='./.git' --exclude='./.cargo' -cf - . \
+    | tar -C "$temporary/project" -xf -
 cp "$root/rust-toolchain.toml" "$temporary/project/"
 cd "$temporary/project"
 cargo vendor --locked --respect-source-config ../vendor > /dev/null
