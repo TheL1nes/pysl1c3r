@@ -13,10 +13,10 @@ if [[ "$backend" == all ]]; then
     backend_selection="prusa;orca;dragonfruit"
 fi
 backend_settings=(-C "cmake.define.SLICER_ENGINE_BACKENDS=$backend_selection")
-if [[ -n "${SLICER_ENGINE_UVTOOLS_BUNDLE:-}" ]]; then
-    backend_settings+=(-C "cmake.define.SLICER_ENGINE_UVTOOLS_BUNDLE=$SLICER_ENGINE_UVTOOLS_BUNDLE")
-fi
 if [[ -n "${SLICER_ENGINE_NATIVE_DIRECTORY:-}" ]]; then
+    if [[ -n "${SLICER_ENGINE_UVTOOLS_BUNDLE:-}" ]]; then
+        backend_settings+=(-C "cmake.define.SLICER_ENGINE_UVTOOLS_BUNDLE=$SLICER_ENGINE_UVTOOLS_BUNDLE")
+    fi
     if [[ "$platform" == Darwin ]]; then
         bash scripts/check_macos_shared_links.sh "$SLICER_ENGINE_NATIVE_DIRECTORY" "$backend"
     fi
@@ -24,6 +24,19 @@ if [[ -n "${SLICER_ENGINE_NATIVE_DIRECTORY:-}" ]]; then
         -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY" "${backend_settings[@]}"
     uv build --sdist --out-dir "${1:-dist}"
     exit 0
+fi
+temporary_directory="$(mktemp -d)"
+trap 'rm -rf -- "$temporary_directory"' EXIT
+if [[ "$backend" == all && -z "${SLICER_ENGINE_UVTOOLS_BUNDLE:-}" ]]; then
+    bash scripts/uvtools/build_native.sh "$temporary_directory/uvtools-wheel"
+    uv run --no-project --python "${UV_PYTHON:-3.12}" python scripts/native_artifacts.py pack uvtools \
+        "$temporary_directory"/uvtools-wheel/*.whl "$temporary_directory/uvtools.tar.gz"
+    mkdir -p "$temporary_directory/uvtools"
+    tar -xzf "$temporary_directory/uvtools.tar.gz" -C "$temporary_directory/uvtools"
+    SLICER_ENGINE_UVTOOLS_BUNDLE="$temporary_directory/uvtools/pysl1c3r/engines/uvtools"
+fi
+if [[ -n "${SLICER_ENGINE_UVTOOLS_BUNDLE:-}" ]]; then
+    backend_settings+=(-C "cmake.define.SLICER_ENGINE_UVTOOLS_BUNDLE=$SLICER_ENGINE_UVTOOLS_BUNDLE")
 fi
 build_directory="${SLICER_ENGINE_BUILD_DIRECTORY:-$project_directory/build/native}"
 if [[ "$backend" != all && -z "${SLICER_ENGINE_BUILD_DIRECTORY:-}" ]]; then
@@ -167,8 +180,8 @@ for setting in "${platform_settings[@]}"; do
     settings+=(-C "cmake.define.${setting#-D}")
 done
 if [[ "$platform" == Darwin ]]; then
-    raw_wheels="$(mktemp -d)"
-    trap 'rm -rf -- "$raw_wheels"' EXIT
+    raw_wheels="$temporary_directory/raw-wheels"
+    mkdir -p "$raw_wheels"
     case "$backend" in
         prusa|orca) library_directory="engines/${backend}_slicer/.dylibs" ;;
         dragonfruit) library_directory="engines/dragonfruit/.dylibs" ;;

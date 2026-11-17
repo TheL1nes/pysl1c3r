@@ -182,10 +182,14 @@ Building requires Python 3.12, CMake 3.25 or newer, Ninja, a C++17 compiler, Rus
 
 The Prusa backend uses PrusaSlicer 2.9.7. Its SLA estimate calculates material and time statistics without rasterizing layers.
 
+A full source build prepares the UVTools bundle along with the slicer backends:
+
 ```bash
 bash scripts/build_wheel.sh dist
 bash scripts/run_local_tests.sh dist/*.whl
 ```
+
+A direct `pip install` from the source archive does not prepare the pinned upstream checkouts or native dependencies. Extract the archive and use the build script above, or install a wheel for a supported platform. Set `SLICER_ENGINE_UVTOOLS_BUNDLE` to reuse an existing bundle. Backend-specific CI builds remain separate and do not require it.
 
 `CMAKE_BUILD_PARALLEL_LEVEL` defaults to one compiler job. Existing source checkouts and Prusa dependency installations can be selected with `SLICER_ENGINE_PRUSA_SOURCE`, `SLICER_ENGINE_ORCA_SOURCE` and `SLICER_ENGINE_PRUSA_DEPS_PREFIX`. Use a fresh `SLICER_ENGINE_BUILD_DIRECTORY` when changing dependency prefixes because CMake caches library paths. macOS builds reject Prusa and Orca bindings that do not link the required shared math libraries.
 

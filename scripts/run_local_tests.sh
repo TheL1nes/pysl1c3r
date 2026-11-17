@@ -25,7 +25,7 @@ cp "$project_directory/scripts/check_macos_shared_links.sh" "$suite_directory/sc
 mkdir -p "$suite_directory/scripts/uvtools"
 cp "$project_directory/scripts/uvtools/check_wheel.py" "$suite_directory/scripts/uvtools/"
 cp "$project_directory/scripts/uvtools/copy_licenses.py" "$suite_directory/scripts/uvtools/"
-cp "$project_directory/pyproject.toml" "$suite_directory/"
+cp "$project_directory/pyproject.toml" "$project_directory/CMakeLists.txt" "$suite_directory/"
 cd "$suite_directory"
 export PYTHONPATH="$suite_directory"
 export PATH="$test_environment/bin:$PATH"

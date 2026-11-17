@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 import tarfile
 import urllib.request
@@ -10,6 +11,7 @@ import pytest
 
 from scripts.native_artifacts import (
     BACKENDS,
+    ROOT,
     Backend,
     download_native,
     native_revision,
@@ -400,3 +402,52 @@ def test_uvtools_artifact_contains_runtime_but_not_python_files(
             tmp_path / "partial",
             "uvtools",
         )
+
+
+@pytest.mark.skipif(
+    shutil.which("cmake") is None, reason="CMake is not installed"
+)
+def test_full_native_package_requires_uvtools(tmp_path: Path) -> None:
+    native = tmp_path / "native"
+    for backend in ("prusa", "orca", "dragonfruit"):
+        path = native / BINARY_PATHS[backend]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+
+    def configure(name: str, *options: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [
+                "cmake",
+                "-S",
+                str(ROOT),
+                "-B",
+                str(tmp_path / name),
+                f"-DSLICER_ENGINE_NATIVE_DIRECTORY={native}",
+                *options,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    incomplete = configure("incomplete")
+    assert incomplete.returncode != 0
+    assert "Incomplete UVTools bundle" in incomplete.stderr
+    partial = configure("partial", "-DSLICER_ENGINE_BACKENDS=prusa")
+    assert partial.returncode == 0, partial.stderr
+
+    uvtools = native / "pysl1c3r/engines/uvtools"
+    uvtools.mkdir(parents=True)
+    for name in (
+        "uvtools_probe.so",
+        "Probe.dll",
+        "Probe.deps.json",
+        "Probe.runtimeconfig.json",
+        "UVtools.Core.dll",
+        "Emgu.CV.dll",
+    ):
+        (uvtools / name).touch()
+    (uvtools / "dotnet/host/fxr").mkdir(parents=True)
+    (uvtools / "dotnet/shared/Microsoft.NETCore.App").mkdir(parents=True)
+    complete = configure("complete")
+    assert complete.returncode == 0, complete.stderr
