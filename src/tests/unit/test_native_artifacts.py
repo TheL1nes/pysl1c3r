@@ -453,6 +453,10 @@ def test_full_native_package_requires_uvtools(tmp_path: Path) -> None:
         path = native / BINARY_PATHS[backend]
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch()
+        if backend != "dragonfruit":
+            license_file = native / LICENSE_PATHS[backend]
+            license_file.parent.mkdir(parents=True, exist_ok=True)
+            license_file.touch()
 
     def configure(name: str, *options: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -476,6 +480,14 @@ def test_full_native_package_requires_uvtools(tmp_path: Path) -> None:
     assert "missing UVTools runtime files" in incomplete.stderr
     partial = configure("partial", "-DSLICER_ENGINE_BACKENDS=prusa")
     assert partial.returncode == 0, partial.stderr
+    prusa_license = native / LICENSE_PATHS["prusa"]
+    prusa_license.unlink()
+    missing_prusa_license = configure(
+        "missing-prusa-license", "-DSLICER_ENGINE_BACKENDS=prusa"
+    )
+    assert missing_prusa_license.returncode != 0
+    assert "Missing prusa license" in missing_prusa_license.stderr
+    prusa_license.touch()
 
     uvtools = native / "pysl1c3r/engines/uvtools"
     uvtools.mkdir(parents=True)
@@ -514,5 +526,9 @@ def test_full_native_package_requires_uvtools(tmp_path: Path) -> None:
     notices = native / "pysl1c3r/licenses/dragonfruit/crates"
     notices.mkdir(parents=True)
     (notices / "crates.json").write_text("[]")
+    missing_native_license = configure("missing-native-license")
+    assert missing_native_license.returncode != 0
+    assert "Missing dragonfruit license" in missing_native_license.stderr
+    (native / LICENSE_PATHS["dragonfruit"]).touch()
     complete = configure("complete")
     assert complete.returncode == 0, complete.stderr
