@@ -143,3 +143,34 @@ def test_support_volume_matches_official_box_export(tmp_path: Path) -> None:
         0.284142, abs=0.000001
     )
     assert results[2].estimated_print_time == pytest.approx(1985.8, abs=0.00001)
+
+
+@pytest.mark.native_slicer
+def test_hollow_support_volume_matches_official_export(tmp_path: Path) -> None:
+    model = tmp_path / "hollow-box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (20, 20, 20))
+    )
+    slicer = PrusaSlicerSLA(slicer_settings=PSSLASlicerSettings(threads=1))
+    settings = PSSLASliceSettings(
+        output=tmp_path,
+        options=PrintOptions(
+            sla_archive_format="SL1",
+            display_pixels_x=256,
+            display_pixels_y=256,
+            supports_enable=True,
+            pad_enable=False,
+            hollowing_enable=True,
+            layer_height=0.05,
+            initial_layer_height=0.05,
+            elefant_foot_compensation=0,
+            support_object_elevation=5,
+        ),
+    )
+    result = slicer.estimate(model, settings=settings)
+
+    assert result.model_material_ml == pytest.approx(3.351861, abs=0.00002)
+    assert result.support_material_ml == pytest.approx(0.099357, abs=0.000001)
+    assert result.estimated_print_time == pytest.approx(4071.8, abs=0.00001)
