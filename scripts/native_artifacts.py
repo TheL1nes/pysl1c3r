@@ -57,6 +57,7 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
     ),
     "dragonfruit": (
         "src/native/dragonfruit",
+        "scripts/rust_native_notices.py",
         "rust-toolchain.toml",
         "scripts/linux_native_notices.py",
         "scripts/macos_native_notices.py",

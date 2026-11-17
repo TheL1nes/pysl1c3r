@@ -449,5 +449,11 @@ def test_full_native_package_requires_uvtools(tmp_path: Path) -> None:
         (uvtools / name).touch()
     (uvtools / "dotnet/host/fxr").mkdir(parents=True)
     (uvtools / "dotnet/shared/Microsoft.NETCore.App").mkdir(parents=True)
+    missing_notices = configure("missing-notices")
+    assert missing_notices.returncode != 0
+    assert "Missing Dragonfruit crate notices" in missing_notices.stderr
+    notices = native / "pysl1c3r/licenses/dragonfruit/crates"
+    notices.mkdir(parents=True)
+    (notices / "crates.json").write_text("[]")
     complete = configure("complete")
     assert complete.returncode == 0, complete.stderr
