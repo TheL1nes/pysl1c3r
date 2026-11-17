@@ -31,15 +31,7 @@ def apply_filament_overrides(
     filament_dicts: list[dict[str, Any]],
     slicer_settings: BaseOrcaSlicerSettings,
 ) -> list[dict[str, Any]]:
-    """Apply common and per-slot overrides to filament configurations.
-
-    Args:
-        filament_dicts: The resolved filament configurations
-        slicer_settings: The slicer settings containing optional filament_options
-
-    Returns:
-        Updated filament configurations in slot order
-    """
+    """Apply common and per-slot overrides in filament order."""
     slot_options = slicer_settings.slot_filament_options
     if slot_options is not None and len(slot_options) != len(filament_dicts):
         raise InvalidSlicerSettingsError(
@@ -94,22 +86,13 @@ def apply_process_overrides(
     process_dict: dict[str, Any],
     slicer_settings: BaseOrcaSlicerSettings,
 ) -> dict[str, Any]:
-    """Apply process option overrides to the process configuration dict.
-
-    Args:
-        process_dict: The resolved process configuration from generate_inherits_system_file
-        slicer_settings: The slicer settings containing optional process_options
-
-    Returns:
-        Updated process dict with overrides applied
-    """
+    """Apply process option overrides to the resolved profile."""
     if (
         slicer_settings.process_options is None
         or not slicer_settings.process_options.has_overrides
     ):
         return process_dict
 
-    # Merge overrides into process dict (overrides win)
     result = process_dict.copy()
     result.update(slicer_settings.process_options.to_dict())
     return result
@@ -121,16 +104,7 @@ def generate_orca_slicer_slice_files(
     *,
     base_path: Path = ORCA_SLICER_SYSTEM_PATH,
 ):
-    """Generate temporary JSON config files for OrcaSlicer CLI.
-
-    Args:
-        slicer_settings: The slicer settings containing profile/printer/process/filaments
-                         and optional process_options for parameter overrides
-        base_path: Base path to OrcaSlicer system files
-
-    Yields:
-        Tuple of (printer_json_path, process_json_path, *filament_json_paths)
-    """
+    """Create temporary JSON profiles for the native Orca binding."""
     orca_slicer_system_files = get_orca_slicer_system_files()
     if (
         not slicer_settings.profile
@@ -160,7 +134,6 @@ def generate_orca_slicer_slice_files(
             yield None, None, None, None
         return
 
-    # Generate printer config (no overrides)
     printer_dict = generate_inherits_system_file(
         Path(base_path, slicer_settings.profile.value),
         orca_slicer_system_files[slicer_settings.profile].map_name_machine_path[
@@ -202,7 +175,6 @@ def generate_orca_slicer_slice_files(
         printer.printer_model, model_id, printer.default_bed_type
     )
 
-    # Generate process config with optional overrides
     process_dict = generate_inherits_system_file(
         Path(base_path, slicer_settings.profile.value),
         orca_slicer_system_files[slicer_settings.profile].map_name_process_path[
@@ -210,10 +182,8 @@ def generate_orca_slicer_slice_files(
         ],
         orca_slicer_system_files[slicer_settings.profile].map_name_process_path,
     )
-    # Apply process option overrides if present
     process_dict = apply_process_overrides(process_dict, slicer_settings)
 
-    # Generate filament configs with optional overrides
     filament_dicts = [
         generate_inherits_system_file(
             Path(base_path, slicer_settings.profile.value),
@@ -226,7 +196,6 @@ def generate_orca_slicer_slice_files(
         )
         for x in slicer_settings.filaments
     ]
-    # Apply filament option overrides if present
     filament_dicts = apply_filament_overrides(filament_dicts, slicer_settings)
 
     with save_json_temporary(
