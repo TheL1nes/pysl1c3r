@@ -25,11 +25,7 @@ def test_source_bundle_excludes_local_cargo_state(
 
     script = tmp_path / "scripts/dragonfruit/package_sources"
     script.parent.mkdir(parents=True)
-    shutil.copy(
-        Path(__file__).resolve().parents[3]
-        / "scripts/dragonfruit/package_sources",
-        script,
-    )
+    shutil.copy(Path("scripts/dragonfruit/package_sources"), script)
     binary = tmp_path / "bin"
     binary.mkdir()
     cargo = binary / "cargo"
