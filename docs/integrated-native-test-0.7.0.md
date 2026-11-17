@@ -24,6 +24,10 @@ The wheel SHA-256 was
 `c8140359a9431c8c21fb178970afa9cea965ddb3f02ea2f84f157c5e704c6cec`;
 the source distribution SHA-256 was
 `0a3d6274b1f50ca6ea5d7250ebd6f193fc0d361af3b2fdcd1a02ed1d205fb50e`.
+The source distribution was also installed offline with the same prebuilt
+native directory and existing Python build tools. Its installation passed the
+four-backend, STEP, CORE One and UVTools smoke checks. This did not compile the
+native dependencies from source.
 
 The Prusa archive used source key `69fb6459bbba07c4a355d01dd21445cba75e174ce38319d34db8c75b85366b4d`;
 the current key is `a34a7b6aaf58616dc3e6455efbfff8ad1fe9b4a8be84a2458251a2b39a7c1e58`.
