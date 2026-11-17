@@ -1,5 +1,36 @@
 # OrcaSlicer 2.5.1 estimate comparison
 
+## Current single-filament variant mapping
+
+After the variant-mapping fix, an installed local Linux candidate and the
+official 2.5.1 executable were compared with identical current printer,
+process and filament profiles. Both used two CPUs and the centered STL scenes
+described below. The candidate estimated without writing G-code; the official
+executable exported it in a network-disabled Ubuntu container.
+
+| Model | Supports | Candidate g / ml / s | Official footer g / ml / s |
+|---|---|---|---|
+| CaliCat_Platform.stl | off | 2.405901 / 1.909445 / 713.232 | 2.41 / 1.91 / 713 |
+| cap.stl | on | 49.643368 / 39.399499 / 5696.130 | 49.64 / 39.40 / 5696 |
+
+For the cap, positive relative XY extrusion grouped by G-code feature gave
+1.108454357 ml of support and interface, compared with 1.108454420 ml in the
+estimate. The model calculation gave 37.760470397 ml, compared with
+37.760472669 ml. Brim and custom features were excluded from model material.
+The input hashes were `48421dffc0db3d843b4810c211bfca7baa44abcc074857a3718e9c589bb3fc0b`
+and `ac846489d96529e820d5f4e1618b8f191e68406bf763dcfad122f4a8269a33ae`;
+the respective G-code hashes were
+`62695b30c760f7f116bfd540880bcc2a18052923ab36a0ed829a8772af26917c` and
+`532bf4fdbaba1811c821aa34e708ef1687ca19d69f6e4d29f90e372b1b49a805`.
+The printer and filament profile hashes were respectively
+`7a6f304f787d8e4a1f2712f568a1204ce153b9103cb56bf0071b3c38a773e43a` and
+`4e4fbc831783d80ca67ba47d7171c84dfca1e653f5adf684f554d777156f4f9c`;
+the process hashes were `7709ed1c73943d751e4594cd3cb58e4ef8c9a8c8aa89fc698e0a6`
+without supports and `155890ed1f55a8b7359afef8dbed7cbd81f6c54411561b3262a41d4195fe21a7`
+with supports.
+This comparison covers these two models and the locally assembled Linux wheel;
+it does not establish physical accuracy or equivalence for other profiles.
+
 The Linux x86_64 binding was compared with full G-code exports from the official OrcaSlicer 2.5.1 release, commit `eef7710cb102fdb51a9bcdbd9efd61047f44774a`. The release AppImage SHA-256 was `073b8105c928356141db0ddbce88b81d52c7a9e2442f9baae0a9089c89ff04eb`; the extracted `bin/orca-slicer` SHA-256 was `695ded3f52ed8d73586a6f4faee1dcc3630bf755bff283d7c4001868834401f6`. The official executable was used only as a reference.
 
 The three-model comparison uses the same settings, centered scenes and method as [the 2.5.0 comparison](orca-2.5.0-estimate-comparison.md). The binding estimates without writing G-code; the official executable exports it. Deltas are binding minus reference, with tolerances of 0.0051 g, 0.0051 ml and 1.01 s for footer rounding.
