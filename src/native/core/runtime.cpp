@@ -377,6 +377,9 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
             for (size_t i = 0; i < count; ++i) self_index->values[i] = static_cast<int>(i + 1);
         }
     }
+    if (diameters && diameters->size() == 1 && variants && self_index && index_default &&
+        !overrides.contains("filament_self_index") && self_index->values == index_default->values)
+        self_index->values.resize(variants->size(), 1);
     if (diameters && variants && self_index && variants->size() == self_index->size() &&
         std::all_of(self_index->values.begin(), self_index->values.end(),
                     [diameters](int index) { return index >= 1 && static_cast<size_t>(index) <= diameters->size(); }))
