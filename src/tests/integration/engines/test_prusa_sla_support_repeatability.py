@@ -112,7 +112,7 @@ def test_support_volume_matches_official_box_export(tmp_path: Path) -> None:
     )
     slicer = PrusaSlicerSLA(slicer_settings=PSSLASlicerSettings(threads=1))
     results = []
-    for enabled in (False, True):
+    for enabled, pad in ((False, False), (True, False), (True, True)):
         settings = PSSLASliceSettings(
             output=tmp_path,
             options=PrintOptions(
@@ -120,7 +120,7 @@ def test_support_volume_matches_official_box_export(tmp_path: Path) -> None:
                 display_pixels_x=256,
                 display_pixels_y=256,
                 supports_enable=enabled,
-                pad_enable=False,
+                pad_enable=pad,
                 hollowing_enable=False,
                 layer_height=0.05,
                 initial_layer_height=0.05,
@@ -138,3 +138,8 @@ def test_support_volume_matches_official_box_export(tmp_path: Path) -> None:
     )
     assert results[0].estimated_print_time == pytest.approx(1091.8, abs=0.00001)
     assert results[1].estimated_print_time == pytest.approx(1836.8, abs=0.00001)
+    assert results[2].model_material_ml == pytest.approx(0.5, abs=0.000001)
+    assert results[2].support_material_ml == pytest.approx(
+        0.284142, abs=0.000001
+    )
+    assert results[2].estimated_print_time == pytest.approx(1985.8, abs=0.00001)
