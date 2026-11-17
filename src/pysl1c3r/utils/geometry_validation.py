@@ -52,6 +52,13 @@ def geometry_findings(
                 count=diagnostics.non_manifold_edges,
             )
         )
+    if (
+        isinstance(diagnostics, bindings.GeometryDiagnostics)
+        and diagnostics.non_manifold_vertices
+    ):
+        findings.append(
+            GeometryFinding(code="non_manifold_vertices", severity="error")
+        )
     if diagnostics.inconsistent_winding_edges:
         findings.append(
             GeometryFinding(
@@ -96,6 +103,13 @@ def geometry_report(
         "degenerate_faces",
     ]
     skipped: list[GeometryCheck] = []
+    if (
+        isinstance(diagnostics, bindings.GeometryDiagnostics)
+        and diagnostics.non_manifold_vertices is not None
+    ):
+        checked.append("non_manifold_vertices")
+    else:
+        skipped.append("non_manifold_vertices")
     if diagnostics.self_intersections is None:
         skipped.append("self_intersections")
     else:

@@ -322,6 +322,7 @@ pub fn vertices_manifold(flat: &[f32]) -> bool {
 pub struct GeometryDiagnostics {
     pub open_edges: usize,
     pub non_manifold_edges: usize,
+    pub non_manifold_vertices: Option<bool>,
     pub inconsistent_winding_edges: usize,
     pub degenerate_faces: usize,
     pub disconnected: Option<bool>,
@@ -357,6 +358,7 @@ pub fn inspect_geometry(flat: &[f32]) -> GeometryDiagnostics {
     GeometryDiagnostics {
         open_edges: edges.values().filter(|(count, _)| *count == 1).count(),
         non_manifold_edges,
+        non_manifold_vertices: (non_manifold_edges == 0).then(|| !vertices_manifold(&valid)),
         inconsistent_winding_edges: edges.values().filter(|(count, winding)| *count == 2 && *winding != 0).count(),
         degenerate_faces,
         disconnected: (non_manifold_edges == 0)
