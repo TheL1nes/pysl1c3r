@@ -1,11 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 project_directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$project_directory"
 wheel_path="${1:?Usage: scripts/run_local_tests.sh path/to/pysl1c3r.whl [pytest arguments]}"
 [[ -f "$wheel_path" && "$wheel_path" == *.whl ]] || { echo "Expected an existing wheel: $wheel_path" >&2; exit 1; }
 wheel_path="$(cd "$(dirname "$wheel_path")" && pwd)/$(basename "$wheel_path")"
 shift
+cd "$project_directory"
+test_models=(
+    "$project_directory/src/tests/test_data/raw_data/fdm_stls/75mm_frances (1).stl"
+    "$project_directory/src/tests/test_data/raw_data/fdm_stls/CaliCat_Platform.stl"
+    "$project_directory/src/tests/test_data/raw_data/fdm_stls/Alien.stl"
+)
+for model in "${test_models[@]}"; do
+    [[ -f "$model" ]] || { echo "Full tests require model fixtures from a repository checkout: $model" >&2; exit 1; }
+done
 test_environment="$project_directory/build/test-venv"
 UV_PROJECT_ENVIRONMENT="$test_environment" uv sync --frozen --no-install-project
 uv pip install --python "$test_environment/bin/python" --reinstall --no-deps "$wheel_path"
@@ -15,10 +23,7 @@ mkdir -p "$suite_directory/scripts" "$suite_directory/src"
 tar -C "$project_directory/src" --exclude='tests/test_data/raw_data/*_stls' -cf - tests \
     | tar -C "$suite_directory" -xf -
 mkdir -p "$suite_directory/tests/test_data/raw_data/fdm_stls"
-cp "$project_directory/src/tests/test_data/raw_data/fdm_stls/75mm_frances (1).stl" \
-    "$project_directory/src/tests/test_data/raw_data/fdm_stls/CaliCat_Platform.stl" \
-    "$project_directory/src/tests/test_data/raw_data/fdm_stls/Alien.stl" \
-    "$suite_directory/tests/test_data/raw_data/fdm_stls/"
+cp "${test_models[@]}" "$suite_directory/tests/test_data/raw_data/fdm_stls/"
 cp -R "$project_directory/src/native" "$suite_directory/src/native"
 cp -R "$project_directory/scripts/schema_generation" "$suite_directory/scripts/schema_generation"
 cp "$project_directory/scripts/"*.py "$suite_directory/scripts/"
