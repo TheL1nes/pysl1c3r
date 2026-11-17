@@ -58,9 +58,11 @@ were loaded. Both backends estimated `CaliCat_Platform.stl`: Prusa reported
 717.355142 s. Restoring the bundled libraries reproduced those results.
 
 This is one Linux host and one model, not a compatibility guarantee for
-arbitrary replacement builds. NLopt was not replaced. The current macOS 27
-Prusa and Orca CI bindings list no GMP, MPFR or NLopt dynamic dependencies;
-`nm` shows local GMP, MPFR and NLopt symbols in each. The earlier macOS
+arbitrary replacement builds. NLopt was not replaced. The macOS 27 Prusa and Orca CI bindings examined in this earlier experiment
+listed no GMP, MPFR or NLopt dynamic dependencies; `nm` showed local symbols
+from those libraries in each. Later builds use shared versions of these
+dependencies; the current macOS Prusa artifact contains the corresponding
+dynamic libraries, while the current Orca build is still running. The earlier macOS
 relink experiment is documented on its [independent draft branch](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/blob/fix/macos-blosc-z3-notices/docs/macos-native-source-audit.md).
 Source distribution and relinking arrangements
 for the final release remain open in tasks 7.1 and 9.2.
