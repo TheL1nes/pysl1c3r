@@ -66,10 +66,12 @@ configured to use that directory as a vendored source. Built with the recorded
 CI source and build paths, the resulting binding was byte-identical to the CI
 binding, SHA-256
 `201065413fbc765041c319a51e82cf4cd2b2f45dad53c5400e89cb59138a19fc`.
-The 162 package checksums in the vendor archive match `Cargo.lock`, and all
-10,973 files listed in their Cargo checksum manifests match their SHA-256
-values. This proves the binding can be reproduced from that local vendored
-source set under the tested conditions. The vendor archive is not currently
+All 162 original `.crate` archives were checked against their `Cargo.lock`
+SHA-256 values; 131 were available in local Cargo caches and 31 were fetched
+from `static.crates.io`. The 10,973 files in the vendored checksum manifests
+match their counterparts in those verified `.crate` archives byte for byte.
+This proves the binding can be reproduced from that local vendored source set
+under the tested conditions. The vendor archive is not currently
 included in the release source distribution, and the existing image, Rust
 toolchain and host Python environment were reused.
 
