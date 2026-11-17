@@ -1,11 +1,28 @@
 import argparse
 import hashlib
 import os
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
 __all__: list[str] = []
+
+
+def transfer(request: urllib.request.Request) -> bytes:
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=180) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            if error.code not in (500, 502, 503, 504) or attempt == 2:
+                raise
+        except urllib.error.URLError:
+            if attempt == 2:
+                raise
+        time.sleep(2**attempt)
+    raise RuntimeError("Unreachable transfer state")
 
 
 def main() -> None:
@@ -30,8 +47,7 @@ def main() -> None:
                 headers=headers,
                 method="PUT",
             )
-            with urllib.request.urlopen(request, timeout=180):
-                pass
+            transfer(request)
             names.append(f"{hashlib.sha256(data).hexdigest()} {name}")
         args.manifest.write_text("\n".join(names) + "\n")
     else:
@@ -46,8 +62,7 @@ def main() -> None:
             request = urllib.request.Request(
                 f"{base}/{urllib.parse.quote(name)}", headers=headers
             )
-            with urllib.request.urlopen(request, timeout=180) as response:
-                data = response.read()
+            data = transfer(request)
             if hashlib.sha256(data).hexdigest() != checksum:
                 raise ValueError(f"Distribution checksum mismatch: {name}")
             (output / name).write_bytes(data)
