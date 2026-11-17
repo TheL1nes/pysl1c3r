@@ -3,7 +3,7 @@ from copy import deepcopy
 from pathlib import Path
 
 import pytest
-from pydantic import TypeAdapter
+from pydantic import JsonValue, TypeAdapter
 
 from pysl1c3r.core import (
     ORCA_SLICER_SAFE_PROCESS_DEFAULTS,
@@ -70,8 +70,11 @@ def overrides() -> OrcaSlicerBBLSliceSettings:
 
 
 def test_overrides_merge_without_mutating_profiles(overrides):
-    process = {"wall_loops": "2", "name": "base process"}
-    filaments = [{"filament_type": ["PLA"]}, {"filament_type": ["PETG"]}]
+    process: dict[str, JsonValue] = {"wall_loops": "2", "name": "base process"}
+    filaments: list[dict[str, JsonValue]] = [
+        {"filament_type": ["PLA"]},
+        {"filament_type": ["PETG"]},
+    ]
     original = deepcopy((process, filaments))
     assert apply_process_overrides(process, overrides) == {
         "name": "base process",
@@ -95,7 +98,10 @@ def test_overrides_merge_without_mutating_profiles(overrides):
 
 
 def test_per_slot_filament_overrides_take_precedence(overrides):
-    filaments = [{"filament_type": ["PLA"]}, {"filament_type": ["PETG"]}]
+    filaments: list[dict[str, JsonValue]] = [
+        {"filament_type": ["PLA"]},
+        {"filament_type": ["PETG"]},
+    ]
     overrides.slot_filament_options = [
         None,
         OrcaSlicerFilamentOptions(
@@ -131,6 +137,15 @@ def test_per_slot_filament_overrides_take_precedence(overrides):
     with pytest.raises(
         InvalidSlicerSettingsError, match="number of filament profiles"
     ):
+        apply_filament_overrides(filaments, overrides)
+
+    overrides.slot_filament_options = [
+        OrcaSlicerFilamentOptions(
+            temperature=TemperatureOptions(nozzle_temperature=[215, 225])
+        ),
+        None,
+    ]
+    with pytest.raises(InvalidSlicerSettingsError, match="exactly one value"):
         apply_filament_overrides(filaments, overrides)
 
     instance = OrcaSlicerBBLSlicerSettings(
@@ -200,7 +215,7 @@ def test_profile_uses_orca_default_bed(
 
 @pytest.mark.parametrize("empty", [None, OrcaSlicerProcessOptions()])
 def test_unset_overrides_preserve_profile(empty):
-    process = {"wall_loops": "3", "layer_height": "0.2"}
+    process: dict[str, JsonValue] = {"wall_loops": "3", "layer_height": "0.2"}
     assert (
         apply_process_overrides(
             process, OrcaSlicerBBLSliceSettings(process_options=empty)
