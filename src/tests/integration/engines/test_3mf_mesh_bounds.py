@@ -71,9 +71,17 @@ def create_orca_plate_project(tmp_path: Path, files: list[Path]) -> Path:
         assert build is not None
         object_ids = [item.attrib["objectid"] for item in build]
         assert len(object_ids) == 2
+        plate_width_mm = 256
+        plate_spacing = 1.2
+        second_plate_x = plate_width_mm * plate_spacing
         for info in archive.infolist():
             data = archive.read(info)
-            if info.filename == SETTINGS_PATH:
+            if info.filename == MODEL_PATH:
+                old = f'objectid="{object_ids[1]}" transform="1 0 0 0 1 0 0 0 1 0 0 0"'.encode()
+                new = f'objectid="{object_ids[1]}" transform="1 0 0 0 1 0 0 0 1 {second_plate_x} 0 0"'.encode()
+                assert old in data
+                data = data.replace(old, new, 1)
+            elif info.filename == SETTINGS_PATH:
                 settings = ElementTree.fromstring(data)
                 for plate_id, object_id in enumerate(object_ids, start=1):
                     plate = ElementTree.SubElement(settings, "plate")
