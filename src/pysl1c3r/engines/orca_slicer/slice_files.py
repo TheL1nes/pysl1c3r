@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+
+from pydantic import JsonValue, TypeAdapter
 
 from pysl1c3r.core import (
     ORCA_SLICER_SAFE_PROCESS_DEFAULTS,
@@ -26,11 +27,13 @@ __all__ = [
     "generate_orca_slicer_slice_files",
 ]
 
+PROFILE_JSON = TypeAdapter(dict[str, JsonValue])
+
 
 def apply_filament_overrides(
-    filament_dicts: list[dict[str, Any]],
+    filament_dicts: list[dict[str, JsonValue]],
     slicer_settings: BaseOrcaSlicerSettings,
-) -> list[dict[str, Any]]:
+) -> list[dict[str, JsonValue]]:
     """Apply common and per-slot overrides in filament order."""
     slot_options = slicer_settings.slot_filament_options
     if slot_options is not None and len(slot_options) != len(filament_dicts):
@@ -41,7 +44,7 @@ def apply_filament_overrides(
             {},
         )
     common = (
-        slicer_settings.filament_options.to_dict()
+        PROFILE_JSON.validate_python(slicer_settings.filament_options.to_dict())
         if slicer_settings.filament_options is not None
         and slicer_settings.filament_options.has_overrides
         else {}
@@ -69,7 +72,9 @@ def apply_filament_overrides(
             for name, value in common.items()
         }
         options = slot_options[index] if slot_options is not None else None
-        slot = options.to_dict() if options else {}
+        slot = (
+            PROFILE_JSON.validate_python(options.to_dict()) if options else {}
+        )
         for name, value in slot.items():
             if isinstance(value, list) and len(value) != 1:
                 raise InvalidSlicerSettingsError(
@@ -83,9 +88,9 @@ def apply_filament_overrides(
 
 
 def apply_process_overrides(
-    process_dict: dict[str, Any],
+    process_dict: dict[str, JsonValue],
     slicer_settings: BaseOrcaSlicerSettings,
-) -> dict[str, Any]:
+) -> dict[str, JsonValue]:
     """Apply process option overrides to the resolved profile."""
     if (
         slicer_settings.process_options is None
@@ -94,7 +99,9 @@ def apply_process_overrides(
         return process_dict
 
     result = process_dict.copy()
-    result.update(slicer_settings.process_options.to_dict())
+    result.update(
+        PROFILE_JSON.validate_python(slicer_settings.process_options.to_dict())
+    )
     return result
 
 
@@ -126,20 +133,30 @@ def generate_orca_slicer_slice_files(
             slicer_settings.process_options is not None
             and slicer_settings.process_options.has_overrides
         ):
-            process_dict = {**ORCA_SLICER_SAFE_PROCESS_DEFAULTS}
-            process_dict.update(slicer_settings.process_options.to_dict())
+            process_dict = PROFILE_JSON.validate_python(
+                ORCA_SLICER_SAFE_PROCESS_DEFAULTS
+            )
+            process_dict.update(
+                PROFILE_JSON.validate_python(
+                    slicer_settings.process_options.to_dict()
+                )
+            )
             with save_json_temporary(process_dict) as (process_file,):
                 yield None, process_file, None, None
         else:
             yield None, None, None, None
         return
 
-    printer_dict = generate_inherits_system_file(
-        Path(base_path, slicer_settings.profile.value),
-        orca_slicer_system_files[slicer_settings.profile].map_name_machine_path[
-            slicer_settings.printer
-        ],
-        orca_slicer_system_files[slicer_settings.profile].map_name_machine_path,
+    printer_dict = PROFILE_JSON.validate_python(
+        generate_inherits_system_file(
+            Path(base_path, slicer_settings.profile.value),
+            orca_slicer_system_files[
+                slicer_settings.profile
+            ].map_name_machine_path[slicer_settings.printer],
+            orca_slicer_system_files[
+                slicer_settings.profile
+            ].map_name_machine_path,
+        )
     )
     printer = OrcaSlicerMachinePresetData.model_validate(
         printer_dict
@@ -175,24 +192,30 @@ def generate_orca_slicer_slice_files(
         printer.printer_model, model_id, printer.default_bed_type
     )
 
-    process_dict = generate_inherits_system_file(
-        Path(base_path, slicer_settings.profile.value),
-        orca_slicer_system_files[slicer_settings.profile].map_name_process_path[
-            slicer_settings.process
-        ],
-        orca_slicer_system_files[slicer_settings.profile].map_name_process_path,
-    )
-    process_dict = apply_process_overrides(process_dict, slicer_settings)
-
-    filament_dicts = [
+    process_dict = PROFILE_JSON.validate_python(
         generate_inherits_system_file(
             Path(base_path, slicer_settings.profile.value),
             orca_slicer_system_files[
                 slicer_settings.profile
-            ].map_name_filament_path[x],
+            ].map_name_process_path[slicer_settings.process],
             orca_slicer_system_files[
                 slicer_settings.profile
-            ].map_name_filament_path,
+            ].map_name_process_path,
+        )
+    )
+    process_dict = apply_process_overrides(process_dict, slicer_settings)
+
+    filament_dicts = [
+        PROFILE_JSON.validate_python(
+            generate_inherits_system_file(
+                Path(base_path, slicer_settings.profile.value),
+                orca_slicer_system_files[
+                    slicer_settings.profile
+                ].map_name_filament_path[x],
+                orca_slicer_system_files[
+                    slicer_settings.profile
+                ].map_name_filament_path,
+            )
         )
         for x in slicer_settings.filaments
     ]
