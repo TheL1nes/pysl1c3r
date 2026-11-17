@@ -534,3 +534,36 @@ def test_full_native_package_requires_uvtools(tmp_path: Path) -> None:
     (native / LICENSE_PATHS["dragonfruit"]).touch()
     complete = configure("complete")
     assert complete.returncode == 0, complete.stderr
+
+
+def test_macos_native_revision_distinguishes_deployment_targets(
+    native_repository: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr("scripts.native_artifacts.sys.platform", "darwin")
+    monkeypatch.setattr(
+        "scripts.native_artifacts.platform.mac_ver",
+        lambda: ("27.0", ("", "", ""), "arm64"),
+    )
+    monkeypatch.setattr(
+        "scripts.native_artifacts.sysconfig.get_platform",
+        lambda: "macosx-11.0-arm64",
+    )
+    monkeypatch.delenv("MACOSX_DEPLOYMENT_TARGET", raising=False)
+    default = native_revision(native_repository, "orca")
+    monkeypatch.setenv("MACOSX_DEPLOYMENT_TARGET", "27.0")
+    assert native_revision(native_repository, "orca") == default
+    monkeypatch.setenv("MACOSX_DEPLOYMENT_TARGET", "26.0")
+    older = native_revision(native_repository, "orca")
+    assert older != default
+    monkeypatch.setenv("MACOSX_DEPLOYMENT_TARGET", "26")
+    assert native_revision(native_repository, "orca") == older
+    monkeypatch.setenv("MACOSX_DEPLOYMENT_TARGET", "26.0.0")
+    assert native_revision(native_repository, "orca") == older
+    monkeypatch.setattr(
+        "scripts.native_artifacts.platform.mac_ver",
+        lambda: ("26.0", ("", "", ""), "arm64"),
+    )
+    assert native_revision(native_repository, "orca") != older
+    monkeypatch.setenv("MACOSX_DEPLOYMENT_TARGET", "../invalid")
+    with pytest.raises(ValueError, match="Invalid macOS deployment target"):
+        native_revision(native_repository, "orca")

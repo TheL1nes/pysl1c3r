@@ -124,7 +124,21 @@ def native_revision(root: Path, backend: Backend) -> str:
     digest.update(json.dumps(metadata["build-system"], sort_keys=True).encode())
     target = sysconfig.get_platform().replace("-", "_")
     if sys.platform == "darwin":
+        deployment = os.environ.get("MACOSX_DEPLOYMENT_TARGET") or (
+            platform.mac_ver()[0].split(".")[0] + ".0"
+        )
+        parts = deployment.split(".")
+        if not 1 <= len(parts) <= 3 or not all(
+            part.isascii() and part.isdigit() for part in parts
+        ):
+            raise ValueError(f"Invalid macOS deployment target: {deployment}")
+        normalized = [str(int(part)) for part in parts]
+        if len(normalized) == 1:
+            normalized.append("0")
+        while len(normalized) > 2 and normalized[-1] == "0":
+            normalized.pop()
         target += "_" + platform.mac_ver()[0].split(".")[0]
+        target += "_target_" + "_".join(normalized)
     return f"cp{sys.version_info.major}{sys.version_info.minor}-{target}-{digest.hexdigest()}"
 
 
