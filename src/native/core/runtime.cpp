@@ -367,13 +367,12 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
         config.def()->get("filament_extruder_variant")->default_value.get());
     const auto* index_default = static_cast<const ConfigOptionInts*>(
         config.def()->get("filament_self_index")->default_value.get());
-    if (diameters && diameters->size() > 1 && variants && self_index && variant_default && index_default &&
-        !overrides.contains("filament_self_index") && self_index->values == index_default->values) {
+    if (diameters && diameters->size() > 1 && variants && self_index && variant_default && index_default) {
         const size_t count = diameters->size();
-        if (!overrides.contains("filament_extruder_variant") && !variants->values.empty() &&
-            variants->values == variant_default->values)
-            variants->values.resize(count, variants->values.front());
-        if (variants->values.size() == count) {
+        if (!variant_default->values.empty() && variants->size() < count)
+            variants->values.resize(count, variant_default->values.front());
+        if (!overrides.contains("filament_self_index") && self_index->values == index_default->values &&
+            variants->values.size() == count) {
             self_index->values.resize(count);
             for (size_t i = 0; i < count; ++i) self_index->values[i] = static_cast<int>(i + 1);
         }
@@ -433,7 +432,7 @@ static std::map<std::string, std::string> orca_configuration_errors(const Dynami
     const auto* variants = config.option<ConfigOptionStrings>("filament_extruder_variant");
     const auto* indices = config.option<ConfigOptionInts>("filament_self_index");
     const auto* diameters = config.option<ConfigOptionFloats>("filament_diameter");
-    if (variants && diameters && variants->size() > diameters->size() &&
+    if (variants && diameters &&
         (!indices || indices->size() != variants->size() ||
          std::any_of(indices->values.begin(), indices->values.end(),
                      [diameters](int index) { return index < 1 || static_cast<size_t>(index) > diameters->size(); })))

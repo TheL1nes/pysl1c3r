@@ -445,6 +445,16 @@ def test_orca_uses_selected_filament_flow(tmp_path: Path, profiles: bool):
     assert reduced_selected.model_material_ml == pytest.approx(
         selected.model_material_ml / 2, rel=1e-5
     )
+    options.filament_extruder_variant = ["Direct Drive Standard"]
+    options.filament_flow_ratio = [0.5, 1.0]
+    assert engine.estimate(
+        model, settings=settings
+    ).model_material_ml == pytest.approx(selected.model_material_ml)
+    options.filament_self_index = [1, 3]
+    report = engine.validate_configuration(settings=settings)
+    assert any(
+        error.setting == "filament_self_index" for error in report.errors
+    )
     options.filament_self_index = [2, 1]
     options.filament_extruder_variant = [
         "Direct Drive Standard",
