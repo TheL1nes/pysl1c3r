@@ -302,6 +302,42 @@ def test_generated_prusa_profiles_resolve_and_have_typed_names() -> None:
 
 
 @pytest.mark.parametrize(
+    ("kind", "name"),
+    [
+        ("machine", "Prusa CORE One 0.4 nozzle"),
+        ("filament", "Prusament PLA @CORE One"),
+        ("process", "0.20mm SPEED @CORE One 0.4"),
+    ],
+)
+def test_core_one_profiles_match_upstream(kind: str, name: str) -> None:
+    system = get_orca_slicer_system_files()[OrcaSlicerProfileEnum.PRUSA]
+    mappings = {
+        "machine": system.map_name_machine_path,
+        "filament": system.map_name_filament_path,
+        "process": system.map_name_process_path,
+    }
+    mapping = mappings[kind]
+    profile = generate_inherits_system_file(
+        Path(ORCA_SLICER_SYSTEM_PATH, "Prusa"), mapping[name], mapping
+    )
+    for key in (
+        "name",
+        "inherits",
+        "type",
+        "setting_id",
+        "instantiation",
+        "filament_id",
+    ):
+        profile.pop(key, None)
+    expected = (
+        Path(__file__).parents[2]
+        / "test_data/profiles/orca-2.5.1-core-one"
+        / f"{kind}.json"
+    )
+    assert profile == json.loads(expected.read_text())
+
+
+@pytest.mark.parametrize(
     ("name", "filament_type", "temperature", "vendor"),
     [
         ("AliZ PA-CF @P1-X1", "PA-CF", "290", "Aliz"),

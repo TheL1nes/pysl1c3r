@@ -57,6 +57,33 @@ The upstream `Prusa CORE One L 0.6 nozzle` preset identifies `0.25mm SPEED @CORE
 
 ## CORE One with Orca 2.5.1
 
+For the three CORE One 0.4 mm, Prusament PLA and 0.20 mm SPEED presets, the
+generated 2.5.1 files were also compared with the pinned upstream source
+`eef7710cb102fdb51a9bcdbd9efd61047f44774a`. The upstream values were resolved
+with Orca's native preset loader; the generated files were resolved by applying
+each child over its generated base. The wrapper's `generate_inherits_system_file`
+was also checked against the same three upstream results. All non-metadata keys and values matched
+for these three presets. Names, inheritance and preset identifiers were excluded
+from this comparison. This checks the generated Orca profiles against Orca,
+not their equivalence to Prusa's profiles.
+
+The three reference files under `src/tests/test_data/profiles/orca-2.5.1-core-one`
+contain the native upstream results with those metadata fields removed. The
+regression compares the wrapper's resolved bundled profiles with these files,
+without requiring an upstream checkout at test time.
+The reference values were also reproduced using the macOS arm64 native Orca
+binding against a copy of the same pinned source: all 210 machine, 154 filament
+and 396 process settings matched. This checks profile resolution, not the
+equivalence of resulting toolpaths across platforms.
+
+The wrapper resolves its bundled profiles before passing them to the native
+binding. Loading the generated Prusa vendor directory directly through Orca's
+native preset resolver failed: the manifest lists the generated base after its
+children. Moving the base first in a temporary copy exposed duplicate preset
+names and missing filament identifiers in retained profiles. The three successful
+wrapper comparisons do not establish that the generated directory is a valid
+standalone Orca vendor bundle.
+
 With the same overhang, one thread and the CORE One 0.4 mm, 0.20 mm SPEED and Prusament PLA presets, the current Linux Orca binding estimated 454.260 s and 1.022215 g. The Prusa 2.9.7 manufacturer profiles estimated 189.537 s and 1.043638 g. Each estimate matched the time from its own G-code export. These profiles and slicers do not generate identical toolpaths; this is not a printer-speed comparison.
 
 Orca's G-code processor adds 260 s for the first `G29` command on this non-Bambu printer. Removing the `G29` lines from a temporary copy of the Orca start G-code changed the estimate from 454.260 to 194.260 s without changing the material total. Setting `machine_prepare_compensation_time` to zero did not change the estimate. This isolates the processor's contribution in the tested configuration; it does not establish the printer's actual leveling time. The production start G-code remains unchanged.
