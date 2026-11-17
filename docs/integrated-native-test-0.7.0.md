@@ -1,5 +1,26 @@
 # Integrated native test for 0.7.0
 
+## Dragonfruit from the rehearsal source distribution
+
+The source distribution from rehearsal pipeline 4099 (SHA-256
+`234acc737385d3ab356a8d82628363384cb848e6da9089d99e27e3baf3875db6`)
+was extracted and built on Linux x86_64 with only the Dragonfruit backend
+selected. The build used Rust 1.97.0, cached Cargo and Python build dependencies,
+`CARGO_NET_OFFLINE=true` and `UV_OFFLINE=1`; no prebuilt native directory was
+provided. The resulting wheel SHA-256 was
+`3e18968c363e8c42469e87e18503b503e73c58aa35d0b0a91314959ce370f9a3`.
+
+The rebuilt binding SHA-256 was
+`153a4002a2ea1eb10e3170b09e27af6802a3e17904faa3bfa0ccb109bf679d32`,
+different from the CI binding's
+`201065413fbc765041c319a51e82cf4cd2b2f45dad53c5400e89cb59138a19fc`.
+Replacing the Dragonfruit binding in the independently verified rehearsal
+wheel with the rebuilt file passed 31 selected Dragonfruit integration tests.
+Both bindings produced the same CaliCat estimate after excluding calculation
+time. The test used the other backends from the rehearsal wheel and an
+existing Python environment; it does not prove byte-reproducible binaries,
+clean dependency builds, macOS behavior or license compliance.
+
 ## Local Linux release candidate
 
 A candidate assembled from commit `7f68d49` used existing Prusa and UVTools
