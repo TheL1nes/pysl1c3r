@@ -1015,6 +1015,23 @@ def test_dragonfruit_rejects_colliding_supports_and_recovers(tmp_path):
             assert not polygon
 
 
+def test_dragonfruit_distinguishes_inverted_solids_from_cavities(tmp_path):
+    file = tmp_path / "shells.stl"
+    outer = box_triangles((0, 0, 0), (10, 10, 10))
+    inverted = box_triangles((12, 0, 0), (14, 2, 2), inward=True)
+    header = bytes(80) + struct.pack("<I", 24)
+    engine = DragonfruitSlicer(
+        slicer_settings=DragonfruitSlicerSettings(auto_supports=False)
+    )
+    file.write_bytes(header + outer + inverted)
+    with pytest.raises(ModelReadError, match="inconsistent orientation"):
+        engine.estimate(file)
+
+    cavity = box_triangles((2, 2, 2), (8, 8, 8), inward=True)
+    file.write_bytes(header + outer + cavity)
+    assert engine.estimate(file).model_material_ml == pytest.approx(0.784)
+
+
 def test_dragonfruit_scans_small_components_locally(tmp_path):
     file = tmp_path / "small component.stl"
     file.write_bytes(
