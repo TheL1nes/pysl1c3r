@@ -13,7 +13,8 @@ The wheel and source distribution SHA-256 digests were
 `2ce45bcc462620a6e6346391dbe529e4f109c761c071b1465e15fe8410c8dbef` and
 `3911c3101516e798c083882e94fdccfec29ef0a772818beb2a0b78fc78c2a83c`.
 This was a local candidate, not a clean dependency build, GitLab release
-rehearsal, published package or macOS verification.
+rehearsal, published package or macOS verification. It does not include the
+precise Photon M7 Max width correction in [!232](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/merge_requests/232): this candidate uses the rounded 298 mm value.
 
 ## Native dependency replacement check
 
