@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts.native_artifacts import ROOT
 from scripts.uvtools.copy_licenses import copy_licenses
 
 __all__: list[str] = []
@@ -48,6 +49,46 @@ def test_collects_declared_licenses_and_packaged_notices(tmp_path: Path):
         output / "Expression-1.0/THIRD-PARTY-NOTICES.txt"
     ).read_text() == "third party terms"
     assert (output / "Licensed-2.0/LICENSE.txt").read_text() == "package terms"
+
+
+@pytest.mark.parametrize(
+    ("name", "version", "filename"),
+    [
+        ("KdTree", "1.4.1", "LICENSE"),
+        ("Portable.BouncyCastle", "1.9.0", "LICENSE.html"),
+    ],
+)
+def test_collects_pinned_license_when_package_has_only_url(
+    tmp_path: Path, name: str, version: str, filename: str
+):
+    package = tmp_path / "package"
+    package.mkdir()
+    (package / "package.nuspec").write_text(
+        "<package><metadata><licenseUrl>https://example.com/license</licenseUrl></metadata></package>"
+    )
+    assets = tmp_path / "project.assets.json"
+    assets.write_text(
+        json.dumps(
+            {
+                "packageFolders": {str(tmp_path): {}},
+                "libraries": {
+                    f"{name}/{version}": {"type": "package", "path": "package"}
+                },
+            }
+        )
+    )
+    output = tmp_path / "notices"
+    copy_licenses(assets, output)
+    folder = output / f"{name}-{version}"
+    source = ROOT / "src/native/uvtools/notices" / f"{name}-{version}"
+    assert (folder / filename).read_bytes() == (source / filename).read_bytes()
+    assert (folder / "PROVENANCE.md").read_bytes() == (
+        source / "PROVENANCE.md"
+    ).read_bytes()
+    assert (
+        f"{name}-{version}/{filename}"
+        in (output / "NUGet-NOTICES.md").read_text()
+    )
 
 
 @pytest.mark.parametrize("package_path", ["../outside", "/etc"])

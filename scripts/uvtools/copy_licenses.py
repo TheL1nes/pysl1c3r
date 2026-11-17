@@ -35,6 +35,21 @@ def copy_package_notices(directory: Path, destination: Path) -> list[str]:
     return copied
 
 
+def copy_fallback_notices(
+    name: str, version: str, destination: Path
+) -> list[str]:
+    fallback = (
+        Path(__file__).resolve().parents[2]
+        / "src/native/uvtools/notices"
+        / f"{name}-{version}"
+    )
+    if not fallback.is_dir():
+        return []
+    notices = copy_package_notices(fallback, destination)
+    shutil.copyfile(fallback / "PROVENANCE.md", destination / "PROVENANCE.md")
+    return notices
+
+
 def copy_package_license(
     identity: str, package: Package, folders: list[Path], output: Path
 ) -> str:
@@ -82,6 +97,8 @@ def copy_package_license(
             declared = f"file: {filename}"
         else:
             declared = f"expression: {declared}"
+    else:
+        notices.extend(copy_fallback_notices(name, version, destination))
     return (
         f"- {identity}: {declared}"
         + (f"; {license_url}" if license_url else "")
