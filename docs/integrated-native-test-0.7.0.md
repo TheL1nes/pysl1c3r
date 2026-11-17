@@ -463,6 +463,13 @@ This verifies these Linux modules for the stated toolchain and reused dependenci
 
 The three non-system dependencies were subsequently built in a fresh directory using the same image, one build job, a 2 GiB memory limit and no network. The cached source archives matched the hashes in the pinned Prusa dependency definitions: LibBGCode `68f82acf1855227d0db8b2af847638dfba0973dab6f568ce879bbb418b732266`, heatshrink `2e2db2366bdf36cb450f0b3229467cbc6ea81a8c690723e4227b0b46f92584fe`, and NanoSVG `e859938fbaee4b351bd8a8b3d3c7a75b40c36885ce00b73faa1ce0b98aa0ad34`. The dependency definitions and CMake modules matched the pinned source. All 36 installed files were byte-identical to the previously used prefix; neither prefix contained symlinks. A SHA-256 of the JSON map from relative filename to file SHA-256, serialized with sorted keys and compact separators, was `8c75f99d07c01c0a2b94f9ac3caf5c7193a9451f61de32a540e7aafa8d574a3e` for both prefixes.
 
+On 2026-11-17, a separate clean checkout and empty dependency directory used
+the same image and downloaded those three source archives again. Their hashes
+matched the values above, and the 36 installed files produced the same
+`8c75f99d07c01c0a2b94f9ac3caf5c7193a9451f61de32a540e7aafa8d574a3e`
+manifest. This independently checks those downloads and outputs; it still uses
+the image's preinstalled system dependencies.
+
 The CMake configuration selected only those three dependencies and used `DEP_MAX_THREADS=1`, `CMAKE_BUILD_TYPE=Release`, `PrusaSlicer_deps_SELECT_ALL=OFF`, and separate `PrusaSlicer_deps_DEP_DOWNLOAD_DIR` and `PrusaSlicer_deps_DEP_INSTALL_PREFIX` directories. A subsequent offline link reused the object files and link flags from the preceding Prusa build, replacing the four dependency archive paths with paths under the new prefix. The linked module before installation was byte-identical to the previous build output; both had SHA-256 `ad6f7adc7b5c5f7fd0c620a2917514e3e0f833f61e8991dd46d07fd6255c9596`. The image's system packages and previously compiled object files were reused. This does not establish provenance for the originally published archive or a clean macOS build.
 
 ## Prusa Linux rebuild with both support patches
