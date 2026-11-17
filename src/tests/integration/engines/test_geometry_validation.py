@@ -231,6 +231,7 @@ def test_validate_dragonfruit_bin_geometry(tmp_path: Path) -> None:
     non_manifold = validate_model_geometry(model).parts[0].geometry
     assert any(f.code == "non_manifold_edges" for f in non_manifold.findings)
     assert "disconnected_components" in non_manifold.skipped
+    assert "non_manifold_vertices" in non_manifold.skipped
 
     model.write_bytes(
         positions[:12] + positions[24:36] + positions[12:24] + positions[36:]
@@ -248,6 +249,20 @@ def test_validate_dragonfruit_bin_geometry(tmp_path: Path) -> None:
     )
     findings = validate_model_geometry(model).parts[0].geometry.findings
     assert any(f.code == "disconnected_components" for f in findings)
+
+    touching = box_triangles((1, 1, 1), (2, 2, 2))
+    model.write_bytes(
+        positions
+        + b"".join(
+            touching[offset + 12 : offset + 48]
+            for offset in range(0, len(touching), 50)
+        )
+    )
+    touching_report = validate_model_geometry(model).parts[0].geometry
+    assert "non_manifold_vertices" in touching_report.checked
+    assert any(
+        f.code == "non_manifold_vertices" for f in touching_report.findings
+    )
 
     for data in (b"", bytes(4), struct.pack("<9f", float("nan"), *([0.0] * 8))):
         model.write_bytes(data)
@@ -337,7 +352,7 @@ def test_validate_stl_geometry(tmp_path: Path):
         "disconnected_components",
         "orientation",
     ]
-    assert report.skipped == []
+    assert report.skipped == ["non_manifold_vertices"]
     assert file.read_bytes() == original
     quick = validate_stl_geometry(file, check_self_intersections=False)
     assert "self_intersections" in quick.skipped

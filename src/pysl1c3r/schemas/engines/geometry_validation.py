@@ -17,6 +17,7 @@ __all__ = [
 GeometryCheck = Literal[
     "open_edges",
     "non_manifold_edges",
+    "non_manifold_vertices",
     "inconsistent_winding",
     "degenerate_faces",
     "disconnected_components",
@@ -29,6 +30,7 @@ class GeometryFinding(BaseModel):
     code: Literal[
         "open_edges",
         "non_manifold_edges",
+        "non_manifold_vertices",
         "inconsistent_winding",
         "inward_orientation",
         "self_intersections",
