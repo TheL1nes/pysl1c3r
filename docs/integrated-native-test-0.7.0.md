@@ -16,6 +16,26 @@ This was a local candidate, not a clean dependency build, GitLab release
 rehearsal, published package or macOS verification. It does not include the
 precise Photon M7 Max width correction in [!232](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/merge_requests/232): this candidate uses the rounded 298 mm value.
 
+An additional local Linux wheel assembled from the CI-built Orca, Dragonfruit
+and UVTools artifacts and the earlier Prusa artifact passed the same installed
+suite: 727 passed, three macOS-only skips and 100% Python coverage. It passed
+the offline Ubuntu 24.04 smoke test, Twine checks and a local HTTP transfer.
+The wheel SHA-256 was
+`c8140359a9431c8c21fb178970afa9cea965ddb3f02ea2f84f157c5e704c6cec`;
+the source distribution SHA-256 was
+`0a3d6274b1f50ca6ea5d7250ebd6f193fc0d361af3b2fdcd1a02ed1d205fb50e`.
+
+The Prusa archive used source key `69fb6459bbba07c4a355d01dd21445cba75e174ce38319d34db8c75b85366b4d`;
+the current key is `a34a7b6aaf58616dc3e6455efbfff8ad1fe9b4a8be84a2458251a2b39a7c1e58`.
+The only Prusa-keyed source change is in `runtime.cpp`, within Orca-only
+conditional code. Compiling the current source for Prusa produced a byte-identical
+object to the earlier build on Linux and macOS. The object SHA-256 values were
+`89041840135fc60073f6990afbafaa90182ebb37c27a97497763a6c17afebc1d` and
+`669b7485234cd9cfac6d53d6dadb4719b8b012b4a3c970817425cdc21f6e26f6`,
+respectively. This supports the local test but does not create or validate a
+Prusa archive for the current key. The candidate also omits !232 and does not
+establish clean dependency builds or a release.
+
 ## Native dependency replacement check
 
 The Linux Prusa and Orca bindings in the combined wheel below each declare
