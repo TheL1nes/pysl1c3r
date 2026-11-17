@@ -34,6 +34,26 @@ def test_release_transfer_retries_only_transient_http_errors(
     assert attempts == expected_attempts
 
 
+@pytest.mark.parametrize(
+    "error", [urllib.error.URLError("offline"), TimeoutError()]
+)
+def test_release_transfer_retries_connection_errors(
+    error: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    attempts = 0
+
+    def urlopen(request: urllib.request.Request, timeout: int) -> BytesIO:
+        nonlocal attempts
+        attempts += 1
+        raise error
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(time, "sleep", lambda seconds: None)
+    with pytest.raises(type(error)):
+        transfer(urllib.request.Request("https://gitlab.invalid/package"))
+    assert attempts == 3
+
+
 def test_release_transfer_checks_bytes_before_replacing_output(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

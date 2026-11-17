@@ -18,7 +18,7 @@ def transfer(request: urllib.request.Request) -> bytes:
         except urllib.error.HTTPError as error:
             if error.code not in (500, 502, 503, 504) or attempt == 2:
                 raise
-        except urllib.error.URLError:
+        except (urllib.error.URLError, TimeoutError):
             if attempt == 2:
                 raise
         time.sleep(2**attempt)
