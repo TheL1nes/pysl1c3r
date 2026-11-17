@@ -468,6 +468,28 @@ def test_orca_uses_selected_filament_flow(tmp_path: Path, profiles: bool):
 
 
 @pytest.mark.native_slicer
+def test_orca_maps_single_filament_to_multiple_variants():
+    options = PrintOptions(
+        filament_diameter=[1.75],
+        filament_extruder_variant=[
+            "Direct Drive Standard",
+            "Direct Drive High Flow",
+        ],
+    )
+    settings = OrcaSlicerBBLSliceSettings(options=options)
+    engine = OrcaSlicer()
+    report = engine.validate_configuration(settings=settings)
+    assert all(
+        error.setting != "filament_self_index" for error in report.errors
+    )
+    options.filament_self_index = [1, 2]
+    report = engine.validate_configuration(settings=settings)
+    assert any(
+        error.setting == "filament_self_index" for error in report.errors
+    )
+
+
+@pytest.mark.native_slicer
 def test_orca_maps_filament_flow_to_nozzle_variants(tmp_path: Path):
     model = tmp_path / "box.stl"
     model.write_bytes(
