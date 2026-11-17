@@ -17,6 +17,9 @@ def test_source_bundle_excludes_local_cargo_state(
     (project / ".cargo").mkdir()
     (project / ".git").mkdir()
     (project / "Cargo.toml").write_text("[package]\nname = 'example'\n")
+    (project / "Cargo.toml").chmod(0o664)
+    (project / "build.rs").write_text("fn main() {}\n")
+    (project / "build.rs").chmod(0o775)
     (project / ".gitignore").write_text("target\n")
     (project / "target/debug/build-output").write_text("binary")
     (project / ".cargo/credentials.toml").write_text("secret")
@@ -34,7 +37,17 @@ def test_source_bundle_excludes_local_cargo_state(
     monkeypatch.setenv("PATH", f"{binary}{os.pathsep}{os.environ['PATH']}")
 
     archive = tmp_path / "sources.tar.gz"
-    subprocess.run(["bash", str(script), str(archive)], check=True)
+    subprocess.run(
+        [
+            "bash",
+            "-c",
+            'umask 000; exec "$@"',
+            "bash",
+            str(script),
+            str(archive),
+        ],
+        check=True,
+    )
     with tarfile.open(archive) as bundle:
         names = bundle.getnames()
         assert "project/Cargo.toml" in names
@@ -43,3 +56,5 @@ def test_source_bundle_excludes_local_cargo_state(
         assert "project/.cargo/credentials.toml" not in names
         assert "project/.git/config" not in names
         assert "project/target/debug/build-output" not in names
+        assert bundle.getmember("project/Cargo.toml").mode == 0o644
+        assert bundle.getmember("project/build.rs").mode == 0o755

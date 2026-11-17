@@ -30,4 +30,5 @@ replace-with = "vendored-sources"
 [source.vendored-sources]
 directory = "../vendor"
 EOF
+chmod -R go-w "$temporary/project"
 tar -czf "$output" -C "$temporary" project vendor
