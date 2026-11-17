@@ -56,7 +56,7 @@
 
 ## 5. Estimates and previews
 
-- [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
+- [x] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
   - For a solid and a hollow box, support material estimates matched the differences between signed PrusaSlicer macOS exports with supports on and off. With a pad enabled on the solid box, support-and-pad material matched the official total less the analytic box volume. Linux and macOS binding estimates agreed. These cases do not establish accuracy for drain holes or variable support trees. See `docs/prusa-2.9.7-estimate-comparison.md`.
   - After the single-filament variant fix, Linux estimates for CaliCat and support-enabled cap matched official Orca 2.5.1 exports within footer precision; feature-grouped model and support volumes also matched for cap. See `docs/orca-2.5.1-estimate-comparison.md`.
   - CTB estimates apply the archive timing overrides without rasterization, and exports reject motion that the selected legacy format cannot encode. Tests cover supported CTB versions and invalid motion; other formats remain to be verified.
