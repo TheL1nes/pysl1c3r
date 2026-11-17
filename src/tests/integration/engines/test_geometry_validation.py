@@ -6,6 +6,7 @@ from zipfile import ZipFile
 import pytest
 
 from pysl1c3r import OrcaSlicer, PrusaSlicer
+from pysl1c3r.core import InvalidModelGeometryError, ModelReadError
 from pysl1c3r.engines.orca_slicer import orca
 from pysl1c3r.engines.prusa_slicer import prusa
 from pysl1c3r.schemas.engines.orca_slicer.output import (
@@ -189,7 +190,7 @@ def test_validate_obj_and_step_geometry(tmp_path: Path) -> None:
 
     unsupported = tmp_path / "model.ply"
     unsupported.touch()
-    with pytest.raises(ValueError, match="STL, 3MF, OBJ or STEP"):
+    with pytest.raises(ValueError, match="STL, BIN, 3MF, OBJ or STEP"):
         validate_model_geometry(unsupported)
 
     obj.write_text("v 0 0 0\nf 1 2 3\n")
@@ -205,12 +206,71 @@ def test_validate_obj_and_step_geometry(tmp_path: Path) -> None:
 
 
 @pytest.mark.native_slicer
+def test_validate_dragonfruit_bin_geometry(tmp_path: Path) -> None:
+    triangles = box_triangles((0, 0, 0), (1, 1, 1))
+    positions = b"".join(
+        triangles[offset + 12 : offset + 48]
+        for offset in range(0, len(triangles), 50)
+    )
+    model = tmp_path / "model.bin"
+    model.write_bytes(positions)
+    report = validate_model_geometry(model)
+    assert report.source_format == "bin"
+    assert report.parts[0].geometry.findings == []
+    assert set(report.parts[0].geometry.skipped) == {
+        "orientation",
+        "self_intersections",
+    }
+    assert model.read_bytes() == positions
+
+    model.write_bytes(positions[36:] + bytes(36))
+    findings = validate_model_geometry(model).parts[0].geometry.findings
+    assert any(f.code == "open_edges" and f.count == 3 for f in findings)
+    assert any(f.code == "degenerate_faces" and f.count == 1 for f in findings)
+
+    model.write_bytes(positions + positions)
+    non_manifold = validate_model_geometry(model).parts[0].geometry
+    assert any(f.code == "non_manifold_edges" for f in non_manifold.findings)
+    assert "disconnected_components" in non_manifold.skipped
+
+    model.write_bytes(
+        positions[:12] + positions[24:36] + positions[12:24] + positions[36:]
+    )
+    findings = validate_model_geometry(model).parts[0].geometry.findings
+    assert any(f.code == "inconsistent_winding" for f in findings)
+
+    second = box_triangles((2, 0, 0), (3, 1, 1))
+    model.write_bytes(
+        positions
+        + b"".join(
+            second[offset + 12 : offset + 48]
+            for offset in range(0, len(second), 50)
+        )
+    )
+    findings = validate_model_geometry(model).parts[0].geometry.findings
+    assert any(f.code == "disconnected_components" for f in findings)
+
+    for data in (b"", bytes(4), struct.pack("<9f", float("nan"), *([0.0] * 8))):
+        model.write_bytes(data)
+        with pytest.raises(InvalidModelGeometryError):
+            validate_model_geometry(model)
+    model.write_bytes(b"x")
+    with pytest.raises(ModelReadError):
+        validate_model_geometry(model)
+
+
+@pytest.mark.native_slicer
 def test_validate_sappho_reports_self_intersections(tmp_path: Path):
     fixture = (
         Path(__file__).parents[2]
         / "test_data/models/Sapphos_Head_Refined.positions.bin.xz"
     )
     positions = lzma.decompress(fixture.read_bytes())
+    raw_model = tmp_path / "sappho.bin"
+    raw_model.write_bytes(positions)
+    raw_report = validate_model_geometry(raw_model)
+    assert raw_report.parts[0].geometry.findings == []
+    assert "self_intersections" in raw_report.parts[0].geometry.skipped
     model = tmp_path / "sappho.stl"
     with model.open("wb") as output:
         output.write(bytes(80) + struct.pack("<I", len(positions) // 36))

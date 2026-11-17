@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import FilePath, validate_call
 
+from pysl1c3r.engines.dragonfruit import bindings
+from pysl1c3r.engines.dragonfruit.errors import dragonfruit_errors
 from pysl1c3r.engines.orca_slicer import orca
 from pysl1c3r.engines.prusa_slicer import prusa
 from pysl1c3r.schemas.engines.geometry_validation import (
@@ -29,7 +31,9 @@ THREE_MF_SUFFIX = ".3mf"
 
 
 def geometry_findings(
-    diagnostics: prusa.STLDiagnostics | orca.STLDiagnostics,
+    diagnostics: prusa.STLDiagnostics
+    | orca.STLDiagnostics
+    | bindings.GeometryDiagnostics,
 ) -> list[GeometryFinding]:
     findings: list[GeometryFinding] = []
     if diagnostics.open_edges:
@@ -80,7 +84,9 @@ def geometry_findings(
 
 
 def geometry_report(
-    diagnostics: prusa.STLDiagnostics | orca.STLDiagnostics,
+    diagnostics: prusa.STLDiagnostics
+    | orca.STLDiagnostics
+    | bindings.GeometryDiagnostics,
 ) -> GeometryValidationReport:
     findings = geometry_findings(diagnostics)
     checked: list[GeometryCheck] = [
@@ -127,6 +133,23 @@ def validate_model_geometry(
     check_placed_surfaces: bool = False,
 ) -> ModelGeometryReport:
     suffix = file.suffix.lower()
+    if suffix == ".bin":
+        with dragonfruit_errors():
+            diagnostics = bindings.inspect_bin(file.resolve())
+        return ModelGeometryReport(
+            source_format="bin",
+            parts=[
+                ModelGeometryPart(
+                    object_index=0,
+                    object_name=file.stem,
+                    part_index=0,
+                    part_name=file.stem,
+                    geometry=geometry_report(diagnostics),
+                )
+            ],
+            placed_surface_intersections=None,
+            skipped=["placed_surface_intersections"],
+        )
     if suffix == STL_SUFFIX:
         return ModelGeometryReport(
             source_format="stl",
@@ -146,7 +169,7 @@ def validate_model_geometry(
         )
     if suffix not in (THREE_MF_SUFFIX, ".obj", ".step", ".stp"):
         raise ValueError(
-            "Geometry validation requires an STL, 3MF, OBJ or STEP file"
+            "Geometry validation requires an STL, BIN, 3MF, OBJ or STEP file"
         )
     if suffix == THREE_MF_SUFFIX:
         source_format: Literal["3mf", "obj", "step"] = "3mf"

@@ -152,6 +152,17 @@ fn info(py: Python<'_>, file: PathBuf) -> PyResult<String> {
 }
 
 #[pyfunction]
+fn inspect_bin(py: Python<'_>, file: PathBuf) -> PyResult<supports::GeometryDiagnostics> {
+    py.detach(move || {
+        let flat = core_io::read_positions_bin(&file).map_err(ModelReadError::new_err)?;
+        if flat.is_empty() || flat.len() % 9 != 0 || flat.iter().any(|value| !value.is_finite()) {
+            return Err(InvalidModelGeometryError::new_err("Invalid triangle coordinates"));
+        }
+        Ok(supports::inspect_geometry(&flat))
+    })
+}
+
+#[pyfunction]
 fn export_project(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, output: PathBuf) -> PyResult<()> {
     py.detach(move || {
         if files.is_empty() { return Err("At least one model is required".to_string()); }
@@ -173,6 +184,7 @@ fn preview_layers(py: Python<'_>, file: PathBuf, layers: Vec<u32>) -> PyResult<V
 
 #[pymodule]
 fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<supports::GeometryDiagnostics>()?;
     m.add("SupportScanTooLargeError", m.py().get_type::<SupportScanTooLargeError>())?;
     m.add("AmbiguousSupportGeometryError", m.py().get_type::<AmbiguousSupportGeometryError>())?;
     m.add("SupportProjectionWorkerError", m.py().get_type::<SupportProjectionWorkerError>())?;
@@ -194,8 +206,9 @@ fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(validate_settings, m)?)?;
     m.add_function(wrap_pyfunction!(slice, m)?)?;
     m.add_function(wrap_pyfunction!(info, m)?)?;
+    m.add_function(wrap_pyfunction!(inspect_bin, m)?)?;
     m.add_function(wrap_pyfunction!(export_project, m)?)?;
     m.add_function(wrap_pyfunction!(preview_layers, m)?)?;
-    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "UnsupportedCtbTimingError", "UnsupportedLayerPreviewError", "estimate", "export_project", "fits_build_volume", "info", "preview_layers", "slice", "validate_settings"])?;
+    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "GeometryDiagnostics", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "UnsupportedCtbTimingError", "UnsupportedLayerPreviewError", "estimate", "export_project", "fits_build_volume", "info", "inspect_bin", "preview_layers", "slice", "validate_settings"])?;
     Ok(())
 }

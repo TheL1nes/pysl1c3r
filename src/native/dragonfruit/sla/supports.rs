@@ -281,6 +281,54 @@ pub fn mesh_components(triangles: &[Triangle]) -> Vec<usize> {
         .collect()
 }
 
+#[pyo3::pyclass(get_all)]
+pub struct GeometryDiagnostics {
+    pub open_edges: usize,
+    pub non_manifold_edges: usize,
+    pub inconsistent_winding_edges: usize,
+    pub degenerate_faces: usize,
+    pub disconnected: Option<bool>,
+    pub outward_orientation: Option<bool>,
+    pub self_intersections: Option<bool>,
+}
+
+pub fn inspect_geometry(flat: &[f32]) -> GeometryDiagnostics {
+    let mut edges: HashMap<(Vertex, Vertex), (usize, i64)> = HashMap::new();
+    let mut valid = Vec::with_capacity(flat.len());
+    let mut degenerate_faces = 0;
+    for triangle in flat.chunks_exact(9) {
+        let u = [0, 1, 2].map(|i| triangle[i + 3] as f64 - triangle[i] as f64);
+        let v = [0, 1, 2].map(|i| triangle[i + 6] as f64 - triangle[i] as f64);
+        let cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        if cross.iter().all(|value| *value == 0.0) {
+            degenerate_faces += 1;
+            continue;
+        }
+        valid.extend_from_slice(triangle);
+        let a = vertex_key(&triangle[0..3]);
+        let b = vertex_key(&triangle[3..6]);
+        let c = vertex_key(&triangle[6..9]);
+        for (u, v) in [(a, b), (b, c), (c, a)] {
+            let (key, direction) = if u < v { ((u, v), 1) } else { ((v, u), -1) };
+            let edge = edges.entry(key).or_default();
+            edge.0 += 1;
+            edge.1 += direction;
+        }
+    }
+    let components = mesh_components(&parse_triangles(&valid));
+    let non_manifold_edges = edges.values().filter(|(count, _)| *count > 2).count();
+    GeometryDiagnostics {
+        open_edges: edges.values().filter(|(count, _)| *count == 1).count(),
+        non_manifold_edges,
+        inconsistent_winding_edges: edges.values().filter(|(count, winding)| *count == 2 && *winding != 0).count(),
+        degenerate_faces,
+        disconnected: (non_manifold_edges == 0)
+            .then(|| components.into_iter().collect::<std::collections::HashSet<_>>().len() > 1),
+        outward_orientation: None,
+        self_intersections: None,
+    }
+}
+
 struct XYIndex<'a> {
     triangles: &'a [Triangle],
     cells: HashMap<(i32, i32), Vec<usize>>,
