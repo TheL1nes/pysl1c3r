@@ -23,6 +23,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPartSettings,
     Project3MFPlacedObject,
     Project3MFPlateReferenceStatus,
+    Project3MFPropertyLoss,
     Project3MFSource,
     Project3MFTransform,
 )
@@ -32,6 +33,7 @@ from slicer_engine.utils.project_3mf import (
     inspect_3mf_structure,
     transform_between_units,
 )
+from slicer_engine.utils.project_3mf_paint import reflect_paint
 from slicer_engine.utils.project_3mf_parts import iter_3mf_bambu_part_references
 from slicer_engine.utils.project_3mf_triangles import (
     CORE_NAMESPACE,
@@ -97,14 +99,8 @@ def format_paint_attributes(
         if source_name in attrs:
             value = attrs[source_name]
             validate_paint(value, max_state)
-            if (
-                reverse_winding
-                and len(value) > 1
-                and not (len(value) == 2 and value.endswith("C"))
-            ):
-                raise ValueError(
-                    "Subdivided paint on a reflected triangle cannot be preserved"
-                )
+            if reverse_winding:
+                value = reflect_paint(value)
             result += f" {target_name}={quoteattr(value)}"
     return result
 
@@ -117,6 +113,7 @@ class PrusaMeshWriter:
         vertices: BinaryIO,
         triangles: BinaryIO,
         vertex_offset: int,
+        triangle_range: tuple[int, int] | None = None,
     ) -> None:
         self.object_id = object_id
         self.transform = transform.values
@@ -136,6 +133,9 @@ class PrusaMeshWriter:
         self.vertex_offset = vertex_offset
         self.vertex_count = 0
         self.triangle_count = 0
+        self.mesh_triangle_count = 0
+        self.triangle_range = triangle_range
+        self.property_overrides = False
         self.elements: list[str] = []
         self.active = False
         self.found = False
@@ -174,11 +174,27 @@ class PrusaMeshWriter:
             f"{CORE_NAMESPACE}}}triangles",
             f"{CORE_NAMESPACE}}}triangle",
         ]:
-            self.write_triangle(attrs)
+            index = self.mesh_triangle_count
+            self.mesh_triangle_count += 1
+            if self.triangle_range is None or (
+                self.triangle_range[0] <= index <= self.triangle_range[1]
+            ):
+                self.write_triangle(attrs)
 
     def write_triangle(self, attrs: dict[str, str]) -> None:
-        if set(attrs) - {"v1", "v2", "v3", *BAMBU_PAINT_ATTRIBUTES}:
+        property_names = {"pid", "p1", "p2", "p3"}
+        if set(attrs) - {
+            "v1",
+            "v2",
+            "v3",
+            *BAMBU_PAINT_ATTRIBUTES,
+            *property_names,
+        }:
             raise ValueError("Unsupported 3MF triangle properties")
+        for name in property_names & attrs.keys():
+            if int(attrs[name]) < (1 if name == "pid" else 0):
+                raise ValueError("Invalid 3MF triangle property")
+            self.property_overrides = True
         indices = tuple(int(attrs[key]) for key in ("v1", "v2", "v3"))
         if any(index < 0 or index >= self.vertex_count for index in indices):
             raise ValueError("Invalid 3MF triangle vertex index")
@@ -200,6 +216,15 @@ class PrusaMeshWriter:
             self.active = False
         self.elements.pop()
 
+    def validate(self, expected_triangles: int | None) -> None:
+        if not self.found or not self.vertex_count or not self.triangle_count:
+            raise ValueError("3MF part has no mesh")
+        if (
+            expected_triangles is not None
+            and self.mesh_triangle_count != expected_triangles
+        ):
+            raise ValueError("3MF part triangle ranges do not cover the mesh")
+
     def doctype(
         self,
         name: str,
@@ -216,6 +241,7 @@ def resolve_prusa_part(
     project: Project3MF,
     root: Project3MFObject,
     placement: Project3MFPlacedObject,
+    direct_part: Project3MFPart | None = None,
 ) -> tuple[
     Project3MFObject,
     Project3MFTransform,
@@ -226,7 +252,7 @@ def resolve_prusa_part(
     transform = transform_between_units(
         Project3MFTransform(), root.unit, project.unit
     )
-    part = None
+    part = direct_part
     for index in placement.component_indices:
         component = current.components[index]
         candidate = parts.get((current.model_path, current.object_id, index))
@@ -246,8 +272,10 @@ def resolve_prusa_part(
         current = child
     if placement.component_indices and part is None:
         raise ValueError("Component role is missing from Bambu metadata")
-    if not placement.component_indices and any(
-        metadata.parts for metadata in root.slicer_metadata
+    if (
+        part is None
+        and not placement.component_indices
+        and any(metadata.parts for metadata in root.slicer_metadata)
     ):
         raise ValueError(
             "Mesh part ranges are not yet supported by normalization"
@@ -260,10 +288,6 @@ def resolve_prusa_part(
         raise ValueError("Unsupported Bambu part role")
     else:
         role = part.role
-    if current.property_group_id is not None:
-        raise ValueError(
-            "Object materials are not yet supported by normalization"
-        )
     return current, transform, part, role
 
 
@@ -320,12 +344,21 @@ def write_prusa_part(
     config: BinaryIO,
     vertex_offset: int,
     triangle_offset: int,
+    property_losses: dict[tuple[str, int], Project3MFPropertyLoss],
+    direct_part: Project3MFPart | None = None,
+    triangle_range: tuple[int, int] | None = None,
+    expected_triangles: int | None = None,
 ) -> tuple[int, int]:
     current, transform, part, role = resolve_prusa_part(
-        objects, parts, project, root, placement
+        objects, parts, project, root, placement, direct_part
     )
     reader = PrusaMeshWriter(
-        current.object_id, transform, vertices, triangles, vertex_offset
+        current.object_id,
+        transform,
+        vertices,
+        triangles,
+        vertex_offset,
+        triangle_range,
     )
     parser = expat.ParserCreate(namespace_separator="}")
     parser.StartElementHandler = reader.start
@@ -335,8 +368,14 @@ def write_prusa_part(
         while chunk := stream.read(READ_CHUNK_SIZE):
             parser.Parse(chunk, False)
         parser.Parse(b"", True)
-    if not reader.found or not reader.vertex_count or not reader.triangle_count:
-        raise ValueError("3MF part has no mesh")
+    reader.validate(expected_triangles)
+    if reader.property_overrides:
+        key = (current.model_path, current.object_id)
+        if key not in property_losses:
+            property_losses[key] = Project3MFPropertyLoss(
+                model_path=current.model_path, object_id=current.object_id
+            )
+        property_losses[key].triangle_overrides = True
     config.write(
         f'<volume firstid="{triangle_offset}" lastid="{triangle_offset + reader.triangle_count - 1}">'
         f'<metadata type="volume" key="volume_type" value={quoteattr(PRUSA_ROLES[role])}/>'.encode()
@@ -696,6 +735,70 @@ def normalization_losses(
     return losses
 
 
+def direct_mesh_part_ranges(
+    project: Project3MF,
+) -> dict[
+    tuple[str, int], tuple[list[tuple[Project3MFPart, tuple[int, int]]], int]
+]:
+    direct_ranges: dict[
+        tuple[str, int],
+        tuple[list[tuple[Project3MFPart, tuple[int, int]]], int],
+    ] = {}
+    for obj in project.objects:
+        if obj.components:
+            continue
+        for metadata in obj.slicer_metadata:
+            if (
+                metadata.source != Project3MFSource.BAMBU_COMPATIBLE
+                or not metadata.parts
+            ):
+                continue
+            ranges: list[tuple[int, int]] = []
+            for part in metadata.parts:
+                if part.first_triangle is None or part.last_triangle is None:
+                    raise ValueError("Missing 3MF part triangle range")
+                ranges.append((part.first_triangle, part.last_triangle))
+            end = 0
+            for first, last in sorted(ranges):
+                if first != end or last < first:
+                    raise ValueError(
+                        "Overlapping or incomplete 3MF part triangle ranges"
+                    )
+                end = last + 1
+            direct_ranges[(obj.model_path, obj.object_id)] = (
+                list(zip(metadata.parts, ranges, strict=True)),
+                end,
+            )
+    return direct_ranges
+
+
+def normalization_part_lookup(
+    project: Project3MF,
+    direct_ranges: dict[
+        tuple[str, int],
+        tuple[list[tuple[Project3MFPart, tuple[int, int]]], int],
+    ],
+) -> dict[tuple[str, int, int | None], Project3MFPart]:
+    references = [
+        ref
+        for ref in iter_3mf_bambu_part_references(project)
+        if (ref.model_path, ref.object_id) not in direct_ranges
+    ]
+    if not references and not direct_ranges:
+        raise ValueError(
+            "Only Bambu projects with part metadata are currently supported"
+        )
+    if any(
+        ref.status != Project3MFPartReferenceStatus.RESOLVED
+        for ref in references
+    ):
+        raise ValueError("Cannot resolve Bambu part references")
+    return {
+        (ref.model_path, ref.object_id, ref.component_index): ref.part
+        for ref in references
+    }
+
+
 @validate_call
 def normalize_3mf_for_prusa(
     source: FilePath, *, output_file_path: Path
@@ -706,20 +809,8 @@ def normalize_3mf_for_prusa(
     if output_file_path.suffix.lower() != ".3mf":
         raise ValueError("Output must be a 3MF file")
     objects = {(obj.model_path, obj.object_id): obj for obj in project.objects}
-    references = list(iter_3mf_bambu_part_references(project))
-    if not references:
-        raise ValueError(
-            "Only Bambu projects with part metadata are currently supported"
-        )
-    if any(
-        ref.status != Project3MFPartReferenceStatus.RESOLVED
-        for ref in references
-    ):
-        raise ValueError("Cannot resolve Bambu part references")
-    part_lookup = {
-        (ref.model_path, ref.object_id, ref.component_index): ref.part
-        for ref in references
-    }
+    direct_ranges = direct_mesh_part_ranges(project)
+    part_lookup = normalization_part_lookup(project, direct_ranges)
     translations = prusa_plate_translations(project)
     bed_shape = (
         next(
@@ -748,6 +839,15 @@ def normalize_3mf_for_prusa(
         project_setting_losses=project_setting_losses,
     )
     losses.extend(material_losses)
+    property_losses = {
+        (obj.model_path, obj.object_id): Project3MFPropertyLoss(
+            model_path=obj.model_path,
+            object_id=obj.object_id,
+            object_defaults=True,
+        )
+        for obj in project.objects
+        if obj.property_group_id is not None or obj.property_index is not None
+    }
     part_count = 0
     with TemporaryDirectory(dir=output_file_path.parent) as directory:
         staged = Path(directory) / "normalized.3mf"
@@ -791,22 +891,32 @@ def normalize_3mf_for_prusa(
                         TemporaryFile() as triangles,
                     ):
                         for placement in instance.placed_objects:
-                            vertex_count, triangle_count = write_prusa_part(
-                                original,
-                                objects,
-                                part_lookup,
-                                project,
-                                root,
-                                placement,
-                                vertices,
-                                triangles,
-                                config,
-                                vertex_offset,
-                                triangle_offset,
+                            direct, expected = direct_ranges.get(
+                                (root.model_path, root.object_id), ([], 0)
                             )
-                            vertex_offset += vertex_count
-                            triangle_offset += triangle_count
-                            part_count += 1
+                            for direct_part, triangle_range in [*direct] or [
+                                (None, None)
+                            ]:
+                                vertex_count, triangle_count = write_prusa_part(
+                                    original,
+                                    objects,
+                                    part_lookup,
+                                    project,
+                                    root,
+                                    placement,
+                                    vertices,
+                                    triangles,
+                                    config,
+                                    vertex_offset,
+                                    triangle_offset,
+                                    property_losses,
+                                    direct_part,
+                                    triangle_range,
+                                    expected or None,
+                                )
+                                vertex_offset += vertex_count
+                                triangle_offset += triangle_count
+                                part_count += 1
                         vertices.seek(0)
                         copyfileobj(vertices, model)
                         model.write(b"</vertices><triangles>")
@@ -838,6 +948,8 @@ def normalize_3mf_for_prusa(
                     copyfileobj(config, metadata)
             write_prusa_settings(target, bed_shape, config_lines)
         link(staged, output_file_path)
+    if property_losses:
+        losses.append(Project3MFNormalizationLoss.VISUAL_PROPERTIES)
     return Project3MFNormalizationResult(
         output_file_path=output_file_path,
         object_count=len(project.instances),
@@ -845,6 +957,7 @@ def normalize_3mf_for_prusa(
         bed_shape_mm=bed_shape,
         losses=losses,
         metadata_losses=metadata_losses,
+        property_losses=list(property_losses.values()),
         omitted_objects=omitted_objects,
         project_setting_losses=project_setting_losses,
     )

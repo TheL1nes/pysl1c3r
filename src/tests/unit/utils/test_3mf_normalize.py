@@ -33,6 +33,7 @@ from slicer_engine.utils.project_3mf import (
     parse_prusa_strings,
     read_part_settings,
 )
+from slicer_engine.utils.project_3mf_geometry import iter_3mf_prusa_part_bounds
 from slicer_engine.utils.project_3mf_normalize import (
     PrusaMeshWriter,
     normalization_losses,
@@ -56,6 +57,139 @@ FIXTURE = (
     Path(__file__).parents[2]
     / "test_data/models/three_mf/bambu-auto-pa-line-dual.3mf"
 )
+PRUSA_FIXTURE = FIXTURE.with_name("prusa-fdm-roundtrip.3mf")
+
+
+def make_range_project(
+    path: Path, ranges: list[tuple[int, int]] | None = None
+) -> None:
+    with (
+        ZipFile(PRUSA_FIXTURE) as original,
+        ZipFile(path, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            name = item.filename
+            if name == "Metadata/Slic3r_PE_model.config":
+                root = ElementTree.fromstring(data)
+                roles = {
+                    "ModelPart": "normal_part",
+                    "NegativeVolume": "negative_part",
+                    "ParameterModifier": "modifier_part",
+                }
+                for obj in root.findall("object"):
+                    for index, volume in enumerate(obj.findall("volume")):
+                        volume.tag = "part"
+                        role = next(
+                            node
+                            for node in volume.findall("metadata")
+                            if node.get("key") == "volume_type"
+                        )
+                        volume.set("subtype", roles[role.get("value", "")])
+                        volume.remove(role)
+                        if ranges is not None and obj.get("id") == "1":
+                            volume.set("firstid", str(ranges[index][0]))
+                            volume.set("lastid", str(ranges[index][1]))
+                data = ElementTree.tostring(root)
+                name = "Metadata/model_settings.config"
+            elif name == "3D/3dmodel.model":
+                data = re.sub(rb' slic3rpe:[^= ]+="[^"]*"', b"", data)
+            target.writestr(name, data)
+
+
+def test_normalize_legacy_mesh_ranges_preserves_parts(tmp_path: Path):
+    source = tmp_path / "ranges.3mf"
+    make_range_project(source)
+    original = source.read_bytes()
+    output = tmp_path / "normalized.3mf"
+    result = normalize_3mf_for_prusa(source, output_file_path=output)
+    before = PrusaSlicer().info(PRUSA_FIXTURE)[0]
+    after = PrusaSlicer().info(output)[0]
+    assert result.object_count == 2 and result.part_count == 6
+    assert after.number_of_facets == before.number_of_facets
+    assert after.volume == pytest.approx(before.volume)
+    project = inspect_3mf_structure(output)
+    original_project = inspect_3mf_structure(PRUSA_FIXTURE)
+    original_parts = list(
+        iter_3mf_prusa_part_bounds(
+            original_project, original_project.root_model_path
+        )
+    )
+    output_parts = list(
+        iter_3mf_prusa_part_bounds(project, project.root_model_path)
+    )
+    assert len(original_parts) == len(output_parts) == 6
+    for original_part, output_part in zip(
+        original_parts, output_parts, strict=True
+    ):
+        assert original_part.triangle_count == output_part.triangle_count
+        assert (
+            original_part.part.declared_extruder
+            == output_part.part.declared_extruder
+        )
+        assert (
+            original_part.bounds is not None and output_part.bounds is not None
+        )
+        assert output_part.bounds.min_mm == pytest.approx(
+            original_part.bounds.min_mm
+        )
+        assert output_part.bounds.max_mm == pytest.approx(
+            original_part.bounds.max_mm
+        )
+    assert [
+        [part.role for part in obj.slicer_metadata[0].parts]
+        for obj in project.objects
+    ] == [
+        [Project3MFPartRole.MODEL, Project3MFPartRole.NEGATIVE],
+        [
+            Project3MFPartRole.MODEL,
+            Project3MFPartRole.MODEL,
+            Project3MFPartRole.MODIFIER,
+            Project3MFPartRole.MODIFIER,
+        ],
+    ]
+    assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    "ranges",
+    [
+        [(0, 10), (12, 23)],
+        [(0, 12), (12, 23)],
+        [(0, 11), (12, 24)],
+        [(0, 11), (12, 22)],
+    ],
+)
+def test_normalize_rejects_invalid_mesh_ranges(
+    tmp_path: Path, ranges: list[tuple[int, int]]
+):
+    source = tmp_path / "ranges.3mf"
+    make_range_project(source, ranges)
+    original = source.read_bytes()
+    output = tmp_path / "normalized.3mf"
+    with pytest.raises(ValueError, match="3MF part triangle range"):
+        normalize_3mf_for_prusa(source, output_file_path=output)
+    assert not output.exists()
+    assert source.read_bytes() == original
+
+
+def test_normalize_rejects_missing_mesh_range(tmp_path: Path):
+    full = tmp_path / "full.3mf"
+    make_range_project(full)
+    source = tmp_path / "missing.3mf"
+    with (
+        ZipFile(full) as original,
+        ZipFile(source, "w", ZIP_DEFLATED) as target,
+    ):
+        for item in original.infolist():
+            data = original.read(item.filename)
+            if item.filename == "Metadata/model_settings.config":
+                data = data.replace(b' lastid="11"', b"", 1)
+            target.writestr(item, data)
+    output = tmp_path / "normalized.3mf"
+    with pytest.raises(ValueError, match="Missing 3MF part triangle range"):
+        normalize_3mf_for_prusa(source, output_file_path=output)
+    assert not output.exists()
 
 
 def test_normalization_rejects_unplaced_component_cycle(tmp_path: Path):
@@ -117,12 +251,16 @@ def test_normalize_bambu_preserves_printable_geometry_roles_and_extruders(
     assert Project3MFNormalizationLoss.PLATES not in result.losses
     assert result.bed_shape_mm == [(0, 0), (350, 0), (350, 320), (0, 320)]
     assert Project3MFNormalizationLoss.MATERIALS in result.losses
+    assert result.property_losses == []
     assert Project3MFNormalizationLoss.SOURCE_METADATA in result.losses
     assert FIXTURE.read_bytes() == source
 
 
-def test_normalization_rejects_material_properties_without_overwriting_source(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    ("defaults", "overrides"), [(True, False), (False, True), (True, True)]
+)
+def test_normalization_reports_lost_visual_properties(
+    tmp_path: Path, defaults: bool, overrides: bool
 ):
     source = tmp_path / "painted.3mf"
     with (
@@ -132,16 +270,68 @@ def test_normalization_rejects_material_properties_without_overwriting_source(
         for item in original.infolist():
             data = original.read(item.filename)
             if item.filename == "3D/Objects/object_1.model":
-                data = data.replace(b"<triangle ", b'<triangle pid="1" ', 1)
+                data = data.replace(
+                    b"<resources>",
+                    b'<resources><basematerials id="42"><base name="red" displaycolor="#FF0000"/></basematerials>',
+                    1,
+                )
+                if defaults:
+                    data = data.replace(
+                        b'<object id="1"',
+                        b'<object id="1" pid="42" pindex="0"',
+                        1,
+                    )
+                if overrides:
+                    data = data.replace(
+                        b"<triangle ",
+                        b'<triangle pid="42" p1="0" paint_supports="4" ',
+                        1,
+                    )
             target.writestr(item, data)
     before = source.read_bytes()
     output = tmp_path / "result.3mf"
-    with pytest.raises(ValueError, match="Unsupported 3MF triangle properties"):
-        normalize_3mf_for_prusa(source, output_file_path=output)
+    result = normalize_3mf_for_prusa(source, output_file_path=output)
+    assert Project3MFNormalizationLoss.VISUAL_PROPERTIES in result.losses
+    assert len(result.property_losses) == 1
+    loss = result.property_losses[0]
+    assert (loss.model_path, loss.object_id) == ("3D/Objects/object_1.model", 1)
+    assert (loss.object_defaults, loss.triangle_overrides) == (
+        defaults,
+        overrides,
+    )
+    reference = tmp_path / "reference.3mf"
+    normalize_3mf_for_prusa(FIXTURE, output_file_path=reference)
+    expected = PrusaSlicer().info(reference)[0]
+    actual = PrusaSlicer().info(output)[0]
+    assert actual.number_of_facets == expected.number_of_facets == 96
+    assert actual.volume == pytest.approx(expected.volume)
+    if overrides:
+        converted = inspect_3mf_structure(output)
+        assert any(
+            triangle.prusa_custom_supports == "4"
+            for triangle in iter_3mf_triangle_properties(
+                converted, converted.root_model_path
+            )
+        )
     assert source.read_bytes() == before
-    assert not output.exists()
     with pytest.raises(FileExistsError):
         normalize_3mf_for_prusa(source, output_file_path=source)
+
+
+@pytest.mark.parametrize("property_name", ["pid", "p1", "p2", "p3"])
+def test_normalization_rejects_negative_triangle_properties(property_name: str):
+    writer = PrusaMeshWriter(1, Project3MFTransform(), BytesIO(), BytesIO(), 0)
+    writer.vertex_count = 3
+    with pytest.raises(ValueError, match="Invalid 3MF triangle property"):
+        writer.write_triangle(
+            {"v1": "0", "v2": "1", "v3": "2", property_name: "-1"}
+        )
+
+
+def test_normalization_rejects_unknown_triangle_properties():
+    writer = PrusaMeshWriter(1, Project3MFTransform(), BytesIO(), BytesIO(), 0)
+    with pytest.raises(ValueError, match="Unsupported 3MF triangle properties"):
+        writer.write_triangle({"v1": "0", "v2": "1", "v3": "2", "unknown": "1"})
 
 
 @pytest.mark.parametrize(
@@ -279,17 +469,6 @@ def test_part_resolution_rejects_ambiguous_or_unsupported_data():
     with pytest.raises(ValueError, match="object role"):
         resolve_prusa_part(objects, parts, project, other_root, direct)
     leaf_key = (placement.model_path, placement.object_id)
-    material_leaf = objects[leaf_key].model_copy(
-        update={"property_group_id": 1}
-    )
-    with pytest.raises(ValueError, match="Object materials"):
-        resolve_prusa_part(
-            {**objects, leaf_key: material_leaf},
-            parts,
-            project,
-            root,
-            placement,
-        )
     child = objects[leaf_key]
     nested_child = child.model_copy(update={"components": [root.components[0]]})
     nested = placement.model_copy(update={"component_indices": (0, 0)})
@@ -1256,9 +1435,7 @@ def test_reflected_component_matches_orca_and_keeps_paint(
     assert source.read_bytes() == original_bytes
 
 
-def test_reflected_subdivided_paint_is_rejected_without_changing_source(
-    tmp_path: Path,
-):
+def test_reflected_subdivided_paint_survives_prusa_round_trip(tmp_path: Path):
     source = tmp_path / "reflected-paint.3mf"
     with (
         ZipFile(FIXTURE) as original,
@@ -1279,11 +1456,13 @@ def test_reflected_subdivided_paint_is_rejected_without_changing_source(
             target.writestr(item, data)
     before = source.read_bytes()
     output = tmp_path / "output.3mf"
-    with pytest.raises(
-        ValueError, match="Subdivided paint on a reflected triangle"
-    ):
-        normalize_3mf_for_prusa(source, output_file_path=output)
-    assert not output.exists()
+    normalize_3mf_for_prusa(source, output_file_path=output)
+    round_trip = tmp_path / "round-trip.3mf"
+    PrusaSlicer().export_project(output, output_file_path=round_trip)
+    project = inspect_3mf_structure(round_trip)
+    paint = list(iter_3mf_triangle_properties(project, project.root_model_path))
+    assert [item.prusa_mmu_segmentation for item in paint].count("489") == 1
+    assert [item.prusa_mmu_segmentation for item in paint].count("841") == 7
     assert source.read_bytes() == before
 
 
