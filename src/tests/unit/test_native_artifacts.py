@@ -52,8 +52,23 @@ def native_wheel(tmp_path: Path) -> Path:
         archive.writestr(
             "slicer_engine/licenses/orca/mcut/LICENSE.txt", b"mcut"
         )
+        for backend in ("prusa", "orca", "dragonfruit"):
+            archive.writestr(
+                f"slicer_engine/licenses/{backend}/system-linux/libtbb12/copyright",
+                b"tbb notice",
+            )
+            archive.writestr(
+                f"slicer_engine/licenses/{backend}/system-macos/xz/5.8.4/COPYING",
+                b"xz notice",
+            )
         archive.writestr(
             "slicer_engine/licenses/orca/../../injected.txt", b"invalid"
+        )
+        archive.writestr(
+            "slicer_engine/licenses/prusa/../../injected.txt", b"invalid"
+        )
+        archive.writestr(
+            "slicer_engine/licenses/dragonfruit/../../injected.txt", b"invalid"
         )
         archive.writestr("slicer_engine/licenses/", b"")
         archive.writestr(
@@ -120,6 +135,8 @@ def native_repository(tmp_path: Path) -> Path:
         ("src/native/core/prusa.patch", {"prusa"}),
         ("src/native/core/orca.patch", {"orca"}),
         ("src/native/core/orca-revision.txt", {"orca"}),
+        ("scripts/linux_native_notices.py", {"prusa", "orca", "dragonfruit"}),
+        ("scripts/macos_native_notices.py", {"prusa", "orca", "dragonfruit"}),
         ("src/native/licenses/orca/mcut/LICENSE.txt", {"orca"}),
         ("src/native/core/prusa-revision.txt", {"prusa", "orca"}),
         ("src/native/api.hpp", {"prusa", "orca"}),
@@ -190,6 +207,12 @@ def test_native_archive_contains_only_selected_backend(
     }
     if backend == "orca":
         expected["slicer_engine/licenses/orca/mcut/LICENSE.txt"] = b"mcut"
+    expected[
+        f"slicer_engine/licenses/{backend}/system-linux/libtbb12/copyright"
+    ] = b"tbb notice"
+    expected[
+        f"slicer_engine/licenses/{backend}/system-macos/xz/5.8.4/COPYING"
+    ] = b"xz notice"
     with tarfile.open(output) as archive:
         assert set(archive.getnames()) == set(expected)
         for member in archive:

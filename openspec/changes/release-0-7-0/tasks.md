@@ -15,6 +15,7 @@
 ## 3. Materials and plates
 
 - [ ] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
+  - An official Orca 2.5 comparison of the painted multi-plate fixture remains inconclusive: the original project is rejected by the CLI, and a modified copy produced different effective settings. See `docs/orca-2.5.0-estimate-comparison.md`.
 - [x] 3.2 Implement Orca plate selection and per-plate and per-material results; test multi-plate and single-plate regressions.
 - [x] 3.3 Implement Prusa plate selection within actual FDM and SLA capabilities; test supported paths and explicit unsupported errors.
 - [x] 3.4 Document material and plate support and verify examples against the public API.
@@ -33,6 +34,7 @@
   - PrusaSlicer 2.9.7 comparison: 11 of 12 cases passed the existing tolerances; investigate the supported `cap.stl` SLA discrepancy documented in `docs/prusa-2.9.7-estimate-comparison.md`.
   - In six diagnostic runs, fast estimation and rasterization agreed when reusing the same sliced geometry. Independent `cap.stl` runs with two threads had matching support points but different support-tree meshes. Four experimental runs matched after serializing the support-tree routing step; its exact mechanism remains unconfirmed.
   - The Prusa binding now runs that default-tree routing step sequentially and has a real-model regression comparing one and two threads. Three branching-tree estimates varied even with one thread. Isolated experiments showed that the process-wide C random state can affect this model's branching estimate; see [issue #9](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/9). Comparisons for other configurations and upstream releases remain open.
+  - Orca 2.5 estimates and model/support material matched official G-code for three single-filament models with supports enabled; totals and times also matched with supports disabled. See `docs/orca-2.5.0-estimate-comparison.md`. The Prusa SLA discrepancy in [issue #6](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/6) and other configurations remain open.
 - [x] 5.2 Expose embedded thumbnails and generated model PNGs; test their provenance and image output.
 - [x] 5.3 Implement supported archive layer range previews; test range boundaries and output images.
 - [x] 5.4 Render G-code previews with available move and material distinctions; test representative layers and document the API.
@@ -45,7 +47,9 @@
 ## 7. Native versions and UVTools
 
 - [ ] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
-  - OrcaSlicer 2.5.0 is pinned with regenerated settings and rebased patches. Schema generation produced identical Python models on Linux and macOS. STEP, painted supports and model validation have been tested; an independent upstream comparison and the full license audit remain open. See `docs/benchmarks/orca-2.5.0-macos.md`.
+  - OrcaSlicer 2.5.0 is pinned with regenerated settings and rebased patches. Schema generation produced identical Python models on Linux and macOS. STEP, painted supports and model validation have been tested. Six estimates agreed with full G-code exports from the official 2.5.0 release within footer rounding: `docs/orca-2.5.0-estimate-comparison.md`. Further configurations and the full license audit remain open.
+  - Linux builds associate bundled shared libraries with installed packages and include their copyright files and common license texts. A locally built Orca wheel and its native archive retained the notices. The audit of static dependencies, macOS and final release artifacts remains open: [issue #8](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/8).
+  - macOS builds use delocate to identify external Homebrew libraries and include their formula license files. Locally assembled Prusa, Orca and Dragonfruit stages were checked; an Orca test wheel and native archive retained the XZ and OpenSSL notices. Static dependencies and final release artifacts remain open.
 - [ ] 7.2 Build and test backend-specific artifacts on Linux x86_64 and macOS arm64; document reproducible builds.
   - App-local ICU passed an initial clean Ubuntu test for [issue #7](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/7). A locally assembled macOS 27 wheel passed installation tests, but its license set is incomplete; verify the release artifacts and other supported environments.
   - A later locally assembled macOS 27 arm64 test wheel with Orca 2.5.0 passed 501 tests (two Linux-only tests skipped), with 100% Python coverage. It is not a release artifact or a substitute for the outstanding license audit.
