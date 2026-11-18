@@ -8,7 +8,14 @@ import pytest
 
 from pysl1c3r import OrcaSlicer, PrusaSlicer
 from pysl1c3r.core import InvalidModelGeometryError, ModelReadError
+from pysl1c3r.engines.orca_slicer import orca
 from pysl1c3r.engines.prusa_slicer import prusa
+from pysl1c3r.schemas.engines.orca_slicer.output import (
+    ModelGeometryDiagnostics as OrcaGeometryDiagnostics,
+)
+from pysl1c3r.schemas.engines.prusa_slicer.output import (
+    ModelGeometryDiagnostics as PrusaGeometryDiagnostics,
+)
 from pysl1c3r.utils.geometry_validation import (
     repair_stl_geometry,
     validate_model_geometry,
@@ -28,6 +35,20 @@ def test_validate_model_geometry_reports_open_part(tmp_path: Path) -> None:
     original = PrusaSlicer().export_project(
         model, output_file_path=tmp_path / "cube.3mf"
     )
+    native_geometry = orca.inspect_model_geometry(str(original))
+    for schema in (PrusaGeometryDiagnostics, OrcaGeometryDiagnostics):
+        result = schema.model_validate(native_geometry)
+        assert result.parts[0].object_index == 0
+        assert (
+            result.parts[0].object_name == native_geometry.parts[0].object_name
+        )
+        assert result.parts[0].geometry.open_edges == 0
+        assert result.placed_surface_intersections is None
+        result.parts[0].object_name = "none"
+        assert (
+            schema.model_validate(result.model_dump()).parts[0].object_name
+            == "none"
+        )
     valid = validate_model_geometry(original)
     assert len(valid.parts) == 1
     assert valid.parts[0].geometry.findings == []
