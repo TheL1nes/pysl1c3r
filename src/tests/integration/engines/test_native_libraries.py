@@ -818,7 +818,13 @@ def test_dragonfruit_sappho_supports_estimate_and_export_agree(tmp_path):
     assert estimate.support_count > 0
     assert estimate.support_material_g > 0
     assert supported.is_file()
-    assert engine.info(supported)[0].manifold
+    supported_info = engine.info(supported)[0]
+    assert supported_info.manifold
+    assert estimate.model_material_ml is not None
+    support_mesh_ml = supported_info.volume / 1000 - estimate.model_material_ml
+    assert support_mesh_ml == pytest.approx(
+        estimate.support_material_ml, rel=0.02
+    )
     result = engine.slice(
         model,
         settings=DragonfruitSliceSettings(
