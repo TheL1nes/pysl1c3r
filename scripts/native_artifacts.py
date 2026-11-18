@@ -27,6 +27,12 @@ BINDINGS: dict[Backend, str] = {
     "dragonfruit": "dragonfruit/bindings",
     "uvtools": "uvtools/uvtools_probe",
 }
+LICENSES: dict[Backend, str] = {
+    "prusa": "pysl1c3r/licenses/prusa-LICENSE",
+    "orca": "pysl1c3r/licenses/orca-LICENSE",
+    "dragonfruit": "pysl1c3r/licenses/dragonfruit/LICENSE",
+    "uvtools": "pysl1c3r/engines/uvtools/licenses/UVtools-LICENSE",
+}
 INPUTS: dict[Backend, tuple[str, ...]] = {
     "prusa": (
         "src/native/api.hpp",
@@ -52,6 +58,7 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
         ":(exclude)src/native/core/prusa*.patch",
     ),
     "dragonfruit": (
+        "LICENSE",
         "src/native/dragonfruit",
         "scripts/rust_native_notices.py",
         "rust-toolchain.toml",
@@ -125,10 +132,12 @@ def native_revision(root: Path, backend: Backend) -> str:
 
 
 def is_native_file(name: str, backend: Backend) -> bool:
+    path = PurePosixPath(name)
+    if ".." in path.parts:
+        return False
     if backend == "uvtools":
-        path = PurePosixPath(name)
         prefix = PurePosixPath("pysl1c3r/engines/uvtools")
-        if ".." in path.parts or not path.is_relative_to(prefix):
+        if not path.is_relative_to(prefix):
             return False
         relative = path.relative_to(prefix)
         if len(relative.parts) == 1:
@@ -144,7 +153,7 @@ def is_native_file(name: str, backend: Backend) -> bool:
             ".dylibs",
         }
     folder = BINDINGS[backend].split("/")[0]
-    license_file = ".." not in PurePosixPath(name).parts and (
+    license_file = (
         name == f"pysl1c3r/licenses/{backend}-LICENSE"
         or name.startswith(f"pysl1c3r/licenses/{backend}/")
     )
@@ -222,6 +231,8 @@ def pack_native(wheel: Path, output: Path, backend: Backend) -> None:
             raise ValueError(f"Wheel is missing native binding: {binding}")
         if backend == "uvtools":
             validate_uvtools_files(names)
+        if LICENSES[backend] not in names:
+            raise ValueError(f"Artifact is missing {backend} license")
         with tarfile.open(output, "w:gz") as archive:
             for name in names:
                 member = tarfile.TarInfo(name)
@@ -269,6 +280,14 @@ def download_native(
                     archive.extract(member, output, filter="data")
     if backend == "uvtools":
         validate_uvtools_files(names)
+    if LICENSES[backend] not in names:
+        raise ValueError(f"Artifact is missing {backend} license")
+    binding = BINDINGS[backend]
+    if not any(
+        f"pysl1c3r/engines/{binding}{suffix}" in names
+        for suffix in EXTENSION_SUFFIXES
+    ):
+        raise ValueError(f"Artifact is missing native binding: {binding}")
 
 
 def artifact_request(
