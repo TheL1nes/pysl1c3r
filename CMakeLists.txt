@@ -78,6 +78,10 @@ if(cpp_engines)
         set(SLICER_ENGINE_${ENGINE}_SOURCE "" CACHE PATH "Pinned ${engine} source checkout")
         set(engine_prefix "${CMAKE_PREFIX_PATH}")
         set(engine_dependencies)
+        if(APPLE AND LIBLZMA_LIBRARY_RELEASE)
+            list(APPEND engine_dependencies
+                "-DLIBLZMA_LIBRARY_RELEASE:FILEPATH=${LIBLZMA_LIBRARY_RELEASE}")
+        endif()
         if(engine STREQUAL "orca" AND SLICER_ENGINE_ORCA_DEPS_PREFIX)
             list(PREPEND engine_prefix "${SLICER_ENGINE_ORCA_DEPS_PREFIX}")
             if(EXISTS "${SLICER_ENGINE_ORCA_DEPS_PREFIX}/include/expat.h" AND
