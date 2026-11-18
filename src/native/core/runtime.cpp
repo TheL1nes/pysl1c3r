@@ -370,6 +370,32 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
 }
 
 #ifndef PRUSA
+static std::string manual_filament_map_error(const DynamicPrintConfig& config)
+{
+    const auto* mode = config.option<ConfigOptionEnum<FilamentMapMode>>("filament_map_mode");
+    if (!mode || (mode->value != fmmManual && mode->value != fmmNozzleManual)) return {};
+    const auto* mapping = config.option<ConfigOptionInts>("filament_map");
+    const auto* filaments = config.option<ConfigOptionFloats>("filament_diameter");
+    const auto* nozzles = config.option<ConfigOptionFloats>("nozzle_diameter");
+    if (!mapping || !filaments || !nozzles || mapping->size() != filaments->size() ||
+        std::any_of(mapping->values.begin(), mapping->values.end(),
+                    [nozzles](int extruder) { return extruder < 1 || static_cast<size_t>(extruder) > nozzles->size(); }))
+        return "filament_map: Manual filament mapping requires one available extruder number per filament";
+    return {};
+}
+
+static std::map<std::string, std::string> purge_configuration_errors(const DynamicPrintConfig& config)
+{
+    std::map<std::string, std::string> errors;
+    for (const char* name : {"flush_volumes_matrix", "flush_multiplier", "flush_multiplier_fast"}) {
+        const auto* values = config.option<ConfigOptionFloats>(name);
+        if (values && std::any_of(values->values.begin(), values->values.end(),
+                                  [](double value) { return !std::isfinite(value) || value < 0.; }))
+            errors.emplace(name, "Purge values must be finite and non-negative");
+    }
+    return errors;
+}
+
 static arrangement::ArrangePolygons bed_exclusions(const DynamicPrintConfig& config)
 {
     arrangement::ArrangePolygons exclusions;
@@ -712,7 +738,11 @@ std::map<std::string, std::string> validate_orca_configuration(
     std::lock_guard<std::mutex> guard(mutex);
     auto config = load_configuration("fdm", profiles, options_json, filament_count);
     config.normalize_fdm();
-    return config.validate();
+    auto errors = config.validate();
+    if (auto error = manual_filament_map_error(config); !error.empty())
+        errors.emplace("filament_map", std::move(error));
+    errors.merge(purge_configuration_errors(config));
+    return errors;
 }
 
 bool fits_orca_build_volume(const std::string& file, const std::string& options_json,
@@ -723,6 +753,10 @@ bool fits_orca_build_volume(const std::string& file, const std::string& options_
         throw std::invalid_argument("Plate selection requires a 3MF project");
     std::lock_guard<std::mutex> guard(mutex);
     auto config = load_configuration("fdm", profiles, options_json, filament_count);
+    if (auto error = manual_filament_map_error(config); !error.empty())
+        throw OrcaConfigurationError(error);
+    if (auto errors = purge_configuration_errors(config); !errors.empty())
+        throw OrcaConfigurationError(errors.begin()->first + ": " + errors.begin()->second);
     const auto* bed = config.option<ConfigOptionPoints>("printable_area");
     if (!bed || bed->values.empty()) throw std::invalid_argument("A build plate is required");
     const auto* areas = config.option<ConfigOptionPointsGroups>("extruder_printable_area");
@@ -807,6 +841,12 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
             }
 #endif
             if (technology == "fdm") config.normalize_fdm();
+#ifndef PRUSA
+            if (auto error = manual_filament_map_error(config); !error.empty())
+                throw OrcaConfigurationError(error);
+            if (auto errors = purge_configuration_errors(config); !errors.empty())
+                throw OrcaConfigurationError(errors.begin()->first + ": " + errors.begin()->second);
+#endif
 #ifdef PRUSA
             boost::optional<Semver> project_version;
             Model model;

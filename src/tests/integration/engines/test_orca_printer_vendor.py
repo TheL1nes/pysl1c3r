@@ -1,5 +1,7 @@
 import re
 import struct
+import subprocess
+import sys
 from io import BytesIO
 from pathlib import Path
 
@@ -189,6 +191,50 @@ def test_orca_manual_map_accepts_two_nozzles(tmp_path: Path):
 
 
 @pytest.mark.native_slicer
+def test_orca_native_binding_rejects_incomplete_manual_map(tmp_path: Path):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (10, 10, 5))
+    )
+    script = """
+import json
+import sys
+from pysl1c3r.engines.orca_slicer import orca
+
+options = json.dumps({
+    "filament_diameter": [1.75, 1.75],
+    "filament_colour": ["#ff0000", "#0000ff"],
+    "filament_map_mode": "Manual",
+    "filament_map": [1],
+})
+try:
+    orca.run([sys.argv[1]], options, [], "{}", "fdm", "", "", 1, True,
+             0, 0, False, [orca.MaterialAssignment(0, None, 2)])
+except orca.OrcaConfigurationError as error:
+    assert "filament_map" in str(error)
+else:
+    raise AssertionError("Native binding accepted an incomplete map")
+assert "filament_map" in orca.validate_orca_configuration(options, [], 0)
+try:
+    orca.fits_orca_build_volume(sys.argv[1], options, [], 0, "{}", 0)
+except orca.OrcaConfigurationError as error:
+    assert "filament_map" in str(error)
+else:
+    raise AssertionError("Build volume validation accepted an incomplete map")
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(model)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.native_slicer
 @pytest.mark.parametrize(
     "field",
     [
@@ -229,6 +275,69 @@ def test_orca_rejects_unavailable_filament(tmp_path: Path, field: str):
     report = engine.validate_model_configuration(model, settings=settings)
     assert not report.valid
     assert any(error.setting == field for error in report.errors)
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    ("field", "options"),
+    [
+        (
+            "flush_volumes_matrix",
+            PrintOptions(flush_volumes_matrix=[0, -1, 1, 0]),
+        ),
+        ("flush_multiplier", PrintOptions(flush_multiplier=[-0.1])),
+        ("flush_multiplier_fast", PrintOptions(flush_multiplier_fast=[-0.1])),
+    ],
+)
+def test_orca_rejects_negative_purge_values(
+    tmp_path: Path, field: str, options: PrintOptions
+):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 2))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P"],
+        options=options,
+        outputdir=tmp_path,
+    )
+    engine = OrcaSlicer()
+    report = engine.validate_configuration(settings=settings)
+    assert not report.valid
+    assert any(error.setting == field for error in report.errors)
+    report = engine.validate_model_configuration(model, settings=settings)
+    assert not report.valid
+    assert any(error.setting == field for error in report.errors)
+    for operation in (
+        engine.validate_build_volume,
+        engine.estimate,
+        engine.slice,
+    ):
+        with pytest.raises(InvalidSlicerSettingsError, match=field):
+            operation(model, settings=settings)
+
+
+@pytest.mark.native_slicer
+def test_orca_accepts_zero_purge_values(tmp_path: Path):
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (8, 8, 2))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P"],
+        options=PrintOptions(
+            flush_volumes_matrix=[0],
+            flush_multiplier=[0],
+            flush_multiplier_fast=[0],
+        ),
+    )
+    engine = OrcaSlicer()
+    assert engine.validate_configuration(settings=settings).valid
+    assert engine.estimate(model, settings=settings).material_g > 0
 
 
 @pytest.mark.native_slicer

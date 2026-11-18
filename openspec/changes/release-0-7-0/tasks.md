@@ -16,7 +16,9 @@
 ## 3. Materials and plates
 
 - [ ] 3.1 Implement typed Orca material slots, assignments and purge settings; verify a multi-material project against upstream.
-  - Manual `filament_map` values are checked against the filament and nozzle counts before native slicing. An incomplete map previously caused incorrect estimates or a process crash when a later filament was used.
+  - Native configuration validation rejects negative and non-finite purge volumes and multipliers. Previously a negative matrix was accepted and produced a different time and material estimate for a real multi-material project.
+  - In the `kuwait-multiplate.3mf` comparison, the wrapper uses the filament profile's default colors unless the project colors are supplied explicitly. The resulting G-code colors and measured estimate are recorded in `docs/orca-bbl-2.5.1-profile-comparison.md`; project color precedence needs review.
+  - Manual `filament_map` values are checked at the native binding against the resolved filament and nozzle counts before slicing. An incomplete map previously caused incorrect estimates or a process crash when a later filament was used. The same check reports errors during configuration and build-volume validation.
   - Explicit filament profile lists are checked against a supplied diameter list before validation, estimation or slicing. Without this check, an extra diameter can create a slot without a corresponding profile.
   - Filament profiles, per-slot overrides and the purge matrix use typed settings. Object, part, painted-region, layer-range and feature-specific assignments are checked against the available slots; modifier checks use bounding-box overlap rather than exact mesh intersection.
   - A real painted four-filament project was compared to official Orca 2.5 exports after documented settings alignment. Per-slot totals matched footer rounding on both plates; model and tower volumes, flush attribution and two support/interface assignments passed the recorded tolerances. The regressions passed on Linux and macOS 27 arm64. See `docs/orca-2.5.0-estimate-comparison.md` for input changes, settings and tolerances.
@@ -48,6 +50,7 @@
 ## 5. Estimates and previews
 
 - [ ] 5.1 Verify numeric-second time fields and material attribution against upstream results without exporting G-code; document precision and unavailable values.
+  - The current Orca 2.5.1 profiles reproduce a 1.498 s Linux/macOS estimate difference on plate 2 of `kuwait-multiplate.3mf`; changing the seam to `back` reduced it to 0.156 s. Configurations, repetition and wipe counts are in `docs/orca-bbl-2.5.1-profile-comparison.md`. The cause and full project-setting equivalence remain unverified.
   - Orca 2.5.1 estimates passed the three-model, support and multi-material comparisons described in `docs/orca-2.5.1-estimate-comparison.md`; the recorded scope and existing limitations still apply.
   - Installed-wheel lifecycle tests verify numeric seconds, typed settings, JSON round trips and estimates without output files for all four engines. The README documents unavailable values and attribution; Prusa and Orca snapshots cover global settings, not per-object project overrides or transform requests.
   - Orca 2.5 estimates were compared with official full exports for three models and a multi-material project; see `docs/orca-2.5.0-estimate-comparison.md`. The second plate still has a documented time and wipe-path difference, tracked in [issue #11](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/11).
