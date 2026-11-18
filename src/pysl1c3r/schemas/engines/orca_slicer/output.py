@@ -198,6 +198,40 @@ class STLDiagnostics(BaseSlicerResult):
     self_intersections: bool | None
 
 
+class ModelPartDiagnostics(BaseSlicerResult):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        validate_default=True,
+        strict=True,
+        allow_inf_nan=False,
+        from_attributes=True,
+    )
+    object_index: Annotated[int, Field(ge=0, le=18446744073709551615)]
+    object_name: str
+    part_index: Annotated[int, Field(ge=0, le=18446744073709551615)]
+    part_name: str
+    geometry: STLDiagnostics
+
+    @model_validator(mode="before")
+    @classmethod
+    def validate_model_before_init(cls, data: Any) -> Any:
+        return data
+
+
+class ModelGeometryDiagnostics(BaseSlicerResult):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        validate_default=True,
+        strict=True,
+        allow_inf_nan=False,
+        from_attributes=True,
+    )
+    parts: list[ModelPartDiagnostics]
+    placed_surface_intersections: bool | None
+
+
 class STLRepairStats(BaseSlicerResult):
     model_config = ConfigDict(
         extra="forbid",
@@ -232,7 +266,9 @@ __all__ = [
     "FilamentUsage",
     "GCodeMove",
     "MaterialAssignment",
+    "ModelGeometryDiagnostics",
     "ModelInfo",
+    "ModelPartDiagnostics",
     "PreparedMesh",
     "PreviewObject",
     "PreviewPart",
