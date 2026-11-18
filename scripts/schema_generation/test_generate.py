@@ -33,6 +33,16 @@ from .generate import (
 __all__: list[str] = []
 
 
+@pytest.mark.parametrize("slicer", ["prusa_slicer", "orca_slicer"])
+def test_checked_in_cpp_outputs_match_native_header(tmp_path, slicer):
+    generated = tmp_path / "output.py"
+    write_models(
+        generated, cpp_outputs((ROOT / "src/native/api.hpp").read_text())
+    )
+    checked_in = ROOT / "src/pysl1c3r/schemas/engines" / slicer / "output.py"
+    assert checked_in.read_bytes() == generated.read_bytes()
+
+
 @pytest.mark.parametrize(
     ("object_model", "part_model"),
     [
