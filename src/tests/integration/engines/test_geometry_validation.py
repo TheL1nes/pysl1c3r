@@ -75,6 +75,26 @@ def test_validate_model_geometry_reports_open_part(tmp_path: Path) -> None:
         for finding in report.parts[0].geometry.findings
     )
 
+    non_manifold = tmp_path / "non-manifold.3mf"
+    with ZipFile(original) as source, ZipFile(non_manifold, "w") as destination:
+        for entry in source.infolist():
+            data = source.read(entry)
+            if entry.filename == "3D/3dmodel.model":
+                face = b'<triangle v1="0" v2="1" v3="2"/>'
+                assert face in data
+                data = data.replace(face, face + face, 1)
+            elif entry.filename == "Metadata/Slic3r_PE_model.config":
+                data = data.replace(b'lastid="11"', b'lastid="12"')
+            destination.writestr(entry, data)
+    report = validate_model_geometry(non_manifold)
+    assert any(
+        finding.code == "non_manifold_edges"
+        and finding.severity == "error"
+        and finding.count == 3
+        for finding in report.parts[0].geometry.findings
+    )
+    assert "disconnected_components" in report.parts[0].geometry.skipped
+
     invalid = tmp_path / "invalid.3mf"
     with ZipFile(original) as source, ZipFile(invalid, "w") as destination:
         for entry in source.infolist():
