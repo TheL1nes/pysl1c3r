@@ -76,12 +76,14 @@ dependency_settings=(
 case "$platform" in
     Darwin)
         export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-$(sw_vers -productVersion | cut -d. -f1).0}"
+        macos_sdk="$(xcrun --sdk macosx --show-sdk-path)"
         platform_settings=(
             -DCMAKE_OSX_ARCHITECTURES="$(uname -m)"
             -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
-            -DCMAKE_OSX_SYSROOT="$(xcrun --sdk macosx --show-sdk-path)"
+            -DCMAKE_OSX_SYSROOT="$macos_sdk"
         )
         if [[ "$backend" != dragonfruit ]]; then
+            platform_settings+=(-DLIBLZMA_LIBRARY_RELEASE="$macos_sdk/usr/lib/liblzma.tbd")
             for dependency in Boost CGAL Cereal Eigen EXPAT GLEW GMP JPEG MPFR NLopt OCCT OpenVDB PNG Qhull TBB Blosc OpenEXR json z3; do
                 dependency_settings+=(-DPrusaSlicer_deps_SELECT_"$dependency"=ON)
             done
