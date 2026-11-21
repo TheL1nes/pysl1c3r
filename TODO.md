@@ -1,3 +1,0 @@
-- [x] Runner macOS `ji3moh-maxi` jest online: tag `macos`, ARM64.
-- [ ] Zakończyć weryfikację macOS w CI, [GitLab #5](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/work_items/5): buildy backendów i test złożonego wheela, w tym STEP i podpory.
-- [ ] Po pozytywnej weryfikacji ARM64 włączyć blokowanie pipeline przy błędach testu macOS i publikację wheela tej architektury. Intel pozostaje niezweryfikowany. Pomiary fizycznych wydruków nie są warunkiem odbioru wrappera.

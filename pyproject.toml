@@ -74,6 +74,10 @@ project_dir = "."
 default_settings = ["peapi.core.settings.app_settings:AppSettings"]
 env_file = ".env"
 
+# Generate Markdown docs
+[[tool.pydantic_settings_export.generators.markdown]]
+paths = ["docs/settings.md"]
+
 # Generate .env example
 [[tool.pydantic_settings_export.generators.dotenv]]
 paths = [".env.example"]
