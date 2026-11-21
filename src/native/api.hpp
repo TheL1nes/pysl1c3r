@@ -23,7 +23,9 @@ struct ModelInfo {
 };
 #ifdef PRUSA
 struct STLDiagnostics {
-    size_t open_edges, non_manifold_edges, inconsistent_winding_edges, degenerate_faces;
+    size_t open_edges, non_manifold_edges;
+    std::optional<bool> non_manifold_vertices;
+    size_t inconsistent_winding_edges, degenerate_faces;
     std::optional<bool> disconnected, outward_orientation;
 };
 STLDiagnostics inspect_stl(const std::string& file);

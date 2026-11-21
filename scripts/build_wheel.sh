@@ -92,6 +92,12 @@ if [[ "$backend" != dragonfruit ]]; then
     fi
 
     if [[ -z "${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-}" ]]; then
+        if [[ "$platform" == Darwin ]]; then
+            gmp_patch="$project_directory/src/native/core/gmp-download.patch"
+            if ! git -C "$prusa_source" apply --reverse --check "$gmp_patch" 2>/dev/null; then
+                git -C "$prusa_source" apply "$gmp_patch"
+            fi
+        fi
         cmake -S "$prusa_source/deps" -B "$build_directory/prusa-deps" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             "${dependency_settings[@]}" "${platform_settings[@]}"
