@@ -11,6 +11,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPreviewFormat,
     Project3MFPreviewScope,
 )
+from slicer_engine.utils.project_3mf_archive import validate_3mf_archive
 
 __all__ = ["read_3mf_preview"]
 
@@ -133,8 +134,7 @@ def read_3mf_preview(project: Project3MF, preview: Project3MFPreview) -> bytes:
         raise ValueError("Preview does not belong to the inspected 3MF project")
     path = preview_path(preview.path)
     with ZipFile(project.file_path) as archive:
-        if len(archive.namelist()) != len(set(archive.namelist())):
-            raise ValueError("3MF archive contains duplicate paths")
+        validate_3mf_archive(archive)
         if preview_format(archive, path) != preview.format:
             raise ValueError("3MF preview format has changed")
         return archive.read(path)

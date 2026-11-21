@@ -5,6 +5,7 @@ __all__ = ["read_xml"]
 
 CORE_NAMESPACE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
 XML_SIZE_LIMIT = 64 * 1024 * 1024
+MODEL_XML_SIZE_LIMIT = 512 * 1024 * 1024
 MODEL_STRUCTURE_ELEMENT_LIMIT = 100_000
 MODEL_STRUCTURE_TEXT_LIMIT = 16 * 1024 * 1024
 
@@ -49,7 +50,8 @@ def read_xml(
     archive: ZipFile, path: str, *, model: bool = False
 ) -> ElementTree.Element:
     info = archive.getinfo(path)
-    if not model and info.file_size > XML_SIZE_LIMIT:
+    size_limit = MODEL_XML_SIZE_LIMIT if model else XML_SIZE_LIMIT
+    if info.file_size > size_limit:
         raise ValueError(f"3MF XML entry exceeds size limit: {path}")
     with archive.open(info) as stream:
         if model:
