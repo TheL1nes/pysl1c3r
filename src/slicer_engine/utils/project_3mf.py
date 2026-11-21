@@ -4,18 +4,29 @@ from zipfile import ZipFile
 
 from slicer_engine.schemas.engines.project_3mf import (
     Project3MF,
+    Project3MFBaseMaterialGroup,
+    Project3MFColorGroup,
     Project3MFComponent,
     Project3MFInstance,
     Project3MFObject,
-    Project3MFObjectMetadata,
-    Project3MFPart,
     Project3MFPlate,
     Project3MFPlateInstance,
     Project3MFPlateReferenceStatus,
-    Project3MFSource,
     Project3MFTransform,
     Project3MFUnit,
 )
+from slicer_engine.utils.project_3mf_estimate import read_saved_estimates
+from slicer_engine.utils.project_3mf_materials import (
+    read_base_materials,
+    read_color_groups,
+)
+from slicer_engine.utils.project_3mf_object_metadata import read_object_metadata
+from slicer_engine.utils.project_3mf_preview import read_previews
+from slicer_engine.utils.project_3mf_settings import (
+    read_bambu_project_settings,
+    read_prusa_project_settings,
+)
+from slicer_engine.utils.project_3mf_xml import read_xml
 
 from .project_3mf_placement import resolve_placements, validate_model_references
 
@@ -27,59 +38,6 @@ PRODUCTION_NAMESPACE = (
 )
 MODEL_PATH = "3D/3dmodel.model"
 BAMBU_SETTINGS_PATH = "Metadata/model_settings.config"
-PRUSA_SETTINGS_PATH = "Metadata/Slic3r_PE_model.config"
-XML_SIZE_LIMIT = 64 * 1024 * 1024
-MODEL_STRUCTURE_ELEMENT_LIMIT = 100_000
-MODEL_STRUCTURE_TEXT_LIMIT = 16 * 1024 * 1024
-
-
-class ModelStructureBuilder:
-    def __init__(self) -> None:
-        self.builder = ElementTree.TreeBuilder()
-        self.skipped_depth = 0
-        self.element_count = 0
-        self.text_length = 0
-
-    def start(self, tag: str, attrs: dict[str, str]) -> None:
-        if self.skipped_depth or tag in (
-            f"{{{CORE_NAMESPACE}}}vertex",
-            f"{{{CORE_NAMESPACE}}}triangle",
-        ):
-            self.skipped_depth += 1
-            return
-        self.element_count += 1
-        if self.element_count > MODEL_STRUCTURE_ELEMENT_LIMIT:
-            raise ValueError("3MF model structure contains too many elements")
-        self.builder.start(tag, attrs)
-
-    def end(self, tag: str) -> None:
-        if self.skipped_depth:
-            self.skipped_depth -= 1
-            return
-        self.builder.end(tag)
-
-    def data(self, data: str) -> None:
-        if not self.skipped_depth:
-            self.text_length += len(data)
-            if self.text_length > MODEL_STRUCTURE_TEXT_LIMIT:
-                raise ValueError("3MF model structure contains too much text")
-            self.builder.data(data)
-
-    def close(self) -> ElementTree.Element:
-        return self.builder.close()
-
-
-def read_xml(
-    archive: ZipFile, path: str, *, model: bool = False
-) -> ElementTree.Element:
-    info = archive.getinfo(path)
-    if not model and info.file_size > XML_SIZE_LIMIT:
-        raise ValueError(f"3MF XML entry exceeds size limit: {path}")
-    with archive.open(info) as stream:
-        if model:
-            parser = ElementTree.XMLParser(target=ModelStructureBuilder())
-            return ElementTree.parse(stream, parser=parser).getroot()
-        return ElementTree.parse(stream).getroot()
 
 
 def transform_from_xml(value: str | None) -> Project3MFTransform:
@@ -137,6 +95,7 @@ def read_plates(
                 {
                     "plate_id": metadata.get("plater_id"),
                     "name": metadata.get("plater_name") or None,
+                    "thumbnail_path": metadata.get("thumbnail_file") or None,
                     "instances": instances,
                 }
             )
@@ -144,68 +103,20 @@ def read_plates(
     return plates
 
 
-def read_object_metadata(
-    archive: ZipFile, objects: list[Project3MFObject]
-) -> None:
-    names = archive.namelist()
-    model_objects = {
-        item.object_id: item
-        for item in objects
-        if item.model_path == MODEL_PATH
-    }
-    for path, source in (
-        (BAMBU_SETTINGS_PATH, Project3MFSource.BAMBU),
-        (PRUSA_SETTINGS_PATH, Project3MFSource.PRUSA),
-    ):
-        if path not in names:
-            continue
-        root = read_xml(archive, path)
-        seen: set[int] = set()
-        for item in root.findall("object"):
-            object_id = int(item.get("id", ""))
-            if object_id in seen:
-                raise ValueError(f"Duplicate 3MF object metadata: {object_id}")
-            seen.add(object_id)
-            if object_id not in model_objects:
-                raise ValueError(f"Missing 3MF metadata object: {object_id}")
-            metadata = {
-                entry.get("key"): entry.get("value")
-                for entry in item.findall("metadata")
-            }
-            parts = []
-            for part in list(item.findall("part")) + list(
-                item.findall("volume")
-            ):
-                values = {
-                    entry.get("key"): entry.get("value")
-                    for entry in part.findall("metadata")
-                }
-                parts.append(
-                    Project3MFPart.model_validate(
-                        {
-                            "part_id": part.get("id"),
-                            "name": values.get("name"),
-                            "kind": part.get("subtype")
-                            or values.get("volume_type"),
-                            "first_triangle": part.get("firstid"),
-                            "last_triangle": part.get("lastid"),
-                        }
-                    )
-                )
-            model_objects[object_id].slicer_metadata.append(
-                Project3MFObjectMetadata(
-                    source=source, name=metadata.get("name"), parts=parts
-                )
-            )
-
-
 def read_models(
     archive: ZipFile, root: ElementTree.Element
-) -> tuple[list[Project3MFObject], list[Project3MFInstance]]:
+) -> tuple[
+    list[Project3MFObject],
+    list[Project3MFInstance],
+    list[Project3MFBaseMaterialGroup],
+    list[Project3MFColorGroup],
+]:
     names = set(archive.namelist())
     namespace = {"core": CORE_NAMESPACE}
     objects: list[Project3MFObject] = []
     instances: list[Project3MFInstance] = []
+    material_groups: list[Project3MFBaseMaterialGroup] = []
+    color_groups: list[Project3MFColorGroup] = []
     pending = [MODEL_PATH]
     visited: set[str] = set()
     for item in root.findall("core:build/core:item", namespace):
@@ -236,6 +147,8 @@ def read_models(
         )
         if model.tag != f"{{{CORE_NAMESPACE}}}model":
             raise ValueError("Invalid 3MF model namespace")
+        material_groups.extend(read_base_materials(model, model_path))
+        color_groups.extend(read_color_groups(model, model_path))
         for item in model.findall("core:resources/core:object", namespace):
             components = []
             for component in item.findall(
@@ -264,12 +177,24 @@ def read_models(
                         "name": item.get("name"),
                         "model_path": model_path,
                         "unit": model.get("unit", "millimeter"),
+                        "thumbnail_path": item.get("thumbnail"),
+                        "property_group_id": item.get("pid"),
+                        "property_index": item.get("pindex"),
                         "components": components,
                     }
                 )
             )
     validate_model_references(objects, instances)
-    return objects, instances
+    resource_ids = [(item.model_path, item.object_id) for item in objects]
+    resource_ids.extend(
+        (item.model_path, item.group_id) for item in material_groups
+    )
+    resource_ids.extend(
+        (item.model_path, item.group_id) for item in color_groups
+    )
+    if len(resource_ids) != len(set(resource_ids)):
+        raise ValueError("Duplicate 3MF resource identifier within a model")
+    return objects, instances, material_groups, color_groups
 
 
 def inspect_3mf_structure(path: Path) -> Project3MF:
@@ -283,17 +208,38 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
                 raise ValueError(f"Unsafe 3MF archive path: {name}")
         root = read_xml(archive, MODEL_PATH, model=True)
         namespace = {"core": CORE_NAMESPACE}
-        objects, instances = read_models(archive, root)
+        objects, instances, material_groups, color_groups = read_models(
+            archive, root
+        )
         read_object_metadata(archive, objects)
         resolve_placements(
             objects, instances, Project3MFUnit(root.get("unit", "millimeter"))
         )
         application = root.find("core:metadata[@name='Application']", namespace)
+        bambu_printer, bambu_slots = read_bambu_project_settings(archive)
+        prusa_printer, prusa_slots, prusa_vendor = read_prusa_project_settings(
+            archive
+        )
+        printers = [
+            item for item in (bambu_printer, prusa_printer) if item is not None
+        ]
+        material_slots = None
+        if bambu_slots is not None or prusa_slots is not None:
+            material_slots = (bambu_slots or []) + (prusa_slots or [])
+        plates = read_plates(archive, instances)
+        previews = read_previews(archive, objects, plates)
         return Project3MF(
             file_path=path,
             unit=Project3MFUnit(root.get("unit", "millimeter")),
             application=application.text if application is not None else None,
+            printers=printers,
+            prusa_filament_vendor=prusa_vendor,
+            material_slots=material_slots,
+            previews=previews,
+            saved_estimates=read_saved_estimates(archive),
+            base_material_groups=material_groups,
+            color_groups=color_groups,
             objects=objects,
             instances=instances,
-            plates=read_plates(archive, instances),
+            plates=plates,
         )
