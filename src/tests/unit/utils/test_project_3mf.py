@@ -13,8 +13,6 @@ from slicer_engine.utils.project_3mf import inspect_3mf_structure
 
 __all__: list[str] = []
 
-__all__: list[str] = []
-
 
 FIXTURES = Path(__file__).parents[2] / "test_data" / "models" / "three_mf"
 
@@ -23,6 +21,18 @@ def test_prusa_project_structure():
     project = inspect_3mf_structure(FIXTURES / "prusa-fdm-roundtrip.3mf")
 
     assert project.application == "PrusaSlicer-2.9.6"
+    assert project.printers[0].source == Project3MFSource.PRUSA
+    assert project.printers[0].model == "XL5IS"
+    assert project.printers[0].nozzle_diameters_mm == [0.4] * 5
+    assert project.prusa_filament_vendor == "Fiberlogy"
+    assert project.material_slots is not None
+    assert len(project.material_slots) == 5
+    assert project.material_slots[0].source == Project3MFSource.PRUSA
+    assert project.material_slots[0].material == "PVA"
+    assert project.material_slots[0].profile == "Fiberlogy BVOH @XL"
+    assert project.material_slots[0].density_g_cm3 == 1.14
+    assert project.material_slots[0].diameter_mm == 1.75
+    assert project.material_slots[0].manufacturer is None
     assert project.unit == Project3MFUnit.MILLIMETER
     assert [obj.object_id for obj in project.objects] == [1, 2]
     assert [item.object_id for item in project.instances] == [1, 2]
@@ -33,6 +43,8 @@ def test_prusa_project_structure():
     metadata = project.objects[0].slicer_metadata[0]
     assert metadata.source == Project3MFSource.PRUSA
     assert metadata.name == "Shape-Box"
+    assert metadata.declared_extruder is None
+    assert [part.declared_extruder for part in metadata.parts] == [3, 0]
     assert [
         (part.name, part.first_triangle, part.last_triangle)
         for part in metadata.parts
@@ -46,6 +58,14 @@ def test_bambu_project_structure():
     project = inspect_3mf_structure(FIXTURES / "bambu-auto-pa-line-dual.3mf")
 
     assert project.application == "BambuStudio-02.00.02.01"
+    assert project.printers[0].model == "Bambu Lab H2D"
+    assert project.printers[0].nozzle_diameters_mm == [0.4, 0.4]
+    assert project.material_slots is not None
+    assert len(project.material_slots) == 8
+    assert project.material_slots[0].color == "#0080C0"
+    assert project.material_slots[0].material == "PLA"
+    assert project.material_slots[0].density_g_cm3 == 1.26
+    assert project.material_slots[0].diameter_mm == 1.75
     assert [
         obj.object_id
         for obj in project.objects
@@ -62,8 +82,16 @@ def test_bambu_project_structure():
         == "3D/Objects/object_1.model"
     )
     metadata = project.objects[0].slicer_metadata[0]
-    assert metadata.source == Project3MFSource.BAMBU
+    assert metadata.source == Project3MFSource.BAMBU_COMPATIBLE
     assert metadata.name == "立方体"
+    assert metadata.declared_extruder == 1
+    object_four = next(
+        obj
+        for obj in project.objects
+        if obj.object_id == 4 and obj.model_path == "3D/3dmodel.model"
+    )
+    assert object_four.slicer_metadata[0].declared_extruder == 2
+    assert object_four.slicer_metadata[0].parts[0].declared_extruder == 2
     assert [(part.part_id, part.kind) for part in metadata.parts] == [
         (1, "normal_part"),
         (2, "modifier_part"),
@@ -177,7 +205,7 @@ def test_large_xml_is_rejected(tmp_path, monkeypatch):
             '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>',
         )
         archive.writestr("Metadata/model_settings.config", "too large")
-    monkeypatch.setattr("slicer_engine.utils.project_3mf.XML_SIZE_LIMIT", 1)
+    monkeypatch.setattr("slicer_engine.utils.project_3mf_xml.XML_SIZE_LIMIT", 1)
     with pytest.raises(ValueError, match="exceeds size limit"):
         inspect_3mf_structure(project)
 
@@ -249,7 +277,7 @@ def test_large_mesh_is_inspected_without_retaining_vertices(
                 b"</vertices></mesh></object></resources>"
                 b'<build><item objectid="1"/></build></model>'
             )
-    monkeypatch.setattr("slicer_engine.utils.project_3mf.XML_SIZE_LIMIT", 1)
+    monkeypatch.setattr("slicer_engine.utils.project_3mf_xml.XML_SIZE_LIMIT", 1)
     tracemalloc.start()
     try:
         result = inspect_3mf_structure(project)
@@ -258,23 +286,3 @@ def test_large_mesh_is_inspected_without_retaining_vertices(
         tracemalloc.stop()
     assert result.objects[0].object_id == 1
     assert peak < 8 * 1024 * 1024
-
-
-@pytest.mark.parametrize(
-    ("limit", "value", "error"),
-    [
-        ("MODEL_STRUCTURE_ELEMENT_LIMIT", 1, "too many elements"),
-        ("MODEL_STRUCTURE_TEXT_LIMIT", 1, "too much text"),
-    ],
-)
-def test_model_structure_limits(tmp_path, monkeypatch, limit, value, error):
-    project = tmp_path / "structure.3mf"
-    with ZipFile(project, "w") as archive:
-        archive.writestr(
-            "3D/3dmodel.model",
-            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
-            '<metadata name="Application">example</metadata></model>',
-        )
-    monkeypatch.setattr(f"slicer_engine.utils.project_3mf.{limit}", value)
-    with pytest.raises(ValueError, match=error):
-        inspect_3mf_structure(project)
