@@ -11,7 +11,7 @@ from slicer_engine.utils.project_3mf import inspect_3mf_structure
 __all__: list[str] = []
 
 
-FIXTURES = Path(__file__).parents[2] / "test_data" / "models" / "three_mf"
+FIXTURES = Path(__file__).parents[3] / "test_data" / "models" / "three_mf"
 
 
 def test_object_names_remain_separate_when_sources_disagree(tmp_path):

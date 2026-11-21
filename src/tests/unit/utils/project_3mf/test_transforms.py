@@ -13,7 +13,7 @@ __all__: list[str] = []
 __all__: list[str] = []
 
 
-FIXTURES = Path(__file__).parents[2] / "test_data" / "models" / "three_mf"
+FIXTURES = Path(__file__).parents[3] / "test_data" / "models" / "three_mf"
 
 
 def test_component_transform_is_composed_in_build_order(tmp_path):
@@ -99,7 +99,7 @@ def test_component_placement_limit(tmp_path, monkeypatch):
             '<build><item objectid="2"/></build></model>',
         )
     monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf_placement.MODEL_PLACEMENT_LIMIT", 1
+        "slicer_engine.utils.project_3mf.placement.MODEL_PLACEMENT_LIMIT", 1
     )
     with pytest.raises(ValueError, match="component placement limit"):
         inspect_3mf_structure(project)

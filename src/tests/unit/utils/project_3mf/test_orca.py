@@ -4,7 +4,7 @@ from slicer_engine.utils.project_3mf import inspect_3mf_structure
 
 __all__: list[str] = []
 
-FIXTURES = Path(__file__).parents[2] / "test_data" / "models" / "three_mf"
+FIXTURES = Path(__file__).parents[3] / "test_data" / "models" / "three_mf"
 
 
 def test_orca_project_with_missing_optional_preview():
