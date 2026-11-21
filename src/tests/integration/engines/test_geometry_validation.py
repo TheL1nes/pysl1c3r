@@ -100,8 +100,27 @@ def test_validate_stl_geometry(tmp_path: Path):
     with pytest.raises(ValueError, match="STL"):
         validate_stl_geometry(other_file)
 
-    file.write_text("not a mesh")
-    with pytest.raises(ValueError, match="Could not read STL"):
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        ("solid empty\nendsolid empty\n", "STL contains no triangles"),
+        (
+            "solid broken\nfacet normal 0 0 1\nouter loop\n"
+            "vertex invalid 0 0\nvertex 1 0 0\nvertex 0 1 0\n"
+            "endloop\nendfacet\nendsolid broken\n",
+            "Could not read STL",
+        ),
+    ],
+)
+def test_validate_stl_rejects_empty_and_malformed_meshes(
+    tmp_path: Path, content: str, message: str
+):
+    file = tmp_path / "invalid.stl"
+    file.write_text(content)
+
+    with pytest.raises(ValueError, match=message):
         validate_stl_geometry(file)
 
 
