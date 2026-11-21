@@ -1,4 +1,4 @@
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -15,6 +15,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFTransform,
     Project3MFUnit,
 )
+from slicer_engine.utils.project_3mf_archive import validate_3mf_archive
 from slicer_engine.utils.project_3mf_estimate import read_saved_estimates
 from slicer_engine.utils.project_3mf_materials import (
     read_base_materials,
@@ -199,13 +200,7 @@ def read_models(
 
 def inspect_3mf_structure(path: Path) -> Project3MF:
     with ZipFile(path) as archive:
-        names = archive.namelist()
-        if len(names) != len(set(names)):
-            raise ValueError("3MF archive contains duplicate paths")
-        for name in names:
-            parts = PurePosixPath(name)
-            if parts.is_absolute() or ".." in parts.parts or "\\" in name:
-                raise ValueError(f"Unsafe 3MF archive path: {name}")
+        validate_3mf_archive(archive)
         root = read_xml(archive, MODEL_PATH, model=True)
         namespace = {"core": CORE_NAMESPACE}
         objects, instances, material_groups, color_groups = read_models(
