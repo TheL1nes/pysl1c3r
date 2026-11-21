@@ -4,6 +4,7 @@ from slicer_engine.engines.prusa_slicer import prusa
 from slicer_engine.schemas.engines.geometry_validation import (
     GeometryCheck,
     GeometryFinding,
+    GeometryFindingCode,
     GeometryValidationReport,
 )
 
@@ -17,38 +18,20 @@ def validate_stl_geometry(file: FilePath) -> GeometryValidationReport:
     if file.suffix.lower() != STL_SUFFIX:
         raise ValueError("Geometry validation requires an STL file")
     diagnostics = prusa.inspect_stl(str(file.resolve()))
-    findings: list[GeometryFinding] = []
-    if diagnostics.open_edges:
+    counted_checks: tuple[tuple[GeometryFindingCode, int], ...] = (
+        ("open_edges", diagnostics.open_edges),
+        ("non_manifold_edges", diagnostics.non_manifold_edges),
+        ("inconsistent_winding", diagnostics.inconsistent_winding_edges),
+        ("degenerate_faces", diagnostics.degenerate_faces),
+    )
+    findings = [
+        GeometryFinding(code=check, severity="error", count=count)
+        for check, count in counted_checks
+        if count
+    ]
+    if diagnostics.non_manifold_vertices:
         findings.append(
-            GeometryFinding(
-                code="open_edges",
-                severity="error",
-                count=diagnostics.open_edges,
-            )
-        )
-    if diagnostics.non_manifold_edges:
-        findings.append(
-            GeometryFinding(
-                code="non_manifold_edges",
-                severity="error",
-                count=diagnostics.non_manifold_edges,
-            )
-        )
-    if diagnostics.inconsistent_winding_edges:
-        findings.append(
-            GeometryFinding(
-                code="inconsistent_winding",
-                severity="error",
-                count=diagnostics.inconsistent_winding_edges,
-            )
-        )
-    if diagnostics.degenerate_faces:
-        findings.append(
-            GeometryFinding(
-                code="degenerate_faces",
-                severity="error",
-                count=diagnostics.degenerate_faces,
-            )
+            GeometryFinding(code="non_manifold_vertices", severity="error")
         )
     if diagnostics.disconnected:
         findings.append(
@@ -65,14 +48,16 @@ def validate_stl_geometry(file: FilePath) -> GeometryValidationReport:
         "degenerate_faces",
     ]
     skipped: list[GeometryCheck] = ["self_intersections"]
-    if diagnostics.disconnected is None:
-        skipped.append("disconnected_components")
-    else:
-        checked.append("disconnected_components")
-    if diagnostics.outward_orientation is None:
-        skipped.insert(0, "orientation")
-    else:
-        checked.append("orientation")
+    optional_checks: tuple[tuple[GeometryCheck, bool | None], ...] = (
+        ("non_manifold_vertices", diagnostics.non_manifold_vertices),
+        ("disconnected_components", diagnostics.disconnected),
+        ("orientation", diagnostics.outward_orientation),
+    )
+    for check, result in optional_checks:
+        if result is None:
+            skipped.append(check)
+        else:
+            checked.append(check)
     return GeometryValidationReport(
         findings=findings, checked=checked, skipped=skipped
     )

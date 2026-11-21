@@ -24,6 +24,7 @@ def test_validate_stl_geometry(tmp_path: Path):
         "non_manifold_edges",
         "inconsistent_winding",
         "degenerate_faces",
+        "non_manifold_vertices",
         "disconnected_components",
         "orientation",
     ]
@@ -75,6 +76,7 @@ def test_validate_stl_geometry(tmp_path: Path):
     )
     assert all(f.code != "open_edges" for f in report.findings)
     assert "disconnected_components" in report.skipped
+    assert "non_manifold_vertices" in report.skipped
 
     flipped = bytearray(cube)
     flipped[24:36], flipped[36:48] = flipped[36:48], flipped[24:36]
@@ -101,3 +103,33 @@ def test_validate_stl_geometry(tmp_path: Path):
     file.write_text("not a mesh")
     with pytest.raises(ValueError, match="Could not read STL"):
         validate_stl_geometry(file)
+
+
+@pytest.mark.native_slicer
+def test_short_ascii_stl_reports_open_edges(tmp_path: Path):
+    file = tmp_path / "triangle.stl"
+    file.write_text(
+        "solid triangle\nfacet normal 0 0 1\nouter loop\n"
+        "vertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\n"
+        "endloop\nendfacet\nendsolid triangle\n"
+    )
+
+    report = validate_stl_geometry(file)
+
+    assert [(item.code, item.count) for item in report.findings] == [
+        ("open_edges", 3)
+    ]
+
+
+@pytest.mark.native_slicer
+def test_shells_touching_at_one_vertex_are_non_manifold(tmp_path: Path):
+    file = tmp_path / "touching.stl"
+    first = box_triangles((0, 0, 0), (8, 8, 8))
+    second = box_triangles((8, 8, 8), (16, 16, 16))
+    file.write_bytes(bytes(80) + struct.pack("<I", 24) + first + second)
+
+    report = validate_stl_geometry(file)
+
+    assert "non_manifold_vertices" in report.checked
+    errors = [item.code for item in report.findings if item.severity == "error"]
+    assert errors == ["non_manifold_vertices"]
