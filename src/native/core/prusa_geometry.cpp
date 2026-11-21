@@ -49,6 +49,7 @@ STLDiagnostics inspect_stl(const std::string& file)
     indexed_triangle_set mesh;
     stl_generate_shared_vertices(&stl, mesh);
     its_merge_vertices(mesh);
+    size_t degenerate_faces = stl.stats.degenerate_facets;
     using Edge = std::pair<std::pair<int, int>, size_t>;
     std::vector<Edge> edges;
     edges.reserve(mesh.indices.size() * 3);

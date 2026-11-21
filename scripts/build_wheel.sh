@@ -93,10 +93,14 @@ if [[ "$backend" != dragonfruit ]]; then
 
     if [[ -z "${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-}" ]]; then
         if [[ "$platform" == Darwin ]]; then
-            gmp_patch="$project_directory/src/native/core/gmp-download.patch"
-            if ! git -C "$prusa_source" apply --reverse --check "$gmp_patch" 2>/dev/null; then
-                git -C "$prusa_source" apply "$gmp_patch"
-            fi
+            cp "$project_directory/src/native/core/boost-locale-source-group.patch" \
+                "$prusa_source/deps/+Boost/locale-source-group.patch"
+            for dependency_patch in gmp-download boost-dependency; do
+                patch_path="$project_directory/src/native/core/$dependency_patch.patch"
+                if ! git -C "$prusa_source" apply --reverse --check "$patch_path" 2>/dev/null; then
+                    git -C "$prusa_source" apply "$patch_path"
+                fi
+            done
         fi
         cmake -S "$prusa_source/deps" -B "$build_directory/prusa-deps" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
