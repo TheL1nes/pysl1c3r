@@ -8,7 +8,7 @@ from slicer_engine.utils.project_3mf import inspect_3mf_structure
 
 __all__: list[str] = []
 
-FIXTURES = Path(__file__).parents[2] / "test_data" / "models" / "three_mf"
+FIXTURES = Path(__file__).parents[3] / "test_data" / "models" / "three_mf"
 MODEL = (
     '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>'
 )
@@ -89,7 +89,7 @@ def test_slice_information_size_limit(tmp_path, monkeypatch):
         archive.writestr("3D/3dmodel.model", MODEL)
         archive.writestr("Metadata/slice_info.config", "<config/>")
     monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf_estimate.SLICE_INFO_SIZE_LIMIT", 1
+        "slicer_engine.utils.project_3mf.estimate.SLICE_INFO_SIZE_LIMIT", 1
     )
     with pytest.raises(
         ValueError, match="slice information exceeds size limit"
