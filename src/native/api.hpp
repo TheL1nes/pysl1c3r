@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,14 @@ struct ModelInfo {
     int number_of_parts;
     bool manifold;
 };
+#ifdef PRUSA
+struct STLDiagnostics {
+    size_t open_edges, non_manifold_edges, inconsistent_winding_edges, degenerate_faces;
+    std::optional<bool> disconnected, outward_orientation;
+};
+STLDiagnostics inspect_stl(const std::string& file);
+#endif
+
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
            const std::string& output_path, const std::string& resources, int threads, bool release_memory);
