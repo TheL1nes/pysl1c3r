@@ -165,3 +165,21 @@ def test_preview_archive_is_rechecked(tmp_path):
             archive.writestr("image.png", b"\xff\xd8\xffrest")
     with pytest.raises(ValueError, match="duplicate paths"):
         read_3mf_preview(project, project.previews[0])
+
+
+def test_missing_plate_and_object_thumbnails(tmp_path):
+    path = tmp_path / "missing-previews.3mf"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1" thumbnail="missing.png"/></resources>'
+            '<build><item objectid="1"/></build></model>',
+        )
+        archive.writestr(
+            "Metadata/model_settings.config",
+            '<config><plate><metadata key="plater_id" value="1"/>'
+            '<metadata key="thumbnail_file" value="Metadata/missing.png"/>'
+            "</plate></config>",
+        )
+    assert inspect_3mf_structure(path).previews == []

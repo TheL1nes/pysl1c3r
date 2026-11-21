@@ -58,12 +58,9 @@ def preview_format(archive: ZipFile, path: str) -> Project3MFPreviewFormat:
     raise ValueError(f"Unsupported 3MF preview format: {path}")
 
 
-def read_previews(
-    archive: ZipFile,
-    objects: list[Project3MFObject],
-    plates: list[Project3MFPlate] | None,
-) -> list[Project3MFPreview]:
+def read_project_previews(archive: ZipFile) -> list[Project3MFPreview]:
     previews: list[Project3MFPreview] = []
+    names = set(archive.namelist())
     if RELATIONSHIPS_PATH in archive.namelist():
         info = archive.getinfo(RELATIONSHIPS_PATH)
         if info.file_size > RELATIONSHIP_SIZE_LIMIT:
@@ -80,6 +77,8 @@ def read_previews(
                     "3MF preview must refer to a local archive entry"
                 )
             path = preview_path(relation.attrib["Target"])
+            if path not in names:
+                continue
             previews.append(
                 Project3MFPreview(
                     path=path,
@@ -87,9 +86,21 @@ def read_previews(
                     scope=Project3MFPreviewScope.PROJECT,
                 )
             )
+    return previews
+
+
+def read_previews(
+    archive: ZipFile,
+    objects: list[Project3MFObject],
+    plates: list[Project3MFPlate] | None,
+) -> list[Project3MFPreview]:
+    previews = read_project_previews(archive)
+    names = set(archive.namelist())
     for plate in plates or []:
         if plate.thumbnail_path:
             path = preview_path(plate.thumbnail_path)
+            if path not in names:
+                continue
             previews.append(
                 Project3MFPreview(
                     path=path,
@@ -103,6 +114,8 @@ def read_previews(
             path = preview_path(
                 obj.thumbnail_path, str(PurePosixPath(obj.model_path).parent)
             )
+            if path not in names:
+                continue
             previews.append(
                 Project3MFPreview(
                     path=path,
