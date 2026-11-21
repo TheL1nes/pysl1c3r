@@ -12,6 +12,8 @@ Extend the existing library while retaining its abstractions, typed models, gene
 
 - Wrappers continue to delegate to slicer, model-information and project-export components. Operations use in-process native bindings, without slicer CLIs. External slicer processes would complicate distribution and conflict with the selected direction.
 - Pydantic models describe projects and results explicitly. Missing information is not replaced with values that pretend to be measurements. Repair and normalization write a separate result and report losses.
+- Create 3MF projects through the existing project-export abstractions using typed objects, plates, transforms, material slots and settings. Verify generated projects with the target slicer; report unsupported data without silently dropping it.
+- Represent paint as typed assignments to explicit model regions, preserving existing geometry and unrelated paint. Map assignments to the target slicer’s 3MF representation and explicitly report unsupported or ambiguous mappings; do not assume visual colors alone assign print materials.
 - FDM and SLA retain separate settings and flows consistent with existing abstractions. Plate, support and material capabilities must be established per backend.
 - UVTools is a .NET library: investigate a Native AOT shared library exposing a C ABI, bridged through pybind11. If infeasible, evaluate in-process hostfxr and its dependencies. A CLI or separate process does not meet the requirement.
 - Verify stable upstream versions, licenses, patches, schema generators and profile compatibility when updating engines. Preserve STEP support and per-backend builds.
