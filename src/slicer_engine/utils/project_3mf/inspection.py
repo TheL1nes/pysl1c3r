@@ -1,4 +1,4 @@
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -15,20 +15,21 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFTransform,
     Project3MFUnit,
 )
-from slicer_engine.utils.project_3mf_estimate import read_saved_estimates
-from slicer_engine.utils.project_3mf_materials import (
+from slicer_engine.utils.project_3mf.archive import validate_3mf_archive
+from slicer_engine.utils.project_3mf.estimate import read_saved_estimates
+from slicer_engine.utils.project_3mf.materials import (
     read_base_materials,
     read_color_groups,
 )
-from slicer_engine.utils.project_3mf_object_metadata import read_object_metadata
-from slicer_engine.utils.project_3mf_preview import read_previews
-from slicer_engine.utils.project_3mf_settings import (
+from slicer_engine.utils.project_3mf.object_metadata import read_object_metadata
+from slicer_engine.utils.project_3mf.preview import read_previews
+from slicer_engine.utils.project_3mf.settings import (
     read_bambu_project_settings,
     read_prusa_project_settings,
 )
-from slicer_engine.utils.project_3mf_xml import read_xml
+from slicer_engine.utils.project_3mf.xml import read_xml
 
-from .project_3mf_placement import resolve_placements, validate_model_references
+from .placement import resolve_placements, validate_model_references
 
 __all__ = ["inspect_3mf_structure"]
 
@@ -199,13 +200,7 @@ def read_models(
 
 def inspect_3mf_structure(path: Path) -> Project3MF:
     with ZipFile(path) as archive:
-        names = archive.namelist()
-        if len(names) != len(set(names)):
-            raise ValueError("3MF archive contains duplicate paths")
-        for name in names:
-            parts = PurePosixPath(name)
-            if parts.is_absolute() or ".." in parts.parts or "\\" in name:
-                raise ValueError(f"Unsafe 3MF archive path: {name}")
+        validate_3mf_archive(archive)
         root = read_xml(archive, MODEL_PATH, model=True)
         namespace = {"core": CORE_NAMESPACE}
         objects, instances, material_groups, color_groups = read_models(

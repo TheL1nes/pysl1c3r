@@ -6,7 +6,8 @@ The library needs consistent support for 3MF projects, multiple materials and pl
 
 ## What Changes
 
-- Add 3MF project inspection and normalization, print validation and explicit model repair.
+- Add 3MF project inspection, creation from models and normalization, print validation and explicit model repair.
+- Support typed painting of model regions with material and color assignments and preserve those assignments in supported 3MF projects.
 - Extend multi-material and multi-plate handling, profiles, orientation, supports, estimates and previews.
 - Measure resource use, update native slicers and integrate UVTools in the Python process without a CLI.
 - **BREAKING**: rename the package and distribution to `pysl1c3r`; the compatibility and migration policy must be decided before the rename.
@@ -16,7 +17,7 @@ The library needs consistent support for 3MF projects, multiple materials and pl
 ### New Capabilities
 
 - `3mf-inspection`: inspect projects, plates, materials, colors and metadata.
-- `3mf-normalization`: normalize projects across slicers and report lost data.
+- `3mf-normalization`: create and normalize projects, preserve painted regions and report unsupported or lost data.
 - `model-validation-and-repair`: validate models and printer configurations and explicitly repair models.
 - `orca-multimaterial-multiplate`: OrcaSlicer material feeders and multiple plates.
 - `prusaslicer-multiplate`: multiple PrusaSlicer plates.

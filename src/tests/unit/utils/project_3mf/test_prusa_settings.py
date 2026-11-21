@@ -82,7 +82,7 @@ def test_prusa_project_settings_size_limit(tmp_path, monkeypatch):
             "Metadata/Slic3r_PE.config", "; printer_model = Prusa\n"
         )
     monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf_settings.XML_SIZE_LIMIT", 1
+        "slicer_engine.utils.project_3mf.settings.XML_SIZE_LIMIT", 1
     )
     with pytest.raises(ValueError, match="settings exceed size limit"):
         inspect_3mf_structure(project)

@@ -4,7 +4,7 @@
 
 - [x] 1.1 Add typed project, plate, object and transform models; verify against Bambu and Prusa 3MF fixtures.
 - [x] 1.2 Expose materials, colors, printer metadata, thumbnails and saved estimates; test absent and conflicting metadata.
-- [ ] 1.3 Reject malformed and unsafe archives and test bounded resource use; document inspection and its limitations.
+- [x] 1.3 Reject malformed and unsafe archives and test bounded resource use; document inspection and its limitations.
 
 ## 2. Model validation and repair
 
@@ -34,10 +34,14 @@
 - [ ] 5.3 Implement supported archive layer range previews; test range boundaries and output images.
 - [ ] 5.4 Render G-code previews with available move and material distinctions; test representative layers and document the API.
 
-## 6. 3MF normalization
+## 6. 3MF creation, painting and normalization
 
 - [ ] 6.1 Normalize supported Bambu projects for target slicers, preserving geometry, transforms, assignments and settings where supported; test real projects.
 - [ ] 6.2 Report unsupported and lost data, preserve the source and document conversion limitations; test round trips and loss reporting.
+- [ ] 6.3 Create 3MF projects from one or more models with typed objects, parts, transforms, plates, material slots and printer settings; verify generated projects in supported target slicers.
+- [ ] 6.4 Apply, replace and remove typed material and color paint on explicit model regions; test multiple materials, boundaries and invalid assignments without altering unrelated regions.
+- [ ] 6.5 Export painted projects in supported slicer formats and verify paint, material assignments, geometry and plates by round trip; report unsupported or ambiguous mappings.
+- [ ] 6.6 Document and test project creation and painting APIs, including missing inputs, unsupported capabilities and preservation of source files.
 
 ## 7. Native versions and UVTools
 

@@ -6,7 +6,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPart,
     Project3MFSource,
 )
-from slicer_engine.utils.project_3mf_xml import read_xml
+from slicer_engine.utils.project_3mf.xml import read_xml
 
 __all__ = ["read_object_metadata"]
 

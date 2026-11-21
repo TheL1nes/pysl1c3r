@@ -9,14 +9,14 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPreviewScope,
 )
 from slicer_engine.utils.project_3mf import inspect_3mf_structure
-from slicer_engine.utils.project_3mf_preview import (
+from slicer_engine.utils.project_3mf.preview import (
     preview_path,
     read_3mf_preview,
 )
 
 __all__: list[str] = []
 
-FIXTURES = Path(__file__).parents[2] / "test_data" / "models" / "three_mf"
+FIXTURES = Path(__file__).parents[3] / "test_data" / "models" / "three_mf"
 MODEL = (
     '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>'
 )
@@ -126,7 +126,7 @@ def test_invalid_and_oversized_thumbnail(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="Unsupported 3MF preview format"):
         inspect_3mf_structure(path)
     monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf_preview.PREVIEW_SIZE_LIMIT", 1
+        "slicer_engine.utils.project_3mf.preview.PREVIEW_SIZE_LIMIT", 1
     )
     with pytest.raises(ValueError, match="preview exceeds size"):
         inspect_3mf_structure(path)
@@ -138,7 +138,7 @@ def test_relationship_size_limit(tmp_path, monkeypatch):
         archive.writestr("3D/3dmodel.model", MODEL)
         archive.writestr("_rels/.rels", "<Relationships/>")
     monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf_preview.RELATIONSHIP_SIZE_LIMIT", 1
+        "slicer_engine.utils.project_3mf.preview.RELATIONSHIP_SIZE_LIMIT", 1
     )
     with pytest.raises(ValueError, match="relationships exceed size"):
         inspect_3mf_structure(path)
