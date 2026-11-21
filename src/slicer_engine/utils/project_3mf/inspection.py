@@ -15,21 +15,21 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFTransform,
     Project3MFUnit,
 )
-from slicer_engine.utils.project_3mf_archive import validate_3mf_archive
-from slicer_engine.utils.project_3mf_estimate import read_saved_estimates
-from slicer_engine.utils.project_3mf_materials import (
+from slicer_engine.utils.project_3mf.archive import validate_3mf_archive
+from slicer_engine.utils.project_3mf.estimate import read_saved_estimates
+from slicer_engine.utils.project_3mf.materials import (
     read_base_materials,
     read_color_groups,
 )
-from slicer_engine.utils.project_3mf_object_metadata import read_object_metadata
-from slicer_engine.utils.project_3mf_preview import read_previews
-from slicer_engine.utils.project_3mf_settings import (
+from slicer_engine.utils.project_3mf.object_metadata import read_object_metadata
+from slicer_engine.utils.project_3mf.preview import read_previews
+from slicer_engine.utils.project_3mf.settings import (
     read_bambu_project_settings,
     read_prusa_project_settings,
 )
-from slicer_engine.utils.project_3mf_xml import read_xml
+from slicer_engine.utils.project_3mf.xml import read_xml
 
-from .project_3mf_placement import resolve_placements, validate_model_references
+from .placement import resolve_placements, validate_model_references
 
 __all__ = ["inspect_3mf_structure"]
 

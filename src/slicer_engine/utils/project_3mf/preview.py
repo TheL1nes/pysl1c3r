@@ -11,7 +11,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPreviewFormat,
     Project3MFPreviewScope,
 )
-from slicer_engine.utils.project_3mf_archive import validate_3mf_archive
+from slicer_engine.utils.project_3mf.archive import validate_3mf_archive
 
 __all__ = ["read_3mf_preview"]
 

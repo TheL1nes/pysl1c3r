@@ -31,7 +31,7 @@ STL, OBJ, 3MF and STEP are supported. Prusa's `merge` and Orca's `arrange` use u
 
 ## Inspecting 3MF projects
 
-`inspect_3mf_structure(path)` from `slicer_engine.utils.project_3mf` reads objects, plate references, materials, previews and saved estimates without slicing. `read_3mf_preview(project, preview)` from `slicer_engine.utils.project_3mf_preview` retrieves an embedded preview. Missing metadata remains absent, and unresolved plate references are reported explicitly.
+`inspect_3mf_structure(path)` from `slicer_engine.utils.project_3mf` reads objects, plate references, materials, previews and saved estimates without slicing. `read_3mf_preview(project, preview)` from `slicer_engine.utils.project_3mf.preview` retrieves an embedded preview. Missing metadata remains absent, and unresolved plate references are reported explicitly.
 
 Inspection rejects duplicate or unsafe archive paths and limits archives to 10,000 entries and 2 GiB of declared uncompressed data. Model XML is limited to 512 MiB per entry, other XML to 64 MiB, and previews to 16 MiB; model structure and placement counts are also bounded. The model mesh is streamed rather than retained. ZIP directory metadata must still be read when opening an archive, and these checks do not establish that geometry is printable.
 
