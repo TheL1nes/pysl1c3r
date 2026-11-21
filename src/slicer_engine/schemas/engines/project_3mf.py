@@ -256,6 +256,7 @@ class Project3MF(BaseSlicerResult):
     file_path: FilePath
     unit: Project3MFUnit
     application: str | None = None
+    orca_slicer_version: str | None = None
     printers: list[Project3MFPrinter] = Field(default_factory=list)
     prusa_filament_vendor: str | None = None
     material_slots: list[Project3MFMaterialSlot] | None = None

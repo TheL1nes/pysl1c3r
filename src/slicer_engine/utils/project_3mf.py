@@ -216,6 +216,7 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             objects, instances, Project3MFUnit(root.get("unit", "millimeter"))
         )
         application = root.find("core:metadata[@name='Application']", namespace)
+        orca_version = root.find("core:metadata[@name='OrcaSlicer']", namespace)
         bambu_printer, bambu_slots = read_bambu_project_settings(archive)
         prusa_printer, prusa_slots, prusa_vendor = read_prusa_project_settings(
             archive
@@ -232,6 +233,9 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             file_path=path,
             unit=Project3MFUnit(root.get("unit", "millimeter")),
             application=application.text if application is not None else None,
+            orca_slicer_version=(
+                orca_version.text if orca_version is not None else None
+            ),
             printers=printers,
             prusa_filament_vendor=prusa_vendor,
             material_slots=material_slots,
