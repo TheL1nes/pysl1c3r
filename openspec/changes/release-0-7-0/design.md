@@ -2,7 +2,7 @@
 
 ## Context
 
-See `proposal.md` for the scope and `specs/` for the required behavior. The original planning notes are retained in `docs/planning/0.7.0/` with additional examples and acceptance criteria.
+See `proposal.md` for the scope and `specs/` for the required behavior.
 
 ## Goals / Non-Goals
 

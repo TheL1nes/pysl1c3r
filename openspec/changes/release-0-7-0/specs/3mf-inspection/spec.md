@@ -2,6 +2,8 @@
 
 Inspect 3MF projects and expose print-related information without slicing.
 
+Inspection preserves source transforms and composes component transforms in the root model unit. Missing plate metadata does not imply a single plate; unresolved and ambiguous references remain explicit. Mesh geometry is not retained during structure inspection.
+
 ## ADDED Requirements
 
 ### Requirement: Project structure
