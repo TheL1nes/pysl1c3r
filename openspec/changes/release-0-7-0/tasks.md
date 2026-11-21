@@ -3,7 +3,7 @@
 ## 1. 3MF inspection
 
 - [x] 1.1 Add typed project, plate, object and transform models; verify against Bambu and Prusa 3MF fixtures.
-- [ ] 1.2 Expose materials, colors, printer metadata, thumbnails and saved estimates; test absent and conflicting metadata.
+- [x] 1.2 Expose materials, colors, printer metadata, thumbnails and saved estimates; test absent and conflicting metadata.
 - [ ] 1.3 Reject malformed and unsafe archives and test bounded resource use; document inspection and its limitations.
 
 ## 2. Model validation and repair
