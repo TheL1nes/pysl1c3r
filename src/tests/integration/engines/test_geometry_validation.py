@@ -221,7 +221,6 @@ def test_nonfinite_vertices_are_rejected(
         "box.step",
         "three_mf/prusa-fdm-roundtrip.3mf",
         "three_mf/orca-badge.3mf",
-        "three_mf/bambu-auto-pa-line-dual.3mf",
     ],
 )
 def test_validate_existing_model_formats(
@@ -233,6 +232,20 @@ def test_validate_existing_model_formats(
 
     assert "open_edges" in report.checked
     assert "self_intersections" in report.skipped
+
+
+@pytest.mark.native_slicer
+def test_validate_bambu_project_with_default_backend():
+    model = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/bambu-auto-pa-line-dual.3mf"
+    )
+
+    report = validate_geometry(model)
+
+    assert "open_edges" in report.checked
+    with pytest.raises(RuntimeError, match="Loading of a model file failed"):
+        validate_geometry(model, backend="prusa")
 
 
 @pytest.mark.native_slicer
