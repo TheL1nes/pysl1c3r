@@ -166,3 +166,50 @@ def test_shells_touching_at_one_vertex_are_non_manifold(
     assert "non_manifold_vertices" in report.checked
     errors = [item.code for item in report.findings if item.severity == "error"]
     assert errors == ["non_manifold_vertices"]
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("backend", ["prusa", "orca"])
+@pytest.mark.parametrize("count", [1, 2, 3])
+def test_short_binary_stl_reports_open_edges(
+    tmp_path: Path, backend: Literal["prusa", "orca"], count: int
+):
+    file = tmp_path / "triangles.stl"
+    triangles = box_triangles((0, 0, 0), (8, 8, 8))[: count * 50]
+    file.write_bytes(bytes(80) + struct.pack("<I", count) + triangles)
+
+    report = validate_stl_geometry(file, backend=backend)
+
+    assert any(f.code == "open_edges" for f in report.findings)
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("backend", ["prusa", "orca"])
+def test_all_degenerate_faces_are_reported(
+    tmp_path: Path, backend: Literal["prusa", "orca"]
+):
+    file = tmp_path / "degenerate.stl"
+    triangle = struct.pack("<12fH", *([0.0] * 12), 0)
+    file.write_bytes(bytes(80) + struct.pack("<I", 4) + triangle * 4)
+
+    report = validate_stl_geometry(file, backend=backend)
+
+    assert [(finding.code, finding.count) for finding in report.findings] == [
+        ("degenerate_faces", 4)
+    ]
+    assert "orientation" in report.skipped
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("backend", ["prusa", "orca"])
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_nonfinite_vertices_are_rejected(
+    tmp_path: Path, backend: Literal["prusa", "orca"], value: float
+):
+    file = tmp_path / "nonfinite.stl"
+    triangles = bytearray(box_triangles((0, 0, 0), (8, 8, 8)))
+    struct.pack_into("<f", triangles, 12, value)
+    file.write_bytes(bytes(80) + struct.pack("<I", 12) + triangles)
+
+    with pytest.raises(ValueError, match=r"Could not read STL|non-finite"):
+        validate_stl_geometry(file, backend=backend)
