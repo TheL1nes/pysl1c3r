@@ -1,9 +1,9 @@
-#include "../api.hpp"
-#include "libslic3r/TriangleMesh.hpp"
+#include "geometry.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cctype>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -12,49 +12,59 @@
 namespace slicer_engine {
 using namespace Slic3r;
 
-STLDiagnostics inspect_stl(const std::string& file)
+GeometryDiagnostics inspect_geometry(const std::string& file)
 {
-    std::ifstream input(file, std::ios::binary);
-    if (!input) throw std::invalid_argument("Could not read STL file");
-    constexpr size_t header_size = 84;
-    constexpr size_t facet_size = 50;
-    constexpr size_t count_offset = header_size - sizeof(std::uint32_t);
-    std::array<unsigned char, 512> sample{};
-    input.read(reinterpret_cast<char*>(sample.data()), sample.size());
-    const auto sampled = input.gcount();
-    if (sampled >= header_size) {
-        const bool has_binary_control = std::any_of(sample.begin(), sample.begin() + sampled, [](unsigned char c) {
-            return c < 32 && c != '\t' && c != '\n' && c != '\r' && c != '\f';
-        });
-        constexpr size_t parser_sample_size = 128;
-        const auto parser_sample_end = std::min<size_t>(sampled, header_size + parser_sample_size);
-        const bool parser_detects_binary = std::any_of(sample.begin() + header_size, sample.begin() + parser_sample_end,
-            [](unsigned char c) { return c > 127; });
-        if (has_binary_control || parser_detects_binary) {
-            const std::uint64_t facets = std::uint64_t(sample[count_offset]) | (std::uint64_t(sample[count_offset + 1]) << 8)
-                | (std::uint64_t(sample[count_offset + 2]) << 16) | (std::uint64_t(sample[count_offset + 3]) << 24);
-            if (std::filesystem::file_size(file) != header_size + facets * facet_size)
-                throw std::invalid_argument("Binary STL facet count does not match file size");
-        }
-    }
-    stl_file stl;
-    if (!stl_open(&stl, file.c_str())) throw std::invalid_argument("Could not read STL file");
-    if (stl.facet_start.empty()) throw std::invalid_argument("STL contains no triangles");
-    for (const auto& facet : stl.facet_start) {
-        for (const auto& vertex : facet.vertex) {
-            if (!vertex.allFinite()) throw std::invalid_argument("STL contains non-finite coordinates");
-        }
-    }
-    const bool all_degenerate = std::all_of(stl.facet_start.begin(), stl.facet_start.end(), [](const auto& facet) {
-        return facet.vertex[0] == facet.vertex[1] || facet.vertex[1] == facet.vertex[2] || facet.vertex[0] == facet.vertex[2];
-    });
-    if (all_degenerate)
-        return {0, 0, std::nullopt, 0, stl.facet_start.size(), std::nullopt, std::nullopt};
-    stl_check_facets_exact(&stl);
+    std::string extension = std::filesystem::path(file).extension().string();
+    std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return std::tolower(c); });
     indexed_triangle_set mesh;
-    stl_generate_shared_vertices(&stl, mesh);
+    size_t degenerate_faces = 0;
+    if (extension == ".stl") {
+        std::ifstream input(file, std::ios::binary);
+        if (!input) throw std::invalid_argument("Could not read STL file");
+        constexpr size_t header_size = 84;
+        constexpr size_t facet_size = 50;
+        constexpr size_t count_offset = header_size - sizeof(std::uint32_t);
+        std::array<unsigned char, 512> sample{};
+        input.read(reinterpret_cast<char*>(sample.data()), sample.size());
+        const auto sampled = input.gcount();
+        if (sampled >= header_size) {
+            const bool has_binary_control = std::any_of(sample.begin(), sample.begin() + sampled, [](unsigned char c) {
+                return c < 32 && c != '\t' && c != '\n' && c != '\r' && c != '\f';
+            });
+            constexpr size_t parser_sample_size = 128;
+            const auto parser_sample_end = std::min<size_t>(sampled, header_size + parser_sample_size);
+            const bool parser_detects_binary = std::any_of(sample.begin() + header_size, sample.begin() + parser_sample_end,
+                [](unsigned char c) { return c > 127; });
+            if (has_binary_control || parser_detects_binary) {
+                const std::uint64_t facets = std::uint64_t(sample[count_offset]) | (std::uint64_t(sample[count_offset + 1]) << 8)
+                    | (std::uint64_t(sample[count_offset + 2]) << 16) | (std::uint64_t(sample[count_offset + 3]) << 24);
+                if (std::filesystem::file_size(file) != header_size + facets * facet_size)
+                    throw std::invalid_argument("Binary STL facet count does not match file size");
+            }
+        }
+        stl_file stl;
+        if (!stl_open(&stl, file.c_str())) throw std::invalid_argument("Could not read STL file");
+        if (stl.facet_start.empty()) throw std::invalid_argument("STL contains no triangles");
+        for (const auto& facet : stl.facet_start) {
+            for (const auto& vertex : facet.vertex) {
+                if (!vertex.allFinite()) throw std::invalid_argument("STL contains non-finite coordinates");
+            }
+        }
+        const bool all_degenerate = std::all_of(stl.facet_start.begin(), stl.facet_start.end(), [](const auto& facet) {
+            return facet.vertex[0] == facet.vertex[1] || facet.vertex[1] == facet.vertex[2] || facet.vertex[0] == facet.vertex[2];
+        });
+        if (all_degenerate)
+            return {0, 0, std::nullopt, 0, stl.facet_start.size(), std::nullopt, std::nullopt};
+        stl_check_facets_exact(&stl);
+        stl_generate_shared_vertices(&stl, mesh);
+        degenerate_faces = stl.stats.degenerate_facets;
+    } else {
+        mesh = load_geometry(file);
+        if (mesh.indices.empty()) throw std::invalid_argument("Model contains no triangles");
+        for (const auto& vertex : mesh.vertices)
+            if (!vertex.allFinite()) throw std::invalid_argument("Model contains non-finite coordinates");
+    }
     its_merge_vertices(mesh);
-    size_t degenerate_faces = stl.stats.degenerate_facets;
     using Edge = std::pair<std::pair<int, int>, size_t>;
     std::vector<Edge> edges;
     edges.reserve(mesh.indices.size() * 3);

@@ -2,16 +2,16 @@ from slicer_engine.schemas.engines.bindings import Estimate, ModelInfo, Result
 
 __all__ = [
     "Estimate",
+    "GeometryDiagnostics",
     "ModelInfo",
     "Result",
-    "STLDiagnostics",
     "export_project",
     "info",
-    "inspect_stl",
+    "inspect_geometry",
     "run",
 ]
 
-class STLDiagnostics:
+class GeometryDiagnostics:
     @property
     def open_edges(self) -> int: ...
     @property
@@ -27,7 +27,7 @@ class STLDiagnostics:
     @property
     def outward_orientation(self) -> bool | None: ...
 
-def inspect_stl(file: str, /) -> STLDiagnostics: ...
+def inspect_geometry(file: str, /) -> GeometryDiagnostics: ...
 def run(
     files: list[str],
     options_json: str,

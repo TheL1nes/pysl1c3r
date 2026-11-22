@@ -1,4 +1,5 @@
 #include "print.hpp"
+#include "geometry.hpp"
 #include "configuration.hpp"
 #include "libslic3r/Utils.hpp"
 #ifdef PRUSA
@@ -187,6 +188,12 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
     }
     result.calculation_time = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     return result;
+}
+
+indexed_triangle_set load_geometry(const std::string& file)
+{
+    std::lock_guard<std::mutex> guard(mutex);
+    return load({file}).mesh().its;
 }
 
 ModelInfo info(const std::string& file)
