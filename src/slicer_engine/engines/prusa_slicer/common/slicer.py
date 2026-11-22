@@ -60,7 +60,25 @@ class PSCommonSlicer(
     ) -> ConfigurationValidation:
         files, settings = self._before_slice(*files, settings=settings)
         profiles, options = self.configuration(settings)
+        profile_paths = [
+            next(
+                (
+                    str(path.resolve())
+                    for path in profiles
+                    if path.parent == directory
+                ),
+                "",
+            )
+            for directory in self.profile_directories
+        ]
         with native_errors(NativeSlicerError):
+            compatibility = prusa.check_profile_compatibility(
+                options,
+                profile_paths[0],
+                profile_paths[1],
+                profile_paths[2],
+                technology,
+            )
             result = prusa.validate_configuration(
                 [str(file.resolve()) for file in files],
                 options,
@@ -74,8 +92,23 @@ class PSCommonSlicer(
         return ConfigurationValidation(
             fits=result.fits,
             print_checked=result.print_checked,
-            error=result.error,
-            skipped=() if result.print_checked else ("print_configuration",),
+            error="; ".join(
+                [
+                    *compatibility.errors,
+                    *([result.error] if result.error else []),
+                ]
+            ),
+            skipped=tuple(
+                check
+                for check in (
+                    "geometry",
+                    None if result.print_checked else "print_configuration",
+                    None if compatibility.checked else "profile_compatibility",
+                    "supports",
+                    "vendor_metadata",
+                )
+                if check is not None
+            ),
         )
 
     def configuration(

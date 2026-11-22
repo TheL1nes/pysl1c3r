@@ -20,6 +20,10 @@ struct ConfigurationValidation {
     bool print_checked = false;
     std::string error;
 };
+struct ProfileCompatibility {
+    bool checked = true;
+    std::vector<std::string> errors;
+};
 struct ModelInfo {
     double min_x, min_y, min_z, max_x, max_y, max_z, volume;
     size_t number_of_facets;
@@ -40,6 +44,15 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
 ConfigurationValidation validate_configuration(const std::vector<std::string>& files, const std::string& options_json,
     const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
     const std::string& resources, int threads, bool release_memory);
+#ifdef PRUSA
+ProfileCompatibility check_profile_compatibility(const std::string& options_json,
+    const std::string& printer_path, const std::string& print_path, const std::string& material_path,
+    const std::string& technology);
+#else
+ProfileCompatibility check_profile_compatibility(const std::string& options_json,
+    const std::vector<std::string>& profiles, const std::string& printer_name,
+    const std::string& print_name, const std::vector<std::string>& filament_names);
+#endif
 ModelInfo info(const std::string& file);
 void export_project(const std::vector<std::string>& files, const std::string& output_path);
 }

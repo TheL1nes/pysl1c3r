@@ -9,4 +9,14 @@ class ConfigurationValidation(BaseSlicerResult):
     fits: bool
     print_checked: bool
     error: str
-    skipped: tuple[Literal["height", "print_configuration"], ...] = ()
+    skipped: tuple[
+        Literal[
+            "geometry",
+            "height",
+            "print_configuration",
+            "profile_compatibility",
+            "supports",
+            "vendor_metadata",
+        ],
+        ...,
+    ] = ()

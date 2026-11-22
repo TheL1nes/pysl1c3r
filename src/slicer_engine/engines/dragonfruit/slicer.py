@@ -47,9 +47,20 @@ class DragonfruitSlicerSlicer(
                 configuration.model_dump_json(),
             )
         skipped = (
-            ("print_configuration",)
+            (
+                "geometry",
+                "print_configuration",
+                "profile_compatibility",
+                "supports",
+            )
             if configuration.build_height_mm is not None
-            else ("height", "print_configuration")
+            else (
+                "geometry",
+                "height",
+                "print_configuration",
+                "profile_compatibility",
+                "supports",
+            )
         )
         return ConfigurationValidation(
             fits=fits,
