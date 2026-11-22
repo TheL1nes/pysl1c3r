@@ -48,32 +48,3 @@
    	rewind(fp);
  
    	uint32_t num_facets = 0;
-@@ -83,7 +89,7 @@
-   	// If the .STL file is binary, then do the following:
-   	if (stl->stats.type == binary) {
-     	// Test if the STL file has the right size.
--        if (((file_size - header_size) % SIZEOF_STL_FACET != 0) || (file_size < STL_MIN_FILE_SIZE)) {
-+        if (((file_size - header_size) % SIZEOF_STL_FACET != 0) || (file_size < header_size)) {
- 			BOOST_LOG_TRIVIAL(error) << "stl_open_count_facets: The file " << file << " has the wrong size.";
-       		fclose(fp);
-       		return nullptr;
-@@ -282,15 +288,10 @@
- #endif
- 
- 		// Write the facet into memory if none of facet vertices is NAN.
--		bool someone_is_nan = false;
--		for (size_t j = 0; j < 3; ++j) {
--			if (isnan(facet.vertex[j](0)) || isnan(facet.vertex[j](1)) || isnan(facet.vertex[j](2))) { 
--				someone_is_nan = true;
--				break; 
--			}
--		}
--		if(someone_is_nan)
--            continue;
-+        for (size_t j = 0; j < 3; ++j) {
-+            if (!facet.vertex[j].allFinite())
-+                return false;
-+        }
- 
- 		stl->facet_start[i] = facet;
- 		stl_facet_stats(stl, facet, first);
