@@ -1,4 +1,16 @@
-__all__ = ["ConfigurationValidation", "Estimate", "ModelInfo", "Result"]
+__all__ = [
+    "ConfigurationValidation",
+    "Estimate",
+    "ModelInfo",
+    "ProfileCompatibility",
+    "Result",
+]
+
+class ProfileCompatibility:
+    @property
+    def checked(self) -> bool: ...
+    @property
+    def errors(self) -> list[str]: ...
 
 class ConfigurationValidation:
     @property

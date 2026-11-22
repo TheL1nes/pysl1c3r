@@ -1,3 +1,4 @@
+import json
 import struct
 from pathlib import Path
 
@@ -9,11 +10,17 @@ from slicer_engine import (
     PrusaSlicer,
     PrusaSlicerSLA,
 )
+from slicer_engine.core import BuildPlateExceededError
+from slicer_engine.engines.orca_slicer import orca
+from slicer_engine.engines.prusa_slicer import prusa
 from slicer_engine.schemas.engines.dragonfruit import (
     DragonfruitSliceSettings,
     EstimateSettings,
 )
-from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer import (
+    OrcaSlicerBBLSlicerSettings,
+    OrcaSlicerBBLSliceSettings,
+)
 from slicer_engine.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaOptions,
 )
@@ -64,7 +71,13 @@ def test_prusa_configuration(
 
 
 @pytest.mark.native_slicer
-def test_prusa_incompatible_settings(model: Path) -> None:
+def test_prusa_incompatible_settings(
+    model: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail_if_sliced() -> None:
+        pytest.fail("Configuration validation must not slice")
+
+    monkeypatch.setattr(prusa, "run", fail_if_sliced)
     settings = PSFDMSliceSettings(
         output=model.parent,
         options=PrusaOptions(
@@ -74,6 +87,72 @@ def test_prusa_incompatible_settings(model: Path) -> None:
     report = PrusaSlicer().validate_configuration(model, settings=settings)
     assert report.fits and report.print_checked
     assert "crossing" in report.error.lower()
+
+
+@pytest.mark.native_slicer
+def test_prusa_incompatible_material_profile(
+    model: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine = PrusaSlicer()
+    directories = tuple(
+        tmp_path / name for name in ("printer", "print", "filament")
+    )
+    for source, target, name in zip(
+        engine.slicer.profile_directories,
+        directories,
+        ("Bambu Lab P1P", "P1P Standard - 0.20mm", "Bambu PLA"),
+        strict=True,
+    ):
+        target.mkdir()
+        (target / f"{name}.ini").write_text(
+            (source / f"{name}.ini").read_text()
+        )
+    material = directories[2] / "Bambu PLA.ini"
+    material.write_text(
+        material.read_text().replace(
+            'compatible_printers = "Bambu Lab P1P";"Bambu Lab P1P w Bed Leveling"',
+            'compatible_printers = "Another printer"',
+        )
+    )
+    monkeypatch.setattr(engine.slicer, "profile_directories", directories)
+    report = engine.validate_configuration(model)
+    assert "Bambu PLA" in report.error
+    assert "profile_compatibility" not in report.skipped
+
+
+@pytest.mark.native_slicer
+def test_orca_incompatible_filament_profile(model: Path) -> None:
+    engine = OrcaSlicer(
+        slicer_settings=OrcaSlicerBBLSlicerSettings(
+            printer="Bambu Lab X1 Carbon 0.4 nozzle"
+        )
+    )
+    settings = OrcaSlicerBBLSliceSettings(filaments=["Bambu PLA Basic @BBL A1"])
+    report = engine.validate_configuration(model, settings=settings)
+    assert "Bambu PLA Basic @BBL A1" in report.error
+
+
+@pytest.mark.native_slicer
+def test_orca_unevaluable_profile_condition_is_reported(tmp_path: Path) -> None:
+    profiles = [
+        {"type": "machine", "name": "Printer"},
+        {
+            "type": "process",
+            "name": "Process",
+            "compatible_printers_condition": "unknown_setting > 0",
+        },
+        {"type": "filament", "name": "Filament"},
+    ]
+    paths = []
+    for index, profile in enumerate(profiles):
+        path = tmp_path / f"{index}.json"
+        path.write_text(json.dumps(profile))
+        paths.append(str(path))
+    result = orca.check_profile_compatibility(
+        "{}", paths, "Printer", "Process", ["Filament"]
+    )
+    assert not result.checked
+    assert not result.errors
 
 
 @pytest.mark.native_slicer
@@ -92,12 +171,27 @@ def test_orca_excluded_area(model: Path) -> None:
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    "name", ["orca-badge.3mf", "bambu-auto-pa-line-dual.3mf"]
+)
+def test_orca_project_height(name: str) -> None:
+    project = Path(__file__).parents[2] / "test_data/models/three_mf" / name
+    settings = OrcaSlicerBBLSliceSettings(
+        options=OrcaOptions(printable_height=0.1)
+    )
+    report = OrcaSlicer().validate_configuration(project, settings=settings)
+    assert not report.fits
+
+
+@pytest.mark.native_slicer
 def test_dragonfruit_height(model: Path) -> None:
     engine = DragonfruitSlicer()
     estimate = EstimateSettings(build_height_mm=10, object_elevation_mm=5)
     settings = DragonfruitSliceSettings(estimate=estimate)
     report = engine.validate_configuration(model, settings=settings)
     assert not report.fits and "height" not in report.skipped
+    with pytest.raises(BuildPlateExceededError):
+        engine.estimate(model, settings=settings)
     estimate.build_height_mm = 20
     assert engine.validate_configuration(model, settings=settings).fits
     estimate.build_height_mm = None

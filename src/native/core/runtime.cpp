@@ -3,6 +3,8 @@
 #include "configuration.hpp"
 #include "libslic3r/Utils.hpp"
 #include "libslic3r/BuildVolume.hpp"
+#include "libslic3r/Preset.hpp"
+#include "libslic3r/PlaceholderParser.hpp"
 #ifdef PRUSA
 #include "libslic3r/FileReader.hpp"
 #include "libslic3r/Format/3mf.hpp"
@@ -11,6 +13,7 @@
 #include <arrange-wrapper/ArrangeSettingsView.hpp>
 #include <arrange-wrapper/ModelArrange.hpp>
 #else
+#include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/Format/bbs_3mf.hpp"
 #include "libslic3r/ModelArrange.hpp"
 #include <boost/algorithm/string/predicate.hpp>
@@ -80,6 +83,115 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
     configuration::apply_json(config, options_json);
     return config;
 }
+
+static void check_profile_printer(const Preset& profile, const PresetWithVendorProfile& printer,
+                                  const DynamicPrintConfig& extra, ProfileCompatibility& result)
+{
+    const auto* names = profile.config.option<ConfigOptionStrings>("compatible_printers");
+    const auto& condition = profile.compatible_printers_condition();
+    if ((!names || names->values.empty()) && !condition.empty()) {
+        try { PlaceholderParser::evaluate_boolean_expression(condition, printer.preset.config, &extra); }
+        catch (const std::runtime_error&) { result.checked = false; return; }
+    }
+    if (!is_compatible_with_printer(PresetWithVendorProfile(profile, nullptr), printer, &extra))
+        result.errors.emplace_back(profile.name + " is incompatible with the selected printer");
+}
+
+static void check_profile_process(const Preset& profile, const PresetWithVendorProfile& process,
+                                  const PresetWithVendorProfile& printer, ProfileCompatibility& result)
+{
+    const auto* names = profile.config.option<ConfigOptionStrings>("compatible_prints");
+    const auto& condition = profile.compatible_prints_condition();
+    if ((!names || names->values.empty()) && !condition.empty()) {
+        try { PlaceholderParser::evaluate_boolean_expression(condition, process.preset.config); }
+        catch (const std::runtime_error&) { result.checked = false; return; }
+    }
+    if (!is_compatible_with_print(PresetWithVendorProfile(profile, nullptr), process, printer))
+        result.errors.emplace_back(profile.name + " is incompatible with the selected print profile");
+}
+
+#ifdef PRUSA
+class ProfilePreset : public Preset {
+public:
+    ProfilePreset(Type type, const std::string& path)
+        : Preset(type, std::filesystem::path(path).stem().string())
+    {
+        if (!path.empty()) config.load(path, ForwardCompatibilitySubstitutionRule::Disable);
+    }
+};
+
+ProfileCompatibility check_profile_compatibility(const std::string& options_json,
+    const std::string& printer_path, const std::string& print_path, const std::string& material_path,
+    const std::string& technology)
+{
+    if (technology != "fdm" && technology != "sla") throw std::invalid_argument("Unsupported technology");
+    std::lock_guard<std::mutex> guard(mutex);
+    std::vector<std::string> paths;
+    for (const auto& path : {printer_path, print_path, material_path}) if (!path.empty()) paths.push_back(path);
+    auto config = load_configuration(technology, paths, options_json);
+    ProfilePreset printer(Preset::TYPE_PRINTER, printer_path);
+    ProfilePreset print(technology == "sla" ? Preset::TYPE_SLA_PRINT : Preset::TYPE_PRINT, print_path);
+    ProfilePreset material(technology == "sla" ? Preset::TYPE_SLA_MATERIAL : Preset::TYPE_FILAMENT, material_path);
+    ProfilePreset active_print(technology == "sla" ? Preset::TYPE_SLA_PRINT : Preset::TYPE_PRINT, print_path);
+    printer.config = config;
+    active_print.config = config;
+    PresetWithVendorProfile active_printer(printer, nullptr), active_process(active_print, nullptr);
+    DynamicPrintConfig extra;
+    extra.set_key_value("printer_preset", new ConfigOptionString(printer.name));
+    if (const auto* nozzles = printer.config.option<ConfigOptionFloats>("nozzle_diameter"))
+        extra.set_key_value("num_extruders", new ConfigOptionInt(static_cast<int>(nozzles->values.size())));
+    ProfileCompatibility result;
+    if (printer_path.empty() || print_path.empty()) result.checked = false;
+    else check_profile_printer(print, active_printer, extra, result);
+    if (printer_path.empty() || material_path.empty()) result.checked = false;
+    else check_profile_printer(material, active_printer, extra, result);
+    if (printer_path.empty() || print_path.empty() || material_path.empty()) result.checked = false;
+    else check_profile_process(material, active_process, active_printer, result);
+    return result;
+}
+#else
+class ProfilePreset : public Preset {
+public:
+    ProfilePreset(Type type, const std::string& name, const std::string& path) : Preset(type, name)
+    {
+        ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Disable);
+        std::map<std::string, std::string> values;
+        std::string reason;
+        if (config.load_from_json(path, substitutions, true, values, reason) != 0)
+            throw std::invalid_argument("Invalid profile: " + reason);
+    }
+};
+
+ProfileCompatibility check_profile_compatibility(const std::string& options_json,
+    const std::vector<std::string>& profiles, const std::string& printer_name,
+    const std::string& print_name, const std::vector<std::string>& filament_names)
+{
+    if (profiles.size() != filament_names.size() + 2 || filament_names.empty())
+        throw std::invalid_argument("Incomplete Orca profiles");
+    std::lock_guard<std::mutex> guard(mutex);
+    auto config = load_configuration("fdm", profiles, options_json);
+    config.normalize_fdm();
+    ProfilePreset printer(Preset::TYPE_PRINTER, printer_name, profiles[0]);
+    ProfilePreset print(Preset::TYPE_PRINT, print_name, profiles[1]);
+    ProfilePreset active_print(Preset::TYPE_PRINT, print_name, profiles[1]);
+    printer.is_system = true;
+    printer.config = config;
+    active_print.config = config;
+    PresetWithVendorProfile active_printer(printer, nullptr), active_process(active_print, nullptr);
+    DynamicPrintConfig extra;
+    extra.set_key_value("printer_preset", new ConfigOptionString(printer.name));
+    if (const auto* nozzles = printer.config.option<ConfigOptionFloats>("nozzle_diameter"))
+        extra.set_key_value("num_extruders", new ConfigOptionInt(static_cast<int>(nozzles->values.size())));
+    ProfileCompatibility result;
+    check_profile_printer(print, active_printer, extra, result);
+    for (size_t i = 0; i < filament_names.size(); ++i) {
+        ProfilePreset filament(Preset::TYPE_FILAMENT, filament_names[i], profiles[i + 2]);
+        check_profile_printer(filament, active_printer, extra, result);
+        check_profile_process(filament, active_process, active_printer, result);
+    }
+    return result;
+}
+#endif
 
 static Result run_impl(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,

@@ -42,8 +42,25 @@ class OrcaSlicerSlicer(
     ) -> ConfigurationValidation:
         files, settings = self._before_slice(*files, settings=settings)
         effective = self.resolve_settings(settings)
+        profile_checked = False
+        profile_errors: list[str] = []
         with generate_orca_slicer_slice_files(effective) as profiles:
             with native_errors(NativeSlicerError):
+                if (
+                    all(profiles)
+                    and effective.printer
+                    and effective.process
+                    and effective.filaments
+                ):
+                    compatibility = orca.check_profile_compatibility(
+                        self.options_configuration(settings),
+                        [str(file.resolve()) for file in profiles if file],
+                        effective.printer,
+                        effective.process,
+                        list(effective.filaments),
+                    )
+                    profile_checked = compatibility.checked
+                    profile_errors = compatibility.errors
                 result = orca.validate_configuration(
                     [str(file.resolve()) for file in files],
                     self.options_configuration(settings),
@@ -57,8 +74,20 @@ class OrcaSlicerSlicer(
         return ConfigurationValidation(
             fits=result.fits,
             print_checked=result.print_checked,
-            error=result.error,
-            skipped=() if result.print_checked else ("print_configuration",),
+            error="; ".join(
+                [*profile_errors, *([result.error] if result.error else [])]
+            ),
+            skipped=tuple(
+                check
+                for check in (
+                    "geometry",
+                    None if result.print_checked else "print_configuration",
+                    None if profile_checked else "profile_compatibility",
+                    "supports",
+                    "vendor_metadata",
+                )
+                if check is not None
+            ),
         )
 
     def resolve_settings(
