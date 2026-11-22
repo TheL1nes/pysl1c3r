@@ -21,13 +21,13 @@ struct ModelInfo {
     int number_of_parts;
     bool manifold;
 };
-struct STLDiagnostics {
+struct GeometryDiagnostics {
     size_t open_edges, non_manifold_edges;
     std::optional<bool> non_manifold_vertices;
     size_t inconsistent_winding_edges, degenerate_faces;
     std::optional<bool> disconnected, outward_orientation;
 };
-STLDiagnostics inspect_stl(const std::string& file);
+GeometryDiagnostics inspect_geometry(const std::string& file);
 
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
