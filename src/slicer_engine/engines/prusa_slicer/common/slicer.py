@@ -15,7 +15,6 @@ from slicer_engine.engines.configuration import (
     native_transforms,
 )
 from slicer_engine.schemas.engines.configuration_validation import (
-    ConfigurationCheck,
     ConfigurationValidation,
 )
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
@@ -91,29 +90,8 @@ class PSCommonSlicer(
                 self.slicer_settings.threads,
                 self.slicer_settings.release_memory,
             )
-        return ConfigurationValidation(
-            fits=result.fits,
-            model_checked=result.model_checked,
-            print_checked=result.print_checked,
-            errors=[*compatibility.errors, *filter(None, [result.error])],
-            skipped=list(
-                check
-                for check in (
-                    ConfigurationCheck.GEOMETRY,
-                    None
-                    if result.model_checked
-                    else ConfigurationCheck.BUILD_VOLUME,
-                    None
-                    if result.print_checked
-                    else ConfigurationCheck.PRINT_CONFIGURATION,
-                    None
-                    if compatibility.checked
-                    else ConfigurationCheck.PROFILE_COMPATIBILITY,
-                    ConfigurationCheck.SUPPORTS,
-                    ConfigurationCheck.VENDOR_METADATA,
-                )
-                if check is not None
-            ),
+        return ConfigurationValidation.from_native(
+            result, compatibility.checked, compatibility.errors
         )
 
     def configuration(

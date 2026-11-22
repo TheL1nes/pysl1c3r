@@ -1,6 +1,14 @@
+from __future__ import annotations
+
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from slicer_engine.core import BaseSlicerResult
+
+if TYPE_CHECKING:
+    from slicer_engine.schemas.engines.bindings import (
+        ConfigurationValidation as NativeConfigurationValidation,
+    )
 
 __all__ = ["ConfigurationCheck", "ConfigurationValidation"]
 
@@ -21,3 +29,28 @@ class ConfigurationValidation(BaseSlicerResult):
     print_checked: bool
     errors: list[str]
     skipped: list[ConfigurationCheck]
+
+    @classmethod
+    def from_native(
+        cls,
+        result: NativeConfigurationValidation,
+        profile_checked: bool,
+        profile_errors: list[str],
+    ) -> ConfigurationValidation:
+        skipped = [ConfigurationCheck.GEOMETRY]
+        if not result.model_checked:
+            skipped.append(ConfigurationCheck.BUILD_VOLUME)
+        if not result.print_checked:
+            skipped.append(ConfigurationCheck.PRINT_CONFIGURATION)
+        if not profile_checked:
+            skipped.append(ConfigurationCheck.PROFILE_COMPATIBILITY)
+        skipped.extend(
+            [ConfigurationCheck.SUPPORTS, ConfigurationCheck.VENDOR_METADATA]
+        )
+        return cls(
+            fits=result.fits,
+            model_checked=result.model_checked,
+            print_checked=result.print_checked,
+            errors=[*profile_errors, *filter(None, [result.error])],
+            skipped=skipped,
+        )

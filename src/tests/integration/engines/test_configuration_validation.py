@@ -25,6 +25,7 @@ from slicer_engine.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaOptions,
 )
 from slicer_engine.schemas.engines.prusa_slicer import (
+    PSFDMSlicerSettings,
     PSFDMSliceSettings,
     PSSLASliceSettings,
 )
@@ -87,6 +88,16 @@ def test_prusa_incompatible_settings(
     report = PrusaSlicer().validate_configuration(model, settings=settings)
     assert report.fits and report.print_checked
     assert any("crossing" in error.lower() for error in report.errors)
+
+
+@pytest.mark.native_slicer
+def test_missing_profile_is_reported(model: Path) -> None:
+    engine = PrusaSlicer(
+        slicer_settings=PSFDMSlicerSettings(material_profile=None)
+    )
+    assert (
+        "profile_compatibility" in engine.validate_configuration(model).skipped
+    )
 
 
 @pytest.mark.native_slicer
