@@ -1,5 +1,8 @@
+from typing import Literal
+
 from pydantic import FilePath, validate_call
 
+from slicer_engine.engines.orca_slicer import orca
 from slicer_engine.engines.prusa_slicer import prusa
 from slicer_engine.schemas.engines.geometry_validation import (
     GeometryCheck,
@@ -14,10 +17,16 @@ STL_SUFFIX = ".stl"
 
 
 @validate_call
-def validate_stl_geometry(file: FilePath) -> GeometryValidationReport:
+def validate_stl_geometry(
+    file: FilePath, *, backend: Literal["prusa", "orca"] = "prusa"
+) -> GeometryValidationReport:
     if file.suffix.lower() != STL_SUFFIX:
         raise ValueError("Geometry validation requires an STL file")
-    diagnostics = prusa.inspect_stl(str(file.resolve()))
+    diagnostics = (
+        prusa.inspect_stl(str(file.resolve()))
+        if backend == "prusa"
+        else orca.inspect_stl(str(file.resolve()))
+    )
     counted_checks: tuple[tuple[GeometryFindingCode, int], ...] = (
         ("open_edges", diagnostics.open_edges),
         ("non_manifold_edges", diagnostics.non_manifold_edges),

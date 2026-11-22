@@ -37,7 +37,7 @@ Inspection rejects duplicate or unsafe archive paths and limits archives to 10,0
 
 ## Validating STL geometry
 
-Use `validate_stl_geometry(path)` from `slicer_engine.utils.geometry_validation` to get typed findings and lists of checks performed and skipped without slicing. Disconnected components are warnings. Orientation is evaluated for a closed, consistently wound single shell. Self-intersection checks are currently reported as skipped.
+Use `validate_stl_geometry(path)` from `slicer_engine.utils.geometry_validation` to get typed findings and lists of checks performed and skipped without slicing. Pass `backend="orca"` to validate with OrcaSlicer; PrusaSlicer is used by default. Disconnected components are warnings. Orientation is evaluated for a closed, consistently wound single shell. Self-intersection checks are currently reported as skipped.
 
 ## Structure
 

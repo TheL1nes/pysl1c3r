@@ -23,7 +23,6 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("max_x", &ModelInfo::max_x).def_readonly("max_y", &ModelInfo::max_y).def_readonly("max_z", &ModelInfo::max_z)
         .def_readonly("volume", &ModelInfo::volume).def_readonly("number_of_facets", &ModelInfo::number_of_facets)
         .def_readonly("number_of_parts", &ModelInfo::number_of_parts).def_readonly("manifold", &ModelInfo::manifold);
-#ifdef PRUSA
     py::class_<STLDiagnostics>(m, "STLDiagnostics", py::module_local())
         .def_readonly("open_edges", &STLDiagnostics::open_edges)
         .def_readonly("non_manifold_edges", &STLDiagnostics::non_manifold_edges)
@@ -33,14 +32,11 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("disconnected", &STLDiagnostics::disconnected)
         .def_readonly("outward_orientation", &STLDiagnostics::outward_orientation);
     m.def("inspect_stl", &inspect_stl, py::call_guard<py::gil_scoped_release>());
-#endif
     m.def("run", &run, py::call_guard<py::gil_scoped_release>());
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
     m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());
     std::vector<std::string> exports{
         "Estimate", "ModelInfo", "Result", "export_project", "info", "run"};
-#ifdef PRUSA
     exports.insert(exports.end(), {"STLDiagnostics", "inspect_stl"});
-#endif
     m.attr("__all__") = exports;
 }
