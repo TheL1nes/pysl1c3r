@@ -8,6 +8,7 @@ from slicer_engine.core import LayerPreviewError
 from slicer_engine.engines.base import BaseSlicer
 from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationCheck,
     ConfigurationValidation,
 )
 from slicer_engine.schemas.engines.dragonfruit.models import (
@@ -46,29 +47,23 @@ class DragonfruitSlicerSlicer(
                 [file.resolve() for file in files],
                 configuration.model_dump_json(),
             )
-        skipped = (
-            (
-                "geometry",
-                "print_configuration",
-                "profile_compatibility",
-                "supports",
-            )
-            if configuration.build_height_mm is not None
-            else (
-                "geometry",
-                "height",
-                "print_configuration",
-                "profile_compatibility",
-                "supports",
-            )
-        )
+        skipped = [
+            ConfigurationCheck.GEOMETRY,
+            ConfigurationCheck.PRINT_CONFIGURATION,
+            ConfigurationCheck.PROFILE_COMPATIBILITY,
+            ConfigurationCheck.SUPPORTS,
+        ]
+        if configuration.build_height_mm is None:
+            skipped.append(ConfigurationCheck.HEIGHT)
         return ConfigurationValidation(
             fits=fits,
             model_checked=True,
             print_checked=False,
-            error=""
+            errors=[]
             if fits
-            else "Model and support bases do not fit the configured build volume",
+            else [
+                "Model and support bases do not fit the configured build volume"
+            ],
             skipped=skipped,
         )
 

@@ -1,10 +1,11 @@
 import json
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import ClassVar, Generic, Literal, TypeVar
+from typing import ClassVar, Generic, TypeVar
 
 from pydantic import BaseModel, JsonValue
 
+from slicer_engine.core import PrintTechnology
 from slicer_engine.core.exceptions.common import NativeSlicerError
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 from slicer_engine.engines.base import BaseSlicer, IModelValidator
@@ -14,6 +15,7 @@ from slicer_engine.engines.configuration import (
     native_transforms,
 )
 from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationCheck,
     ConfigurationValidation,
 )
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
@@ -56,7 +58,7 @@ class PSCommonSlicer(
         self,
         *files: Path,
         settings: SliceSettingsType | None,
-        technology: Literal["fdm", "sla"],
+        technology: PrintTechnology,
     ) -> ConfigurationValidation:
         files, settings = self._before_slice(*files, settings=settings)
         profiles, options = self.configuration(settings)
@@ -93,21 +95,22 @@ class PSCommonSlicer(
             fits=result.fits,
             model_checked=result.model_checked,
             print_checked=result.print_checked,
-            error="; ".join(
-                [
-                    *compatibility.errors,
-                    *([result.error] if result.error else []),
-                ]
-            ),
-            skipped=tuple(
+            errors=[*compatibility.errors, *filter(None, [result.error])],
+            skipped=list(
                 check
                 for check in (
-                    "geometry",
-                    None if result.model_checked else "build_volume",
-                    None if result.print_checked else "print_configuration",
-                    None if compatibility.checked else "profile_compatibility",
-                    "supports",
-                    "vendor_metadata",
+                    ConfigurationCheck.GEOMETRY,
+                    None
+                    if result.model_checked
+                    else ConfigurationCheck.BUILD_VOLUME,
+                    None
+                    if result.print_checked
+                    else ConfigurationCheck.PRINT_CONFIGURATION,
+                    None
+                    if compatibility.checked
+                    else ConfigurationCheck.PROFILE_COMPATIBILITY,
+                    ConfigurationCheck.SUPPORTS,
+                    ConfigurationCheck.VENDOR_METADATA,
                 )
                 if check is not None
             ),

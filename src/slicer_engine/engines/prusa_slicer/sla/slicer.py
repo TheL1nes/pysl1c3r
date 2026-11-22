@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import gettempdir
 from uuid import uuid4
 
-from slicer_engine.core import PATH_TO_PRUSA_SLICER_SLA_DATADIR
+from slicer_engine.core import PATH_TO_PRUSA_SLICER_SLA_DATADIR, PrintTechnology
 from slicer_engine.core.exceptions.common import NativeSlicerError
 from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.schemas.engines.configuration_validation import (
@@ -36,7 +36,7 @@ class PSSLASlicer(
         self, *files: Path, settings: PSSLASliceSettings | None = None
     ) -> ConfigurationValidation:
         return self.check_configuration(
-            *files, settings=settings, technology="sla"
+            *files, settings=settings, technology=PrintTechnology.SLA
         )
 
     def __init__(
@@ -64,7 +64,7 @@ class PSSLASlicer(
                 options,
                 [str(profile.resolve()) for profile in profiles],
                 transforms_json,
-                "sla",
+                PrintTechnology.SLA,
                 "",
                 "",
                 self.slicer_settings.threads,
@@ -89,7 +89,7 @@ class PSSLASlicer(
                 options,
                 [str(profile.resolve()) for profile in profiles],
                 transforms_json,
-                "sla",
+                PrintTechnology.SLA,
                 str(output),
                 "",
                 self.slicer_settings.threads,
