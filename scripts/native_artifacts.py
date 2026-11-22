@@ -16,7 +16,14 @@ from pathlib import Path
 from typing import Literal
 from zipfile import ZipFile
 
-__all__ = ["BACKENDS", "Backend", "main", "native_revision", "pack_native"]
+__all__ = [
+    "BACKENDS",
+    "Backend",
+    "main",
+    "native_artifact_exists",
+    "native_revision",
+    "pack_native",
+]
 
 ROOT = Path(__file__).resolve().parents[1]
 type Backend = Literal["prusa", "orca", "dragonfruit"]
@@ -174,9 +181,24 @@ def artifact_request(
     )
 
 
+def native_artifact_exists(backend: Backend) -> bool:
+    try:
+        request = artifact_request(backend)
+        request.method = "HEAD"
+        with urllib.request.urlopen(request, timeout=120):
+            return True
+    except Exception as error:
+        if isinstance(error, urllib.error.HTTPError) and error.code == 404:
+            return False
+        sys.stderr.write(f"Cannot check native artifacts: {error}\n")
+        raise SystemExit(2) from error
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("key", "pack", "download", "upload"))
+    parser.add_argument(
+        "action", choices=("key", "exists", "pack", "download", "upload")
+    )
     parser.add_argument("backend", choices=(*BACKENDS, "all"))
     parser.add_argument("path", type=Path, nargs="?")
     parser.add_argument("output", type=Path, nargs="?")
@@ -185,9 +207,13 @@ def main() -> None:
         backend for backend in BACKENDS if args.backend in ("all", backend)
     )
     if args.action == "key":
-        for backend in backends:
-            sys.stdout.write(f"{backend} {native_revision(ROOT, backend)}\n")
+        sys.stdout.writelines(
+            f"{backend} {native_revision(ROOT, backend)}\n"
+            for backend in backends
+        )
         return
+    if args.action == "exists":
+        raise SystemExit(not all(map(native_artifact_exists, backends)))
     if args.path is None or (args.action == "pack" and args.output is None):
         parser.error("path is required; pack also requires an output archive")
     if args.action in ("pack", "upload") and len(backends) != 1:

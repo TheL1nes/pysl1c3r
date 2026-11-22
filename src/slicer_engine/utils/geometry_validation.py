@@ -1,0 +1,70 @@
+from typing import Literal
+
+from pydantic import FilePath, validate_call
+
+from slicer_engine.core import COMMON_ALLOWED_MESH_FILES
+from slicer_engine.engines.orca_slicer import orca
+from slicer_engine.engines.prusa_slicer import prusa
+from slicer_engine.schemas.engines.geometry_validation import (
+    GeometryCheck,
+    GeometryFinding,
+    GeometryFindingCode,
+    GeometryValidationReport,
+)
+
+__all__ = ["validate_geometry"]
+
+
+@validate_call
+def validate_geometry(
+    file: FilePath, *, backend: Literal["prusa", "orca"] = "orca"
+) -> GeometryValidationReport:
+    if file.suffix.lower() not in COMMON_ALLOWED_MESH_FILES:
+        raise ValueError("Unsupported model format for geometry validation")
+    inspect = {"prusa": prusa.inspect_geometry, "orca": orca.inspect_geometry}[
+        backend
+    ]
+    diagnostics = inspect(str(file.resolve()))
+    counted_checks: tuple[tuple[GeometryFindingCode, int], ...] = (
+        ("open_edges", diagnostics.open_edges),
+        ("non_manifold_edges", diagnostics.non_manifold_edges),
+        ("inconsistent_winding", diagnostics.inconsistent_winding_edges),
+        ("degenerate_faces", diagnostics.degenerate_faces),
+    )
+    findings = [
+        GeometryFinding(code=check, severity="error", count=count)
+        for check, count in counted_checks
+        if count
+    ]
+    if diagnostics.non_manifold_vertices:
+        findings.append(
+            GeometryFinding(code="non_manifold_vertices", severity="error")
+        )
+    if diagnostics.disconnected:
+        findings.append(
+            GeometryFinding(code="disconnected_components", severity="warning")
+        )
+    if diagnostics.outward_orientation is False:
+        findings.append(
+            GeometryFinding(code="inward_orientation", severity="error")
+        )
+    checked: list[GeometryCheck] = [
+        "open_edges",
+        "non_manifold_edges",
+        "inconsistent_winding",
+        "degenerate_faces",
+    ]
+    skipped: list[GeometryCheck] = ["self_intersections"]
+    optional_checks: tuple[tuple[GeometryCheck, bool | None], ...] = (
+        ("non_manifold_vertices", diagnostics.non_manifold_vertices),
+        ("disconnected_components", diagnostics.disconnected),
+        ("orientation", diagnostics.outward_orientation),
+    )
+    for check, result in optional_checks:
+        if result is None:
+            skipped.append(check)
+        else:
+            checked.append(check)
+    return GeometryValidationReport(
+        findings=findings, checked=checked, skipped=skipped
+    )

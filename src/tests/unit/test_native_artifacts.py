@@ -1,6 +1,8 @@
 import subprocess
 import tarfile
+import urllib.error
 import urllib.request
+from email.message import Message
 from importlib.machinery import EXTENSION_SUFFIXES
 from io import BytesIO
 from pathlib import Path
@@ -12,6 +14,7 @@ from scripts.native_artifacts import (
     BACKENDS,
     Backend,
     download_native,
+    native_artifact_exists,
     native_revision,
     pack_native,
 )
@@ -197,3 +200,29 @@ def test_native_archives_merge_shared_libraries_without_overwriting_conflicts(
     assert (
         destination / "slicer_engine/engines/lib/libexample.so.1"
     ).read_bytes() == b"dependency"
+
+
+@pytest.mark.parametrize("status", [200, 404, 403])
+def test_native_artifact_exists_checks_registry(monkeypatch, status: int):
+    monkeypatch.setattr(
+        "scripts.native_artifacts.artifact_request",
+        lambda backend: urllib.request.Request(
+            "https://registry.test/native.tar.gz"
+        ),
+    )
+
+    def registry_response(request: urllib.request.Request, timeout: int):
+        assert request.method == "HEAD"
+        if status != 200:
+            raise urllib.error.HTTPError(
+                request.full_url, status, "error", Message(), None
+            )
+        return BytesIO()
+
+    monkeypatch.setattr(urllib.request, "urlopen", registry_response)
+    if status == 403:
+        with pytest.raises(SystemExit) as error:
+            native_artifact_exists("prusa")
+        assert error.value.code == 2
+    else:
+        assert native_artifact_exists("prusa") is (status == 200)

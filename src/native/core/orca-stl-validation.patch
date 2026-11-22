@@ -1,0 +1,14 @@
+--- a/deps_src/admesh/stlinit.cpp
++++ b/deps_src/admesh/stlinit.cpp
+@@ -91,3 +91,3 @@
+     	// Test if the STL file has the right size.
+-        if (((file_size - header_size) % SIZEOF_STL_FACET != 0) || (file_size < STL_MIN_FILE_SIZE)) {
++        if (((file_size - header_size) % SIZEOF_STL_FACET != 0) || (file_size < header_size)) {
+ 			BOOST_LOG_TRIVIAL(error) << "stl_open_count_facets: The file " << file << " has the wrong size.";
+@@ -297,4 +297,4 @@
+ 		}
+-		if(someone_is_nan)
+-            continue;
++		if (someone_is_nan || !facet.vertex[0].allFinite() || !facet.vertex[1].allFinite() || !facet.vertex[2].allFinite())
++            return false;
+ 

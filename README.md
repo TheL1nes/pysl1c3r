@@ -35,6 +35,10 @@ STL, OBJ, 3MF and STEP are supported. Prusa's `merge` and Orca's `arrange` use u
 
 Inspection rejects duplicate or unsafe archive paths and limits archives to 10,000 entries and 2 GiB of declared uncompressed data. Model XML is limited to 512 MiB per entry, other XML to 64 MiB, and previews to 16 MiB; model structure and placement counts are also bounded. The model mesh is streamed rather than retained. ZIP directory metadata must still be read when opening an archive, and these checks do not establish that geometry is printable.
 
+## Validating model geometry
+
+Use `validate_geometry(path)` from `slicer_engine.utils.geometry_validation` to check STL, OBJ, 3MF and STEP models and get typed findings and lists of checks performed and skipped without slicing. OrcaSlicer is used by default; pass `backend="prusa"` to use PrusaSlicer, which cannot load every Bambu 3MF project. Disconnected components are warnings. Orientation is evaluated for a closed, consistently wound single shell. Self-intersection checks are currently reported as skipped.
+
 ## Structure
 
 Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `slicer-engine` distribution.
