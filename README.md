@@ -37,7 +37,7 @@ Inspection rejects duplicate or unsafe archive paths and limits archives to 10,0
 
 ## Validating model geometry
 
-Use `validate_geometry(path)` from `slicer_engine.utils.geometry_validation` to check STL, OBJ, 3MF and STEP models and get typed findings and lists of checks performed and skipped without slicing. Pass `backend="orca"` to validate with OrcaSlicer; PrusaSlicer is used by default. Disconnected components are warnings. Orientation is evaluated for a closed, consistently wound single shell. Self-intersection checks are currently reported as skipped.
+Use `validate_geometry(path)` from `slicer_engine.utils.geometry_validation` to check STL, OBJ, 3MF and STEP models and get typed findings and lists of checks performed and skipped without slicing. OrcaSlicer is used by default; pass `backend="prusa"` to use PrusaSlicer, which cannot load every Bambu 3MF project. Disconnected components are warnings. Orientation is evaluated for a closed, consistently wound single shell. Self-intersection checks are currently reported as skipped.
 
 ## Structure
 

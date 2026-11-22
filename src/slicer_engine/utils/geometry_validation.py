@@ -17,7 +17,7 @@ __all__ = ["validate_geometry"]
 
 @validate_call
 def validate_geometry(
-    file: FilePath, *, backend: Literal["prusa", "orca"] = "prusa"
+    file: FilePath, *, backend: Literal["prusa", "orca"] = "orca"
 ) -> GeometryValidationReport:
     if file.suffix.lower() not in COMMON_ALLOWED_MESH_FILES:
         raise ValueError("Unsupported model format for geometry validation")
