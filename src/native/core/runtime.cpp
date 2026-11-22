@@ -2,6 +2,7 @@
 #include "geometry.hpp"
 #include "configuration.hpp"
 #include "libslic3r/Utils.hpp"
+#include "libslic3r/BuildVolume.hpp"
 #ifdef PRUSA
 #include "libslic3r/FileReader.hpp"
 #include "libslic3r/Format/3mf.hpp"
@@ -54,9 +55,36 @@ static Model load(const std::vector<std::string>& files)
     return model;
 }
 
-Result run(const std::vector<std::string>& files, const std::string& options_json,
+static DynamicPrintConfig load_configuration(const std::string& technology,
+                                             const std::vector<std::string>& profiles,
+                                             const std::string& options_json)
+{
+    DynamicPrintConfig config;
+#ifdef PRUSA
+    if (technology == "sla") config.apply(SLAFullPrintConfig(), true);
+    else
+#endif
+        config.apply(FullPrintConfig(), true);
+    for (const auto& profile : profiles) {
+        if (!std::filesystem::is_regular_file(profile)) throw std::invalid_argument("Profile does not exist: " + profile);
+#ifdef PRUSA
+        config.load(profile, ForwardCompatibilitySubstitutionRule::Disable);
+#else
+        ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Disable);
+        std::map<std::string, std::string> values;
+        std::string reason;
+        if (config.load_from_json(profile, substitutions, true, values, reason) != 0)
+            throw std::invalid_argument("Invalid profile: " + reason);
+#endif
+    }
+    configuration::apply_json(config, options_json);
+    return config;
+}
+
+static Result run_impl(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
-           const std::string& output_path, const std::string& resources, int threads, bool release_memory)
+           const std::string& output_path, const std::string& resources, int threads, bool release_memory,
+           ConfigurationValidation* validation)
 {
     if (threads < 1) throw std::invalid_argument("threads must be positive");
     if (technology != "fdm" && technology != "sla") throw std::invalid_argument("Unsupported technology");
@@ -71,25 +99,7 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
         arena.execute([&] {
             set_logging_level(0);
             if (!resources.empty()) set_resources_dir(resources);
-            DynamicPrintConfig config;
-#ifdef PRUSA
-            if (technology == "sla") config.apply(SLAFullPrintConfig(), true);
-            else
-#endif
-                config.apply(FullPrintConfig(), true);
-            for (const auto& profile : profiles) {
-                if (!std::filesystem::is_regular_file(profile)) throw std::invalid_argument("Profile does not exist: " + profile);
-#ifdef PRUSA
-                config.load(profile, ForwardCompatibilitySubstitutionRule::Disable);
-#else
-                ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Disable);
-                std::map<std::string, std::string> values;
-                std::string reason;
-                if (config.load_from_json(profile, substitutions, true, values, reason) != 0)
-                    throw std::invalid_argument("Invalid profile: " + reason);
-#endif
-            }
-            configuration::apply_json(config, options_json);
+            DynamicPrintConfig config = load_configuration(technology, profiles, options_json);
             result.output_path = output_path;
 #ifdef PRUSA
             if (technology == "sla" && !output_path.empty()) {
@@ -146,8 +156,13 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                 arr2::ArrangeSettings params;
                 params.set_distance_from_objects(min_object_distance(config));
                 const auto bed = arr2::to_arrange_bed(get_bed_shape(config), s_multiple_beds.get_bed_gap());
-                if (!arrange_objects(model, bed, params))
+                if (!arrange_objects(model, bed, params)) {
+                    if (validation) {
+                        validation->error = "Objects could not fit on the configured bed";
+                        return;
+                    }
                     throw std::runtime_error("Objects could not fit on the configured bed");
+                }
 #else
                 ArrangeParams params(scaled(min_object_distance(config)));
                 params.progressind = [](unsigned, std::string) {};
@@ -157,19 +172,72 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
                 for (auto& polygon : polygons) polygon.bed_idx = 0;
                 arrangement::update_selected_items_inflation(polygons, &config, params);
                 arrangement::arrange(polygons, get_bed_shape(config), params);
-                if (!apply_arrange_polys(polygons, instances, throw_if_out_of_bed))
+                if (!apply_arrange_polys(polygons, instances, throw_if_out_of_bed)) {
+                    if (validation) {
+                        validation->error = "Objects could not fit on the configured bed";
+                        return;
+                    }
                     throw std::runtime_error("Objects could not fit on the configured bed");
+                }
 #endif
             } else model.center_instances_around_point(box.defined ? box.center() : Vec2d(0, 0));
             if (ensure_on_bed)
                 for (auto* object : model.objects) object->ensure_on_bed();
+            if (validation) {
+                if (!bed || bed->values.empty()) throw std::invalid_argument("A build plate is required");
+                BuildVolume volume(bed->values, config.opt_float(
+#ifdef PRUSA
+                    "max_print_height"
+#else
+                    "printable_height"
+#endif
+                ));
+                if (!volume.valid()) throw std::invalid_argument("Invalid build plate shape");
+                TriangleMesh mesh;
+                for (const auto* object : model.objects) {
+                    const auto raw = object->raw_mesh();
+                    for (const auto* instance : object->instances) if (instance->printable) {
+                        auto part = raw;
+                        instance->transform_mesh(&part);
+                        mesh.merge(part);
+                    }
+                }
+                validation->fits = !mesh.empty() &&
+                    volume.object_state(mesh.its, Transform3f::Identity(), false, false) == BuildVolume::ObjectState::Inside;
+#ifndef PRUSA
+                if (validation->fits) {
+                    const auto* excluded = config.option<ConfigOptionPoints>("bed_exclude_area");
+                    if (excluded) {
+                        const auto projection = mesh.horizontal_projection();
+                        for (size_t i = 0; i + 3 < excluded->values.size(); i += 4) {
+                            BoundingBoxf area;
+                            for (size_t j = 0; j < 4; ++j) area.merge(excluded->values[i + j]);
+                            arrangement::ArrangePolygon region;
+                            region.poly.contour = Polygon({
+                                {scaled(area.min.x()), scaled(area.min.y())},
+                                {scaled(area.max.x()), scaled(area.min.y())},
+                                {scaled(area.max.x()), scaled(area.max.y())},
+                                {scaled(area.min.x()), scaled(area.max.y())},
+                            });
+                            for (const auto& polygon : projection)
+                                if (!intersection_ex(polygon, region.poly).empty()) validation->fits = false;
+                        }
+                    }
+                }
+#endif
+                if (!validation->fits) {
+                    validation->error = "Model does not fit the configured build volume";
+                    return;
+                }
+            }
             if (!output_path.empty() && !std::filesystem::is_directory(std::filesystem::path(output_path).parent_path()))
                 throw std::invalid_argument("Output directory does not exist");
 #ifdef PRUSA
-            result.estimate = technology == "sla" ? sla(model, config, result.output_path) : fdm(model, config, result.output_path);
+            result.estimate = technology == "sla" ? sla(model, config, result.output_path, validation) : fdm(model, config, result.output_path, validation);
 #else
-            result.estimate = fdm(model, config, result.output_path);
+            result.estimate = fdm(model, config, result.output_path, validation);
 #endif
+            if (validation) return;
             if (result.estimate.material_ml <= 0 || !std::isfinite(result.estimate.estimated_print_time))
                 throw std::runtime_error("Invalid print statistics");
             if (result.estimate.material_g <= 0 || !std::isfinite(result.estimate.material_g))
@@ -188,6 +256,22 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
     }
     result.calculation_time = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     return result;
+}
+
+Result run(const std::vector<std::string>& files, const std::string& options_json,
+           const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
+           const std::string& output_path, const std::string& resources, int threads, bool release_memory)
+{
+    return run_impl(files, options_json, profiles, transforms_json, technology, output_path, resources, threads, release_memory, nullptr);
+}
+
+ConfigurationValidation validate_configuration(const std::vector<std::string>& files, const std::string& options_json,
+    const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
+    const std::string& resources, int threads, bool release_memory)
+{
+    ConfigurationValidation validation;
+    run_impl(files, options_json, profiles, transforms_json, technology, "", resources, threads, release_memory, &validation);
+    return validation;
 }
 
 indexed_triangle_set load_geometry(const std::string& file)

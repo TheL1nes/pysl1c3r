@@ -5,6 +5,9 @@ from uuid import uuid4
 from slicer_engine.core import PATH_TO_PRUSA_SLICER_SLA_DATADIR
 from slicer_engine.core.exceptions.common import NativeSlicerError
 from slicer_engine.engines.common.native_errors import native_errors
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSSLASlicerSettings,
@@ -28,6 +31,13 @@ class PSSLASlicer(
         PATH_TO_PRUSA_SLICER_SLA_DATADIR / "sla_print",
         PATH_TO_PRUSA_SLICER_SLA_DATADIR / "sla_material",
     )
+
+    def validate_configuration(
+        self, *files: Path, settings: PSSLASliceSettings | None = None
+    ) -> ConfigurationValidation:
+        return self.check_configuration(
+            *files, settings=settings, technology="sla"
+        )
 
     def __init__(
         self,

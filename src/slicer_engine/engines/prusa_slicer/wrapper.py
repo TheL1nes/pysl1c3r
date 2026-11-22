@@ -6,9 +6,11 @@ from slicer_engine.engines.base import (
     BaseFDMSlicerEngine,
     BaseProjectExporter,
     BaseSLASlicerEngine,
-    BaseSlicer,
     BaseSlicerEngine,
     IModelValidator,
+)
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
 )
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
@@ -27,7 +29,7 @@ from slicer_engine.schemas.engines.prusa_slicer.slicer_settings import (
 )
 from slicer_engine.schemas.engines.slice_result import SliceResult
 
-from .common import PSModelInfo
+from .common import PSCommonSlicer, PSModelInfo
 from .fdm import PSFDMModelValidator, PSFDMProjectExporter, PSFDMSlicer
 from .sla import PSSLAModelValidator, PSSLAProjectExporter, PSSLASlicer
 
@@ -49,10 +51,9 @@ class BasePrusaSlicer(
     Generic[SlicerSettingsType, SliceSettingsType, ModelValidatorType],  # noqa: UP046
     ABC,
 ):
-    slicer: BaseSlicer[
+    slicer: PSCommonSlicer[
         SlicerSettingsType,
         SliceSettingsType,
-        SliceResult[PrintOptions],
         ModelValidatorType,
     ]
     model_validator: ModelValidatorType
@@ -73,6 +74,11 @@ class BasePrusaSlicer(
         self, *files: Path, settings: SliceSettingsType | None = None
     ) -> PrintEstimate:
         return self.slicer.estimate(*files, settings=settings)
+
+    def validate_configuration(
+        self, *files: Path, settings: SliceSettingsType | None = None
+    ) -> ConfigurationValidation:
+        return self.slicer.validate_configuration(*files, settings=settings)
 
     def slice(
         self, *files: Path, settings: SliceSettingsType | None = None
