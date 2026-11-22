@@ -48,6 +48,15 @@ class Settings(BaseSliceSettings):
     build_depth_mm: Annotated[
         float, Field(ge=-1.7976931348623157e308, le=1.7976931348623157e308)
     ]
+    build_height_mm: (
+        (
+            Annotated[
+                float,
+                Field(ge=-1.7976931348623157e308, le=1.7976931348623157e308),
+            ]
+        )
+        | None
+    ) = None
     auto_supports: bool
     object_elevation_mm: Annotated[
         float, Field(ge=-1.7976931348623157e308, le=1.7976931348623157e308)
