@@ -6,6 +6,7 @@ namespace slicer_engine {
 Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std::string& output,
              ConfigurationValidation* validation = nullptr);
 #ifdef PRUSA
+std::string validate_sla_configuration(Slic3r::DynamicPrintConfig& config);
 Estimate sla(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std::string& output,
              ConfigurationValidation* validation = nullptr);
 #endif

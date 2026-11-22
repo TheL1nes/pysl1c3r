@@ -73,6 +73,7 @@ class OrcaSlicerSlicer(
                 )
         return ConfigurationValidation(
             fits=result.fits,
+            model_checked=result.model_checked,
             print_checked=result.print_checked,
             error="; ".join(
                 [*profile_errors, *([result.error] if result.error else [])]
@@ -81,6 +82,7 @@ class OrcaSlicerSlicer(
                 check
                 for check in (
                     "geometry",
+                    None if result.model_checked else "build_volume",
                     None if result.print_checked else "print_configuration",
                     None if profile_checked else "profile_compatibility",
                     "supports",

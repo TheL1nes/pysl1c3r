@@ -64,6 +64,7 @@ class DragonfruitSlicerSlicer(
         )
         return ConfigurationValidation(
             fits=fits,
+            model_checked=True,
             print_checked=False,
             error=""
             if fits

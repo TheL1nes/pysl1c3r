@@ -17,6 +17,7 @@ struct Result {
 };
 struct ConfigurationValidation {
     bool fits = false;
+    bool model_checked = false;
     bool print_checked = false;
     std::string error;
 };
