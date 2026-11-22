@@ -115,7 +115,9 @@ native-build:
 native-build-macos-arm64:
   extends: .macos-arm64
   stage: native
-  needs: []
+  needs:
+    - job: python-quality
+      artifacts: false
   timeout: 3h
   parallel:
     matrix:
