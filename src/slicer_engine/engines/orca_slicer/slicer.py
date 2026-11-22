@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import gettempdir
 from uuid import uuid4
 
+from slicer_engine.core import PrintTechnology
 from slicer_engine.core.exceptions.common import NativeSlicerError
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 from slicer_engine.engines.base import BaseSlicer
@@ -12,6 +13,7 @@ from slicer_engine.engines.configuration import (
     native_transforms,
 )
 from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationCheck,
     ConfigurationValidation,
 )
 from slicer_engine.schemas.engines.estimate import PrintEstimate
@@ -66,7 +68,7 @@ class OrcaSlicerSlicer(
                     self.options_configuration(settings),
                     [str(file.resolve()) for file in profiles if file],
                     native_transforms(effective.transform_options),
-                    "fdm",
+                    PrintTechnology.FDM,
                     "",
                     self.slicer_settings.threads,
                     self.slicer_settings.release_memory,
@@ -75,18 +77,22 @@ class OrcaSlicerSlicer(
             fits=result.fits,
             model_checked=result.model_checked,
             print_checked=result.print_checked,
-            error="; ".join(
-                [*profile_errors, *([result.error] if result.error else [])]
-            ),
-            skipped=tuple(
+            errors=[*profile_errors, *filter(None, [result.error])],
+            skipped=list(
                 check
                 for check in (
-                    "geometry",
-                    None if result.model_checked else "build_volume",
-                    None if result.print_checked else "print_configuration",
-                    None if profile_checked else "profile_compatibility",
-                    "supports",
-                    "vendor_metadata",
+                    ConfigurationCheck.GEOMETRY,
+                    None
+                    if result.model_checked
+                    else ConfigurationCheck.BUILD_VOLUME,
+                    None
+                    if result.print_checked
+                    else ConfigurationCheck.PRINT_CONFIGURATION,
+                    None
+                    if profile_checked
+                    else ConfigurationCheck.PROFILE_COMPATIBILITY,
+                    ConfigurationCheck.SUPPORTS,
+                    ConfigurationCheck.VENDOR_METADATA,
                 )
                 if check is not None
             ),
@@ -119,7 +125,7 @@ class OrcaSlicerSlicer(
                     self.options_configuration(settings),
                     [str(file.resolve()) for file in profiles if file],
                     transforms_json,
-                    "fdm",
+                    PrintTechnology.FDM,
                     "",
                     "",
                     self.slicer_settings.threads,
@@ -145,7 +151,7 @@ class OrcaSlicerSlicer(
                     self.options_configuration(settings),
                     [str(file.resolve()) for file in profiles if file],
                     transforms_json,
-                    "fdm",
+                    PrintTechnology.FDM,
                     str(output),
                     "",
                     self.slicer_settings.threads,

@@ -1,24 +1,23 @@
-from typing import Literal
+from enum import StrEnum
 
 from slicer_engine.core import BaseSlicerResult
 
-__all__ = ["ConfigurationValidation"]
+__all__ = ["ConfigurationCheck", "ConfigurationValidation"]
+
+
+class ConfigurationCheck(StrEnum):
+    GEOMETRY = "geometry"
+    BUILD_VOLUME = "build_volume"
+    HEIGHT = "height"
+    PRINT_CONFIGURATION = "print_configuration"
+    PROFILE_COMPATIBILITY = "profile_compatibility"
+    SUPPORTS = "supports"
+    VENDOR_METADATA = "vendor_metadata"
 
 
 class ConfigurationValidation(BaseSlicerResult):
     fits: bool
     model_checked: bool
     print_checked: bool
-    error: str
-    skipped: tuple[
-        Literal[
-            "geometry",
-            "build_volume",
-            "height",
-            "print_configuration",
-            "profile_compatibility",
-            "supports",
-            "vendor_metadata",
-        ],
-        ...,
-    ] = ()
+    errors: list[str]
+    skipped: list[ConfigurationCheck]

@@ -67,7 +67,7 @@ def test_prusa_configuration(
             settings=PSSLASliceSettings(output=model.parent, options=options),
         )
     assert not report.fits and not report.print_checked
-    assert "build volume" in report.error
+    assert any("build volume" in error for error in report.errors)
 
 
 @pytest.mark.native_slicer
@@ -86,7 +86,7 @@ def test_prusa_incompatible_settings(
     )
     report = PrusaSlicer().validate_configuration(model, settings=settings)
     assert report.fits and report.print_checked
-    assert "crossing" in report.error.lower()
+    assert any("crossing" in error.lower() for error in report.errors)
 
 
 @pytest.mark.native_slicer
@@ -95,7 +95,7 @@ def test_invalid_configuration_skips_model_check(model: Path) -> None:
         output=model.parent, options=PrusaOptions(layer_height=0)
     )
     report = PrusaSlicer().validate_configuration(model, settings=settings)
-    assert report.error
+    assert report.errors
     assert not report.model_checked
     assert "build_volume" in report.skipped
 
@@ -127,7 +127,7 @@ def test_prusa_incompatible_material_profile(
     )
     monkeypatch.setattr(engine.slicer, "profile_directories", directories)
     report = engine.validate_configuration(model)
-    assert "Bambu PLA" in report.error
+    assert any("Bambu PLA" in error for error in report.errors)
     assert "profile_compatibility" not in report.skipped
 
 
@@ -137,7 +137,7 @@ def test_prusa_sla_material_condition_uses_layer_height(model: Path) -> None:
         output=model.parent, options=PrusaOptions(layer_height=0.1)
     )
     report = PrusaSlicerSLA().validate_configuration(model, settings=settings)
-    assert "Generic Resin @M7 MAX 0.05" in report.error
+    assert any("Generic Resin @M7 MAX 0.05" in error for error in report.errors)
 
 
 @pytest.mark.native_slicer
@@ -149,7 +149,7 @@ def test_orca_incompatible_filament_profile(model: Path) -> None:
     )
     settings = OrcaSlicerBBLSliceSettings(filaments=["Bambu PLA Basic @BBL A1"])
     report = engine.validate_configuration(model, settings=settings)
-    assert "Bambu PLA Basic @BBL A1" in report.error
+    assert any("Bambu PLA Basic @BBL A1" in error for error in report.errors)
 
 
 @pytest.mark.native_slicer
