@@ -1,5 +1,6 @@
 import struct
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
@@ -12,12 +13,15 @@ __all__: list[str] = []
 
 
 @pytest.mark.native_slicer
-def test_validate_stl_geometry(tmp_path: Path):
+@pytest.mark.parametrize("backend", ["prusa", "orca"])
+def test_validate_stl_geometry(
+    tmp_path: Path, backend: Literal["prusa", "orca"]
+):
     file = tmp_path / "model.stl"
     cube = box_triangles((0, 0, 0), (8, 8, 8))
     file.write_bytes(bytes(80) + struct.pack("<I", 12) + cube)
     original = file.read_bytes()
-    report = validate_stl_geometry(file)
+    report = validate_stl_geometry(file, backend=backend)
     assert report.findings == []
     assert report.checked == [
         "open_edges",
@@ -33,7 +37,7 @@ def test_validate_stl_geometry(tmp_path: Path):
 
     inward = box_triangles((0, 0, 0), (8, 8, 8), inward=True)
     file.write_bytes(bytes(80) + struct.pack("<I", 12) + inward)
-    report = validate_stl_geometry(file)
+    report = validate_stl_geometry(file, backend=backend)
     assert any(f.code == "inward_orientation" for f in report.findings)
     assert "orientation" in report.checked
     far_away = box_triangles(
@@ -44,33 +48,33 @@ def test_validate_stl_geometry(tmp_path: Path):
     file.write_bytes(bytes(80) + struct.pack("<I", 12) + far_away)
     assert any(
         f.code == "inward_orientation"
-        for f in validate_stl_geometry(file).findings
+        for f in validate_stl_geometry(file, backend=backend).findings
     )
 
     flat = box_triangles((0, 0, 0), (8, 8, 0))
     file.write_bytes(bytes(80) + struct.pack("<I", 4) + flat[:200])
-    assert "orientation" in validate_stl_geometry(file).skipped
+    assert "orientation" in validate_stl_geometry(file, backend=backend).skipped
 
     file.write_bytes(bytes(80) + struct.pack("<I", 11) + cube[:-50])
-    report = validate_stl_geometry(file)
+    report = validate_stl_geometry(file, backend=backend)
     assert any(f.code == "open_edges" and f.count == 3 for f in report.findings)
     assert "orientation" in report.skipped
 
     other = box_triangles((20, 0, 0), (28, 8, 8))
     file.write_bytes(bytes(80) + struct.pack("<I", 24) + cube + other)
-    report = validate_stl_geometry(file)
+    report = validate_stl_geometry(file, backend=backend)
     assert any(f.code == "disconnected_components" for f in report.findings)
     assert "orientation" in report.skipped
 
     degenerate = struct.pack("<12fH", *([0.0] * 12), 0)
     file.write_bytes(bytes(80) + struct.pack("<I", 13) + cube + degenerate)
-    report = validate_stl_geometry(file)
+    report = validate_stl_geometry(file, backend=backend)
     assert any(
         f.code == "degenerate_faces" and f.count == 1 for f in report.findings
     )
 
     file.write_bytes(bytes(80) + struct.pack("<I", 13) + cube + cube[:50])
-    report = validate_stl_geometry(file)
+    report = validate_stl_geometry(file, backend=backend)
     assert any(
         f.code == "non_manifold_edges" and f.count == 3 for f in report.findings
     )
@@ -81,7 +85,7 @@ def test_validate_stl_geometry(tmp_path: Path):
     flipped = bytearray(cube)
     flipped[24:36], flipped[36:48] = flipped[36:48], flipped[24:36]
     file.write_bytes(bytes(80) + struct.pack("<I", 12) + flipped)
-    report = validate_stl_geometry(file)
+    report = validate_stl_geometry(file, backend=backend)
     assert any(
         f.code == "inconsistent_winding" and f.count == 3
         for f in report.findings
@@ -90,7 +94,7 @@ def test_validate_stl_geometry(tmp_path: Path):
 
     collinear = struct.pack("<12fH", 0, 0, 0, 20, 0, 0, 21, 0, 0, 22, 0, 0, 0)
     file.write_bytes(bytes(80) + struct.pack("<I", 13) + cube + collinear)
-    report = validate_stl_geometry(file)
+    report = validate_stl_geometry(file, backend=backend)
     assert any(
         f.code == "degenerate_faces" and f.count == 1 for f in report.findings
     )
@@ -98,7 +102,7 @@ def test_validate_stl_geometry(tmp_path: Path):
     other_file = tmp_path / "model.obj"
     other_file.touch()
     with pytest.raises(ValueError, match="STL"):
-        validate_stl_geometry(other_file)
+        validate_stl_geometry(other_file, backend=backend)
 
 
 @pytest.mark.native_slicer
@@ -114,18 +118,25 @@ def test_validate_stl_geometry(tmp_path: Path):
         ),
     ],
 )
+@pytest.mark.parametrize("backend", ["prusa", "orca"])
 def test_validate_stl_rejects_empty_and_malformed_meshes(
-    tmp_path: Path, content: str, message: str
+    tmp_path: Path,
+    content: str,
+    message: str,
+    backend: Literal["prusa", "orca"],
 ):
     file = tmp_path / "invalid.stl"
     file.write_text(content)
 
     with pytest.raises(ValueError, match=message):
-        validate_stl_geometry(file)
+        validate_stl_geometry(file, backend=backend)
 
 
 @pytest.mark.native_slicer
-def test_short_ascii_stl_reports_open_edges(tmp_path: Path):
+@pytest.mark.parametrize("backend", ["prusa", "orca"])
+def test_short_ascii_stl_reports_open_edges(
+    tmp_path: Path, backend: Literal["prusa", "orca"]
+):
     file = tmp_path / "triangle.stl"
     file.write_text(
         "solid triangle\nfacet normal 0 0 1\nouter loop\n"
@@ -133,7 +144,7 @@ def test_short_ascii_stl_reports_open_edges(tmp_path: Path):
         "endloop\nendfacet\nendsolid triangle\n"
     )
 
-    report = validate_stl_geometry(file)
+    report = validate_stl_geometry(file, backend=backend)
 
     assert [(item.code, item.count) for item in report.findings] == [
         ("open_edges", 3)
@@ -141,13 +152,16 @@ def test_short_ascii_stl_reports_open_edges(tmp_path: Path):
 
 
 @pytest.mark.native_slicer
-def test_shells_touching_at_one_vertex_are_non_manifold(tmp_path: Path):
+@pytest.mark.parametrize("backend", ["prusa", "orca"])
+def test_shells_touching_at_one_vertex_are_non_manifold(
+    tmp_path: Path, backend: Literal["prusa", "orca"]
+):
     file = tmp_path / "touching.stl"
     first = box_triangles((0, 0, 0), (8, 8, 8))
     second = box_triangles((8, 8, 8), (16, 16, 16))
     file.write_bytes(bytes(80) + struct.pack("<I", 24) + first + second)
 
-    report = validate_stl_geometry(file)
+    report = validate_stl_geometry(file, backend=backend)
 
     assert "non_manifold_vertices" in report.checked
     errors = [item.code for item in report.findings if item.severity == "error"]
