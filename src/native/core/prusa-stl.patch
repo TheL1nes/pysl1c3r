@@ -1,11 +1,16 @@
-diff --git a/bundled_deps/admesh/admesh/stlinit.cpp b/bundled_deps/admesh/admesh/stlinit.cpp
 --- a/bundled_deps/admesh/admesh/stlinit.cpp
 +++ b/bundled_deps/admesh/admesh/stlinit.cpp
-@@ -27,2 +27,3 @@
+@@ -25,6 +25,7 @@
+ #include <string.h>
+ #include <math.h>
  #include <assert.h>
 +#include <cstdint>
  
-@@ -56,17 +57,23 @@
+ #include <boost/log/trivial.hpp>
+ #include <boost/nowide/cstdio.hpp>
+@@ -54,21 +55,27 @@
+   	fseek(fp, 0, SEEK_END);
+   	long file_size = ftell(fp);
  
 -  	// Check for binary or ASCII file.
 -  	fseek(fp, HEADER_SIZE, SEEK_SET);
@@ -44,3 +49,14 @@ diff --git a/bundled_deps/admesh/admesh/stlinit.cpp b/bundled_deps/admesh/admesh
 +        }
 +    }
    	rewind(fp);
+ 
+   	uint32_t num_facets = 0;
+@@ -77,7 +84,7 @@
+   	// If the .STL file is binary, then do the following:
+   	if (stl->stats.type == binary) {
+     	// Test if the STL file has the right size.
+-    	if (((file_size - HEADER_SIZE) % SIZEOF_STL_FACET != 0) || (file_size < STL_MIN_FILE_SIZE)) {
++    	if (((file_size - HEADER_SIZE) % SIZEOF_STL_FACET != 0) || (file_size < HEADER_SIZE)) {
+ 			BOOST_LOG_TRIVIAL(error) << "stl_open_count_facets: The file " << file << " has the wrong size.";
+       		fclose(fp);
+       		return nullptr;

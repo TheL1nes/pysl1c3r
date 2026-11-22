@@ -45,6 +45,11 @@ STLDiagnostics inspect_stl(const std::string& file)
             if (!vertex.allFinite()) throw std::invalid_argument("STL contains non-finite coordinates");
         }
     }
+    const bool all_degenerate = std::all_of(stl.facet_start.begin(), stl.facet_start.end(), [](const auto& facet) {
+        return facet.vertex[0] == facet.vertex[1] || facet.vertex[1] == facet.vertex[2] || facet.vertex[0] == facet.vertex[2];
+    });
+    if (all_degenerate)
+        return {0, 0, std::nullopt, 0, stl.facet_start.size(), std::nullopt, std::nullopt};
     stl_check_facets_exact(&stl);
     indexed_triangle_set mesh;
     stl_generate_shared_vertices(&stl, mesh);
