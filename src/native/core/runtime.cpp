@@ -233,6 +233,17 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
             }
 #endif
             if (technology == "fdm") config.normalize_fdm();
+            if (validation) {
+#ifdef PRUSA
+                validation->error = technology == "sla" ? validate_sla_configuration(config) : config.validate();
+#else
+                for (const auto& [setting, message] : config.validate()) {
+                    if (!validation->error.empty()) validation->error += "; ";
+                    validation->error += setting + ": " + message;
+                }
+#endif
+                if (!validation->error.empty()) return;
+            }
             Model model = load(files);
             model.add_default_instances();
             const auto transforms = configuration::json::parse(transforms_json);
@@ -270,6 +281,7 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
                 const auto bed = arr2::to_arrange_bed(get_bed_shape(config), s_multiple_beds.get_bed_gap());
                 if (!arrange_objects(model, bed, params)) {
                     if (validation) {
+                        validation->model_checked = true;
                         validation->error = "Objects could not fit on the configured bed";
                         return;
                     }
@@ -286,6 +298,7 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
                 arrangement::arrange(polygons, get_bed_shape(config), params);
                 if (!apply_arrange_polys(polygons, instances, throw_if_out_of_bed)) {
                     if (validation) {
+                        validation->model_checked = true;
                         validation->error = "Objects could not fit on the configured bed";
                         return;
                     }
@@ -316,6 +329,7 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
                 }
                 validation->fits = !mesh.empty() &&
                     volume.object_state(mesh.its, Transform3f::Identity(), false, false) == BuildVolume::ObjectState::Inside;
+                validation->model_checked = true;
 #ifndef PRUSA
                 if (validation->fits) {
                     const auto* excluded = config.option<ConfigOptionPoints>("bed_exclude_area");

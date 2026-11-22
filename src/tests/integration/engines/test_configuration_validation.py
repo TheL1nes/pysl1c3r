@@ -90,6 +90,17 @@ def test_prusa_incompatible_settings(
 
 
 @pytest.mark.native_slicer
+def test_invalid_configuration_skips_model_check(model: Path) -> None:
+    settings = PSFDMSliceSettings(
+        output=model.parent, options=PrusaOptions(layer_height=0)
+    )
+    report = PrusaSlicer().validate_configuration(model, settings=settings)
+    assert report.error
+    assert not report.model_checked
+    assert "build_volume" in report.skipped
+
+
+@pytest.mark.native_slicer
 def test_prusa_incompatible_material_profile(
     model: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -118,6 +129,15 @@ def test_prusa_incompatible_material_profile(
     report = engine.validate_configuration(model)
     assert "Bambu PLA" in report.error
     assert "profile_compatibility" not in report.skipped
+
+
+@pytest.mark.native_slicer
+def test_prusa_sla_material_condition_uses_layer_height(model: Path) -> None:
+    settings = PSSLASliceSettings(
+        output=model.parent, options=PrusaOptions(layer_height=0.1)
+    )
+    report = PrusaSlicerSLA().validate_configuration(model, settings=settings)
+    assert "Generic Resin @M7 MAX 0.05" in report.error
 
 
 @pytest.mark.native_slicer

@@ -91,6 +91,7 @@ class PSCommonSlicer(
             )
         return ConfigurationValidation(
             fits=result.fits,
+            model_checked=result.model_checked,
             print_checked=result.print_checked,
             error="; ".join(
                 [
@@ -102,6 +103,7 @@ class PSCommonSlicer(
                 check
                 for check in (
                     "geometry",
+                    None if result.model_checked else "build_volume",
                     None if result.print_checked else "print_configuration",
                     None if compatibility.checked else "profile_compatibility",
                     "supports",

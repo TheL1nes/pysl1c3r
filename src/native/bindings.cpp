@@ -34,6 +34,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     m.def("inspect_geometry", &inspect_geometry, py::call_guard<py::gil_scoped_release>());
     py::class_<ConfigurationValidation>(m, "ConfigurationValidation", py::module_local())
         .def_readonly("fits", &ConfigurationValidation::fits)
+        .def_readonly("model_checked", &ConfigurationValidation::model_checked)
         .def_readonly("print_checked", &ConfigurationValidation::print_checked)
         .def_readonly("error", &ConfigurationValidation::error);
     m.def("validate_configuration", &validate_configuration, py::call_guard<py::gil_scoped_release>());
