@@ -1,0 +1,46 @@
+diff --git a/bundled_deps/admesh/admesh/stlinit.cpp b/bundled_deps/admesh/admesh/stlinit.cpp
+--- a/bundled_deps/admesh/admesh/stlinit.cpp
++++ b/bundled_deps/admesh/admesh/stlinit.cpp
+@@ -27,2 +27,3 @@
+ #include <assert.h>
++#include <cstdint>
+ 
+@@ -56,17 +57,23 @@
+ 
+-  	// Check for binary or ASCII file.
+-  	fseek(fp, HEADER_SIZE, SEEK_SET);
+-	unsigned char chtest[128];
+-  	if (! fread(chtest, sizeof(chtest), 1, fp)) {
+-		BOOST_LOG_TRIVIAL(error) << "stl_open_count_facets: The input is an empty file: " << file;
+-    	fclose(fp);
+-    	return nullptr;
+-  	}
+-  	stl->stats.type = ascii;
+-  	for (size_t s = 0; s < sizeof(chtest); s++) {
+-    	if (chtest[s] > 127) {
+-      		stl->stats.type = binary;
+-      		break;
+-    	}
+-  	}
++    // A matching facet count and length also identify binary STL with ASCII-range bytes.
++    unsigned char count[NUM_FACET_SIZE];
++    stl->stats.type = ascii;
++    if (file_size >= HEADER_SIZE && fseek(fp, HEADER_SIZE - NUM_FACET_SIZE, SEEK_SET) == 0 &&
++        fread(count, 1, sizeof(count), fp) == sizeof(count)) {
++        const std::uint64_t facets = std::uint64_t(count[0]) | (std::uint64_t(count[1]) << 8)
++            | (std::uint64_t(count[2]) << 16) | (std::uint64_t(count[3]) << 24);
++        if (HEADER_SIZE + facets * SIZEOF_STL_FACET == std::uint64_t(file_size))
++            stl->stats.type = binary;
++    }
++    if (stl->stats.type == ascii) {
++        fseek(fp, HEADER_SIZE, SEEK_SET);
++        unsigned char sample[128];
++        const size_t sampled = fread(sample, 1, sizeof(sample), fp);
++        for (size_t i = 0; i < sampled; ++i) {
++            if (sample[i] > 127) {
++                stl->stats.type = binary;
++                break;
++            }
++        }
++    }
+   	rewind(fp);

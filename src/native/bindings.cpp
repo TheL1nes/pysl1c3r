@@ -23,9 +23,20 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("max_x", &ModelInfo::max_x).def_readonly("max_y", &ModelInfo::max_y).def_readonly("max_z", &ModelInfo::max_z)
         .def_readonly("volume", &ModelInfo::volume).def_readonly("number_of_facets", &ModelInfo::number_of_facets)
         .def_readonly("number_of_parts", &ModelInfo::number_of_parts).def_readonly("manifold", &ModelInfo::manifold);
+    py::class_<GeometryDiagnostics>(m, "GeometryDiagnostics", py::module_local())
+        .def_readonly("open_edges", &GeometryDiagnostics::open_edges)
+        .def_readonly("non_manifold_edges", &GeometryDiagnostics::non_manifold_edges)
+        .def_readonly("non_manifold_vertices", &GeometryDiagnostics::non_manifold_vertices)
+        .def_readonly("inconsistent_winding_edges", &GeometryDiagnostics::inconsistent_winding_edges)
+        .def_readonly("degenerate_faces", &GeometryDiagnostics::degenerate_faces)
+        .def_readonly("disconnected", &GeometryDiagnostics::disconnected)
+        .def_readonly("outward_orientation", &GeometryDiagnostics::outward_orientation);
+    m.def("inspect_geometry", &inspect_geometry, py::call_guard<py::gil_scoped_release>());
     m.def("run", &run, py::call_guard<py::gil_scoped_release>());
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
     m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());
-    m.attr("__all__") = std::vector<std::string>{
+    std::vector<std::string> exports{
         "Estimate", "ModelInfo", "Result", "export_project", "info", "run"};
+    exports.insert(exports.end(), {"GeometryDiagnostics", "inspect_geometry"});
+    m.attr("__all__") = exports;
 }

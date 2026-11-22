@@ -1,0 +1,7 @@
+diff --git a/deps/+Boost/Boost.cmake b/deps/+Boost/Boost.cmake
+--- a/deps/+Boost/Boost.cmake
++++ b/deps/+Boost/Boost.cmake
+@@ -15,2 +15,3 @@
+     URL_HASH SHA256=9effa3d7f9d92b8e33e2b41d82f4358f97ff7c588d5918720339f2b254d914c6
++    PATCH_COMMAND ${PATCH_CMD} ${CMAKE_CURRENT_LIST_DIR}/locale-source-group.patch
+     LIST_SEPARATOR |
