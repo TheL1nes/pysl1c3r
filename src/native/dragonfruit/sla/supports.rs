@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use crate::core_io::{compute_bbox, load_binary_stl, read_positions_bin, write_binary_stl};
+use crate::core_io::{compute_bbox, load_binary_stl, read_positions_bin, write_binary_stl, BBox};
 use crate::layers::{self, TriangleSweep};
 use dragonfruit_slicing_engine::geometry::{parse_triangles, Triangle};
 use serde::{Deserialize, Serialize};
@@ -41,6 +41,8 @@ pub struct Settings {
     layer_height_mm: f64,
     build_width_mm: f64,
     build_depth_mm: f64,
+    #[serde(default)]
+    build_height_mm: Option<f64>,
     auto_supports: bool,
     object_elevation_mm: f64,
     scan_pixel_size_mm: f64,
@@ -55,6 +57,9 @@ pub struct Settings {
 
 impl Settings {
     fn validate(&self) -> Result<(), String> {
+        if self.build_height_mm.is_some_and(|value| !value.is_finite() || value <= 0.0) {
+            return Err("build_height_mm must be finite and positive".into());
+        }
         for (name, value) in [
             ("material_density_g_ml", self.material_density_g_ml),
             ("exposure_time_s", self.exposure_time_s),
@@ -1214,20 +1219,27 @@ pub fn load_inputs(inputs: &[PathBuf], settings: &Settings) -> Result<Vec<f32>, 
     Ok(scene)
 }
 
+fn fits_bbox(bbox: &BBox, settings: &Settings) -> bool {
+    let margin = if settings.auto_supports { settings.support_base_diameter_mm } else { 0.0 };
+    let elevation = if settings.auto_supports { settings.object_elevation_mm } else { 0.0 };
+    (bbox.max_x - bbox.min_x) as f64 + margin <= settings.build_width_mm
+        && (bbox.max_y - bbox.min_y) as f64 + margin <= settings.build_depth_mm
+        && settings.build_height_mm.is_none_or(|height| (bbox.max_z - bbox.min_z) as f64 + elevation <= height)
+}
+
+pub fn fits_build_volume(inputs: &[PathBuf], settings: &Settings) -> Result<bool, DragonfruitError> {
+    settings.validate().map_err(DragonfruitError::InvalidSettings)?;
+    let flat = load_inputs(inputs, settings).map_err(DragonfruitError::ModelRead)?;
+    Ok(fits_bbox(&compute_bbox(&parse_triangles(&flat)), settings))
+}
+
 pub fn prepare(inputs: &[PathBuf], settings: &Settings, output_mesh: Option<&PathBuf>, include_support_mesh: bool) -> Result<(Vec<f32>, Estimate), DragonfruitError> {
     let started = Instant::now();
     settings.validate().map_err(DragonfruitError::InvalidSettings)?;
     let mut flat = load_inputs(inputs, settings).map_err(DragonfruitError::ModelRead)?;
     let model_triangle_count = flat.len() / 9;
     let bbox = compute_bbox(&parse_triangles(&flat));
-    let margin = if settings.auto_supports {
-        settings.support_base_diameter_mm
-    } else {
-        0.0
-    };
-    if (bbox.max_x - bbox.min_x) as f64 + margin > settings.build_width_mm
-        || (bbox.max_y - bbox.min_y) as f64 + margin > settings.build_depth_mm
-    {
+    if !fits_bbox(&bbox, settings) {
         return Err(DragonfruitError::BuildPlateExceeded("Model and support bases do not fit the configured build plate".into()));
     }
     let elevation = if settings.auto_supports {
@@ -1300,6 +1312,7 @@ mod tests {
             layer_height_mm: 0.05,
             build_width_mm: 192.0,
             build_depth_mm: 120.0,
+            build_height_mm: None,
             auto_supports: true,
             object_elevation_mm: 5.0,
             scan_pixel_size_mm: 0.1,
@@ -1346,6 +1359,18 @@ mod tests {
             .flat_map(|vertex| vertices[vertex])
             .collect();
         parse_triangles(&flat)
+    }
+
+    #[test]
+    fn build_height_includes_support_elevation() {
+        let bbox = compute_bbox(&box_mesh([0.0, 0.0, 0.0], [8.0, 8.0, 8.0]));
+        let mut config = settings();
+        config.build_height_mm = Some(12.0);
+        assert!(!fits_bbox(&bbox, &config));
+        config.build_height_mm = Some(13.0);
+        assert!(fits_bbox(&bbox, &config));
+        config.build_height_mm = None;
+        assert!(fits_bbox(&bbox, &config));
     }
 
     #[test]

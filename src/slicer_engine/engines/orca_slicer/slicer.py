@@ -11,6 +11,9 @@ from slicer_engine.engines.configuration import (
     merge_settings,
     native_transforms,
 )
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerSlicerSettingsType,
@@ -34,6 +37,30 @@ class OrcaSlicerSlicer(
         OrcaSlicerModelValidator,
     ]
 ):
+    def validate_configuration(
+        self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
+    ) -> ConfigurationValidation:
+        files, settings = self._before_slice(*files, settings=settings)
+        effective = self.resolve_settings(settings)
+        with generate_orca_slicer_slice_files(effective) as profiles:
+            with native_errors(NativeSlicerError):
+                result = orca.validate_configuration(
+                    [str(file.resolve()) for file in files],
+                    self.options_configuration(settings),
+                    [str(file.resolve()) for file in profiles if file],
+                    native_transforms(effective.transform_options),
+                    "fdm",
+                    "",
+                    self.slicer_settings.threads,
+                    self.slicer_settings.release_memory,
+                )
+        return ConfigurationValidation(
+            fits=result.fits,
+            print_checked=result.print_checked,
+            error=result.error,
+            skipped=() if result.print_checked else ("print_configuration",),
+        )
+
     def resolve_settings(
         self, settings: OrcaSlicerSliceSettingsType | None
     ) -> OrcaSlicerSlicerSettingsType:

@@ -15,6 +15,11 @@ struct Result {
     std::string settings_json;
     double calculation_time = 0;
 };
+struct ConfigurationValidation {
+    bool fits = false;
+    bool print_checked = false;
+    std::string error;
+};
 struct ModelInfo {
     double min_x, min_y, min_z, max_x, max_y, max_z, volume;
     size_t number_of_facets;
@@ -32,6 +37,9 @@ GeometryDiagnostics inspect_geometry(const std::string& file);
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
            const std::string& output_path, const std::string& resources, int threads, bool release_memory);
+ConfigurationValidation validate_configuration(const std::vector<std::string>& files, const std::string& options_json,
+    const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
+    const std::string& resources, int threads, bool release_memory);
 ModelInfo info(const std::string& file);
 void export_project(const std::vector<std::string>& files, const std::string& output_path);
 }

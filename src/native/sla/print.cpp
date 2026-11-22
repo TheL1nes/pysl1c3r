@@ -1,13 +1,19 @@
 #include "../core/print.hpp"
 #include "libslic3r/SLAPrint.hpp"
 namespace slicer_engine {
-Estimate sla(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std::string& output)
+Estimate sla(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std::string& output,
+             ConfigurationValidation* validation)
 {
     using namespace Slic3r;
     SLAPrint print;
     print.set_status_silent();
     print.apply(model, config);
     const std::string error = print.validate();
+    if (validation) {
+        validation->print_checked = true;
+        validation->error = error.empty() && print.empty() ? "Empty print" : error;
+        return {};
+    }
     if (!error.empty()) throw std::runtime_error(error);
     if (print.empty()) throw std::runtime_error("Empty print");
     if (output.empty()) {

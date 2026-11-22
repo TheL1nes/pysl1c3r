@@ -7,6 +7,9 @@ from pydantic import JsonValue, TypeAdapter
 from slicer_engine.core import LayerPreviewError
 from slicer_engine.engines.base import BaseSlicer
 from slicer_engine.engines.common.native_errors import native_errors
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
 from slicer_engine.schemas.engines.dragonfruit.models import (
     Estimate,
     EstimateSettings,
@@ -33,6 +36,30 @@ class DragonfruitSlicerSlicer(
         DragonfruitModelValidator,
     ]
 ):
+    def validate_configuration(
+        self, *files: Path, settings: DragonfruitSliceSettings | None = None
+    ) -> ConfigurationValidation:
+        files, settings = self._before_slice(*files, settings=settings)
+        configuration = self.configuration(settings)
+        with dragonfruit_errors():
+            fits = bindings.fits_build_volume(
+                [file.resolve() for file in files],
+                configuration.model_dump_json(),
+            )
+        skipped = (
+            ("print_configuration",)
+            if configuration.build_height_mm is not None
+            else ("height", "print_configuration")
+        )
+        return ConfigurationValidation(
+            fits=fits,
+            print_checked=False,
+            error=""
+            if fits
+            else "Model and support bases do not fit the configured build volume",
+            skipped=skipped,
+        )
+
     def configuration(
         self, settings: DragonfruitSliceSettings | None
     ) -> EstimateSettings:
