@@ -1,14 +1,24 @@
-from slicer_engine.schemas.engines.bindings import Estimate, ModelInfo, Result
+from slicer_engine.schemas.engines.bindings import (
+    ConfigurationValidation,
+    Estimate,
+    ModelInfo,
+    ProfileCompatibility,
+    Result,
+)
 
 __all__ = [
+    "ConfigurationValidation",
     "Estimate",
     "GeometryDiagnostics",
     "ModelInfo",
+    "ProfileCompatibility",
     "Result",
+    "check_profile_compatibility",
     "export_project",
     "info",
     "inspect_geometry",
     "run",
+    "validate_configuration",
 ]
 
 class GeometryDiagnostics:
@@ -28,6 +38,25 @@ class GeometryDiagnostics:
     def outward_orientation(self) -> bool | None: ...
 
 def inspect_geometry(file: str, /) -> GeometryDiagnostics: ...
+def check_profile_compatibility(
+    options_json: str,
+    profiles: list[str],
+    printer_name: str,
+    print_name: str,
+    filament_names: list[str],
+    /,
+) -> ProfileCompatibility: ...
+def validate_configuration(
+    files: list[str],
+    options_json: str,
+    profiles: list[str],
+    transforms_json: str,
+    technology: str,
+    resources: str,
+    threads: int,
+    release_memory: bool,
+    /,
+) -> ConfigurationValidation: ...
 def run(
     files: list[str],
     options_json: str,

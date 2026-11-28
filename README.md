@@ -39,6 +39,8 @@ Inspection rejects duplicate or unsafe archive paths and limits archives to 10,0
 
 Use `validate_geometry(path)` from `slicer_engine.utils.geometry_validation` to check STL, OBJ, 3MF and STEP models and get typed findings and lists of checks performed and skipped without slicing. OrcaSlicer is used by default; pass `backend="prusa"` to use PrusaSlicer, which cannot load every Bambu 3MF project. Disconnected components are warnings. Orientation is evaluated for a closed, consistently wound single shell. Self-intersection checks are currently reported as skipped.
 
+`engine.validate_configuration(*files, settings=...)` checks the configured build volume without slicing. Prusa and Orca also run their native print and profile compatibility checks; Orca checks bed exclusion areas. The result reports `fits`, `model_checked`, `print_checked`, `errors` and `skipped`. Profile conditions that cannot be evaluated are reported as skipped; vendor metadata is not checked. Dragonfruit checks the configured footprint and support elevation, and checks height when `build_height_mm` is provided. It reports print configuration and profile compatibility checks as skipped; generated supports and mesh geometry are not validated by this operation.
+
 ## Structure
 
 Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `slicer-engine` distribution.

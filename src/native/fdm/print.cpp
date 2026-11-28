@@ -2,7 +2,8 @@
 #include "libslic3r/GCode.hpp"
 #include "libslic3r/Print.hpp"
 namespace slicer_engine {
-Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std::string& output)
+Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std::string& output,
+             ConfigurationValidation* validation)
 {
     using namespace Slic3r;
     Estimate estimate;
@@ -15,6 +16,11 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
 #else
     const std::string error = print.validate().string;
 #endif
+    if (validation) {
+        validation->print_checked = true;
+        validation->error = error.empty() && print.empty() ? "Empty print" : error;
+        return estimate;
+    }
     if (!error.empty()) throw std::runtime_error(error);
     if (print.empty()) throw std::runtime_error("Empty print");
     print.process();

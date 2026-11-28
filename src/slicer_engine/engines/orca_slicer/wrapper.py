@@ -1,6 +1,9 @@
 from pathlib import Path
 
 from slicer_engine.engines.base import BaseFDMSlicerEngine
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
@@ -58,6 +61,11 @@ class OrcaSlicer(
         settings: OrcaSlicerSliceSettingsType | None = None,
     ) -> PrintEstimate:
         return self.slicer.estimate(*files, settings=settings)
+
+    def validate_configuration(
+        self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
+    ) -> ConfigurationValidation:
+        return self.slicer.validate_configuration(*files, settings=settings)
 
     def slice(
         self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None

@@ -1,6 +1,9 @@
 from pathlib import Path
 
 from slicer_engine.engines.base import BaseSLASlicerEngine
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
 from slicer_engine.schemas.engines.dragonfruit import (
     DragonfruitSlicerSettings,
     DragonfruitSliceSettings,
@@ -49,6 +52,11 @@ class DragonfruitSlicer(
 
     def info(self, *files: Path) -> list[ModelInfo]:
         return self.model_info.info(*files)
+
+    def validate_configuration(
+        self, *files: Path, settings: DragonfruitSliceSettings | None = None
+    ) -> ConfigurationValidation:
+        return self.slicer.validate_configuration(*files, settings=settings)
 
     def estimate(
         self,
