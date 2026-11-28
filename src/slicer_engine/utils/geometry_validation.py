@@ -1,3 +1,6 @@
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Literal
 
 from pydantic import FilePath, validate_call
@@ -10,9 +13,13 @@ from slicer_engine.schemas.engines.geometry_validation import (
     GeometryFinding,
     GeometryFindingCode,
     GeometryValidationReport,
+    STLRepairChanges,
+    STLRepairReport,
 )
 
-__all__ = ["validate_geometry"]
+__all__ = ["repair_stl_geometry", "validate_geometry"]
+
+STL_SUFFIX = ".stl"
 
 
 @validate_call
@@ -67,4 +74,26 @@ def validate_geometry(
             checked.append(check)
     return GeometryValidationReport(
         findings=findings, checked=checked, skipped=skipped
+    )
+
+
+@validate_call
+def repair_stl_geometry(
+    file: FilePath, *, output_path: Path
+) -> STLRepairReport:
+    if (
+        file.suffix.lower() != STL_SUFFIX
+        or output_path.suffix.lower() != STL_SUFFIX
+    ):
+        raise ValueError("Geometry repair requires STL input and output files")
+    before = validate_geometry(file, backend="prusa")
+    output_path = output_path.absolute()
+    with TemporaryDirectory(dir=output_path.parent) as directory:
+        repaired = Path(directory) / "repaired.stl"
+        stats = prusa.repair_stl(str(file.resolve()), str(repaired))
+        after = validate_geometry(repaired, backend="prusa")
+        changes = STLRepairChanges.model_validate(stats, from_attributes=True)
+        os.link(repaired, output_path)
+    return STLRepairReport(
+        output_path=output_path, before=before, after=after, changes=changes
     )

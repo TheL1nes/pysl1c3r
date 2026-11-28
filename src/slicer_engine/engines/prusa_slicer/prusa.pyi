@@ -13,10 +13,12 @@ __all__ = [
     "ModelInfo",
     "ProfileCompatibility",
     "Result",
+    "STLRepairStats",
     "check_profile_compatibility",
     "export_project",
     "info",
     "inspect_geometry",
+    "repair_stl",
     "run",
     "validate_configuration",
 ]
@@ -37,7 +39,20 @@ class GeometryDiagnostics:
     @property
     def outward_orientation(self) -> bool | None: ...
 
+class STLRepairStats:
+    @property
+    def edges_fixed(self) -> int: ...
+    @property
+    def degenerate_facets(self) -> int: ...
+    @property
+    def facets_removed(self) -> int: ...
+    @property
+    def facets_reversed(self) -> int: ...
+    @property
+    def backwards_edges(self) -> int: ...
+
 def inspect_geometry(file: str, /) -> GeometryDiagnostics: ...
+def repair_stl(file: str, output: str, /) -> STLRepairStats: ...
 def check_profile_compatibility(
     options_json: str,
     printer_path: str,

@@ -400,6 +400,22 @@ ConfigurationValidation validate_configuration(const std::vector<std::string>& f
     return validation;
 }
 
+#ifdef PRUSA
+STLRepairStats repair_stl(const std::string& file, const std::string& output)
+{
+    std::lock_guard<std::mutex> guard(mutex);
+    if (std::filesystem::exists(std::filesystem::symlink_status(output)))
+        throw std::invalid_argument("Repair destination already exists");
+    TriangleMesh mesh;
+    if (!mesh.ReadSTLFile(file.c_str(), true) || mesh.empty())
+        throw std::invalid_argument("Could not repair STL file");
+    if (!mesh.write_binary(output.c_str())) throw std::runtime_error("Could not write repaired STL file");
+    const auto& stats = mesh.stats().repaired_errors;
+    return {stats.edges_fixed, stats.degenerate_facets, stats.facets_removed,
+            stats.facets_reversed, stats.backwards_edges};
+}
+#endif
+
 indexed_triangle_set load_geometry(const std::string& file)
 {
     std::lock_guard<std::mutex> guard(mutex);
