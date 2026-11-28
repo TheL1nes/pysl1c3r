@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import gettempdir
 from uuid import uuid4
 
+from slicer_engine.core import PrintTechnology
 from slicer_engine.core.exceptions.common import NativeSlicerError
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 from slicer_engine.engines.base import BaseSlicer
@@ -10,6 +11,9 @@ from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.engines.configuration import (
     merge_settings,
     native_transforms,
+)
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
 )
 from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.orca_slicer import (
@@ -34,6 +38,44 @@ class OrcaSlicerSlicer(
         OrcaSlicerModelValidator,
     ]
 ):
+    def validate_configuration(
+        self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
+    ) -> ConfigurationValidation:
+        files, settings = self._before_slice(*files, settings=settings)
+        effective = self.resolve_settings(settings)
+        profile_checked = False
+        profile_errors: list[str] = []
+        with generate_orca_slicer_slice_files(effective) as profiles:
+            with native_errors(NativeSlicerError):
+                if (
+                    all(profiles)
+                    and effective.printer
+                    and effective.process
+                    and effective.filaments
+                ):
+                    compatibility = orca.check_profile_compatibility(
+                        self.options_configuration(settings),
+                        [str(file.resolve()) for file in profiles if file],
+                        effective.printer,
+                        effective.process,
+                        list(effective.filaments),
+                    )
+                    profile_checked = compatibility.checked
+                    profile_errors = compatibility.errors
+                result = orca.validate_configuration(
+                    [str(file.resolve()) for file in files],
+                    self.options_configuration(settings),
+                    [str(file.resolve()) for file in profiles if file],
+                    native_transforms(effective.transform_options),
+                    PrintTechnology.FDM,
+                    "",
+                    self.slicer_settings.threads,
+                    self.slicer_settings.release_memory,
+                )
+        return ConfigurationValidation.from_native(
+            result, profile_checked, profile_errors
+        )
+
     def resolve_settings(
         self, settings: OrcaSlicerSliceSettingsType | None
     ) -> OrcaSlicerSlicerSettingsType:
@@ -61,7 +103,7 @@ class OrcaSlicerSlicer(
                     self.options_configuration(settings),
                     [str(file.resolve()) for file in profiles if file],
                     transforms_json,
-                    "fdm",
+                    PrintTechnology.FDM,
                     "",
                     "",
                     self.slicer_settings.threads,
@@ -87,7 +129,7 @@ class OrcaSlicerSlicer(
                     self.options_configuration(settings),
                     [str(file.resolve()) for file in profiles if file],
                     transforms_json,
-                    "fdm",
+                    PrintTechnology.FDM,
                     str(output),
                     "",
                     self.slicer_settings.threads,

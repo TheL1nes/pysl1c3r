@@ -1,15 +1,21 @@
 import json
-from abc import ABC
+from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import ClassVar, Generic, TypeVar
 
 from pydantic import BaseModel, JsonValue
 
+from slicer_engine.core import PrintTechnology
+from slicer_engine.core.exceptions.common import NativeSlicerError
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 from slicer_engine.engines.base import BaseSlicer, IModelValidator
+from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.engines.configuration import (
     merge_settings,
     native_transforms,
+)
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
 )
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
 from slicer_engine.schemas.engines.prusa_slicer.options import TransformOptions
@@ -20,6 +26,8 @@ from slicer_engine.schemas.engines.prusa_slicer.slicer_settings import (
     PSSlicerSettings,
 )
 from slicer_engine.schemas.engines.slice_result import SliceResult
+
+from .. import prusa
 
 __all__ = ["PSCommonSlicer"]
 
@@ -39,6 +47,52 @@ class PSCommonSlicer(
     ABC,
 ):
     profile_directories: ClassVar[tuple[Path, Path, Path]]
+
+    @abstractmethod
+    def validate_configuration(
+        self, *files: Path, settings: SliceSettingsType | None = None
+    ) -> ConfigurationValidation: ...
+
+    def check_configuration(
+        self,
+        *files: Path,
+        settings: SliceSettingsType | None,
+        technology: PrintTechnology,
+    ) -> ConfigurationValidation:
+        files, settings = self._before_slice(*files, settings=settings)
+        profiles, options = self.configuration(settings)
+        profile_paths = [
+            next(
+                (
+                    str(path.resolve())
+                    for path in profiles
+                    if path.parent == directory
+                ),
+                "",
+            )
+            for directory in self.profile_directories
+        ]
+        with native_errors(NativeSlicerError):
+            compatibility = prusa.check_profile_compatibility(
+                options,
+                profile_paths[0],
+                profile_paths[1],
+                profile_paths[2],
+                technology,
+            )
+            result = prusa.validate_configuration(
+                [str(file.resolve()) for file in files],
+                options,
+                [str(profile.resolve()) for profile in profiles],
+                self.transform_configuration(settings),
+                technology,
+                "",
+                self.slicer_settings.threads,
+                self.slicer_settings.release_memory,
+            )
+        return ConfigurationValidation.from_native(
+            result, compatibility.checked, compatibility.errors
+        )
 
     def configuration(
         self, settings: SliceSettingsType | None

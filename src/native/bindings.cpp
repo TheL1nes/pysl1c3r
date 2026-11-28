@@ -32,11 +32,23 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("disconnected", &GeometryDiagnostics::disconnected)
         .def_readonly("outward_orientation", &GeometryDiagnostics::outward_orientation);
     m.def("inspect_geometry", &inspect_geometry, py::call_guard<py::gil_scoped_release>());
+    py::class_<ConfigurationValidation>(m, "ConfigurationValidation", py::module_local())
+        .def_readonly("fits", &ConfigurationValidation::fits)
+        .def_readonly("model_checked", &ConfigurationValidation::model_checked)
+        .def_readonly("print_checked", &ConfigurationValidation::print_checked)
+        .def_readonly("error", &ConfigurationValidation::error);
+    m.def("validate_configuration", &validate_configuration, py::call_guard<py::gil_scoped_release>());
+    py::class_<ProfileCompatibility>(m, "ProfileCompatibility", py::module_local())
+        .def_readonly("checked", &ProfileCompatibility::checked)
+        .def_readonly("errors", &ProfileCompatibility::errors);
+    m.def("check_profile_compatibility", &check_profile_compatibility, py::call_guard<py::gil_scoped_release>());
     m.def("run", &run, py::call_guard<py::gil_scoped_release>());
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
     m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());
     std::vector<std::string> exports{
         "Estimate", "ModelInfo", "Result", "export_project", "info", "run"};
     exports.insert(exports.end(), {"GeometryDiagnostics", "inspect_geometry"});
+    exports.insert(exports.end(), {"ConfigurationValidation", "validate_configuration"});
+    exports.insert(exports.end(), {"ProfileCompatibility", "check_profile_compatibility"});
     m.attr("__all__") = exports;
 }
