@@ -409,9 +409,13 @@ STLRepairStats repair_stl(const std::string& file, const std::string& output)
     if (!mesh.ReadSTLFile(file.c_str(), true) || mesh.empty())
         throw std::invalid_argument("Could not repair STL file");
     if (!mesh.write_binary(output.c_str())) throw std::runtime_error("Could not write repaired STL file");
+#ifdef PRUSA
     const auto& stats = mesh.stats().repaired_errors;
     return {stats.edges_fixed, stats.degenerate_facets, stats.facets_removed,
             stats.facets_reversed, stats.backwards_edges};
+#else
+    return {};
+#endif
 }
 indexed_triangle_set load_geometry(const std::string& file)
 {

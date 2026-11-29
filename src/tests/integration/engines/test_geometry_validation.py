@@ -30,7 +30,11 @@ def test_repair_stl_preserves_source_and_reports_remaining_findings(
     assert report.output_path == output
     assert any(f.code == "degenerate_faces" for f in report.before.findings)
     assert not any(f.code == "degenerate_faces" for f in report.after.findings)
-    assert report.changes.degenerate_facets >= 1
+    if backend == "prusa":
+        assert report.changes.degenerate_facets is not None
+        assert report.changes.degenerate_facets >= 1
+    else:
+        assert report.changes.degenerate_facets is None
     assert report.after == validate_geometry(output, backend=backend)
     with pytest.raises(FileExistsError):
         repair_stl_geometry(source, output_path=output, backend=backend)

@@ -40,7 +40,7 @@ struct GeometryDiagnostics {
 GeometryDiagnostics inspect_geometry(const std::string& file);
 
 struct STLRepairStats {
-    int edges_fixed, degenerate_facets, facets_removed, facets_reversed, backwards_edges;
+    std::optional<int> edges_fixed, degenerate_facets, facets_removed, facets_reversed, backwards_edges;
 };
 STLRepairStats repair_stl(const std::string& file, const std::string& output);
 

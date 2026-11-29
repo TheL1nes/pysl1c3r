@@ -1,7 +1,6 @@
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Literal
 
 from pydantic import FilePath, validate_call
 
@@ -9,6 +8,7 @@ from slicer_engine.core import COMMON_ALLOWED_MESH_FILES
 from slicer_engine.engines.orca_slicer import orca
 from slicer_engine.engines.prusa_slicer import prusa
 from slicer_engine.schemas.engines.geometry_validation import (
+    GeometryBackend,
     GeometryCheck,
     GeometryFinding,
     GeometryFindingCode,
@@ -24,7 +24,7 @@ STL_SUFFIX = ".stl"
 
 @validate_call
 def validate_geometry(
-    file: FilePath, *, backend: Literal["prusa", "orca"] = "orca"
+    file: FilePath, *, backend: GeometryBackend = "orca"
 ) -> GeometryValidationReport:
     if file.suffix.lower() not in COMMON_ALLOWED_MESH_FILES:
         raise ValueError("Unsupported model format for geometry validation")
@@ -82,7 +82,7 @@ def repair_stl_geometry(
     file: FilePath,
     *,
     output_path: Path,
-    backend: Literal["prusa", "orca"] = "orca",
+    backend: GeometryBackend = "orca",
 ) -> STLRepairReport:
     if (
         file.suffix.lower() != STL_SUFFIX
