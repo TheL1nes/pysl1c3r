@@ -79,19 +79,23 @@ def validate_geometry(
 
 @validate_call
 def repair_stl_geometry(
-    file: FilePath, *, output_path: Path
+    file: FilePath,
+    *,
+    output_path: Path,
+    backend: Literal["prusa", "orca"] = "orca",
 ) -> STLRepairReport:
     if (
         file.suffix.lower() != STL_SUFFIX
         or output_path.suffix.lower() != STL_SUFFIX
     ):
         raise ValueError("Geometry repair requires STL input and output files")
-    before = validate_geometry(file, backend="prusa")
+    before = validate_geometry(file, backend=backend)
+    repair = {"prusa": prusa.repair_stl, "orca": orca.repair_stl}[backend]
     output_path = output_path.absolute()
     with TemporaryDirectory(dir=output_path.parent) as directory:
         repaired = Path(directory) / "repaired.stl"
-        stats = prusa.repair_stl(str(file.resolve()), str(repaired))
-        after = validate_geometry(repaired, backend="prusa")
+        stats = repair(str(file.resolve()), str(repaired))
+        after = validate_geometry(repaired, backend=backend)
         changes = STLRepairChanges.model_validate(stats, from_attributes=True)
         os.link(repaired, output_path)
     return STLRepairReport(
