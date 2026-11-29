@@ -39,6 +39,11 @@ struct GeometryDiagnostics {
 };
 GeometryDiagnostics inspect_geometry(const std::string& file);
 
+struct STLRepairStats {
+    std::optional<int> edges_fixed, degenerate_facets, facets_removed, facets_reversed, backwards_edges;
+};
+STLRepairStats repair_stl(const std::string& file, const std::string& output);
+
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
            const std::string& output_path, const std::string& resources, int threads, bool release_memory);

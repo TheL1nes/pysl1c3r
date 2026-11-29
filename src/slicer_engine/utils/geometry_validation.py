@@ -1,4 +1,6 @@
-from typing import Literal
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from pydantic import FilePath, validate_call
 
@@ -6,18 +8,23 @@ from slicer_engine.core import COMMON_ALLOWED_MESH_FILES
 from slicer_engine.engines.orca_slicer import orca
 from slicer_engine.engines.prusa_slicer import prusa
 from slicer_engine.schemas.engines.geometry_validation import (
+    GeometryBackend,
     GeometryCheck,
     GeometryFinding,
     GeometryFindingCode,
     GeometryValidationReport,
+    STLRepairChanges,
+    STLRepairReport,
 )
 
-__all__ = ["validate_geometry"]
+__all__ = ["repair_stl_geometry", "validate_geometry"]
+
+STL_SUFFIX = ".stl"
 
 
 @validate_call
 def validate_geometry(
-    file: FilePath, *, backend: Literal["prusa", "orca"] = "orca"
+    file: FilePath, *, backend: GeometryBackend = "orca"
 ) -> GeometryValidationReport:
     if file.suffix.lower() not in COMMON_ALLOWED_MESH_FILES:
         raise ValueError("Unsupported model format for geometry validation")
@@ -67,4 +74,30 @@ def validate_geometry(
             checked.append(check)
     return GeometryValidationReport(
         findings=findings, checked=checked, skipped=skipped
+    )
+
+
+@validate_call
+def repair_stl_geometry(
+    file: FilePath,
+    *,
+    output_path: Path,
+    backend: GeometryBackend = "orca",
+) -> STLRepairReport:
+    if (
+        file.suffix.lower() != STL_SUFFIX
+        or output_path.suffix.lower() != STL_SUFFIX
+    ):
+        raise ValueError("Geometry repair requires STL input and output files")
+    before = validate_geometry(file, backend=backend)
+    repair = {"prusa": prusa.repair_stl, "orca": orca.repair_stl}[backend]
+    output_path = output_path.absolute()
+    with TemporaryDirectory(dir=output_path.parent) as directory:
+        repaired = Path(directory) / "repaired.stl"
+        stats = repair(str(file.resolve()), str(repaired))
+        after = validate_geometry(repaired, backend=backend)
+        changes = STLRepairChanges.model_validate(stats, from_attributes=True)
+        os.link(repaired, output_path)
+    return STLRepairReport(
+        output_path=output_path, before=before, after=after, changes=changes
     )

@@ -4,6 +4,7 @@ from slicer_engine.schemas.engines.bindings import (
     ModelInfo,
     ProfileCompatibility,
     Result,
+    STLRepairStats,
 )
 
 __all__ = [
@@ -13,10 +14,12 @@ __all__ = [
     "ModelInfo",
     "ProfileCompatibility",
     "Result",
+    "STLRepairStats",
     "check_profile_compatibility",
     "export_project",
     "info",
     "inspect_geometry",
+    "repair_stl",
     "run",
     "validate_configuration",
 ]
@@ -38,6 +41,7 @@ class GeometryDiagnostics:
     def outward_orientation(self) -> bool | None: ...
 
 def inspect_geometry(file: str, /) -> GeometryDiagnostics: ...
+def repair_stl(file: str, output: str, /) -> STLRepairStats: ...
 def check_profile_compatibility(
     options_json: str,
     printer_path: str,

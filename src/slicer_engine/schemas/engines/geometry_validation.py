@@ -1,15 +1,20 @@
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, FilePath
 
 from slicer_engine.core import BaseSlicerResult
 
 __all__ = [
+    "GeometryBackend",
     "GeometryCheck",
     "GeometryFinding",
     "GeometryFindingCode",
     "GeometryValidationReport",
+    "STLRepairChanges",
+    "STLRepairReport",
 ]
+
+GeometryBackend = Literal["prusa", "orca"]
 
 GeometryCheck = Literal[
     "open_edges",
@@ -44,3 +49,18 @@ class GeometryValidationReport(BaseSlicerResult):
     findings: list[GeometryFinding]
     checked: list[GeometryCheck]
     skipped: list[GeometryCheck]
+
+
+class STLRepairChanges(BaseSlicerResult):
+    edges_fixed: int | None = Field(ge=0)
+    degenerate_facets: int | None = Field(ge=0)
+    facets_removed: int | None = Field(ge=0)
+    facets_reversed: int | None = Field(ge=0)
+    backwards_edges: int | None = Field(ge=0)
+
+
+class STLRepairReport(BaseSlicerResult):
+    output_path: FilePath
+    before: GeometryValidationReport
+    after: GeometryValidationReport
+    changes: STLRepairChanges
