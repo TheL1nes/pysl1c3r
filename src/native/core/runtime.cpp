@@ -400,7 +400,6 @@ ConfigurationValidation validate_configuration(const std::vector<std::string>& f
     return validation;
 }
 
-#ifdef PRUSA
 STLRepairStats repair_stl(const std::string& file, const std::string& output)
 {
     std::lock_guard<std::mutex> guard(mutex);
@@ -414,8 +413,6 @@ STLRepairStats repair_stl(const std::string& file, const std::string& output)
     return {stats.edges_fixed, stats.degenerate_facets, stats.facets_removed,
             stats.facets_reversed, stats.backwards_edges};
 }
-#endif
-
 indexed_triangle_set load_geometry(const std::string& file)
 {
     std::lock_guard<std::mutex> guard(mutex);

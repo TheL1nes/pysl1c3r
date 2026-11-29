@@ -14,8 +14,9 @@ __all__: list[str] = []
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize("backend", ["prusa", "orca"])
 def test_repair_stl_preserves_source_and_reports_remaining_findings(
-    tmp_path: Path,
+    tmp_path: Path, backend: Literal["prusa", "orca"]
 ):
     source = tmp_path / "source.stl"
     output = tmp_path / "repaired.stl"
@@ -24,23 +25,27 @@ def test_repair_stl_preserves_source_and_reports_remaining_findings(
     source.write_bytes(bytes(80) + struct.pack("<I", 13) + cube + degenerate)
     original = source.read_bytes()
 
-    report = repair_stl_geometry(source, output_path=output)
+    report = repair_stl_geometry(source, output_path=output, backend=backend)
     assert source.read_bytes() == original
     assert report.output_path == output
     assert any(f.code == "degenerate_faces" for f in report.before.findings)
     assert not any(f.code == "degenerate_faces" for f in report.after.findings)
     assert report.changes.degenerate_facets >= 1
-    assert report.after == validate_geometry(output, backend="prusa")
+    assert report.after == validate_geometry(output, backend=backend)
     with pytest.raises(FileExistsError):
-        repair_stl_geometry(source, output_path=output)
+        repair_stl_geometry(source, output_path=output, backend=backend)
     with pytest.raises(FileExistsError):
-        repair_stl_geometry(source, output_path=source)
+        repair_stl_geometry(source, output_path=source, backend=backend)
     assert source.read_bytes() == original
     with pytest.raises(ValueError, match="STL input and output"):
-        repair_stl_geometry(source, output_path=tmp_path / "repaired.obj")
+        repair_stl_geometry(
+            source, output_path=tmp_path / "repaired.obj", backend=backend
+        )
 
     source.write_bytes(bytes(80) + struct.pack("<I", 11) + cube[:-50])
-    report = repair_stl_geometry(source, output_path=tmp_path / "open.stl")
+    report = repair_stl_geometry(
+        source, output_path=tmp_path / "open.stl", backend=backend
+    )
     assert any(f.code == "open_edges" for f in report.before.findings)
     assert any(f.code == "open_edges" for f in report.after.findings)
     assert "self_intersections" in report.after.skipped
