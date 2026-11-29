@@ -23,6 +23,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <set>
 #include <mutex>
 #ifdef __GLIBC__
 #include <malloc.h>
@@ -60,14 +61,19 @@ static Model load(const std::vector<std::string>& files)
 
 static DynamicPrintConfig load_configuration(const std::string& technology,
                                              const std::vector<std::string>& profiles,
-                                             const std::string& options_json)
+                                             const std::string& options_json, size_t filament_count = 0)
 {
+    if (filament_count > profiles.size()) throw std::invalid_argument("Invalid filament profile count");
     DynamicPrintConfig config;
 #ifdef PRUSA
     if (technology == "sla") config.apply(SLAFullPrintConfig(), true);
     else
 #endif
         config.apply(FullPrintConfig(), true);
+#ifndef PRUSA
+    std::vector<DynamicPrintConfig> filament_configs;
+#endif
+    size_t index = 0;
     for (const auto& profile : profiles) {
         if (!std::filesystem::is_regular_file(profile)) throw std::invalid_argument("Profile does not exist: " + profile);
 #ifdef PRUSA
@@ -76,11 +82,43 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
         ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Disable);
         std::map<std::string, std::string> values;
         std::string reason;
-        if (config.load_from_json(profile, substitutions, true, values, reason) != 0)
+        DynamicPrintConfig filament;
+        DynamicPrintConfig& destination = filament_count > 1 && index >= profiles.size() - filament_count ? filament : config;
+        if (destination.load_from_json(profile, substitutions, true, values, reason) != 0)
             throw std::invalid_argument("Invalid profile: " + reason);
+        if (&destination == &filament) filament_configs.emplace_back(std::move(filament));
 #endif
+        ++index;
     }
+#ifndef PRUSA
+    if (filament_count > 1) {
+        for (const auto& key : Preset::filament_options()) {
+            if (key == "compatible_prints" || key == "compatible_printers") continue;
+            auto* destination = config.option(key, false);
+            if (!destination) continue;
+            if (destination->is_scalar()) {
+                if (const auto* source = filament_configs.front().option(key)) destination->set(source);
+            } else {
+                auto* values = static_cast<ConfigOptionVectorBase*>(destination);
+                values->resize(filament_count);
+                for (size_t i = 0; i < filament_count; ++i)
+                    if (const auto* source = filament_configs[i].option(key)) values->set_at(source, i, 0);
+            }
+        }
+        auto* self_index = config.option<ConfigOptionInts>("filament_self_index");
+        self_index->values.resize(filament_count);
+        for (size_t i = 0; i < filament_count; ++i) self_index->values[i] = static_cast<int>(i + 1);
+    }
+#endif
     configuration::apply_json(config, options_json);
+#ifndef PRUSA
+    auto* colours = config.option<ConfigOptionStrings>("filament_colour");
+    const auto* diameters = config.option<ConfigOptionFloats>("filament_diameter");
+    if (colours && diameters && colours->size() < diameters->size()) {
+        if (colours->empty()) throw std::invalid_argument("At least one filament colour is required");
+        colours->resize(diameters->size());
+    }
+#endif
     return config;
 }
 
@@ -169,7 +207,7 @@ ProfileCompatibility check_profile_compatibility(const std::string& options_json
     if (profiles.size() != filament_names.size() + 2 || filament_names.empty())
         throw std::invalid_argument("Incomplete Orca profiles");
     std::lock_guard<std::mutex> guard(mutex);
-    auto config = load_configuration("fdm", profiles, options_json);
+    auto config = load_configuration("fdm", profiles, options_json, filament_names.size());
     config.normalize_fdm();
     ProfilePreset printer(Preset::TYPE_PRINTER, printer_name, profiles[0]);
     ProfilePreset print(Preset::TYPE_PRINT, print_name, profiles[1]);
@@ -196,7 +234,11 @@ ProfileCompatibility check_profile_compatibility(const std::string& options_json
 static Result run_impl(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
            const std::string& output_path, const std::string& resources, int threads, bool release_memory,
-           ConfigurationValidation* validation)
+           ConfigurationValidation* validation
+#ifndef PRUSA
+           , size_t filament_count, const std::vector<MaterialAssignment>& assignments
+#endif
+           )
 {
     if (threads < 1) throw std::invalid_argument("threads must be positive");
     if (technology != "fdm" && technology != "sla") throw std::invalid_argument("Unsupported technology");
@@ -211,7 +253,11 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
         arena.execute([&] {
             set_logging_level(0);
             if (!resources.empty()) set_resources_dir(resources);
-            DynamicPrintConfig config = load_configuration(technology, profiles, options_json);
+            DynamicPrintConfig config = load_configuration(technology, profiles, options_json
+#ifndef PRUSA
+                , filament_count
+#endif
+            );
             result.output_path = output_path;
 #ifdef PRUSA
             if (technology == "sla" && !output_path.empty()) {
@@ -245,6 +291,28 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
                 if (!validation->error.empty()) return;
             }
             Model model = load(files);
+#ifndef PRUSA
+            std::set<std::pair<size_t, std::optional<size_t>>> assigned;
+            for (const auto& assignment : assignments) {
+                if (!assignment.filament_slot || assignment.filament_slot > filament_count ||
+                    assignment.object_index >= model.objects.size() ||
+                    (assignment.part_index && *assignment.part_index >= model.objects[assignment.object_index]->volumes.size()) ||
+                    !assigned.emplace(assignment.object_index, assignment.part_index).second) {
+                    if (validation) {
+                        validation->error = "Invalid or duplicate material assignment";
+                        return;
+                    }
+                    throw std::invalid_argument("Invalid or duplicate material assignment");
+                }
+            }
+            for (const auto& assignment : assignments) if (!assignment.part_index) {
+                auto* object = model.objects[assignment.object_index];
+                object->config.set("extruder", int(assignment.filament_slot));
+                for (auto* volume : object->volumes) volume->config.set("extruder", int(assignment.filament_slot));
+            }
+            for (const auto& assignment : assignments) if (assignment.part_index)
+                model.objects[assignment.object_index]->volumes[*assignment.part_index]->config.set("extruder", int(assignment.filament_slot));
+#endif
             model.add_default_instances();
             const auto transforms = configuration::json::parse(transforms_json);
             bool arrange = false;
@@ -386,17 +454,33 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
 
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
-           const std::string& output_path, const std::string& resources, int threads, bool release_memory)
+           const std::string& output_path, const std::string& resources, int threads, bool release_memory
+#ifndef PRUSA
+           , size_t filament_count, const std::vector<MaterialAssignment>& assignments
+#endif
+           )
 {
-    return run_impl(files, options_json, profiles, transforms_json, technology, output_path, resources, threads, release_memory, nullptr);
+    return run_impl(files, options_json, profiles, transforms_json, technology, output_path, resources, threads, release_memory, nullptr
+#ifndef PRUSA
+        , filament_count, assignments
+#endif
+    );
 }
 
 ConfigurationValidation validate_configuration(const std::vector<std::string>& files, const std::string& options_json,
     const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
-    const std::string& resources, int threads, bool release_memory)
+    const std::string& resources, int threads, bool release_memory
+#ifndef PRUSA
+    , size_t filament_count, const std::vector<MaterialAssignment>& assignments
+#endif
+    )
 {
     ConfigurationValidation validation;
-    run_impl(files, options_json, profiles, transforms_json, technology, "", resources, threads, release_memory, &validation);
+    run_impl(files, options_json, profiles, transforms_json, technology, "", resources, threads, release_memory, &validation
+#ifndef PRUSA
+        , filament_count, assignments
+#endif
+    );
     return validation;
 }
 

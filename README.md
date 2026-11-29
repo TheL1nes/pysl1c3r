@@ -43,6 +43,8 @@ Use `repair_stl_geometry(path, output_path=...)` to explicitly repair an STL wit
 
 `engine.validate_configuration(*files, settings=...)` checks the configured build volume without slicing. Prusa and Orca also run their native print and profile compatibility checks; Orca checks bed exclusion areas. The result reports `fits`, `model_checked`, `print_checked`, `errors` and `skipped`. Profile conditions that cannot be evaluated are reported as skipped; vendor metadata is not checked. Dragonfruit checks the configured footprint and support elevation, and checks height when `build_height_mm` is provided. It reports print configuration and profile compatibility checks as skipped; generated supports and mesh geometry are not validated by this operation.
 
+Orca settings accept ordered `filaments` and `material_assignments` using `OrcaMaterialAssignment`. Object and part indices start at zero; filament slots start at one. An object assignment applies to its parts, and a part assignment overrides it. Colors and purge settings use Orca's typed `PrintOptions` fields.
+
 ## Structure
 
 Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `slicer-engine` distribution.

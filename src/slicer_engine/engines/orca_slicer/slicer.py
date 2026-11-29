@@ -21,6 +21,9 @@ from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerSliceSettingsType,
 )
 from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.orca_slicer.material_assignment import (
+    OrcaMaterialAssignment,
+)
 from slicer_engine.schemas.engines.slice_result import SliceResult
 
 from . import orca
@@ -28,6 +31,17 @@ from .model_validator import OrcaSlicerModelValidator
 from .slice_files import generate_orca_slicer_slice_files
 
 __all__ = ["OrcaSlicerSlicer"]
+
+
+def native_material_assignments(
+    assignments: list[OrcaMaterialAssignment] | None,
+) -> list[orca.MaterialAssignment]:
+    return [
+        orca.MaterialAssignment(
+            item.object_index, item.part_index, item.filament_slot
+        )
+        for item in assignments or []
+    ]
 
 
 class OrcaSlicerSlicer(
@@ -71,6 +85,8 @@ class OrcaSlicerSlicer(
                     "",
                     self.slicer_settings.threads,
                     self.slicer_settings.release_memory,
+                    sum(file is not None for file in profiles[2:]),
+                    native_material_assignments(effective.material_assignments),
                 )
         return ConfigurationValidation.from_native(
             result, profile_checked, profile_errors
@@ -108,6 +124,8 @@ class OrcaSlicerSlicer(
                     "",
                     self.slicer_settings.threads,
                     self.slicer_settings.release_memory,
+                    sum(file is not None for file in profiles[2:]),
+                    native_material_assignments(effective.material_assignments),
                 )
         return PrintEstimate.model_validate(
             result.estimate, from_attributes=True
@@ -134,6 +152,8 @@ class OrcaSlicerSlicer(
                     "",
                     self.slicer_settings.threads,
                     self.slicer_settings.release_memory,
+                    sum(file is not None for file in profiles[2:]),
+                    native_material_assignments(effective.material_assignments),
                 )
         return SliceResult[PrintOptions](
             estimate=PrintEstimate.model_validate(

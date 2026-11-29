@@ -44,12 +44,28 @@ struct STLRepairStats {
 };
 STLRepairStats repair_stl(const std::string& file, const std::string& output);
 
+#ifndef PRUSA
+struct MaterialAssignment {
+    size_t object_index;
+    std::optional<size_t> part_index;
+    size_t filament_slot;
+};
+#endif
+
 Result run(const std::vector<std::string>& files, const std::string& options_json,
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
-           const std::string& output_path, const std::string& resources, int threads, bool release_memory);
+           const std::string& output_path, const std::string& resources, int threads, bool release_memory
+#ifndef PRUSA
+           , size_t filament_count, const std::vector<MaterialAssignment>& assignments
+#endif
+           );
 ConfigurationValidation validate_configuration(const std::vector<std::string>& files, const std::string& options_json,
     const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
-    const std::string& resources, int threads, bool release_memory);
+    const std::string& resources, int threads, bool release_memory
+#ifndef PRUSA
+    , size_t filament_count, const std::vector<MaterialAssignment>& assignments
+#endif
+    );
 #ifdef PRUSA
 ProfileCompatibility check_profile_compatibility(const std::string& options_json,
     const std::string& printer_path, const std::string& print_path, const std::string& material_path,
