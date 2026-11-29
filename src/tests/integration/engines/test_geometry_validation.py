@@ -5,11 +5,54 @@ from typing import Literal
 import pytest
 
 from slicer_engine.utils.geometry_validation import (
+    repair_stl_geometry,
     validate_geometry,
 )
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("backend", ["prusa", "orca"])
+def test_repair_stl_preserves_source_and_reports_remaining_findings(
+    tmp_path: Path, backend: Literal["prusa", "orca"]
+):
+    source = tmp_path / "source.stl"
+    output = tmp_path / "repaired.stl"
+    cube = box_triangles((0, 0, 0), (8, 8, 8))
+    degenerate = struct.pack("<12fH", *([0.0] * 12), 0)
+    source.write_bytes(bytes(80) + struct.pack("<I", 13) + cube + degenerate)
+    original = source.read_bytes()
+
+    report = repair_stl_geometry(source, output_path=output, backend=backend)
+    assert source.read_bytes() == original
+    assert report.output_path == output
+    assert any(f.code == "degenerate_faces" for f in report.before.findings)
+    assert not any(f.code == "degenerate_faces" for f in report.after.findings)
+    if backend == "prusa":
+        assert report.changes.degenerate_facets is not None
+        assert report.changes.degenerate_facets >= 1
+    else:
+        assert report.changes.degenerate_facets is None
+    assert report.after == validate_geometry(output, backend=backend)
+    with pytest.raises(FileExistsError):
+        repair_stl_geometry(source, output_path=output, backend=backend)
+    with pytest.raises(FileExistsError):
+        repair_stl_geometry(source, output_path=source, backend=backend)
+    assert source.read_bytes() == original
+    with pytest.raises(ValueError, match="STL input and output"):
+        repair_stl_geometry(
+            source, output_path=tmp_path / "repaired.obj", backend=backend
+        )
+
+    source.write_bytes(bytes(80) + struct.pack("<I", 11) + cube[:-50])
+    report = repair_stl_geometry(
+        source, output_path=tmp_path / "open.stl", backend=backend
+    )
+    assert any(f.code == "open_edges" for f in report.before.findings)
+    assert any(f.code == "open_edges" for f in report.after.findings)
+    assert "self_intersections" in report.after.skipped
 
 
 @pytest.mark.native_slicer

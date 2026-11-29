@@ -32,6 +32,13 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("disconnected", &GeometryDiagnostics::disconnected)
         .def_readonly("outward_orientation", &GeometryDiagnostics::outward_orientation);
     m.def("inspect_geometry", &inspect_geometry, py::call_guard<py::gil_scoped_release>());
+    py::class_<STLRepairStats>(m, "STLRepairStats", py::module_local())
+        .def_readonly("edges_fixed", &STLRepairStats::edges_fixed)
+        .def_readonly("degenerate_facets", &STLRepairStats::degenerate_facets)
+        .def_readonly("facets_removed", &STLRepairStats::facets_removed)
+        .def_readonly("facets_reversed", &STLRepairStats::facets_reversed)
+        .def_readonly("backwards_edges", &STLRepairStats::backwards_edges);
+    m.def("repair_stl", &repair_stl, py::call_guard<py::gil_scoped_release>());
     py::class_<ConfigurationValidation>(m, "ConfigurationValidation", py::module_local())
         .def_readonly("fits", &ConfigurationValidation::fits)
         .def_readonly("model_checked", &ConfigurationValidation::model_checked)
@@ -48,6 +55,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     std::vector<std::string> exports{
         "Estimate", "ModelInfo", "Result", "export_project", "info", "run"};
     exports.insert(exports.end(), {"GeometryDiagnostics", "inspect_geometry"});
+    exports.insert(exports.end(), {"STLRepairStats", "repair_stl"});
     exports.insert(exports.end(), {"ConfigurationValidation", "validate_configuration"});
     exports.insert(exports.end(), {"ProfileCompatibility", "check_profile_compatibility"});
     m.attr("__all__") = exports;

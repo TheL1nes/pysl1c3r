@@ -4,7 +4,20 @@ __all__ = [
     "ModelInfo",
     "ProfileCompatibility",
     "Result",
+    "STLRepairStats",
 ]
+
+class STLRepairStats:
+    @property
+    def edges_fixed(self) -> int | None: ...
+    @property
+    def degenerate_facets(self) -> int | None: ...
+    @property
+    def facets_removed(self) -> int | None: ...
+    @property
+    def facets_reversed(self) -> int | None: ...
+    @property
+    def backwards_edges(self) -> int | None: ...
 
 class ProfileCompatibility:
     @property
