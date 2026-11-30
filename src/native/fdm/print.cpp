@@ -8,6 +8,10 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
     using namespace Slic3r;
     Estimate estimate;
     Print print;
+#ifndef PRUSA
+    const auto* printer_model = config.option<ConfigOptionString>("printer_model");
+    print.is_BBL_printer() = printer_model && printer_model->value.compare(0, 9, "Bambu Lab") == 0;
+#endif
     print.set_status_silent();
     for (auto* object : model.objects) print.auto_assign_extruders(object);
     print.apply(model, config);
