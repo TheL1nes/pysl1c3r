@@ -105,9 +105,6 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
                     if (const auto* source = filament_configs[i].option(key)) values->set_at(source, i, 0);
             }
         }
-        auto* self_index = config.option<ConfigOptionInts>("filament_self_index");
-        self_index->values.resize(filament_count);
-        for (size_t i = 0; i < filament_count; ++i) self_index->values[i] = static_cast<int>(i + 1);
     }
 #endif
     configuration::apply_json(config, options_json);
