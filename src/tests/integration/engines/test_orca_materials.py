@@ -8,6 +8,8 @@ from slicer_engine.core import NativeSlicerError
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaMaterialAssignment,
     OrcaSlicerBBLSliceSettings,
+    OrcaSlicerPrusaSlicerSettings,
+    OrcaSlicerPrusaSliceSettings,
 )
 from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
 from tests.fixtures.meshes import box_triangles
@@ -44,11 +46,28 @@ def test_orca_assigns_materials_to_objects(tmp_path: Path) -> None:
     engine = OrcaSlicer()
     result = engine.slice(*files, settings=settings)
     assert result.settings.filament_density == pytest.approx([1.24, 1.27])
-    assert {"T0", "T1"} <= set(result.output_path.read_text().splitlines())
+    gcode = result.output_path.read_text()
+    assert {"T0", "T1"} <= set(gcode.splitlines())
+    assert "; Z_HEIGHT:" in gcode
     assert settings.material_assignments is not None
     settings.material_assignments[1].filament_slot = 3
     with pytest.raises(NativeSlicerError, match="material assignment"):
         engine.estimate(*files, settings=settings)
+
+
+@pytest.mark.native_slicer
+def test_orca_uses_non_bambu_gcode_for_prusa(tmp_path: Path) -> None:
+    model = tmp_path / "model.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (10, 10, 5))
+    )
+    engine = OrcaSlicer(slicer_settings=OrcaSlicerPrusaSlicerSettings())
+    result = engine.slice(
+        model, settings=OrcaSlicerPrusaSliceSettings(outputdir=tmp_path)
+    )
+    assert ";Z:" in result.output_path.read_text()
 
 
 @pytest.mark.native_slicer
