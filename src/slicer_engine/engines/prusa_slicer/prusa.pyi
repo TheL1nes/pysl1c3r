@@ -59,6 +59,7 @@ def validate_configuration(
     resources: str,
     threads: int,
     release_memory: bool,
+    plate_id: int = ...,
     /,
 ) -> ConfigurationValidation: ...
 def run(
@@ -71,6 +72,7 @@ def run(
     resources: str,
     threads: int,
     release_memory: bool,
+    plate_id: int = ...,
     /,
 ) -> Result: ...
 def info(file: str, /) -> ModelInfo: ...
