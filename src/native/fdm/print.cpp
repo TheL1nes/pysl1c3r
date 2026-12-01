@@ -73,6 +73,16 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
     material(stats.total_volumes_per_extruder, estimate.material_ml, estimate.material_g);
     material(stats.model_volumes_per_extruder, estimate.model_material_ml, estimate.model_material_g);
     material(stats.support_volumes_per_extruder, estimate.support_material_ml, estimate.support_material_g);
+    for (const auto& [extruder, volume] : stats.total_volumes_per_extruder) {
+        const auto model = stats.model_volumes_per_extruder.find(extruder);
+        const auto support = stats.support_volumes_per_extruder.find(extruder);
+        const double total_ml = volume / 1000.;
+        const double model_ml = model == stats.model_volumes_per_extruder.end() ? 0. : model->second / 1000.;
+        const double support_ml = support == stats.support_volumes_per_extruder.end() ? 0. : support->second / 1000.;
+        const double density = result.filament_densities.at(extruder);
+        estimate.filaments.push_back({extruder + 1, total_ml * density, total_ml,
+            model_ml * density, model_ml, support_ml * density, support_ml});
+    }
     estimate.estimated_print_time = stats.modes[static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Normal)].time;
 #endif
     return estimate;
