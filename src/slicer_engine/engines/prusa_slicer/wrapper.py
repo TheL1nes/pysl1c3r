@@ -12,7 +12,6 @@ from slicer_engine.engines.base import (
 from slicer_engine.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
-from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
     PSFDMSliceSettings,
@@ -20,14 +19,16 @@ from slicer_engine.schemas.engines.prusa_slicer import (
     PSSLASlicerSettings,
     PSSLASliceSettings,
 )
-from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
+    PrusaPrintEstimate,
+    PrusaSliceResult,
+)
 from slicer_engine.schemas.engines.prusa_slicer.slice_settings import (
     PSSliceSettings,
 )
 from slicer_engine.schemas.engines.prusa_slicer.slicer_settings import (
     PSSlicerSettings,
 )
-from slicer_engine.schemas.engines.slice_result import SliceResult
 
 from .common import PSCommonSlicer, PSModelInfo
 from .fdm import PSFDMModelValidator, PSFDMProjectExporter, PSFDMSlicer
@@ -44,7 +45,7 @@ class BasePrusaSlicer(
     BaseSlicerEngine[
         SlicerSettingsType,
         SliceSettingsType,
-        SliceResult[PrintOptions],
+        PrusaSliceResult,
         PSModelInfomation,
         SliceSettingsType,
     ],
@@ -72,7 +73,7 @@ class BasePrusaSlicer(
 
     def estimate(
         self, *files: Path, settings: SliceSettingsType | None = None
-    ) -> PrintEstimate:
+    ) -> PrusaPrintEstimate:
         return self.slicer.estimate(*files, settings=settings)
 
     def validate_configuration(
@@ -82,7 +83,7 @@ class BasePrusaSlicer(
 
     def slice(
         self, *files: Path, settings: SliceSettingsType | None = None
-    ) -> SliceResult[PrintOptions]:
+    ) -> PrusaSliceResult:
         return self.slicer.slice(*files, settings=settings)
 
     def export_project(self, *files: Path, output_file_path: Path) -> Path:
@@ -98,7 +99,7 @@ class PrusaSlicer(
     BaseFDMSlicerEngine[
         PSFDMSlicerSettings,
         PSFDMSliceSettings,
-        SliceResult[PrintOptions],
+        PrusaSliceResult,
         PSModelInfomation,
         PSFDMSliceSettings,
     ],
@@ -129,7 +130,7 @@ class PrusaSlicerSLA(
     BaseSLASlicerEngine[
         PSSLASlicerSettings,
         PSSLASliceSettings,
-        SliceResult[PrintOptions],
+        PrusaSliceResult,
         PSModelInfomation,
         PSSLASliceSettings,
     ],

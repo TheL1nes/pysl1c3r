@@ -7,8 +7,13 @@ __all__ = [
     "ModelToSmallError",
     "NoLayersWereDetectedError",
     "NotExportedResultError",
+    "PlateOperationUnsupportedError",
     "ThePrintIsEmptyError",
 ]
+
+
+class PlateOperationUnsupportedError(ValueError):
+    """The selected plate operation is unsupported."""
 
 
 class AllObjectsAreOutsideError(BaseSlicerError):

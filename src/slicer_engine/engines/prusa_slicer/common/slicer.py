@@ -7,6 +7,9 @@ from pydantic import BaseModel, JsonValue
 
 from slicer_engine.core import PrintTechnology
 from slicer_engine.core.exceptions.common import NativeSlicerError
+from slicer_engine.core.exceptions.prusa_slicer import (
+    PlateOperationUnsupportedError,
+)
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 from slicer_engine.engines.base import BaseSlicer, IModelValidator
 from slicer_engine.engines.common.native_errors import native_errors
@@ -17,15 +20,17 @@ from slicer_engine.engines.configuration import (
 from slicer_engine.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
-from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
 from slicer_engine.schemas.engines.prusa_slicer.options import TransformOptions
+from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
+    PrusaPrintEstimate,
+    PrusaSliceResult,
+)
 from slicer_engine.schemas.engines.prusa_slicer.slice_settings import (
     PSSliceSettings,
 )
 from slicer_engine.schemas.engines.prusa_slicer.slicer_settings import (
     PSSlicerSettings,
 )
-from slicer_engine.schemas.engines.slice_result import SliceResult
 
 from .. import prusa
 
@@ -40,13 +45,42 @@ class PSCommonSlicer(
     BaseSlicer[
         SlicerSettingsType,
         SliceSettingsType,
-        SliceResult[PrintOptions],
+        PrusaSliceResult,
         ModelValidatorType,
     ],
     Generic[SlicerSettingsType, SliceSettingsType, ModelValidatorType],  # noqa: UP046
     ABC,
 ):
     profile_directories: ClassVar[tuple[Path, Path, Path]]
+
+    @abstractmethod
+    def estimate(
+        self, *files: Path, settings: SliceSettingsType | None = None
+    ) -> PrusaPrintEstimate: ...
+
+    def selected_plate(
+        self, files: tuple[Path, ...], settings: SliceSettingsType | None
+    ) -> int:
+        plate_id = (
+            settings.plate_id
+            if settings is not None and settings.plate_id is not None
+            else self.slicer_settings.plate_id
+        )
+        if plate_id is None:
+            return 0
+        if len(files) != 1 or files[0].suffix.lower() != ".3mf":
+            raise PlateOperationUnsupportedError(
+                "Plate selection requires one 3MF project"
+            )
+        transforms = merge_settings(
+            self.slicer_settings.transform_options or TransformOptions(),
+            settings.transform_options if settings is not None else None,
+        )
+        if transforms.merge and not transforms.dont_arrange:
+            raise PlateOperationUnsupportedError(
+                "Arranging a selected plate is unsupported"
+            )
+        return plate_id
 
     @abstractmethod
     def validate_configuration(
@@ -60,6 +94,7 @@ class PSCommonSlicer(
         technology: PrintTechnology,
     ) -> ConfigurationValidation:
         files, settings = self._before_slice(*files, settings=settings)
+        plate_id = self.selected_plate(files, settings)
         profiles, options = self.configuration(settings)
         profile_paths = [
             next(
@@ -89,6 +124,7 @@ class PSCommonSlicer(
                 "",
                 self.slicer_settings.threads,
                 self.slicer_settings.release_memory,
+                plate_id,
             )
         return ConfigurationValidation.from_native(
             result, compatibility.checked, compatibility.errors
