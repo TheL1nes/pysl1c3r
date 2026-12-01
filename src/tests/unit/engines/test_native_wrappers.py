@@ -199,7 +199,7 @@ def test_orca_resolves_native_profiles_and_releases_temporary_files(
         if args[5]:
             Path(args[5]).touch()
         return SimpleNamespace(
-            estimate=estimate,
+            estimate=SimpleNamespace(**estimate.model_dump(), filaments=[]),
             output_path=args[5],
             settings_json=args[1],
             calculation_time=0.1,

@@ -48,6 +48,13 @@ def test_orca_assigns_materials_to_objects(tmp_path: Path) -> None:
     assert result.settings.filament_density == pytest.approx([1.24, 1.27])
     gcode = result.output_path.read_text()
     assert {"T0", "T1"} <= set(gcode.splitlines())
+    assert {item.filament_slot for item in result.estimate.filaments} == {1, 2}
+    assert sum(
+        item.material_g for item in result.estimate.filaments
+    ) == pytest.approx(result.estimate.material_g)
+    assert all(
+        item.purge_material_g is None for item in result.estimate.filaments
+    )
     assert "; Z_HEIGHT:" in gcode
     assert settings.material_assignments is not None
     settings.material_assignments[1].filament_slot = 3
@@ -167,4 +174,9 @@ def test_orca_preserves_project_material_assignments(tmp_path: Path) -> None:
         "OrcaSlicer Badge Vertical": slots,
         "OrcaSlicer Badge Logo": slots,
     }
+    settings.plate_id = 1
+    selected = OrcaSlicer().estimate(project, settings=settings)
+    assert selected.plate is not None and selected.plate.plate_id == 1
+    assert {item.filament_slot for item in selected.filaments} == {1, 2, 3, 4}
+    assert selected.material_g == pytest.approx(result.estimate.material_g)
     assert project.read_bytes() == original

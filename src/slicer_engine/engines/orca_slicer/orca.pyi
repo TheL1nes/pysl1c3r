@@ -1,15 +1,20 @@
 from slicer_engine.schemas.engines.bindings import (
     ConfigurationValidation,
-    Estimate,
     ModelInfo,
     ProfileCompatibility,
-    Result,
     STLRepairStats,
+)
+from slicer_engine.schemas.engines.bindings import (
+    Estimate as BaseEstimate,
+)
+from slicer_engine.schemas.engines.bindings import (
+    Result as BaseResult,
 )
 
 __all__ = [
     "ConfigurationValidation",
     "Estimate",
+    "FilamentUsage",
     "GeometryDiagnostics",
     "MaterialAssignment",
     "ModelInfo",
@@ -24,6 +29,30 @@ __all__ = [
     "run",
     "validate_configuration",
 ]
+
+class FilamentUsage:
+    @property
+    def filament_slot(self) -> int: ...
+    @property
+    def material_g(self) -> float: ...
+    @property
+    def material_ml(self) -> float: ...
+    @property
+    def model_material_g(self) -> float: ...
+    @property
+    def model_material_ml(self) -> float: ...
+    @property
+    def support_material_g(self) -> float: ...
+    @property
+    def support_material_ml(self) -> float: ...
+
+class Estimate(BaseEstimate):
+    @property
+    def filaments(self) -> list[FilamentUsage]: ...
+
+class Result(BaseResult):
+    @property
+    def estimate(self) -> Estimate: ...
 
 class GeometryDiagnostics:
     @property
@@ -67,6 +96,8 @@ def validate_configuration(
     release_memory: bool,
     filament_count: int = ...,
     assignments: list[MaterialAssignment] = ...,
+    plate_id: int = ...,
+    plate_instances: list[list[int]] = ...,
     /,
 ) -> ConfigurationValidation: ...
 def run(
@@ -81,6 +112,8 @@ def run(
     release_memory: bool,
     filament_count: int = ...,
     assignments: list[MaterialAssignment] = ...,
+    plate_id: int = ...,
+    plate_instances: list[list[int]] = ...,
     /,
 ) -> Result: ...
 def info(file: str, /) -> ModelInfo: ...

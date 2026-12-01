@@ -15,16 +15,23 @@ from slicer_engine.engines.configuration import (
 from slicer_engine.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
-from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerSlicerSettingsType,
     OrcaSlicerSliceSettingsType,
+)
+from slicer_engine.schemas.engines.orca_slicer.estimate import (
+    OrcaPrintEstimate,
+    OrcaSliceResult,
 )
 from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
 from slicer_engine.schemas.engines.orca_slicer.material_assignment import (
     OrcaMaterialAssignment,
 )
-from slicer_engine.schemas.engines.slice_result import SliceResult
+from slicer_engine.schemas.engines.project_3mf import (
+    Project3MFPlate,
+    Project3MFPlateReferenceStatus,
+)
+from slicer_engine.utils.project_3mf import inspect_3mf_structure
 
 from . import orca
 from .model_validator import OrcaSlicerModelValidator
@@ -44,11 +51,61 @@ def native_material_assignments(
     ]
 
 
+def project_plate(
+    files: tuple[Path, ...], plate_id: int | None
+) -> tuple[Project3MFPlate | None, list[list[int]]]:
+    if plate_id is None:
+        return None, []
+    if len(files) != 1 or files[0].suffix.lower() != ".3mf":
+        raise ValueError("Plate selection requires one 3MF project")
+    project = inspect_3mf_structure(files[0])
+    plates = project.plates or []
+    if sorted(plate.plate_id for plate in plates) != list(
+        range(1, len(plates) + 1)
+    ):
+        raise ValueError("Project plate IDs must be consecutive from 1")
+    plate = next(
+        (plate for plate in plates if plate.plate_id == plate_id), None
+    )
+    if plate is None:
+        raise ValueError(f"Plate {plate_id} not found")
+    indices = [instance.build_item_index for instance in plate.instances]
+    if (
+        not indices
+        or len(set(indices)) != len(indices)
+        or any(
+            instance.status != Project3MFPlateReferenceStatus.RESOLVED
+            for instance in plate.instances
+        )
+    ):
+        raise ValueError(
+            f"Plate {plate_id} has empty or ambiguous object references"
+        )
+    if any(
+        instance.build_item_index in indices
+        for other in plates
+        if other is not plate
+        for instance in other.instances
+    ):
+        raise ValueError("A build instance belongs to multiple plates")
+    selected_ids = {instance.object_id for instance in plate.instances}
+    grouped: dict[int, list[int]] = {}
+    counts: dict[int, int] = {}
+    for index, instance in enumerate(project.instances):
+        if instance.object_id in selected_ids:
+            grouped.setdefault(instance.object_id, [])
+            instance_index = counts.get(instance.object_id, 0)
+            counts[instance.object_id] = instance_index + 1
+            if index in indices:
+                grouped[instance.object_id].append(instance_index)
+    return plate, list(grouped.values())
+
+
 class OrcaSlicerSlicer(
     BaseSlicer[
         OrcaSlicerSlicerSettingsType,
         OrcaSlicerSliceSettingsType,
-        SliceResult[PrintOptions],
+        OrcaSliceResult,
         OrcaSlicerModelValidator,
     ]
 ):
@@ -57,6 +114,7 @@ class OrcaSlicerSlicer(
     ) -> ConfigurationValidation:
         files, settings = self._before_slice(*files, settings=settings)
         effective = self.resolve_settings(settings)
+        _, plate_instances = project_plate(files, effective.plate_id)
         profile_checked = False
         profile_errors: list[str] = []
         with generate_orca_slicer_slice_files(effective) as profiles:
@@ -87,6 +145,8 @@ class OrcaSlicerSlicer(
                     self.slicer_settings.release_memory,
                     sum(file is not None for file in profiles[2:]),
                     native_material_assignments(effective.material_assignments),
+                    effective.plate_id or 0,
+                    plate_instances,
                 )
         return ConfigurationValidation.from_native(
             result, profile_checked, profile_errors
@@ -108,9 +168,10 @@ class OrcaSlicerSlicer(
         self,
         *files: Path,
         settings: OrcaSlicerSliceSettingsType | None = None,
-    ) -> PrintEstimate:
+    ) -> OrcaPrintEstimate:
         files, settings = self._before_slice(*files, settings=settings)
         effective = self.resolve_settings(settings)
+        plate, plate_instances = project_plate(files, effective.plate_id)
         transforms_json = native_transforms(effective.transform_options)
         with generate_orca_slicer_slice_files(effective) as profiles:
             with native_errors(NativeSlicerError):
@@ -126,17 +187,20 @@ class OrcaSlicerSlicer(
                     self.slicer_settings.release_memory,
                     sum(file is not None for file in profiles[2:]),
                     native_material_assignments(effective.material_assignments),
+                    effective.plate_id or 0,
+                    plate_instances,
                 )
-        return PrintEstimate.model_validate(
+        return OrcaPrintEstimate.model_validate(
             result.estimate, from_attributes=True
-        )
+        ).model_copy(update={"plate": plate})
 
     def _slice(
         self,
         *files: Path,
         settings: OrcaSlicerSliceSettingsType | None = None,
-    ) -> SliceResult[PrintOptions]:
+    ) -> OrcaSliceResult:
         effective = self.resolve_settings(settings)
+        plate, plate_instances = project_plate(files, effective.plate_id)
         directory = effective.outputdir or Path(gettempdir())
         output = (directory / f"{uuid4().hex}.gcode").resolve()
         transforms_json = native_transforms(effective.transform_options)
@@ -154,11 +218,13 @@ class OrcaSlicerSlicer(
                     self.slicer_settings.release_memory,
                     sum(file is not None for file in profiles[2:]),
                     native_material_assignments(effective.material_assignments),
+                    effective.plate_id or 0,
+                    plate_instances,
                 )
-        return SliceResult[PrintOptions](
-            estimate=PrintEstimate.model_validate(
+        return OrcaSliceResult(
+            estimate=OrcaPrintEstimate.model_validate(
                 result.estimate, from_attributes=True
-            ),
+            ).model_copy(update={"plate": plate}),
             output_path=Path(result.output_path),
             settings=PrintOptions.model_validate_json(result.settings_json),
             calculation_time=result.calculation_time,
