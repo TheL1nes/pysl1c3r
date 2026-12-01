@@ -5,6 +5,13 @@ namespace py = pybind11;
 using namespace slicer_engine;
 PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 {
+#ifndef PRUSA
+    py::class_<FilamentUsage>(m, "FilamentUsage", py::module_local())
+        .def_readonly("filament_slot", &FilamentUsage::filament_slot)
+        .def_readonly("material_g", &FilamentUsage::material_g).def_readonly("material_ml", &FilamentUsage::material_ml)
+        .def_readonly("model_material_g", &FilamentUsage::model_material_g).def_readonly("model_material_ml", &FilamentUsage::model_material_ml)
+        .def_readonly("support_material_g", &FilamentUsage::support_material_g).def_readonly("support_material_ml", &FilamentUsage::support_material_ml);
+#endif
     py::class_<Estimate>(m, "Estimate", py::module_local())
         .def_readonly("material_g", &Estimate::material_g)
         .def_readonly("material_ml", &Estimate::material_ml)
@@ -12,7 +19,11 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("model_material_g", &Estimate::model_material_g)
         .def_readonly("model_material_ml", &Estimate::model_material_ml)
         .def_readonly("support_material_g", &Estimate::support_material_g)
-        .def_readonly("support_material_ml", &Estimate::support_material_ml);
+        .def_readonly("support_material_ml", &Estimate::support_material_ml)
+#ifndef PRUSA
+        .def_readonly("filaments", &Estimate::filaments)
+#endif
+        ;
     py::class_<Result>(m, "Result", py::module_local())
         .def_readonly("estimate", &Result::estimate)
         .def_readonly("output_path", &Result::output_path)
@@ -51,7 +62,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         }));
     m.def("validate_configuration", &validate_configuration, py::arg("files"), py::arg("options_json"), py::arg("profiles"),
         py::arg("transforms_json"), py::arg("technology"), py::arg("resources"), py::arg("threads"), py::arg("release_memory"),
-        py::arg("filament_count") = 0, py::arg("assignments") = std::vector<MaterialAssignment>{}, py::call_guard<py::gil_scoped_release>());
+        py::arg("filament_count") = 0, py::arg("assignments") = std::vector<MaterialAssignment>{}, py::arg("plate_id") = 0,
+        py::arg("plate_instances") = std::vector<std::vector<size_t>>{}, py::call_guard<py::gil_scoped_release>());
 #else
     m.def("validate_configuration", &validate_configuration, py::call_guard<py::gil_scoped_release>());
 #endif
@@ -62,7 +74,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 #ifndef PRUSA
     m.def("run", &run, py::arg("files"), py::arg("options_json"), py::arg("profiles"), py::arg("transforms_json"),
         py::arg("technology"), py::arg("output_path"), py::arg("resources"), py::arg("threads"), py::arg("release_memory"),
-        py::arg("filament_count") = 0, py::arg("assignments") = std::vector<MaterialAssignment>{}, py::call_guard<py::gil_scoped_release>());
+        py::arg("filament_count") = 0, py::arg("assignments") = std::vector<MaterialAssignment>{}, py::arg("plate_id") = 0,
+        py::arg("plate_instances") = std::vector<std::vector<size_t>>{}, py::call_guard<py::gil_scoped_release>());
 #else
     m.def("run", &run, py::call_guard<py::gil_scoped_release>());
 #endif
@@ -76,6 +89,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.insert(exports.end(), {"ProfileCompatibility", "check_profile_compatibility"});
 #ifndef PRUSA
     exports.push_back("MaterialAssignment");
+    exports.push_back("FilamentUsage");
 #endif
     m.attr("__all__") = exports;
 }
