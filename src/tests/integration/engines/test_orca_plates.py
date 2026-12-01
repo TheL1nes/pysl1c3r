@@ -180,3 +180,29 @@ def test_orca_rejects_invalid_plate_references(
     project.plates[1].instances = original
     with pytest.raises(ValueError, match="multiple plates"):
         project_plate((project_path,), 1)
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    ("plate_id", "object_id", "material_g"),
+    [(1, 10, 3.628), (2, 12, 4.236)],
+)
+def test_orca_selects_real_bambu_plate(
+    plate_id: int, object_id: int, material_g: float
+) -> None:
+    project = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+
+    estimate = OrcaSlicer().estimate(
+        project, settings=OrcaSlicerBBLSliceSettings(plate_id=plate_id)
+    )
+
+    assert estimate.plate is not None
+    assert estimate.plate.plate_id == plate_id
+    assert [item.object_id for item in estimate.plate.instances] == [object_id]
+    assert estimate.material_g == pytest.approx(material_g, rel=0.01)
+    assert sum(item.material_g for item in estimate.filaments) == pytest.approx(
+        estimate.material_g
+    )
