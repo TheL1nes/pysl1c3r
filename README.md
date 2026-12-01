@@ -67,6 +67,20 @@ print(result.output_path)
 
 The purge volume matrix must be square and cover every used filament slot. The default has four slots; provide `flush_volumes_matrix` for more.
 
+PrusaSlicer FDM and SLA accept a 1-based `plate_id` in slicer or slice settings for a Prusa 3MF project. Estimates and slice results identify the selected plate:
+
+```python
+from pathlib import Path
+from slicer_engine import PrusaSlicer
+from slicer_engine.schemas.engines.prusa_slicer import PSFDMSliceSettings
+
+settings = PSFDMSliceSettings(output=Path("/tmp"), plate_id=2)
+estimate = PrusaSlicer().estimate(Path("project.3mf"), settings=settings)
+print(estimate.plate_id, estimate.material_g)
+```
+
+Selecting a plate requires a single 3MF project. Arranging the selected plate with `merge` is unsupported and raises `PlateOperationUnsupportedError`.
+
 Select a plate from an Orca or Bambu 3MF project with `plate_id`. The estimate identifies its objects and reports material usage per filament slot:
 
 ```python

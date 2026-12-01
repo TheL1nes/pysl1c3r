@@ -24,6 +24,8 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <algorithm>
+#include <cctype>
 #include <set>
 #include <mutex>
 #ifdef __GLIBC__
@@ -237,11 +239,19 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
 #ifndef PRUSA
            , size_t filament_count, const std::vector<MaterialAssignment>& assignments, int plate_id,
            const std::vector<std::vector<size_t>>& plate_instances
+#else
+           , int plate_id
 #endif
            )
 {
     if (threads < 1) throw std::invalid_argument("threads must be positive");
     if (technology != "fdm" && technology != "sla") throw std::invalid_argument("Unsupported technology");
+#ifdef PRUSA
+    std::string extension = files.size() == 1 ? std::filesystem::path(files.front()).extension().string() : "";
+    std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char ch) { return std::tolower(ch); });
+    if (plate_id < 0 || (plate_id && (files.size() != 1 || extension != ".3mf")))
+        throw std::invalid_argument("Plate selection requires one 3MF project");
+#endif
 #ifndef PRUSA
     if (technology == "sla") throw std::invalid_argument("Orca does not support SLA");
     if (plate_id < 0 || (plate_id && (files.size() != 1 || !boost::algorithm::iends_with(files.front(), ".3mf"))))
@@ -292,11 +302,44 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
 #endif
                 if (!validation->error.empty()) return;
             }
-            Model model = load(files
-#ifndef PRUSA
-                , plate_id
+#ifdef PRUSA
+            boost::optional<Semver> project_version;
+            Model model;
+            if (plate_id) {
+                DynamicPrintConfig project_config;
+                ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Enable);
+                model = FileReader::load_model_with_config(files.front(), &project_config, &substitutions,
+                    project_version, FileReader::LoadAttribute::AddDefaultInstances);
+                if (plate_id > MultipleBeds::get_max_beds()) throw std::invalid_argument("Plate number exceeds PrusaSlicer limit");
+                const auto* shape = config.option<ConfigOptionPoints>("bed_shape");
+                if (!shape || shape->values.empty()) throw std::invalid_argument("Plate selection requires a configured bed shape");
+                const auto previous_beds = s_multiple_beds;
+                ScopeGuard restore_beds([&] { s_multiple_beds = previous_beds; });
+                s_multiple_beds.update_build_volume(BoundingBoxf(shape->values));
+                BuildVolume volume(shape->values, config.opt_float("max_print_height"));
+                if (project_version && *project_version < Semver("2.9.0-alpha1"))
+                    s_multiple_beds.rearrange_after_load(model, volume);
+                s_multiple_beds.update_shown_beds(model, volume);
+                const int bed_index = plate_id - 1;
+                if (bed_index >= s_multiple_beds.get_number_of_beds() || !s_multiple_beds.is_bed_occupied(bed_index))
+                    throw std::invalid_argument("Requested plate is empty or missing");
+                Model selected;
+                auto copy_selected = [&] { selected = model; };
+                if (technology == "sla") MultipleBedsUtils::with_single_bed_model_sla(model, bed_index, copy_selected);
+                else MultipleBedsUtils::with_single_bed_model_fff(model, bed_index, copy_selected);
+                if (technology == "sla") {
+                    for (size_t i = selected.objects.size(); i-- > 0;) {
+                        auto* object = selected.objects[i];
+                        for (size_t j = object->instances.size(); j-- > 0;)
+                            if (!object->instances[j]->printable) object->delete_instance(j);
+                        if (object->instances.empty()) selected.delete_object(i);
+                    }
+                }
+                model = std::move(selected);
+            } else model = load(files);
+#else
+            Model model = load(files, plate_id);
 #endif
-            );
 #ifndef PRUSA
             if (plate_id) {
                 if (model.objects.size() != plate_instances.size())
@@ -391,7 +434,13 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
                     throw std::runtime_error("Objects could not fit on the configured bed");
                 }
 #endif
-            } else model.center_instances_around_point(box.defined ? box.center() : Vec2d(0, 0));
+            }
+#ifdef PRUSA
+            else if (!plate_id)
+#else
+            else
+#endif
+                model.center_instances_around_point(box.defined ? box.center() : Vec2d(0, 0));
             if (ensure_on_bed)
                 for (auto* object : model.objects) object->ensure_on_bed();
             if (validation) {
@@ -476,12 +525,16 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
 #ifndef PRUSA
            , size_t filament_count, const std::vector<MaterialAssignment>& assignments, int plate_id,
            const std::vector<std::vector<size_t>>& plate_instances
+#else
+           , int plate_id
 #endif
            )
 {
     return run_impl(files, options_json, profiles, transforms_json, technology, output_path, resources, threads, release_memory, nullptr
 #ifndef PRUSA
         , filament_count, assignments, plate_id, plate_instances
+#else
+        , plate_id
 #endif
     );
 }
@@ -492,6 +545,8 @@ ConfigurationValidation validate_configuration(const std::vector<std::string>& f
 #ifndef PRUSA
     , size_t filament_count, const std::vector<MaterialAssignment>& assignments, int plate_id,
     const std::vector<std::vector<size_t>>& plate_instances
+#else
+    , int plate_id
 #endif
     )
 {
@@ -499,6 +554,8 @@ ConfigurationValidation validate_configuration(const std::vector<std::string>& f
     run_impl(files, options_json, profiles, transforms_json, technology, "", resources, threads, release_memory, &validation
 #ifndef PRUSA
         , filament_count, assignments, plate_id, plate_instances
+#else
+        , plate_id
 #endif
     );
     return validation;

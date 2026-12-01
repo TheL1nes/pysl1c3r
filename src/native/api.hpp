@@ -67,6 +67,8 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
 #ifndef PRUSA
            , size_t filament_count, const std::vector<MaterialAssignment>& assignments, int plate_id,
            const std::vector<std::vector<size_t>>& plate_instances
+#else
+           , int plate_id
 #endif
            );
 ConfigurationValidation validate_configuration(const std::vector<std::string>& files, const std::string& options_json,
@@ -75,6 +77,8 @@ ConfigurationValidation validate_configuration(const std::vector<std::string>& f
 #ifndef PRUSA
     , size_t filament_count, const std::vector<MaterialAssignment>& assignments, int plate_id,
     const std::vector<std::vector<size_t>>& plate_instances
+#else
+    , int plate_id
 #endif
     );
 #ifdef PRUSA
