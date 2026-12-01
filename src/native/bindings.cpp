@@ -44,12 +44,28 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("model_checked", &ConfigurationValidation::model_checked)
         .def_readonly("print_checked", &ConfigurationValidation::print_checked)
         .def_readonly("error", &ConfigurationValidation::error);
+#ifndef PRUSA
+    py::class_<MaterialAssignment>(m, "MaterialAssignment", py::module_local())
+        .def(py::init([](size_t object_index, std::optional<size_t> part_index, size_t filament_slot) {
+            return MaterialAssignment{object_index, part_index, filament_slot};
+        }));
+    m.def("validate_configuration", &validate_configuration, py::arg("files"), py::arg("options_json"), py::arg("profiles"),
+        py::arg("transforms_json"), py::arg("technology"), py::arg("resources"), py::arg("threads"), py::arg("release_memory"),
+        py::arg("filament_count") = 0, py::arg("assignments") = std::vector<MaterialAssignment>{}, py::call_guard<py::gil_scoped_release>());
+#else
     m.def("validate_configuration", &validate_configuration, py::call_guard<py::gil_scoped_release>());
+#endif
     py::class_<ProfileCompatibility>(m, "ProfileCompatibility", py::module_local())
         .def_readonly("checked", &ProfileCompatibility::checked)
         .def_readonly("errors", &ProfileCompatibility::errors);
     m.def("check_profile_compatibility", &check_profile_compatibility, py::call_guard<py::gil_scoped_release>());
+#ifndef PRUSA
+    m.def("run", &run, py::arg("files"), py::arg("options_json"), py::arg("profiles"), py::arg("transforms_json"),
+        py::arg("technology"), py::arg("output_path"), py::arg("resources"), py::arg("threads"), py::arg("release_memory"),
+        py::arg("filament_count") = 0, py::arg("assignments") = std::vector<MaterialAssignment>{}, py::call_guard<py::gil_scoped_release>());
+#else
     m.def("run", &run, py::call_guard<py::gil_scoped_release>());
+#endif
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
     m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());
     std::vector<std::string> exports{
@@ -58,5 +74,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.insert(exports.end(), {"STLRepairStats", "repair_stl"});
     exports.insert(exports.end(), {"ConfigurationValidation", "validate_configuration"});
     exports.insert(exports.end(), {"ProfileCompatibility", "check_profile_compatibility"});
+#ifndef PRUSA
+    exports.push_back("MaterialAssignment");
+#endif
     m.attr("__all__") = exports;
 }

@@ -1,6 +1,10 @@
 #include "../core/print.hpp"
 #include "libslic3r/GCode.hpp"
 #include "libslic3r/Print.hpp"
+#ifndef PRUSA
+#include <algorithm>
+#include <cmath>
+#endif
 namespace slicer_engine {
 Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std::string& output,
              ConfigurationValidation* validation)
@@ -8,13 +12,23 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
     using namespace Slic3r;
     Estimate estimate;
     Print print;
+#ifndef PRUSA
+    const auto* printer_model = config.option<ConfigOptionString>("printer_model");
+    print.is_BBL_printer() = printer_model && printer_model->value.compare(0, 9, "Bambu Lab") == 0;
+#endif
     print.set_status_silent();
     for (auto* object : model.objects) print.auto_assign_extruders(object);
     print.apply(model, config);
 #ifdef PRUSA
     const std::string error = print.validate();
 #else
-    const std::string error = print.validate().string;
+    std::string error = print.validate().string;
+    const auto& matrix = print.config().flush_volumes_matrix.values;
+    const auto side = static_cast<size_t>(std::sqrt(matrix.size()));
+    const auto extruders = print.extruders();
+    if (error.empty() && (side * side != matrix.size() ||
+        (!extruders.empty() && *std::max_element(extruders.begin(), extruders.end()) >= side)))
+        error = "Purge volume matrix must be square and cover every used filament slot";
 #endif
     if (validation) {
         validation->print_checked = true;
