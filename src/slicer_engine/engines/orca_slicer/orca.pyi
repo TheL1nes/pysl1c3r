@@ -11,6 +11,7 @@ __all__ = [
     "ConfigurationValidation",
     "Estimate",
     "GeometryDiagnostics",
+    "MaterialAssignment",
     "ModelInfo",
     "ProfileCompatibility",
     "Result",
@@ -40,6 +41,11 @@ class GeometryDiagnostics:
     @property
     def outward_orientation(self) -> bool | None: ...
 
+class MaterialAssignment:
+    def __init__(
+        self, object_index: int, part_index: int | None, filament_slot: int
+    ) -> None: ...
+
 def inspect_geometry(file: str, /) -> GeometryDiagnostics: ...
 def repair_stl(file: str, output: str, /) -> STLRepairStats: ...
 def check_profile_compatibility(
@@ -59,6 +65,8 @@ def validate_configuration(
     resources: str,
     threads: int,
     release_memory: bool,
+    filament_count: int = ...,
+    assignments: list[MaterialAssignment] = ...,
     /,
 ) -> ConfigurationValidation: ...
 def run(
@@ -71,6 +79,8 @@ def run(
     resources: str,
     threads: int,
     release_memory: bool,
+    filament_count: int = ...,
+    assignments: list[MaterialAssignment] = ...,
     /,
 ) -> Result: ...
 def info(file: str, /) -> ModelInfo: ...

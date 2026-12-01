@@ -43,6 +43,30 @@ Use `repair_stl_geometry(path, output_path=...)` to explicitly repair an STL wit
 
 `engine.validate_configuration(*files, settings=...)` checks the configured build volume without slicing. Prusa and Orca also run their native print and profile compatibility checks; Orca checks bed exclusion areas. The result reports `fits`, `model_checked`, `print_checked`, `errors` and `skipped`. Profile conditions that cannot be evaluated are reported as skipped; vendor metadata is not checked. Dragonfruit checks the configured footprint and support elevation, and checks height when `build_height_mm` is provided. It reports print configuration and profile compatibility checks as skipped; generated supports and mesh geometry are not validated by this operation.
 
+Orca settings accept ordered `filaments` and `material_assignments` using `OrcaMaterialAssignment`. Object and part indices start at zero; filament slots start at one. An object assignment applies to its parts, and a part assignment overrides it. Colors and purge settings use Orca's typed `PrintOptions` fields.
+
+```python
+from pathlib import Path
+from slicer_engine import OrcaSlicer
+from slicer_engine.schemas.engines.orca_slicer import OrcaMaterialAssignment, OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
+
+settings = OrcaSlicerBBLSliceSettings(
+    printer="Bambu Lab P1P 0.4 nozzle",
+    process="0.20mm Standard @BBL P1P",
+    filaments=["Generic PLA @BBL P1P", "Generic PETG @BBL P1P"],
+    material_assignments=[
+        OrcaMaterialAssignment(object_index=0, filament_slot=1),
+        OrcaMaterialAssignment(object_index=1, filament_slot=2),
+    ],
+    options=PrintOptions(curr_bed_type="Textured PEI Plate", enable_prime_tower=True),
+)
+result = OrcaSlicer().slice(Path("model.stl"), Path("second-model.stl"), settings=settings)
+print(result.output_path)
+```
+
+The purge volume matrix must be square and cover every used filament slot. The default has four slots; provide `flush_volumes_matrix` for more.
+
 ## Structure
 
 Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `slicer-engine` distribution.
