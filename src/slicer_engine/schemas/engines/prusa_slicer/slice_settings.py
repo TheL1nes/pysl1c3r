@@ -1,4 +1,4 @@
-from pydantic import DirectoryPath
+from pydantic import DirectoryPath, Field
 
 from slicer_engine.core import (
     BaseSliceSettings,
@@ -54,6 +54,7 @@ __all__ = ["PSFDMSliceSettings", "PSSLASliceSettings", "PSSliceSettings"]
 
 
 class PSSliceSettings(BaseSliceSettings):
+    plate_id: int | None = Field(default=None, ge=1, le=2147483647)
     options: PrintOptions | None = None
     output: DirectoryPath
     material_profile: str | None = None
