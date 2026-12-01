@@ -81,6 +81,23 @@ print(estimate.plate_id, estimate.material_g)
 
 Selecting a plate requires a single 3MF project. Arranging the selected plate with `merge` is unsupported and raises `PlateOperationUnsupportedError`.
 
+Select a plate from an Orca or Bambu 3MF project with `plate_id`. The estimate identifies its objects and reports material usage per filament slot:
+
+```python
+from pathlib import Path
+from slicer_engine import OrcaSlicer
+from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+
+settings = OrcaSlicerBBLSliceSettings(plate_id=2)
+estimate = OrcaSlicer().estimate(Path("project.3mf"), settings=settings)
+assert estimate.plate is not None
+print(estimate.plate.instances)
+for filament in estimate.filaments:
+    print(filament.filament_slot, filament.material_g)
+```
+
+Material totals include extrusion such as purge. Orca does not expose a separate purge-only amount, so `purge_material_g` and `purge_material_ml` are `None`.
+
 ## Structure
 
 Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `slicer-engine` distribution.
