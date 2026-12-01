@@ -4,15 +4,16 @@ from slicer_engine.engines.base import BaseFDMSlicerEngine
 from slicer_engine.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
-from slicer_engine.schemas.engines.estimate import PrintEstimate
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerModelInfomation,
     OrcaSlicerSlicerSettingsType,
     OrcaSlicerSliceSettingsType,
 )
-from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
-from slicer_engine.schemas.engines.slice_result import SliceResult
+from slicer_engine.schemas.engines.orca_slicer.estimate import (
+    OrcaPrintEstimate,
+    OrcaSliceResult,
+)
 
 from .model_info import OrcaSlicerModelInfo
 from .model_validator import OrcaSlicerModelValidator
@@ -26,10 +27,10 @@ class OrcaSlicer(
     BaseFDMSlicerEngine[
         OrcaSlicerSlicerSettingsType,
         OrcaSlicerSliceSettingsType,
-        SliceResult[PrintOptions],
+        OrcaSliceResult,
         OrcaSlicerModelInfomation,
         OrcaSlicerSliceSettingsType,
-        PrintEstimate,
+        OrcaPrintEstimate,
     ]
 ):
     def __init__(
@@ -59,7 +60,7 @@ class OrcaSlicer(
         self,
         *files: Path,
         settings: OrcaSlicerSliceSettingsType | None = None,
-    ) -> PrintEstimate:
+    ) -> OrcaPrintEstimate:
         return self.slicer.estimate(*files, settings=settings)
 
     def validate_configuration(
@@ -69,7 +70,7 @@ class OrcaSlicer(
 
     def slice(
         self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
-    ) -> SliceResult[PrintOptions]:
+    ) -> OrcaSliceResult:
         return self.slicer.slice(*files, settings=settings)
 
     def export_project(self, *files: Path, output_file_path: Path) -> Path:

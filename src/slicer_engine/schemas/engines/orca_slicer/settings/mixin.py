@@ -34,6 +34,7 @@ class BaseOrcaSlicerSettings(
     filaments: list[FilamentType] | None = Field(default=None, min_length=1)
     process: ProcessType | None = None
     material_assignments: list[OrcaMaterialAssignment] | None = None
+    plate_id: int | None = Field(default=None, ge=1, le=2147483647)
 
     outputdir: DirectoryPath | None = None
 
