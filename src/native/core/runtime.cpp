@@ -21,6 +21,7 @@
 #include <tbb/task_arena.h>
 #include <tbb/scalable_allocator.h>
 #include <chrono>
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <set>
@@ -33,7 +34,7 @@ namespace slicer_engine {
 using namespace Slic3r;
 static std::mutex mutex;
 
-static Model load(const std::vector<std::string>& files)
+static Model load(const std::vector<std::string>& files, int plate_id = 0)
 {
     if (files.empty()) throw std::invalid_argument("At least one model is required");
 #ifndef PRUSA
@@ -51,7 +52,8 @@ static Model load(const std::vector<std::string>& files)
         Model part = boost::algorithm::iends_with(file, ".step") || boost::algorithm::iends_with(file, ".stp")
             ? Model::read_from_step(file, strategy, nullptr, nullptr, nullptr,
                 step_linear_deflection_mm, step_angular_deflection_rad, false)
-            : Model::read_from_file(file, nullptr, nullptr, strategy);
+            : Model::read_from_file(file, nullptr, nullptr, strategy, nullptr, nullptr,
+                nullptr, nullptr, nullptr, nullptr, nullptr, plate_id);
 #endif
         for (const auto* object : part.objects) model.add_object(*object);
     }
@@ -233,7 +235,8 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
            const std::string& output_path, const std::string& resources, int threads, bool release_memory,
            ConfigurationValidation* validation
 #ifndef PRUSA
-           , size_t filament_count, const std::vector<MaterialAssignment>& assignments
+           , size_t filament_count, const std::vector<MaterialAssignment>& assignments, int plate_id,
+           const std::vector<std::vector<size_t>>& plate_instances
 #endif
            )
 {
@@ -241,6 +244,8 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
     if (technology != "fdm" && technology != "sla") throw std::invalid_argument("Unsupported technology");
 #ifndef PRUSA
     if (technology == "sla") throw std::invalid_argument("Orca does not support SLA");
+    if (plate_id < 0 || (plate_id && (files.size() != 1 || !boost::algorithm::iends_with(files.front(), ".3mf"))))
+        throw std::invalid_argument("Plate selection requires one 3MF project");
 #endif
     std::lock_guard<std::mutex> guard(mutex);
     const auto started = std::chrono::steady_clock::now();
@@ -287,8 +292,24 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
 #endif
                 if (!validation->error.empty()) return;
             }
-            Model model = load(files);
+            Model model = load(files
 #ifndef PRUSA
+                , plate_id
+#endif
+            );
+#ifndef PRUSA
+            if (plate_id) {
+                if (model.objects.size() != plate_instances.size())
+                    throw std::invalid_argument("Plate objects do not match the imported model");
+                for (size_t i = 0; i < model.objects.size(); ++i) {
+                    auto* object = model.objects[i];
+                    const auto& selected = plate_instances[i];
+                    if (selected.empty() || *std::max_element(selected.begin(), selected.end()) >= object->instances.size())
+                        throw std::invalid_argument("Plate instances do not match the imported model");
+                    for (size_t j = object->instances.size(); j-- > 0;)
+                        if (std::find(selected.begin(), selected.end(), j) == selected.end()) object->delete_instance(j);
+                }
+            }
             std::set<std::pair<size_t, std::optional<size_t>>> assigned;
             for (const auto& assignment : assignments) {
                 if (!assignment.filament_slot || assignment.filament_slot > filament_count ||
@@ -453,13 +474,14 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
            const std::string& output_path, const std::string& resources, int threads, bool release_memory
 #ifndef PRUSA
-           , size_t filament_count, const std::vector<MaterialAssignment>& assignments
+           , size_t filament_count, const std::vector<MaterialAssignment>& assignments, int plate_id,
+           const std::vector<std::vector<size_t>>& plate_instances
 #endif
            )
 {
     return run_impl(files, options_json, profiles, transforms_json, technology, output_path, resources, threads, release_memory, nullptr
 #ifndef PRUSA
-        , filament_count, assignments
+        , filament_count, assignments, plate_id, plate_instances
 #endif
     );
 }
@@ -468,14 +490,15 @@ ConfigurationValidation validate_configuration(const std::vector<std::string>& f
     const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
     const std::string& resources, int threads, bool release_memory
 #ifndef PRUSA
-    , size_t filament_count, const std::vector<MaterialAssignment>& assignments
+    , size_t filament_count, const std::vector<MaterialAssignment>& assignments, int plate_id,
+    const std::vector<std::vector<size_t>>& plate_instances
 #endif
     )
 {
     ConfigurationValidation validation;
     run_impl(files, options_json, profiles, transforms_json, technology, "", resources, threads, release_memory, &validation
 #ifndef PRUSA
-        , filament_count, assignments
+        , filament_count, assignments, plate_id, plate_instances
 #endif
     );
     return validation;

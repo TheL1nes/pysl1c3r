@@ -4,10 +4,19 @@
 #include <vector>
 
 namespace slicer_engine {
+#ifndef PRUSA
+struct FilamentUsage {
+    size_t filament_slot;
+    double material_g, material_ml, model_material_g, model_material_ml, support_material_g, support_material_ml;
+};
+#endif
 struct Estimate {
     double material_g = 0, material_ml = 0, estimated_print_time = 0;
     double model_material_g = 0, model_material_ml = 0;
     double support_material_g = 0, support_material_ml = 0;
+#ifndef PRUSA
+    std::vector<FilamentUsage> filaments;
+#endif
 };
 struct Result {
     Estimate estimate;
@@ -56,14 +65,16 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
            const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
            const std::string& output_path, const std::string& resources, int threads, bool release_memory
 #ifndef PRUSA
-           , size_t filament_count, const std::vector<MaterialAssignment>& assignments
+           , size_t filament_count, const std::vector<MaterialAssignment>& assignments, int plate_id,
+           const std::vector<std::vector<size_t>>& plate_instances
 #endif
            );
 ConfigurationValidation validate_configuration(const std::vector<std::string>& files, const std::string& options_json,
     const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
     const std::string& resources, int threads, bool release_memory
 #ifndef PRUSA
-    , size_t filament_count, const std::vector<MaterialAssignment>& assignments
+    , size_t filament_count, const std::vector<MaterialAssignment>& assignments, int plate_id,
+    const std::vector<std::vector<size_t>>& plate_instances
 #endif
     );
 #ifdef PRUSA
