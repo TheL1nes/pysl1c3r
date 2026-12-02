@@ -43,7 +43,9 @@ Use `repair_stl_geometry(path, output_path=...)` to explicitly repair an STL wit
 
 `engine.validate_configuration(*files, settings=...)` checks the configured build volume without slicing. Prusa and Orca also run their native print and profile compatibility checks; Orca checks bed exclusion areas. The result reports `fits`, `model_checked`, `print_checked`, `errors` and `skipped`. Profile conditions that cannot be evaluated are reported as skipped; vendor metadata is not checked. Dragonfruit checks the configured footprint and support elevation, and checks height when `build_height_mm` is provided. It reports print configuration and profile compatibility checks as skipped; generated supports and mesh geometry are not validated by this operation.
 
-Orca settings accept ordered `filaments` and `material_assignments` using `OrcaMaterialAssignment`. Object and part indices start at zero; filament slots start at one. An object assignment applies to its parts, and a part assignment overrides it. Colors and purge settings use Orca's typed `PrintOptions` fields.
+## Materials and plates
+
+Orca settings accept ordered `filaments` and `material_assignments` using `OrcaMaterialAssignment`. Object and part indices start at zero; filament slots start at one. An object assignment applies to its parts, and a part assignment overrides it. Colors and purge settings use Orca's typed `PrintOptions` fields. Choose printer and filament profiles compatible with the physical printer and its material feeder.
 
 ```python
 from pathlib import Path
@@ -79,7 +81,19 @@ estimate = PrusaSlicer().estimate(Path("project.3mf"), settings=settings)
 print(estimate.plate_id, estimate.material_g)
 ```
 
-Selecting a plate requires a single 3MF project. Arranging the selected plate with `merge` is unsupported and raises `PlateOperationUnsupportedError`.
+For SLA, use `PrusaSlicerSLA` and `PSSLASliceSettings`:
+
+```python
+from pathlib import Path
+from slicer_engine import PrusaSlicerSLA
+from slicer_engine.schemas.engines.prusa_slicer import PSSLASliceSettings
+
+settings = PSSLASliceSettings(output=Path("/tmp"), plate_id=2)
+estimate = PrusaSlicerSLA().estimate(Path("project.3mf"), settings=settings)
+print(estimate.plate_id, estimate.material_g)
+```
+
+Selecting a Prusa plate requires a single 3MF project. Arranging the selected plate with `merge` is unsupported and raises `PlateOperationUnsupportedError`. The same selection applies to `slice()` and `validate_configuration()`.
 
 Select a plate from an Orca or Bambu 3MF project with `plate_id`. The estimate identifies its objects and reports material usage per filament slot:
 
@@ -97,6 +111,8 @@ for filament in estimate.filaments:
 ```
 
 Material totals include extrusion such as purge. Orca does not expose a separate purge-only amount, so `purge_material_g` and `purge_material_ml` are `None`.
+
+Orca plate selection requires one 3MF project with consecutive plate IDs starting at 1 and unambiguous object references. Invalid or missing plate references raise `ValueError`. The same selection applies to `slice()` and `validate_configuration()`; without a selected plate, `estimate.plate` is `None`. Prusa results expose the selected `plate_id`, but do not provide Orca's per-filament usage breakdown.
 
 ## Structure
 
