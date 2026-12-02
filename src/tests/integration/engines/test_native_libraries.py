@@ -458,9 +458,49 @@ def test_supports_for_disconnected_resin_islands(tmp_path):
             pad_enable=False,
             layer_height=0.1,
             initial_layer_height=0.1,
+            display_pixels_x=128,
+            display_pixels_y=128,
         ),
     )
-    assert prusa.estimate(file, settings=settings).support_material_g > 0
+    estimate = prusa.estimate(file, settings=settings)
+    assert estimate.support_material_g > 0
+    sliced = prusa.slice(file, settings=settings).estimate
+    assert sliced.support_material_g == pytest.approx(
+        estimate.support_material_g
+    )
+    assert sliced.model_material_g == pytest.approx(estimate.model_material_g)
+    assert sliced.estimated_print_time == pytest.approx(
+        estimate.estimated_print_time, rel=1e-3, abs=0.01
+    )
+
+
+def test_prusa_filament_compensation_matches_gcode(model, tmp_path):
+    slicer = PrusaSlicer()
+    settings = PSFDMSliceSettings(
+        output=tmp_path,
+        options=PrusaOptions(
+            layer_height=0.25,
+            binary_gcode=False,
+            used_filament_compensation=1.5,
+        ),
+    )
+    compensated = slicer.estimate(model, settings=settings)
+    assert settings.options is not None
+    settings.options.used_filament_compensation = 1.0
+    baseline = slicer.estimate(model, settings=settings)
+    assert baseline.model_material_ml is not None
+    assert compensated.model_material_ml == pytest.approx(
+        baseline.model_material_ml * 1.5
+    )
+    settings.options.used_filament_compensation = 1.5
+    result = slicer.slice(model, settings=settings)
+    footer = next(
+        line
+        for line in result.output_path.read_text().splitlines()
+        if line.startswith("; filament used [g] = ")
+    )
+    mass = sum(float(value) for value in footer.split("=", 1)[1].split(","))
+    assert compensated.material_g == pytest.approx(mass, abs=0.01)
 
 
 def test_dragonfruit_rejects_colliding_supports_and_recovers(tmp_path):
