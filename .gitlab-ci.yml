@@ -139,6 +139,10 @@ native-build-macos-arm64:
     - unset SLICER_ENGINE_NATIVE_DIRECTORY
     - export SLICER_ENGINE_BUILD_DIRECTORY="$CI_PROJECT_DIR/build/native-macos-arm64/$SLICER_ENGINE_BACKEND"
     - |
+      if [ "$SLICER_ENGINE_BACKEND" != dragonfruit ]; then
+        export SLICER_ENGINE_BUILD_DIRECTORY="$SLICER_ENGINE_BUILD_DIRECTORY-$(cat src/native/core/prusa-revision.txt)"
+      fi
+    - |
       if [ "$SLICER_ENGINE_BACKEND" = orca ] && [ -d "$SLICER_ENGINE_BUILD_DIRECTORY/orca-source/.git" ]; then
         git -C "$SLICER_ENGINE_BUILD_DIRECTORY/orca-source" restore -- src/libslic3r/CMakeLists.txt
       fi
