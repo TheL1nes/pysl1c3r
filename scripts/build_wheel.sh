@@ -77,7 +77,10 @@ if [[ "$backend" != dragonfruit ]]; then
         git -C "$prusa_source" fetch --depth 1 origin "$prusa_revision"
         git -C "$prusa_source" checkout --detach FETCH_HEAD
     fi
-    [[ "$(git -c safe.directory="$prusa_source" -C "$prusa_source" rev-parse HEAD)" == "$prusa_revision" ]]
+    if [[ "$(git -c safe.directory="$prusa_source" -C "$prusa_source" rev-parse HEAD)" != "$prusa_revision" ]]; then
+        echo "Prusa source revision mismatch: $prusa_source (expected $prusa_revision)" >&2
+        exit 1
+    fi
     if [[ "$backend" != prusa ]]; then
         mkdir -p "$orca_source"
         orca_source="$(cd "$orca_source" && pwd)"
@@ -88,7 +91,10 @@ if [[ "$backend" != dragonfruit ]]; then
             git -C "$orca_source" fetch --depth 1 origin "$orca_revision"
             git -C "$orca_source" checkout --detach FETCH_HEAD
         fi
-        [[ "$(git -c safe.directory="$orca_source" -C "$orca_source" rev-parse HEAD)" == "$orca_revision" ]]
+        if [[ "$(git -c safe.directory="$orca_source" -C "$orca_source" rev-parse HEAD)" != "$orca_revision" ]]; then
+            echo "Orca source revision mismatch: $orca_source (expected $orca_revision)" >&2
+            exit 1
+        fi
     fi
 
     if [[ -z "${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-}" ]]; then
