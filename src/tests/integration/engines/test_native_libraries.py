@@ -38,7 +38,11 @@ from slicer_engine.schemas.engines.dragonfruit.settings import (
     DragonfruitSlicerSettings,
     DragonfruitSliceSettings,
 )
-from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer import (
+    OrcaSlicerBBLSliceSettings,
+    OrcaSlicerPrusaSlicerSettings,
+    OrcaSlicerPrusaSliceSettings,
+)
 from slicer_engine.schemas.engines.orca_slicer import output as orca_output
 from slicer_engine.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaOptions,
@@ -82,6 +86,58 @@ from tests.fixtures.meshes import box_triangles
 __all__: list[str] = []
 
 pytestmark = pytest.mark.native_slicer
+
+
+def test_core_one_prusament_profiles(model: Path, tmp_path: Path) -> None:
+    # given
+    settings = PSFDMSliceSettings(
+        output=tmp_path,
+        printer_profile="Prusa CORE One 0.4 nozzle",
+        print_profile="0.20mm SPEED @COREONE 0.4",
+        material_profile="Prusament PLA @COREONE",
+    )
+    # when
+    result = PrusaSlicer().slice(model, settings=settings)
+    # then
+    assert result.settings.bed_shape == [(0, 0), (250, 0), (250, 220), (0, 220)]
+    assert result.settings.max_print_height == 270
+    assert result.settings.nozzle_diameter == [0.4]
+    assert result.settings.filament_density == [1.24]
+    assert result.settings.temperature == [225]
+    assert result.settings.bed_temperature == [60]
+    assert result.settings.filament_spool_weight == [278]
+    assert result.settings.filament_unloading_speed == [40]
+    assert result.settings.layer_height == 0.2
+    assert result.settings.fill_pattern == "grid"
+    assert result.settings.support_material is True
+    assert result.settings.support_material_auto is False
+
+
+def test_orca_core_one_prusament_profiles(model: Path, tmp_path: Path) -> None:
+    # given
+    settings = OrcaSlicerPrusaSlicerSettings(
+        printer="Prusa CORE One 0.4 nozzle",
+        process="0.20mm SPEED @CORE One 0.4",
+        filaments=["Prusament PLA @CORE One"],
+    )
+    # when
+    result = OrcaSlicer(slicer_settings=settings).slice(
+        model, settings=OrcaSlicerPrusaSliceSettings(outputdir=tmp_path)
+    )
+    # then
+    assert result.settings.printable_area == [
+        (0, 0),
+        (250, 0),
+        (250, 220),
+        (0, 220),
+    ]
+    assert result.settings.printable_height == 270
+    assert result.settings.nozzle_diameter == [0.4]
+    assert result.settings.filament_density == [1.24]
+    assert result.settings.nozzle_temperature == [225]
+    assert result.settings.hot_plate_temp == [60]
+    assert result.settings.layer_height == 0.2
+    assert result.settings.sparse_infill_pattern == "crosshatch"
 
 
 @dataclass

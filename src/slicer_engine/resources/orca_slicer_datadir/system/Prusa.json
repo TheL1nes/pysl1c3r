@@ -43,6 +43,10 @@
     ],
     "process_list": [
         {
+            "name": "0.20mm SPEED @CORE One 0.4",
+            "sub_path": "process/0.20mm SPEED @CORE One 0.4.json"
+        },
+        {
             "name": "fdm_process_common",
             "sub_path": "process/fdm_process_common.json"
         },
@@ -845,6 +849,10 @@
     ],
     "filament_list": [
         {
+            "name": "Prusament PLA @CORE One",
+            "sub_path": "filament/Prusament PLA @CORE One.json"
+        },
+        {
             "name": "fdm_filament_common",
             "sub_path": "filament/fdm_filament_common.json"
         },
@@ -1474,6 +1482,14 @@
         }
     ],
     "machine_list": [
+        {
+            "name": "Prusa CORE One 0.4 nozzle",
+            "sub_path": "machine/Prusa CORE One 0.4 nozzle.json"
+        },
+        {
+            "name": "Prusa CORE One HF 0.4 nozzle",
+            "sub_path": "machine/Prusa CORE One HF 0.4 nozzle.json"
+        },
         {
             "name": "fdm_machine_common",
             "sub_path": "machine/fdm_machine_common.json"
