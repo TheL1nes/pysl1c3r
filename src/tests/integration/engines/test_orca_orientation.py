@@ -53,6 +53,7 @@ def bounds(
 
 @pytest.mark.native_slicer
 def test_orca_auto_orients_before_rotation_and_centering(tmp_path: Path, capfd):
+    # given
     model = tmp_path / "box.stl"
     model.write_bytes(
         bytes(80)
@@ -68,6 +69,7 @@ def test_orca_auto_orients_before_rotation_and_centering(tmp_path: Path, capfd):
         TransformOptions(orient=1),
         TransformOptions(orient=1, rotate=45),
     ]
+    # when
     for transform in transforms:
         settings = OrcaSlicerBBLSliceSettings(
             outputdir=tmp_path,
@@ -81,6 +83,7 @@ def test_orca_auto_orients_before_rotation_and_centering(tmp_path: Path, capfd):
             outputdir=tmp_path, transform_options=transforms[-1]
         ),
     )
+    # then
     assert sliced is not None
     assert estimate.material_g == pytest.approx(
         sliced.estimate.material_g, rel=1e-5
@@ -119,12 +122,15 @@ def test_orca_auto_orients_before_rotation_and_centering(tmp_path: Path, capfd):
     [MODELS / "box.step", MODELS / "three_mf" / "prusa-fdm-roundtrip.3mf"],
 )
 def test_orca_auto_orientation_with_project_and_step(model: Path):
+    # given
     original = model.read_bytes()
+    # when
     estimate = OrcaSlicer().estimate(
         model,
         settings=OrcaSlicerBBLSliceSettings(
             transform_options=TransformOptions(orient=1, rotate=45)
         ),
     )
+    # then
     assert estimate.material_g > 0
     assert model.read_bytes() == original
