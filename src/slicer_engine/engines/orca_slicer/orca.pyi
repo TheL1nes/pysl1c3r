@@ -30,10 +30,20 @@ __all__ = [
     "info",
     "inspect_geometry",
     "prepare_mesh",
+    "render_model_png",
     "repair_stl",
     "run",
     "validate_configuration",
 ]
+
+def render_model_png(
+    file: str,
+    width: int,
+    height: int,
+    view: Literal["isometric", "top"],
+    background: tuple[int, int, int, int],
+    /,
+) -> bytes: ...
 
 class PlacementError(Exception): ...
 

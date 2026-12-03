@@ -23,6 +23,10 @@ from slicer_engine.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
 from slicer_engine.schemas.engines.model_info import ModelInfo
+from slicer_engine.schemas.engines.model_preview import (
+    ModelPreview,
+    ModelPreviewSettings,
+)
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerSlicerSettingsType,
     OrcaSlicerSliceSettingsType,
@@ -153,6 +157,25 @@ class OrcaSlicerSlicer(
         OrcaSlicerModelValidator,
     ]
 ):
+    def preview_model(
+        self, file: Path, *, settings: ModelPreviewSettings | None = None
+    ) -> ModelPreview:
+        settings = settings or ModelPreviewSettings()
+        with orca_errors():
+            data = orca.render_model_png(
+                str(file.resolve()),
+                settings.width,
+                settings.height,
+                settings.view,
+                settings.background,
+            )
+        return ModelPreview(
+            width=settings.width,
+            height=settings.height,
+            view=settings.view,
+            data=data,
+        )
+
     def prepare_mesh(self, file: Path) -> OrcaMeshBuilder:
         return OrcaMeshBuilder(self, file)
 

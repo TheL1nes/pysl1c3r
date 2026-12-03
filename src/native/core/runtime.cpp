@@ -14,6 +14,7 @@
 #include <arrange-wrapper/ModelArrange.hpp>
 #else
 #include "libslic3r/ClipperUtils.hpp"
+#include "libslic3r/GCode/Thumbnails.hpp"
 #include "libslic3r/Format/bbs_3mf.hpp"
 #include "libslic3r/ModelArrange.hpp"
 #include "libslic3r/Orient.hpp"
@@ -648,6 +649,90 @@ ModelInfo info(const std::string& file)
 }
 
 #ifndef PRUSA
+std::string render_model_png(const std::string& file, int width, int height,
+                                const std::string& view, const std::array<int, 4>& background)
+{
+    if (width < 32 || width > 4096 || height < 32 || height > 4096)
+        throw std::invalid_argument("Invalid preview dimensions");
+    if (view != "top" && view != "isometric") throw std::invalid_argument("Invalid preview view");
+    for (int channel : background)
+        if (channel < 0 || channel > 255) throw std::invalid_argument("Invalid preview background");
+    std::lock_guard<std::mutex> guard(mutex);
+    Model model = load({file});
+    model.add_default_instances();
+    const auto mesh = model.mesh();
+    if (mesh.its.vertices.empty() || mesh.its.indices.empty()) throw std::invalid_argument("Empty model geometry");
+    std::vector<Vec3d> projected;
+    projected.reserve(mesh.its.vertices.size());
+    Vec2d low = Vec2d::Constant(std::numeric_limits<double>::infinity());
+    Vec2d high = Vec2d::Constant(-std::numeric_limits<double>::infinity());
+    const double root2 = std::sqrt(2.0), root3 = std::sqrt(3.0), root6 = std::sqrt(6.0);
+    for (const auto& vertex : mesh.its.vertices) {
+        const double x = vertex.x(), y = vertex.y(), z = vertex.z();
+        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+            throw std::invalid_argument("Non-finite model geometry");
+        Vec3d point = view == "top" ? Vec3d(x, -y, z)
+            : Vec3d((x - y) / root2, (x + y - 2 * z) / root6, (x + y + z) / root3);
+        low = low.cwiseMin(point.head<2>());
+        high = high.cwiseMax(point.head<2>());
+        projected.push_back(point);
+    }
+    const Vec2d extent = high - low;
+    if (extent.x() <= 0 || extent.y() <= 0) throw std::invalid_argument("Model has no visible area");
+    const double scale = std::min((width * 0.9) / extent.x(), (height * 0.9) / extent.y());
+    const Vec2d center = (low + high) / 2;
+    for (auto& point : projected) {
+        point.x() = width / 2.0 + (point.x() - center.x()) * scale;
+        point.y() = height / 2.0 + (point.y() - center.y()) * scale;
+    }
+    const size_t pixels_count = size_t(width) * size_t(height);
+    std::string pixels(pixels_count * 4, '\0');
+    for (size_t i = 0; i < pixels_count; ++i)
+        for (size_t channel = 0; channel < 4; ++channel)
+            pixels[i * 4 + channel] = char(background[channel]);
+    std::vector<double> depth(pixels_count, -std::numeric_limits<double>::infinity());
+    const auto edge = [](const Vec3d& a, const Vec3d& b, double x, double y) {
+        return (x - a.x()) * (b.y() - a.y()) - (y - a.y()) * (b.x() - a.x());
+    };
+    const Vec3d light = view == "top" ? Vec3d(0, 0, 1) : Vec3d(1 / root3, 1 / root3, 1 / root3);
+    for (const auto& face : mesh.its.indices) {
+        const Vec3d& a = projected[face[0]];
+        const Vec3d& b = projected[face[1]];
+        const Vec3d& c = projected[face[2]];
+        const double area = edge(a, b, c.x(), c.y());
+        if (std::abs(area) < 1e-12) continue;
+        Vec3d normal = (mesh.its.vertices[face[1]] - mesh.its.vertices[face[0]]).cast<double>().cross(
+            (mesh.its.vertices[face[2]] - mesh.its.vertices[face[0]]).cast<double>());
+        if (normal.squaredNorm() == 0) continue;
+        const int shade = int(105 + 120 * std::abs(normal.normalized().dot(light)));
+        const int left = std::max(0, int(std::floor(std::min({a.x(), b.x(), c.x()}))));
+        const int right = std::min(width - 1, int(std::ceil(std::max({a.x(), b.x(), c.x()}))));
+        const int top = std::max(0, int(std::floor(std::min({a.y(), b.y(), c.y()}))));
+        const int bottom = std::min(height - 1, int(std::ceil(std::max({a.y(), b.y(), c.y()}))));
+        for (int y = top; y <= bottom; ++y) for (int x = left; x <= right; ++x) {
+            const double w0 = edge(b, c, x + 0.5, y + 0.5) / area;
+            const double w1 = edge(c, a, x + 0.5, y + 0.5) / area;
+            const double w2 = 1 - w0 - w1;
+            if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+            const size_t i = size_t(y) * size_t(width) + size_t(x);
+            const double z = w0 * a.z() + w1 * b.z() + w2 * c.z();
+            if (z <= depth[i]) continue;
+            depth[i] = z;
+            pixels[i * 4] = char(shade);
+            pixels[i * 4 + 1] = char(shade);
+            pixels[i * 4 + 2] = char(shade);
+            pixels[i * 4 + 3] = char(255);
+        }
+    }
+    ThumbnailData thumbnail;
+    thumbnail.set(width, height);
+    std::copy(pixels.begin(), pixels.end(), thumbnail.pixels.begin());
+    const auto png = GCodeThumbnails::compress_thumbnail(thumbnail, GCodeThumbnailsFormat::PNG);
+    if (!png || !png->data || !png->size) throw std::runtime_error("Failed to encode model preview");
+    return std::string(static_cast<const char*>(png->data), png->size);
+}
+
+
 PreparedMesh prepare_mesh(const std::string& file, const std::string& output_path,
                           const std::vector<std::pair<std::string, std::optional<double>>>& operations)
 {
