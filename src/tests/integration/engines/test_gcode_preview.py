@@ -53,6 +53,9 @@ def test_preview_colors_and_layer_bounds(tmp_path: Path):
         render_gcode_layer(file, layer=5)
     with pytest.raises(ValidationError):
         render_gcode_layer(file, layer=-1)
+    file.write_text("G90\nM83\nG1 Z0.2\nG1 X1 Y2 E1\nG1 Z0.4\nG1 X11 Y2 E1\n")
+    with pytest.raises(ValueError, match="no recognized layer markers"):
+        render_gcode_layer(file, layer=0)
 
 
 @pytest.mark.native_slicer

@@ -50,6 +50,17 @@ std::string render_gcode_layer(const std::string& file, unsigned int layer, int 
     GCodeProcessor processor;
     processor.process_file(file);
     const auto& moves = processor.get_result().moves;
+    constexpr float layer_height_tolerance_mm = 0.0001f;
+    std::optional<float> first_height;
+    bool multiple_heights = false, numbered_layers = false;
+    for (const auto& move : moves) {
+        numbered_layers |= move.layer_id > 0;
+        if (move.type != EMoveType::Extrude) continue;
+        if (!first_height) first_height = move.position.z();
+        else if (std::abs(move.position.z() - *first_height) > layer_height_tolerance_mm) multiple_heights = true;
+    }
+    if (multiple_heights && !numbered_layers)
+        throw std::invalid_argument("G-code has multiple heights but no recognized layer markers");
     Vec2d low = Vec2d::Constant(std::numeric_limits<double>::infinity());
     Vec2d high = Vec2d::Constant(-std::numeric_limits<double>::infinity());
     size_t selected = 0;
