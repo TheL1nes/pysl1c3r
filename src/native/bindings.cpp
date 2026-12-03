@@ -5,6 +5,7 @@ namespace py = pybind11;
 using namespace slicer_engine;
 PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 {
+    py::register_local_exception<PlacementError>(m, "PlacementError", PyExc_Exception);
 #ifndef PRUSA
     py::class_<FilamentUsage>(m, "FilamentUsage", py::module_local())
         .def_readonly("filament_slot", &FilamentUsage::filament_slot)
@@ -97,6 +98,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.insert(exports.end(), {"STLRepairStats", "repair_stl"});
     exports.insert(exports.end(), {"ConfigurationValidation", "validate_configuration"});
     exports.insert(exports.end(), {"ProfileCompatibility", "check_profile_compatibility"});
+    exports.push_back("PlacementError");
 #ifndef PRUSA
     exports.push_back("MaterialAssignment");
     exports.push_back("FilamentUsage");

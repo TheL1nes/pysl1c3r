@@ -12,6 +12,9 @@
 #include "libslic3r/MultipleBeds.hpp"
 #include <arrange-wrapper/ArrangeSettingsView.hpp>
 #include <arrange-wrapper/ModelArrange.hpp>
+#include <arrange-wrapper/SceneBuilder.hpp>
+#include <arrange-wrapper/Items/ArrangeItem.hpp>
+#include <arrange-wrapper/Tasks/ArrangeTask.hpp>
 #else
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/Format/bbs_3mf.hpp"
@@ -36,6 +39,30 @@
 namespace slicer_engine {
 using namespace Slic3r;
 static std::mutex mutex;
+
+#ifndef PRUSA
+static arrangement::ArrangePolygons bed_exclusions(const DynamicPrintConfig& config)
+{
+    arrangement::ArrangePolygons exclusions;
+    if (const auto* points = config.option<ConfigOptionPoints>("bed_exclude_area"))
+        for (size_t i = 0; i + 3 < points->values.size(); i += 4) {
+            BoundingBoxf area;
+            for (size_t j = 0; j < 4; ++j) area.merge(points->values[i + j]);
+            arrangement::ArrangePolygon region;
+            region.poly.contour = Polygon({
+                {scaled(area.min.x()), scaled(area.min.y())},
+                {scaled(area.max.x()), scaled(area.min.y())},
+                {scaled(area.max.x()), scaled(area.max.y())},
+                {scaled(area.min.x()), scaled(area.max.y())},
+            });
+            region.bed_idx = 0;
+            region.is_virt_object = true;
+            region.height = 1;
+            exclusions.emplace_back(std::move(region));
+        }
+    return exclusions;
+}
+#endif
 
 static Model load(const std::vector<std::string>& files, int plate_id = 0)
 {
@@ -387,6 +414,7 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
             bool arrange = false;
             bool dont_arrange = false;
             bool ensure_on_bed = true;
+            bool allow_rotations = false;
             for (const auto& [key, item] : transforms.items()) {
                 const std::string value = configuration::scalar_text(item);
                 if (key == "orient") {
@@ -402,6 +430,7 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
                     if (!std::isfinite(radians)) throw std::invalid_argument("Invalid rotation");
                     for (auto* object : model.objects) object->rotate(radians, key == "rotate_x" ? X : key == "rotate_y" ? Y : Z);
                 } else if (key == "ensure_on_bed") ensure_on_bed = value != "0";
+                else if (key == "allow_rotations") allow_rotations = value != "0";
                 else if (key == "arrange" || key == "merge") arrange = value != "0";
                 else if (key == "dont_arrange") dont_arrange = value != "0";
                 else throw std::invalid_argument("Unsupported native transform: " + key);
@@ -417,33 +446,56 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
             if (bed) for (const auto& point : bed->values) box.merge(point);
             if (arrange && !dont_arrange) {
 #ifdef PRUSA
+                if (!bed || bed->values.empty()) throw PlacementError("A build plate is required for arrangement");
+                const auto previous_beds = s_multiple_beds;
+                ScopeGuard restore_beds([&] { s_multiple_beds = previous_beds; });
+                s_multiple_beds.update_build_volume(box);
                 arr2::ArrangeSettings params;
                 params.set_distance_from_objects(min_object_distance(config));
-                const auto bed = arr2::to_arrange_bed(get_bed_shape(config), s_multiple_beds.get_bed_gap());
-                if (!arrange_objects(model, bed, params)) {
-                    if (validation) {
-                        validation->model_checked = true;
-                        validation->error = "Objects could not fit on the configured bed";
-                        return;
+                const auto arrange_bed = arr2::to_arrange_bed(get_bed_shape(config), s_multiple_beds.get_bed_gap());
+                arr2::Scene scene{arr2::SceneBuilder{}.set_bed(arrange_bed).set_arrange_settings(params).set_model(model)};
+                auto task = arr2::ArrangeTask<arr2::ArrangeItem>::create(scene);
+                auto arranged = task->process_native(arr2::DummyCtl{});
+                for (const auto& item : task->printable.selected)
+                    if (arr2::get_bed_index(item) != 0) {
+                        if (const auto id = arr2::retrieve_id(item))
+                            for (const auto* object : model.objects)
+                                for (const auto* instance : object->instances)
+                                    if (instance->id() == *id)
+                                        throw PlacementError("Object " + object->name + " could not fit on the configured bed");
+                        throw PlacementError("Objects could not fit on the configured bed");
                     }
-                    throw std::runtime_error("Objects could not fit on the configured bed");
-                }
+                if (!arranged->apply_on(scene.model())) throw PlacementError("Objects could not fit on the configured bed");
+                BuildVolume volume(bed->values, config.opt_float("max_print_height"));
+                s_multiple_beds.update_shown_beds(model, volume);
+                const auto& assignments = s_multiple_beds.get_inst_map();
+                for (const auto* object : model.objects)
+                    for (const auto* instance : object->instances)
+                        if (instance->printable && (assignments.find(instance->id()) == assignments.end()
+                            || assignments.at(instance->id()) != 0 || instance->print_volume_state != ModelInstancePVS_Inside))
+                            throw PlacementError("Object " + object->name + " could not fit within the configured build volume");
 #else
                 ArrangeParams params(scaled(min_object_distance(config)));
+                params.allow_rotations = allow_rotations;
                 params.progressind = [](unsigned, std::string) {};
                 ModelInstancePtrs instances;
                 auto polygons = get_arrange_polys(model, instances);
                 // Orca treats -1 as unfit; candidates must start on physical bed 0.
                 for (auto& polygon : polygons) polygon.bed_idx = 0;
                 arrangement::update_selected_items_inflation(polygons, &config, params);
-                arrangement::arrange(polygons, get_bed_shape(config), params);
+                const auto exclusions = bed_exclusions(config);
+                if (!exclusions.empty()) params.do_final_align = false;
+                arrangement::arrange(polygons, exclusions, get_bed_shape(config), params);
+                const Polygon printable(get_bed_shape(config));
+                for (size_t index = 0; index < polygons.size(); ++index) {
+                    if (polygons[index].bed_idx != 0 || !diff_ex(polygons[index].transformed_poly(), printable).empty())
+                        throw PlacementError("Object " + instances[index]->get_object()->name + " could not fit on the configured bed");
+                    for (const auto& exclusion : exclusions)
+                        if (!intersection_ex(polygons[index].transformed_poly(), exclusion.poly).empty())
+                            throw PlacementError("Object " + instances[index]->get_object()->name + " overlaps an excluded area");
+                }
                 if (!apply_arrange_polys(polygons, instances, throw_if_out_of_bed)) {
-                    if (validation) {
-                        validation->model_checked = true;
-                        validation->error = "Objects could not fit on the configured bed";
-                        return;
-                    }
-                    throw std::runtime_error("Objects could not fit on the configured bed");
+                    throw PlacementError("Objects could not fit on the configured bed");
                 }
 #endif
             }
@@ -455,6 +507,16 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
                 model.center_instances_around_point(box.defined ? box.center() : Vec2d(0, 0));
             if (ensure_on_bed)
                 for (auto* object : model.objects) object->ensure_on_bed();
+#ifndef PRUSA
+            if (arrange && !dont_arrange)
+                for (const auto* object : model.objects)
+                    for (const auto* instance : object->instances) {
+                        if (!instance->printable) continue;
+                        const auto bounds = object->instance_bounding_box(*instance);
+                        if (bounds.defined && bounds.max.z() > config.opt_float("printable_height") + EPSILON)
+                            throw PlacementError("Object " + object->name + " exceeds the configured build height");
+                    }
+#endif
             if (validation) {
                 if (!bed || bed->values.empty()) throw std::invalid_argument("A build plate is required");
                 BuildVolume volume(bed->values, config.opt_float(
@@ -479,19 +541,10 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
                 validation->model_checked = true;
 #ifndef PRUSA
                 if (validation->fits) {
-                    const auto* excluded = config.option<ConfigOptionPoints>("bed_exclude_area");
-                    if (excluded) {
+                    const auto exclusions = bed_exclusions(config);
+                    if (!exclusions.empty()) {
                         const auto projection = mesh.horizontal_projection();
-                        for (size_t i = 0; i + 3 < excluded->values.size(); i += 4) {
-                            BoundingBoxf area;
-                            for (size_t j = 0; j < 4; ++j) area.merge(excluded->values[i + j]);
-                            arrangement::ArrangePolygon region;
-                            region.poly.contour = Polygon({
-                                {scaled(area.min.x()), scaled(area.min.y())},
-                                {scaled(area.max.x()), scaled(area.min.y())},
-                                {scaled(area.max.x()), scaled(area.max.y())},
-                                {scaled(area.min.x()), scaled(area.max.y())},
-                            });
+                        for (const auto& region : exclusions) {
                             for (const auto& polygon : projection)
                                 if (!intersection_ex(polygon, region.poly).empty()) validation->fits = false;
                         }
@@ -563,13 +616,16 @@ ConfigurationValidation validate_configuration(const std::vector<std::string>& f
     )
 {
     ConfigurationValidation validation;
-    run_impl(files, options_json, profiles, transforms_json, technology, "", resources, threads, release_memory, &validation
+    try { run_impl(files, options_json, profiles, transforms_json, technology, "", resources, threads, release_memory, &validation
 #ifndef PRUSA
         , filament_count, assignments, plate_id, plate_instances
 #else
         , plate_id
 #endif
-    );
+    ); } catch (const PlacementError& error) {
+        validation.model_checked = true;
+        validation.error = error.what();
+    }
     return validation;
 }
 

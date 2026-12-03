@@ -2,10 +2,12 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
 namespace slicer_engine {
+struct PlacementError : std::runtime_error { using std::runtime_error::runtime_error; };
 #ifndef PRUSA
 struct FilamentUsage {
     size_t filament_slot;

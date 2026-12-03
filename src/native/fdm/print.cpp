@@ -13,6 +13,7 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
     Estimate estimate;
     Print print;
 #ifndef PRUSA
+    print.set_plate_origin(Vec3d::Zero());
     const auto* printer_model = config.option<ConfigOptionString>("printer_model");
     print.is_BBL_printer() = printer_model && printer_model->value.compare(0, 9, "Bambu Lab") == 0;
 #endif

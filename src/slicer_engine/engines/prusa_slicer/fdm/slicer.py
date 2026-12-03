@@ -3,8 +3,6 @@ from tempfile import gettempdir
 from uuid import uuid4
 
 from slicer_engine.core import PATH_TO_PRUSA_SLICER_FDM_DATADIR, PrintTechnology
-from slicer_engine.core.exceptions.common import NativeSlicerError
-from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
@@ -20,6 +18,7 @@ from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
 
 from .. import prusa
 from ..common import PSCommonSlicer
+from ..common.errors import prusa_errors
 from .model_validator import PSFDMModelValidator
 
 __all__ = ["PSFDMSlicer"]
@@ -61,7 +60,7 @@ class PSFDMSlicer(
         plate_id = self.selected_plate(files, settings)
         profiles, options = self.configuration(settings)
         transforms_json = self.transform_configuration(settings)
-        with native_errors(NativeSlicerError):
+        with prusa_errors():
             result = prusa.run(
                 [str(file.resolve()) for file in files],
                 options,
@@ -88,7 +87,7 @@ class PSFDMSlicer(
         directory = settings.output if settings else Path(gettempdir())
         output = (directory / f"{uuid4().hex}.gcode").resolve()
         transforms_json = self.transform_configuration(settings)
-        with native_errors(NativeSlicerError):
+        with prusa_errors():
             result = prusa.run(
                 [str(file.resolve()) for file in files],
                 options,
