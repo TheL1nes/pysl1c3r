@@ -12,9 +12,6 @@
 #include "libslic3r/MultipleBeds.hpp"
 #include <arrange-wrapper/ArrangeSettingsView.hpp>
 #include <arrange-wrapper/ModelArrange.hpp>
-#include <arrange-wrapper/SceneBuilder.hpp>
-#include <arrange-wrapper/Items/ArrangeItem.hpp>
-#include <arrange-wrapper/Tasks/ArrangeTask.hpp>
 #else
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/Format/bbs_3mf.hpp"
@@ -453,19 +450,7 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
                 arr2::ArrangeSettings params;
                 params.set_distance_from_objects(min_object_distance(config));
                 const auto arrange_bed = arr2::to_arrange_bed(get_bed_shape(config), s_multiple_beds.get_bed_gap());
-                arr2::Scene scene{arr2::SceneBuilder{}.set_bed(arrange_bed).set_arrange_settings(params).set_model(model)};
-                auto task = arr2::ArrangeTask<arr2::ArrangeItem>::create(scene);
-                auto arranged = task->process_native(arr2::DummyCtl{});
-                for (const auto& item : task->printable.selected)
-                    if (arr2::get_bed_index(item) != 0) {
-                        if (const auto id = arr2::retrieve_id(item))
-                            for (const auto* object : model.objects)
-                                for (const auto* instance : object->instances)
-                                    if (instance->id() == *id)
-                                        throw PlacementError("Object " + object->name + " could not fit on the configured bed");
-                        throw PlacementError("Objects could not fit on the configured bed");
-                    }
-                if (!arranged->apply_on(scene.model())) throw PlacementError("Objects could not fit on the configured bed");
+                if (!arrange_objects(model, arrange_bed, params)) throw PlacementError("Objects could not fit on the configured bed");
                 BuildVolume volume(bed->values, config.opt_float("max_print_height"));
                 s_multiple_beds.update_shown_beds(model, volume);
                 const auto& assignments = s_multiple_beds.get_inst_map();
