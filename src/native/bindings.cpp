@@ -86,6 +86,15 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 #endif
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
 #ifndef PRUSA
+    m.def("render_model_png", [](const std::string& file, int width, int height,
+                                 const std::string& view, const std::array<int, 4>& background) {
+        std::string png;
+        {
+            py::gil_scoped_release release;
+            png = render_model_png(file, width, height, view, background);
+        }
+        return py::bytes(png);
+    });
     py::class_<PreparedMesh>(m, "PreparedMesh", py::module_local())
         .def_readonly("info", &PreparedMesh::info)
         .def_readonly("transform", &PreparedMesh::transform);
@@ -102,6 +111,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 #ifndef PRUSA
     exports.push_back("MaterialAssignment");
     exports.push_back("FilamentUsage");
+    exports.push_back("render_model_png");
     exports.push_back("PreparedMesh");
     exports.push_back("prepare_mesh");
 #endif
