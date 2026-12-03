@@ -497,6 +497,80 @@ def test_step_with_unicode_path(case, tmp_path, monkeypatch):
     assert slicer.info(project)[0].volume == pytest.approx(24)
 
 
+@pytest.mark.parametrize("case", ["prusa-fdm", "orca-fdm"], indirect=True)
+def test_painted_support_enforcers_and_blockers(case, tmp_path):
+    # given
+    model = tmp_path / "overhang.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((8, 8, 0), (12, 12, 5))
+        + box_triangles((0, 0, 5), (20, 20, 7))
+    )
+    source = case.engine.export_project(
+        model, output_file_path=tmp_path / "source.3mf"
+    )
+    attribute = (
+        "slic3rpe:custom_supports"
+        if isinstance(case.engine, PrusaSlicer)
+        else "paint_supports"
+    )
+    faces = (
+        b'<triangle v1="8" v2="9" v3="10"',
+        b'<triangle v1="8" v2="11" v3="9"',
+    )
+    projects: dict[str, Path] = {}
+    # Native 3MF support paint uses 4 for enforcement and 8 for blocking.
+    for name, code in (("plain", ""), ("enforcer", "4"), ("blocker", "8")):
+        project = tmp_path / f"{name}.3mf"
+        with ZipFile(source) as original, ZipFile(project, "w") as output:
+            for item in original.infolist():
+                data = original.read(item)
+                if item.filename == "3D/3dmodel.model" and code:
+                    for face in faces:
+                        assert face in data
+                        data = data.replace(
+                            face, face + f' {attribute}="{code}"'.encode()
+                        )
+                output.writestr(item, data)
+        projects[name] = project
+
+    # when
+    amounts: list[float] = []
+    for name, automatic in (
+        ("plain", False),
+        ("enforcer", False),
+        ("plain", True),
+        ("blocker", True),
+    ):
+        if isinstance(case.engine, PrusaSlicer):
+            settings = PSFDMSliceSettings(
+                output=tmp_path,
+                options=PrusaOptions(
+                    support_material=True, support_material_auto=automatic
+                ),
+            )
+            estimate = case.engine.estimate(projects[name], settings=settings)
+        else:
+            orca_settings = OrcaSlicerBBLSliceSettings(
+                outputdir=tmp_path,
+                options=OrcaOptions(
+                    enable_support=True,
+                    support_type="normal(auto)"
+                    if automatic
+                    else "normal(manual)",
+                ),
+            )
+            estimate = case.engine.estimate(
+                projects[name], settings=orca_settings
+            )
+        amounts.append(estimate.support_material_g)
+
+    # then
+    assert amounts[0] == amounts[3] == 0
+    assert amounts[1] > 0 and amounts[2] > 0
+
+
 def test_supports_for_disconnected_resin_islands(tmp_path):
     # given
     file = tmp_path / "nearby islands.stl"
@@ -532,6 +606,36 @@ def test_supports_for_disconnected_resin_islands(tmp_path):
     assert sliced.estimated_print_time == pytest.approx(
         estimate.estimated_print_time, rel=1e-3, abs=0.01
     )
+
+
+def test_prusa_sla_support_density_changes_material(tmp_path):
+    # given
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (15, 15, 3))
+    )
+    slicer = PrusaSlicerSLA()
+    weights = []
+
+    # when
+    for density in (0, 50, 150):
+        settings = PSSLASliceSettings(
+            output=tmp_path,
+            options=PrusaOptions(
+                supports_enable=density > 0,
+                support_tree_type="default",
+                support_points_density_relative=max(density, 50),
+                pad_enable=False,
+            ),
+        )
+        weights.append(
+            slicer.estimate(model, settings=settings).support_material_g
+        )
+
+    # then
+    assert weights[0] == 0 < weights[1] < weights[2]
 
 
 def test_prusa_filament_compensation_matches_gcode(model, tmp_path):
