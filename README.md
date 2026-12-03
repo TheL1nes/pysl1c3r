@@ -161,6 +161,20 @@ phrozen = get_printer_settings(
 )
 ```
 
+Orca can orient a model for Dragonfruit without slicing:
+
+```python
+from pathlib import Path
+from slicer_engine import DragonfruitSlicer, OrcaSlicer
+
+prepared = OrcaSlicer().prepare_mesh(
+    Path("model.stl"), output_file_path=Path("prepared.stl"), rotate_z=45
+)
+estimate = DragonfruitSlicer().estimate(prepared.output_path)
+```
+
+The model is automatically oriented, rotated around Z and centered at XY zero on the build plane. The result includes its bounds and a 4×4 transformation matrix. Preparation accepts a single-object STL or STEP and creates a new STL without overwriting existing files.
+
 ## Structure
 
 Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `slicer-engine` distribution.
