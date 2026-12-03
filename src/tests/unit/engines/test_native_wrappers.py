@@ -47,6 +47,9 @@ from slicer_engine.schemas.engines.orca_slicer import (
 from slicer_engine.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaOptions,
 )
+from slicer_engine.schemas.engines.orca_slicer.model_info import (
+    OrcaPreparedMesh,
+)
 from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
     LayersAndPerimetersOptions as OrcaLayers,
 )
@@ -74,6 +77,25 @@ from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
 )
 
 __all__: list[str] = []
+
+
+def test_orca_mesh_builder_is_lazy_and_preserves_order(monkeypatch):
+    # given
+    engine = OrcaSlicer()
+    save = Mock(return_value=Mock(spec=OrcaPreparedMesh))
+    monkeypatch.setattr(engine.slicer, "save_prepared_mesh", save)
+    source, output = Path("model.stl"), Path("prepared.stl")
+
+    # when
+    builder = engine.prepare_mesh(source).rotate_z(45).auto_orient().center()
+    save.assert_not_called()
+    # then
+    assert builder.save(output) is save.return_value
+    save.assert_called_once_with(
+        source,
+        output,
+        [("rotate_z", 45), ("auto_orient", None), ("center", None)],
+    )
 
 
 @pytest.fixture
@@ -263,8 +285,11 @@ def test_typed_options_and_transforms_preserve_values():
     ):
         with pytest.raises(ValidationError):
             PrusaOptions.model_validate(values)
+    assert json.loads(native_transforms(OrcaTransformOptions(orient=1))) == {
+        "orient": 1
+    }
     with pytest.raises(ValueError, match="not supported"):
-        native_transforms(OrcaTransformOptions(orient=1))
+        native_transforms(OrcaTransformOptions(assemble=True))
 
 
 def test_result_contracts_forward_runtime_events_and_empty_plate_totals():

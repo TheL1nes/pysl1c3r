@@ -1,8 +1,23 @@
-from pydantic import Field
+from pydantic import Field, FilePath
 
-from slicer_engine.core import BaseModelInfomation
+from slicer_engine.core import BaseModelInfomation, BaseSlicerResult
+from slicer_engine.schemas.engines.model_info import ModelInfo
 
-__all__ = ["OrcaSlicerModelInfomation"]
+__all__ = [
+    "OrcaPreparedMesh",
+    "OrcaSlicerModelInfomation",
+    "TransformMatrix",
+    "TransformRow",
+]
+
+TransformRow = tuple[float, float, float, float]
+TransformMatrix = tuple[TransformRow, TransformRow, TransformRow, TransformRow]
+
+
+class OrcaPreparedMesh(BaseSlicerResult):
+    output_path: FilePath
+    geometry: ModelInfo
+    transform: TransformMatrix
 
 
 class OrcaSlicerModelInfomation(BaseModelInfomation):

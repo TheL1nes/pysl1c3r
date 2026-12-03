@@ -84,6 +84,12 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         py::arg("plate_id") = 0, py::call_guard<py::gil_scoped_release>());
 #endif
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
+#ifndef PRUSA
+    py::class_<PreparedMesh>(m, "PreparedMesh", py::module_local())
+        .def_readonly("info", &PreparedMesh::info)
+        .def_readonly("transform", &PreparedMesh::transform);
+    m.def("prepare_mesh", &prepare_mesh, py::call_guard<py::gil_scoped_release>());
+#endif
     m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());
     std::vector<std::string> exports{
         "Estimate", "ModelInfo", "Result", "export_project", "info", "run"};
@@ -94,6 +100,8 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 #ifndef PRUSA
     exports.push_back("MaterialAssignment");
     exports.push_back("FilamentUsage");
+    exports.push_back("PreparedMesh");
+    exports.push_back("prepare_mesh");
 #endif
     m.attr("__all__") = exports;
 }
