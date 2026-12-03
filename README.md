@@ -222,6 +222,10 @@ Other engines are `prusa-sla` and `orca`; `--supports` enables automatic support
 
 Match the reference CPU budget as well. On Linux, append `taskset -c CPU_A,CPU_B` to the command prefix, selecting two CPUs available to the job. When using Docker for the reference, place `taskset` after the image name. Unrestricted CLI runs produced different support geometry on two corpus models even with identical profiles; the report records the controlled runs and those observations. This comparison does not establish invariance across thread counts.
 
+On macOS arm64, a comparison with official PrusaSlicer 2.9.7 gave these estimate-minus-export deltas: FDM CaliCat without supports +0.00291 g, +0.000086 ml and +0.502 s; FDM `cap.stl` with supports −0.00444 g, −0.004874 ml and +0.316 s; SLA `cap.stl` with supports and pad −0.00000016 ml and +0.00000031 s. The library used two threads and the Prusa CLI received `--threads 2`. The reference exports contain total material and time, not separate model and support quantities.
+
+Official OrcaSlicer 2.3.1 on the same Mac did not match the library within those tolerances for `cap.stl`: with supports the estimate exceeded the export by 0.1482 g, 0.1133 ml and 15.23 s; without supports the differences were 0.1559 g, 0.1307 ml and 19.50 s. A repeat with supports produced a different reference total (49.49 g rather than 49.50 g). The library used two threads; the Orca CLI was not restricted to two CPUs. The cause of these differences is not established, so these measurements are not a general error bound.
+
 To measure repeated estimates on real models, run each backend in its own process:
 
 ```bash
