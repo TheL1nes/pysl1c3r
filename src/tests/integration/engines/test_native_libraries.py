@@ -638,6 +638,66 @@ def test_prusa_sla_support_density_changes_material(tmp_path):
     assert weights[0] == 0 < weights[1] < weights[2]
 
 
+@pytest.mark.parametrize("case", ["prusa-fdm", "orca-fdm"], indirect=True)
+def test_fdm_support_estimate_matches_exported_gcode(case, tmp_path):
+    # given
+    model = tmp_path / "overhang.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((8, 8, 0), (12, 12, 5))
+        + box_triangles((0, 0, 5), (20, 20, 7))
+    )
+    if isinstance(case.engine, PrusaSlicer):
+        settings = PSFDMSliceSettings(
+            output=tmp_path,
+            options=PrusaOptions(
+                support_material=True,
+                support_material_auto=True,
+                binary_gcode=False,
+                use_relative_e_distances=True,
+                filament_diameter=[1.75],
+            ),
+        )
+        estimate = case.engine.estimate(model, settings=settings)
+        result = case.engine.slice(model, settings=settings)
+        feature_marker, support_marker = ";TYPE:", ";TYPE:Support material"
+    else:
+        orca_settings = OrcaSlicerBBLSliceSettings(
+            outputdir=tmp_path,
+            options=OrcaOptions(
+                enable_support=True,
+                support_type="normal(auto)",
+                use_relative_e_distances=True,
+                filament_diameter=[1.75],
+            ),
+        )
+        estimate = case.engine.estimate(model, settings=orca_settings)
+        result = case.engine.slice(model, settings=orca_settings)
+        feature_marker, support_marker = "; FEATURE:", "; FEATURE: Support"
+
+    # when
+    support = False
+    extrusion_mm = 0.0
+    for line in result.output_path.read_text().splitlines():
+        if line.startswith(feature_marker):
+            support = line.startswith(support_marker)
+        command = line.split(";", 1)[0].split()
+        if support and command and command[0] in {"G0", "G1", "G2", "G3"}:
+            extrusion_mm += sum(
+                float(word[1:]) for word in command[1:] if word.startswith("E")
+            )
+    volume_ml = extrusion_mm * math.pi * (1.75 / 2) ** 2 / 1000
+
+    # then
+    assert estimate.support_material_ml is not None
+    assert estimate.support_material_ml > 0
+    assert result.estimate.support_material_ml == pytest.approx(
+        estimate.support_material_ml, rel=1e-5
+    )
+    assert volume_ml == pytest.approx(estimate.support_material_ml, rel=0.005)
+
+
 def test_prusa_filament_compensation_matches_gcode(model, tmp_path):
     # given
     slicer = PrusaSlicer()
@@ -802,7 +862,13 @@ def test_dragonfruit_sappho_supports_estimate_and_export_agree(tmp_path):
     assert estimate.support_count > 0
     assert estimate.support_material_g > 0
     assert supported.is_file()
-    assert engine.info(supported)[0].manifold
+    supported_info = engine.info(supported)[0]
+    assert supported_info.manifold
+    assert estimate.model_material_ml is not None
+    support_mesh_ml = supported_info.volume / 1000 - estimate.model_material_ml
+    assert support_mesh_ml == pytest.approx(
+        estimate.support_material_ml, rel=0.02
+    )
     result = engine.slice(
         model,
         settings=DragonfruitSliceSettings(
