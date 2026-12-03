@@ -153,6 +153,45 @@ def test_prusa_arrangement_rejects_excessive_height(
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize("engine_type", [PrusaSlicer, PrusaSlicerSLA])
+def test_prusa_arrangement_lowers_model_before_checking_height(
+    engine_type: type[PrusaSlicer] | type[PrusaSlicerSLA], tmp_path: Path
+):
+    # given
+    model = tmp_path / "elevated.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 5), (8, 8, 7))
+    )
+    options = PrusaOptions(
+        bed_shape=[(0, 0), (40, 0), (40, 40), (0, 40)],
+        max_print_height=4,
+        supports_enable=False,
+        pad_enable=False,
+    )
+    transforms = PrusaTransforms(merge=True)
+    engine = engine_type()
+
+    # when
+    if isinstance(engine, PrusaSlicer):
+        estimate = engine.estimate(
+            model,
+            settings=PSFDMSliceSettings(
+                output=tmp_path, options=options, transform_options=transforms
+            ),
+        )
+    else:
+        estimate = engine.estimate(
+            model,
+            settings=PSSLASliceSettings(
+                output=tmp_path, options=options, transform_options=transforms
+            ),
+        )
+
+    # then
+    assert estimate.model_material_g > 0
+
+
+@pytest.mark.native_slicer
 def test_orca_arrangement_rejects_excessive_height(tmp_path: Path):
     # given
     model = tmp_path / "tall.stl"
