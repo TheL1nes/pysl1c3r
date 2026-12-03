@@ -99,7 +99,7 @@ struct PreparedMesh {
     std::array<std::array<double, 4>, 4> transform;
 };
 PreparedMesh prepare_mesh(const std::string& file, const std::string& output_path,
-                          const std::vector<std::pair<std::string, double>>& operations);
+                          const std::vector<std::pair<std::string, std::optional<double>>>& operations);
 #endif
 void export_project(const std::vector<std::string>& files, const std::string& output_path);
 }

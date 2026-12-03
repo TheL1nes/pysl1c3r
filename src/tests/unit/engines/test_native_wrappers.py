@@ -89,7 +89,9 @@ def test_orca_mesh_builder_is_lazy_and_preserves_order(monkeypatch):
     save.assert_not_called()
     assert builder.save(output) is save.return_value
     save.assert_called_once_with(
-        source, output, [("rotate_z", 45), ("auto_orient", 0), ("center", 0)]
+        source,
+        output,
+        [("rotate_z", 45), ("auto_orient", None), ("center", None)],
     )
 
 

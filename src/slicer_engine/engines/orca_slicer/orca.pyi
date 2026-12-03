@@ -44,7 +44,8 @@ def prepare_mesh(
     file: str,
     output_path: str,
     operations: list[
-        tuple[Literal["auto_orient", "rotate_z", "center"], float]
+        tuple[Literal["auto_orient", "center"], None]
+        | tuple[Literal["rotate_z"], float]
     ],
     /,
 ) -> PreparedMesh: ...
