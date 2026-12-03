@@ -12,6 +12,7 @@ __all__ = [
     "Estimate",
     "GeometryDiagnostics",
     "ModelInfo",
+    "PlacementError",
     "ProfileCompatibility",
     "Result",
     "STLRepairStats",
@@ -23,6 +24,8 @@ __all__ = [
     "run",
     "validate_configuration",
 ]
+
+class PlacementError(Exception): ...
 
 class GeometryDiagnostics:
     @property
