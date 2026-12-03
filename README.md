@@ -114,6 +114,53 @@ Material totals include extrusion such as purge. Orca does not expose a separate
 
 Orca plate selection requires one 3MF project with consecutive plate IDs starting at 1 and unambiguous object references. Invalid or missing plate references raise `ValueError`. The same selection applies to `slice()` and `validate_configuration()`; without a selected plate, `estimate.plate` is `None`. Prusa results expose the selected `plate_id`, but do not provide Orca's per-filament usage breakdown.
 
+## Printer and material profiles
+
+Prusa FDM includes the 0.4 mm CORE One printer, Prusament PLA and 0.20 mm SPEED presets from the [pinned PrusaSlicer 2.9.7 manufacturer bundle](https://github.com/prusa3d/PrusaSlicer/blob/450d70dd81c9b8990bc6bc8e690e31f82ddceb11/resources/profiles/PrusaResearch.ini), with inheritance resolved. The manufacturer bundle identifies the printer model as CORE One and CORE One+. Select these presets with `PSFDMSlicerSettings(printer_profile="Prusa CORE One 0.4 nozzle", material_profile="Prusament PLA @COREONE", print_profile="0.20mm SPEED @COREONE 0.4")`.
+
+Orca also includes its own [CORE One profiles from the pinned upstream revision](https://github.com/OrcaSlicer/OrcaSlicer/tree/f2d10a0b5760c142e532e09f26fabd485579234c/resources/profiles/Prusa). For example:
+
+```python
+from pathlib import Path
+from slicer_engine import OrcaSlicer
+from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerPrusaSlicerSettings
+
+settings = OrcaSlicerPrusaSlicerSettings(
+    printer="Prusa CORE One 0.4 nozzle",
+    process="0.20mm SPEED @CORE One 0.4",
+    filaments=["Prusament PLA @CORE One"],
+)
+print(OrcaSlicer(slicer_settings=settings).estimate(Path("model.stl")))
+```
+
+The Orca profiles are not identical to Prusa's; for example, their infill patterns differ. The Orca profile names CORE One and does not explicitly identify CORE One+. Both profile sets use a 250 × 220 × 270 mm volume, as stated by [Prusa](https://www.prusa3d.com/core-one/).
+
+For Dragonfruit, `get_printer_settings(printer, settings)` accepts `"photon_mono_m7_max"` or `"sonic_mega_8k_v2"` and returns a copy of the supplied settings. For the Photon and Anycubic Standard Resin, [Anycubic's resin manual](https://store.anycubic.com/pages/resin-user-manual) supplies exposure, motion and 0.05 mm layer height; its [product listing](https://store.anycubic.com/collections/11th-aniversary) supplies the 298 × 164 × 300 mm volume. Set resin density and wait before exposure yourself: the manufacturer's light-off time does not establish an equivalent Dragonfruit wait, and an exact density for grey resin has not been verified. Other fields, including support settings and wait after exposure, remain as supplied.
+
+For the Sonic Mega 8K V2, only the [manufacturer's build volume](https://helpcenter.phrozen3d.com/hc/en-us/articles/6316129319705-How-to-Manually-Add-Your-3D-Printer-to-Slicer-Software) is set. Exposure, density and motion remain as supplied; no manufacturer profile for this printer with Anycubic Standard Resin has been verified.
+
+```python
+from slicer_engine.schemas.engines.dragonfruit import (
+    DragonfruitSlicerSettings,
+    get_printer_settings,
+)
+
+# Replace these example values with measurements for your resin and printer.
+photon = get_printer_settings(
+    "photon_mono_m7_max",
+    DragonfruitSlicerSettings(material_density_g_ml=1.13, wait_before_exposure_s=0.5),
+)
+phrozen = get_printer_settings(
+    "sonic_mega_8k_v2",
+    DragonfruitSlicerSettings(
+        material_density_g_ml=1.13, exposure_time_s=3.5,
+        bottom_exposure_time_s=30, bottom_layer_count=5,
+        lift_distance_mm=8, lift_speed_mm_min=60,
+        retract_speed_mm_min=150, wait_before_exposure_s=5,
+    ),
+)
+```
+
 ## Structure
 
 Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `slicer-engine` distribution.
