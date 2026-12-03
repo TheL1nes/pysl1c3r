@@ -51,7 +51,10 @@ from .slice_files import generate_orca_slicer_slice_files
 
 __all__ = ["OrcaMeshBuilder", "OrcaSlicerSlicer"]
 
-MeshOperation = tuple[Literal["auto_orient", "rotate_z", "center"], float]
+MeshOperation = (
+    tuple[Literal["auto_orient", "center"], None]
+    | tuple[Literal["rotate_z"], float]
+)
 
 
 class OrcaMeshBuilder:
@@ -61,7 +64,7 @@ class OrcaMeshBuilder:
         self.operations: list[MeshOperation] = []
 
     def auto_orient(self) -> Self:
-        self.operations.append(("auto_orient", 0))
+        self.operations.append(("auto_orient", None))
         return self
 
     def rotate_z(self, angle: float) -> Self:
@@ -71,7 +74,7 @@ class OrcaMeshBuilder:
         return self
 
     def center(self) -> Self:
-        self.operations.append(("center", 0))
+        self.operations.append(("center", None))
         return self
 
     def save(self, output_file_path: Path) -> OrcaPreparedMesh:

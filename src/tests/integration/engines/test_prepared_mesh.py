@@ -45,9 +45,9 @@ def test_prepare_orca_mesh_for_dragonfruit(tmp_path: Path, monkeypatch):
     native.assert_not_called()
     result = builder.save(tmp_path / "prepared.stl")
     assert native.call_args.args[2] == [
-        ("auto_orient", 0),
+        ("auto_orient", None),
         ("rotate_z", 45),
-        ("center", 0),
+        ("center", None),
     ]
     assert isinstance(result, OrcaPreparedMesh)
     assert source.read_bytes() == original
