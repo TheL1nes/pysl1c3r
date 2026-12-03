@@ -5,6 +5,16 @@ namespace py = pybind11;
 using namespace slicer_engine;
 PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 {
+#ifdef PRUSA
+    m.def("render_gcode_layer", [](const std::string& file, unsigned int layer, int width, int height) {
+        std::string png;
+        {
+            py::gil_scoped_release release;
+            png = render_gcode_layer(file, layer, width, height);
+        }
+        return py::bytes(png);
+    });
+#endif
     py::register_local_exception<PlacementError>(m, "PlacementError", PyExc_Exception);
 #ifndef PRUSA
     py::class_<FilamentUsage>(m, "FilamentUsage", py::module_local())
@@ -109,6 +119,9 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     exports.insert(exports.end(), {"ConfigurationValidation", "validate_configuration"});
     exports.insert(exports.end(), {"ProfileCompatibility", "check_profile_compatibility"});
     exports.push_back("PlacementError");
+#ifdef PRUSA
+    exports.push_back("render_gcode_layer");
+#endif
 #ifndef PRUSA
     exports.push_back("MaterialAssignment");
     exports.push_back("FilamentUsage");

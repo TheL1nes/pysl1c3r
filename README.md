@@ -300,3 +300,15 @@ Path("preview.png").write_bytes(preview.data)
 ```
 
 Generated previews use the chosen model color and do not render material colors from the project. They are separate from embedded 3MF thumbnails.
+
+Render a layer from a PrusaSlicer or OrcaSlicer G-code file:
+
+```python
+from pathlib import Path
+from slicer_engine.utils.gcode import render_gcode_layer
+
+png = render_gcode_layer(Path("print.gcode"), layer=0, width=512, height=512)
+Path("layer.png").write_bytes(png)
+```
+
+Layers are numbered from zero. Travel is gray and extrusion colors distinguish tool slots; these colors do not reproduce filament colors in the project. The parser reads the complete G-code file in memory. An absent layer raises `ValueError`.

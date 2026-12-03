@@ -7,6 +7,8 @@
 #include "libslic3r/PlaceholderParser.hpp"
 #ifdef PRUSA
 #include "libslic3r/FileReader.hpp"
+#include "libslic3r/GCode/GCodeProcessor.hpp"
+#include "libslic3r/GCode/Thumbnails.hpp"
 #include "libslic3r/Format/3mf.hpp"
 #include "libslic3r/Format/SLAArchiveFormatRegistry.hpp"
 #include "libslic3r/MultipleBeds.hpp"
@@ -37,6 +39,67 @@
 namespace slicer_engine {
 using namespace Slic3r;
 static std::mutex mutex;
+
+#ifdef PRUSA
+std::string render_gcode_layer(const std::string& file, unsigned int layer, int width, int height)
+{
+    if (width < 32 || width > 4096 || height < 32 || height > 4096)
+        throw std::invalid_argument("Invalid preview dimensions");
+    std::lock_guard<std::mutex> guard(mutex);
+    // shortcut: the upstream processor retains all moves; use streaming if large files require bounded memory.
+    GCodeProcessor processor;
+    processor.process_file(file);
+    const auto& moves = processor.get_result().moves;
+    Vec2d low = Vec2d::Constant(std::numeric_limits<double>::infinity());
+    Vec2d high = Vec2d::Constant(-std::numeric_limits<double>::infinity());
+    size_t selected = 0;
+    for (size_t i = 1; i < moves.size(); ++i) {
+        const auto& move = moves[i];
+        if (move.layer_id != layer || (move.type != EMoveType::Travel && move.type != EMoveType::Extrude)) continue;
+        for (const auto& position : {moves[i - 1].position, move.position}) {
+            if (!std::isfinite(position.x()) || !std::isfinite(position.y())) throw std::invalid_argument("Invalid G-code coordinates");
+            const Vec2d point(position.x(), position.y());
+            low = low.cwiseMin(point);
+            high = high.cwiseMax(point);
+        }
+        ++selected;
+    }
+    if (!selected) throw std::invalid_argument("The requested layer has no printable or travel moves");
+    const Vec2d extent = high - low, center = (low + high) / 2;
+    const double scale = std::min(width * 0.9 / std::max(extent.x(), 0.001), height * 0.9 / std::max(extent.y(), 0.001));
+    ThumbnailData thumbnail;
+    thumbnail.set(width, height);
+    std::fill(thumbnail.pixels.begin(), thumbnail.pixels.end(), 255);
+    for (const auto type : {EMoveType::Travel, EMoveType::Extrude}) {
+        for (size_t i = 1; i < moves.size(); ++i) {
+            const auto& move = moves[i];
+            if (move.layer_id != layer || move.type != type) continue;
+            const Vec2d a(width / 2.0 + (moves[i - 1].position.x() - center.x()) * scale,
+                          height / 2.0 - (moves[i - 1].position.y() - center.y()) * scale);
+            const Vec2d b(width / 2.0 + (move.position.x() - center.x()) * scale,
+                          height / 2.0 - (move.position.y() - center.y()) * scale);
+            const double hue = std::fmod(move.extruder_id * 0.618033988749895, 1.0) * 6;
+            const double fraction = hue - std::floor(hue), low_color = 0.2, down = 1 - 0.8 * fraction, up = low_color + 0.8 * fraction;
+            const std::array<std::array<double, 3>, 6> colors{{{{1, up, low_color}}, {{down, 1, low_color}},
+                {{low_color, 1, up}}, {{low_color, down, 1}}, {{up, low_color, 1}}, {{1, low_color, down}}}};
+            const auto& color = colors[size_t(hue)];
+            const int steps = std::max(1, int(std::ceil((b - a).cwiseAbs().maxCoeff())));
+            for (int step = 0; step <= steps; ++step) {
+                const Vec2d point = a + (b - a) * (double(step) / steps);
+                const int x = int(std::round(point.x())), y = int(std::round(point.y()));
+                if (x < 0 || x >= width || y < 0 || y >= height) continue;
+                const size_t pixel = (size_t(y) * size_t(width) + size_t(x)) * 4;
+                for (size_t channel = 0; channel < 3; ++channel)
+                    thumbnail.pixels[pixel + channel] = type == EMoveType::Travel ? 190 : static_cast<unsigned char>(color[channel] * 204);
+            }
+        }
+    }
+    const auto png = GCodeThumbnails::compress_thumbnail(thumbnail, GCodeThumbnailsFormat::PNG);
+    if (!png || !png->data || !png->size) throw std::runtime_error("Failed to encode G-code preview");
+    return std::string(static_cast<const char*>(png->data), png->size);
+}
+#endif
+
 
 #ifndef PRUSA
 static arrangement::ArrangePolygons bed_exclusions(const DynamicPrintConfig& config)
