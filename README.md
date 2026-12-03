@@ -280,3 +280,21 @@ python scripts/dragonfruit/generate_schemas --source src/native/dragonfruit --ou
 ```
 
 The generated models describe native transport records: for example, native and public estimate times are numbers of seconds. Rust fields without Serde defaults remain required in the generated input models. Wrapper models continue to provide application defaults and validate geometry and material totals. Unknown source types cause generation to fail rather than producing an untyped field. Change the generator and regenerate files instead of editing generated classes.
+
+Generate a model preview without slicing:
+
+```python
+from pathlib import Path
+from slicer_engine import OrcaSlicer
+from slicer_engine.schemas.engines.model_preview import ModelPreviewSettings
+
+preview = OrcaSlicer().preview_model(
+    Path("model.stl"), settings=ModelPreviewSettings(
+        width=512, height=512,
+        model_color=(240, 100, 40), background=(255, 255, 255, 0),
+    )
+)
+Path("preview.png").write_bytes(preview.data)
+```
+
+Generated previews use the chosen model color and do not render material colors from the project. They are separate from embedded 3MF thumbnails.
