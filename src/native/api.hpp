@@ -7,6 +7,9 @@
 #include <vector>
 
 namespace slicer_engine {
+#ifdef PRUSA
+std::string render_gcode_layer(const std::string& file, unsigned int layer, int width, int height);
+#endif
 struct PlacementError : std::runtime_error { using std::runtime_error::runtime_error; };
 #ifndef PRUSA
 struct FilamentUsage {

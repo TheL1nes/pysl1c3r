@@ -20,10 +20,15 @@ __all__ = [
     "export_project",
     "info",
     "inspect_geometry",
+    "render_gcode_layer",
     "repair_stl",
     "run",
     "validate_configuration",
 ]
+
+def render_gcode_layer(
+    file: str, layer: int, width: int, height: int, /
+) -> bytes: ...
 
 class PlacementError(Exception): ...
 
