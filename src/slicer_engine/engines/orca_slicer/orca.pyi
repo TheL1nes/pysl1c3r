@@ -1,3 +1,5 @@
+from typing import Literal
+
 from slicer_engine.schemas.engines.bindings import (
     ConfigurationValidation,
     ModelInfo,
@@ -39,7 +41,12 @@ class PreparedMesh:
     def transform(self) -> list[list[float]]: ...
 
 def prepare_mesh(
-    file: str, output_path: str, auto_orient: bool, rotate_z: float, /
+    file: str,
+    output_path: str,
+    operations: list[
+        tuple[Literal["auto_orient", "rotate_z", "center"], float]
+    ],
+    /,
 ) -> PreparedMesh: ...
 
 class FilamentUsage:

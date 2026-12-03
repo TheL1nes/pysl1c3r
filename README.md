@@ -167,13 +167,18 @@ Orca can orient a model for Dragonfruit without slicing:
 from pathlib import Path
 from slicer_engine import DragonfruitSlicer, OrcaSlicer
 
-prepared = OrcaSlicer().prepare_mesh(
-    Path("model.stl"), output_file_path=Path("prepared.stl"), rotate_z=45
+prepared = (
+    OrcaSlicer()
+    .prepare_mesh(Path("model.stl"))
+    .auto_orient()
+    .rotate_z(45)
+    .center()
+    .save(Path("prepared.stl"))
 )
 estimate = DragonfruitSlicer().estimate(prepared.output_path)
 ```
 
-The model is automatically oriented, rotated around Z and centered at XY zero on the build plane. The result includes its bounds and a 4×4 transformation matrix. Preparation accepts a single-object STL or STEP and creates a new STL without overwriting existing files.
+Operations run in the specified order when `save()` is called. `center()` places the model at XY zero and on the build plane. The result includes its bounds and a 4×4 transformation matrix. Preparation accepts a single-object STL or STEP and creates a new STL without overwriting existing files.
 
 ## Structure
 

@@ -607,9 +607,9 @@ ModelInfo info(const std::string& file)
 }
 
 #ifndef PRUSA
-PreparedMesh prepare_mesh(const std::string& file, const std::string& output_path, bool auto_orient, double rotate_z)
+PreparedMesh prepare_mesh(const std::string& file, const std::string& output_path,
+                          const std::vector<std::pair<std::string, double>>& operations)
 {
-    if (!std::isfinite(rotate_z)) throw std::invalid_argument("Rotation must be finite");
     std::lock_guard<std::mutex> guard(mutex);
     Model model = load({file});
     model.add_default_instances();
@@ -619,10 +619,16 @@ PreparedMesh prepare_mesh(const std::string& file, const std::string& output_pat
     auto* volume = object->volumes.front();
     auto* instance = object->instances.front();
     const Transform3d original = instance->get_matrix() * volume->get_matrix();
-    if (auto_orient) orientation::orient(object);
-    if (rotate_z != 0) object->rotate(std::remainder(rotate_z, 360.) * (3.14159265358979323846 / 180.), Z);
-    object->ensure_on_bed();
-    model.center_instances_around_point(Vec2d(0, 0));
+    for (const auto& [operation, value] : operations) {
+        if (operation == "auto_orient") orientation::orient(object);
+        else if (operation == "rotate_z") {
+            if (!std::isfinite(value)) throw std::invalid_argument("Rotation must be finite");
+            object->rotate(std::remainder(value, 360.) * (3.14159265358979323846 / 180.), Z);
+        } else if (operation == "center") {
+            object->ensure_on_bed();
+            model.center_instances_around_point(Vec2d(0, 0));
+        } else throw std::invalid_argument("Unsupported mesh operation: " + operation);
+    }
     const Transform3d transform = instance->get_matrix() * volume->get_matrix() * original.inverse();
     TriangleMesh mesh = model.mesh();
     const auto box = mesh.bounding_box();

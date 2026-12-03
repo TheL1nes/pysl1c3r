@@ -1,8 +1,11 @@
+from __future__ import annotations
+
 import json
 import math
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory, gettempdir
+from typing import Literal, Self
 from uuid import uuid4
 
 from pydantic import TypeAdapter
@@ -46,7 +49,35 @@ from . import orca
 from .model_validator import OrcaSlicerModelValidator
 from .slice_files import generate_orca_slicer_slice_files
 
-__all__ = ["OrcaSlicerSlicer"]
+__all__ = ["OrcaMeshBuilder", "OrcaSlicerSlicer"]
+
+MeshOperation = tuple[Literal["auto_orient", "rotate_z", "center"], float]
+
+
+class OrcaMeshBuilder:
+    def __init__(self, slicer: OrcaSlicerSlicer, file: Path):
+        self.slicer = slicer
+        self.file = file
+        self.operations: list[MeshOperation] = []
+
+    def auto_orient(self) -> Self:
+        self.operations.append(("auto_orient", 0))
+        return self
+
+    def rotate_z(self, angle: float) -> Self:
+        if not math.isfinite(angle):
+            raise ValueError("Rotation must be finite")
+        self.operations.append(("rotate_z", angle))
+        return self
+
+    def center(self) -> Self:
+        self.operations.append(("center", 0))
+        return self
+
+    def save(self, output_file_path: Path) -> OrcaPreparedMesh:
+        return self.slicer.save_prepared_mesh(
+            self.file, output_file_path, self.operations
+        )
 
 
 def native_material_assignments(
@@ -118,13 +149,14 @@ class OrcaSlicerSlicer(
         OrcaSlicerModelValidator,
     ]
 ):
-    def prepare_mesh(
+    def prepare_mesh(self, file: Path) -> OrcaMeshBuilder:
+        return OrcaMeshBuilder(self, file)
+
+    def save_prepared_mesh(
         self,
         file: Path,
-        *,
         output_file_path: Path,
-        auto_orient: bool = True,
-        rotate_z: float = 0,
+        operations: list[MeshOperation],
     ) -> OrcaPreparedMesh:
         if (
             file.suffix.lower() not in {".stl", ".step", ".stp"}
@@ -133,8 +165,6 @@ class OrcaSlicerSlicer(
             raise ValueError(
                 "Mesh preparation requires an STL or STEP input and an STL output"
             )
-        if not math.isfinite(rotate_z):
-            raise ValueError("Rotation must be finite")
         files, _ = self._before_slice(file)
         output = output_file_path.absolute()
         if not output.parent.is_dir():
@@ -147,8 +177,7 @@ class OrcaSlicerSlicer(
                 native = orca.prepare_mesh(
                     str(files[0].resolve()),
                     str(temporary),
-                    auto_orient,
-                    rotate_z,
+                    operations,
                 )
             geometry = ModelInfo.model_validate(
                 native.info, from_attributes=True
