@@ -31,6 +31,7 @@ def vertices(stl: bytes) -> list[tuple[float, float, float]]:
 
 @pytest.mark.native_slicer
 def test_prepare_orca_mesh_for_dragonfruit(tmp_path: Path, monkeypatch):
+    # given
     source = tmp_path / "source.stl"
     source.write_bytes(
         bytes(80)
@@ -41,14 +42,30 @@ def test_prepare_orca_mesh_for_dragonfruit(tmp_path: Path, monkeypatch):
     engine = OrcaSlicer()
     native = Mock(wraps=orca.prepare_mesh)
     monkeypatch.setattr(orca, "prepare_mesh", native)
+    # when
     builder = engine.prepare_mesh(source).auto_orient().rotate_z(45).center()
     native.assert_not_called()
     result = builder.save(tmp_path / "prepared.stl")
+    # then
     assert native.call_args.args[2] == [
         ("auto_orient", None),
         ("rotate_z", 45),
         ("center", None),
     ]
+    reversed_order = (
+        engine.prepare_mesh(source)
+        .rotate_z(45)
+        .auto_orient()
+        .center()
+        .save(tmp_path / "reversed.stl")
+    )
+    assert any(
+        abs(left - right) > 1e-4
+        for result_row, reversed_row in zip(
+            result.transform, reversed_order.transform, strict=True
+        )
+        for left, right in zip(result_row, reversed_row, strict=True)
+    )
     assert isinstance(result, OrcaPreparedMesh)
     assert source.read_bytes() == original
     assert result.geometry.volume == pytest.approx(1200)
@@ -104,11 +121,13 @@ def test_prepare_orca_mesh_for_dragonfruit(tmp_path: Path, monkeypatch):
 
 @pytest.mark.native_slicer
 def test_prepare_mesh_rejects_invalid_paths_and_rotation(tmp_path: Path):
+    # given
     source = tmp_path / "source.stl"
     source.write_bytes(
         bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (5, 5, 5))
     )
     engine = OrcaSlicer()
+    # when / then
     with pytest.raises(ValueError, match="requires an STL"):
         engine.prepare_mesh(source).save(tmp_path / "mesh.3mf")
     with pytest.raises(ValueError, match="requires an STL"):
@@ -153,6 +172,7 @@ def test_prepare_mesh_rejects_invalid_paths_and_rotation(tmp_path: Path):
 def test_prepare_mesh_cleans_up_after_native_failure(
     tmp_path: Path, monkeypatch
 ):
+    # given
     source = tmp_path / "source.stl"
     source.write_bytes(
         bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (5, 5, 5))
@@ -161,17 +181,21 @@ def test_prepare_mesh_cleans_up_after_native_failure(
         "slicer_engine.engines.orca_slicer.orca.prepare_mesh",
         Mock(side_effect=ValueError("native failure")),
     )
+    # when
     with pytest.raises(NativeSlicerError, match="native failure"):
         OrcaSlicer().prepare_mesh(source).save(tmp_path / "mesh.stl")
+    # then
     assert sorted(path.name for path in tmp_path.iterdir()) == ["source.stl"]
 
 
 @pytest.mark.native_slicer
 def test_prepare_step_model_for_dragonfruit(tmp_path: Path):
+    # given
     source = Path(__file__).parents[2] / "test_data" / "models" / "box.step"
     engine = OrcaSlicer()
     original = source.read_bytes()
     info = engine.info(source)[0]
+    # when
     prepared = (
         engine.prepare_mesh(source)
         .auto_orient()
@@ -179,6 +203,7 @@ def test_prepare_step_model_for_dragonfruit(tmp_path: Path):
         .center()
         .save(tmp_path / "prepared.stl")
     )
+    # then
     assert source.read_bytes() == original
     assert prepared.geometry.volume == pytest.approx(info.volume, rel=1e-5)
     corners = product(

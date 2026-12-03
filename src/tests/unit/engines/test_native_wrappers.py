@@ -80,13 +80,16 @@ __all__: list[str] = []
 
 
 def test_orca_mesh_builder_is_lazy_and_preserves_order(monkeypatch):
+    # given
     engine = OrcaSlicer()
     save = Mock(return_value=Mock(spec=OrcaPreparedMesh))
     monkeypatch.setattr(engine.slicer, "save_prepared_mesh", save)
     source, output = Path("model.stl"), Path("prepared.stl")
 
+    # when
     builder = engine.prepare_mesh(source).rotate_z(45).auto_orient().center()
     save.assert_not_called()
+    # then
     assert builder.save(output) is save.return_value
     save.assert_called_once_with(
         source,
