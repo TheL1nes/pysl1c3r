@@ -35,6 +35,20 @@ Arranging models uses a single physical plate and raises `BuildPlateExceededErro
 
 `inspect_3mf_structure(path)` from `slicer_engine.utils.project_3mf` reads objects, plate references, materials, previews and saved estimates without slicing. `read_3mf_preview(project, preview)` from `slicer_engine.utils.project_3mf.preview` retrieves an embedded preview. Missing metadata remains absent, and unresolved plate references are reported explicitly.
 
+Convert a supported Bambu-compatible project to a separate PrusaSlicer project:
+
+```python
+from pathlib import Path
+from slicer_engine.utils.project_3mf import normalize_3mf_for_prusa
+
+result = normalize_3mf_for_prusa(
+    Path("bambu.3mf"), output_file_path=Path("prusa.3mf")
+)
+print(result.unconverted_settings, result.metadata_losses, result.property_losses)
+```
+
+The output must not already exist. The result also lists source archive entries and unreferenced objects omitted from the rebuilt project. It preserves supported part assignments, paint, geometry, plate placement and selected settings. Unsupported settings are listed, and standard 3MF material properties are reported as lost; inspect the result before using the converted project. Conversion requires resolved, consecutive plate references and a supported bed shape. It rejects ambiguous part mappings and unsupported geometry rather than guessing.
+
 Inspection rejects duplicate or unsafe archive paths and limits archives to 10,000 entries and 2 GiB of declared uncompressed data. Model XML is limited to 512 MiB per entry, other XML to 64 MiB, and previews to 16 MiB; model structure and placement counts are also bounded. The model mesh is streamed rather than retained. ZIP directory metadata must still be read when opening an archive, and these checks do not establish that geometry is printable.
 
 ## Validating model geometry

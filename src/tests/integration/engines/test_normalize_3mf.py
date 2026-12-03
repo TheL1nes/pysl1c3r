@@ -1,0 +1,275 @@
+import json
+import re
+from hashlib import sha256
+from pathlib import Path
+from xml.etree import ElementTree
+from zipfile import ZipFile
+
+import pytest
+
+from slicer_engine import PrusaSlicer
+from slicer_engine.schemas.engines.prusa_slicer import PSFDMSliceSettings
+from slicer_engine.utils.project_3mf import inspect_3mf_structure, normalization
+from slicer_engine.utils.project_3mf.normalization import (
+    normalize_3mf_for_prusa,
+)
+
+__all__: list[str] = []
+
+
+def test_normalization_does_not_overwrite_existing_files(tmp_path: Path):
+    source = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    target = tmp_path / "existing.3mf"
+    target.write_bytes(b"existing")
+    with pytest.raises(FileExistsError):
+        normalize_3mf_for_prusa(source, output_file_path=target)
+    assert target.read_bytes() == b"existing"
+    with pytest.raises(ValueError, match="Output must be a 3MF file"):
+        normalize_3mf_for_prusa(source, output_file_path=tmp_path / "bad.zip")
+
+
+@pytest.mark.parametrize("problem", ["not_printable", "unsupported_part"])
+def test_normalization_rejects_unsupported_project_without_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, problem: str
+):
+    source = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    project = inspect_3mf_structure(source)
+    if problem == "not_printable":
+        project.instances[0].printable = False
+    else:
+        obj = next(item for item in project.objects if item.object_id == 10)
+        obj.slicer_metadata[0].parts[0].kind = "unknown"
+    monkeypatch.setattr(
+        normalization, "inspect_3mf_structure", lambda _: project
+    )
+    target = tmp_path / "output.3mf"
+    with pytest.raises(ValueError):
+        normalize_3mf_for_prusa(source, output_file_path=target)
+    assert not target.exists()
+
+
+def test_normalized_bambu_project_opens_in_prusa(tmp_path: Path):
+    source = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    original_hash = sha256(source.read_bytes()).digest()
+    result = normalize_3mf_for_prusa(
+        source, output_file_path=tmp_path / "result.3mf"
+    )
+    output = result.output_file_path
+    assert "machine_start_gcode" in result.unconverted_settings
+    assert "filament_colour" not in result.unconverted_settings
+    assert "Metadata/model_settings.config" in result.omitted_archive_entries
+    assert any(
+        loss.object_id == 12
+        and loss.part_id == 1
+        and "source_file" in loss.keys
+        and "matrix" in loss.keys
+        for loss in result.metadata_losses
+    )
+    project = inspect_3mf_structure(output)
+    assert len(project.instances) == 2
+    assert [len(obj.slicer_metadata[0].parts) for obj in project.objects] == [
+        9,
+        10,
+    ]
+    assert [
+        [part.declared_extruder for part in obj.slicer_metadata[0].parts]
+        for obj in project.objects
+    ] == [[1, 2, 2, 2, 2, 3, 1, 4, 4], [1, 2, 2, 2, 2, 3, 1, 4, 4, 4]]
+    assert project.material_slots is not None
+    assert [slot.color for slot in project.material_slots] == [
+        "#00793D",
+        "#000000",
+        "#CD1126",
+        "#FEFEFE",
+    ]
+    info = PrusaSlicer().info(output)
+    assert info[0].number_of_facets > 0
+    estimates = [
+        PrusaSlicer().estimate(
+            output, settings=PSFDMSliceSettings(output=tmp_path, plate_id=plate)
+        )
+        for plate in (1, 2)
+    ]
+    assert [item.plate_id for item in estimates] == [1, 2]
+    assert all(item.material_g > 0 for item in estimates)
+    assert sha256(source.read_bytes()).digest() == original_hash
+
+
+def test_normalized_dual_nozzle_project_opens_in_prusa(tmp_path: Path):
+    source = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/bambu-auto-pa-line-dual.3mf"
+    )
+    result = normalize_3mf_for_prusa(
+        source, output_file_path=tmp_path / "normalized.3mf"
+    )
+    info = PrusaSlicer().info(result.output_file_path)[0]
+    assert info.number_of_parts == 8
+    assert info.volume == pytest.approx(62.5778, rel=0.001)
+    assert PrusaSlicer().estimate(result.output_file_path).material_g > 0
+
+
+def test_part_inherits_object_extruder(tmp_path: Path):
+    source = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    modified = tmp_path / "inherited.3mf"
+    with ZipFile(source) as original, ZipFile(modified, "w") as archive:
+        for entry in original.infolist():
+            data = original.read(entry)
+            if entry.filename == "Metadata/model_settings.config":
+                root = ElementTree.fromstring(data)
+                obj = root.find("object[@id='10']")
+                assert obj is not None
+                obj_extruder = next(
+                    item
+                    for item in obj.findall("metadata")
+                    if item.get("key") == "extruder"
+                )
+                obj_extruder.set("value", "3")
+                part = obj.find("part")
+                assert part is not None
+                extruder = next(
+                    item
+                    for item in part.findall("metadata")
+                    if item.get("key") == "extruder"
+                )
+                part.remove(extruder)
+                data = ElementTree.tostring(root, encoding="utf-8")
+            archive.writestr(entry, data)
+    result = normalize_3mf_for_prusa(
+        modified, output_file_path=tmp_path / "result.3mf"
+    )
+    output = inspect_3mf_structure(result.output_file_path)
+    assert output.objects[0].slicer_metadata[0].parts[0].declared_extruder == 3
+    assert output.objects[0].slicer_metadata[0].parts[1].declared_extruder == 2
+
+
+def test_parent_visual_properties_are_not_silently_discarded(tmp_path: Path):
+    source = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    modified = tmp_path / "visual.3mf"
+    with ZipFile(source) as original, ZipFile(modified, "w") as archive:
+        for entry in original.infolist():
+            data = original.read(entry)
+            if entry.filename == "3D/3dmodel.model":
+                root = ElementTree.fromstring(data)
+                namespace = (
+                    "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+                )
+                obj = root.find(
+                    f"{{{namespace}}}resources/{{{namespace}}}object[@id='10']"
+                )
+                assert obj is not None
+                obj.set("pid", "1")
+                data = ElementTree.tostring(root, encoding="utf-8")
+            archive.writestr(entry, data)
+    result = normalize_3mf_for_prusa(
+        modified, output_file_path=tmp_path / "result.3mf"
+    )
+    assert any(
+        loss.object_id == 10 and loss.object_defaults
+        for loss in result.property_losses
+    )
+
+
+def test_triangle_visual_properties_are_reported(tmp_path: Path):
+    source = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    modified = tmp_path / "visual.3mf"
+    with ZipFile(source) as original, ZipFile(modified, "w") as archive:
+        for entry in original.infolist():
+            data = original.read(entry)
+            if entry.filename == "3D/Objects/object_1.model":
+                assert b'<triangle v1="0"' in data
+                data = data.replace(
+                    b'<triangle v1="0"', b'<triangle pid="4" p1="0" v1="0"', 1
+                )
+            archive.writestr(entry, data)
+    result = normalize_3mf_for_prusa(
+        modified, output_file_path=tmp_path / "result.3mf"
+    )
+    assert any(
+        loss.model_path == "3D/Objects/object_1.model"
+        and loss.object_id == 1
+        and loss.triangle_overrides
+        for loss in result.property_losses
+    )
+
+
+def test_normalizes_parts_stored_as_triangle_ranges(tmp_path: Path):
+    fixture = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/prusa-fdm-roundtrip.3mf"
+    )
+    source = tmp_path / "ranges.3mf"
+    with ZipFile(fixture) as original, ZipFile(source, "w") as archive:
+        for entry in original.infolist():
+            data = original.read(entry)
+            name = entry.filename
+            if name == "Metadata/Slic3r_PE_model.config":
+                root = ElementTree.fromstring(data)
+                roles = {
+                    "ModelPart": "normal_part",
+                    "NegativeVolume": "negative_part",
+                    "ParameterModifier": "modifier_part",
+                }
+                for obj in root.findall("object"):
+                    for part in obj.findall("volume"):
+                        part.tag = "part"
+                        role = next(
+                            item
+                            for item in part.findall("metadata")
+                            if item.get("key") == "volume_type"
+                        )
+                        part.set("subtype", roles[role.get("value", "")])
+                        part.remove(role)
+                plate = ElementTree.SubElement(root, "plate")
+                ElementTree.SubElement(
+                    plate, "metadata", key="plater_id", value="1"
+                )
+                for object_id in ("1", "2"):
+                    instance = ElementTree.SubElement(plate, "model_instance")
+                    ElementTree.SubElement(
+                        instance, "metadata", key="object_id", value=object_id
+                    )
+                    ElementTree.SubElement(
+                        instance, "metadata", key="instance_id", value="0"
+                    )
+                data = ElementTree.tostring(root)
+                name = "Metadata/model_settings.config"
+            elif name == "3D/3dmodel.model":
+                data = re.sub(rb' slic3rpe:[^= ]+="[^"]*"', b"", data)
+            archive.writestr(name, data)
+        archive.writestr(
+            "Metadata/project_settings.config",
+            json.dumps(
+                {"printable_area": ["0x0", "300x0", "300x300", "0x300"]}
+            ),
+        )
+    output = normalize_3mf_for_prusa(
+        source, output_file_path=tmp_path / "output.3mf"
+    )
+    expected = PrusaSlicer().info(fixture)[0]
+    actual = PrusaSlicer().info(output.output_file_path)[0]
+    assert actual.number_of_facets == expected.number_of_facets
+    assert actual.volume == pytest.approx(expected.volume)
+    project = inspect_3mf_structure(output.output_file_path)
+    assert [len(obj.slicer_metadata[0].parts) for obj in project.objects] == [
+        2,
+        4,
+    ]
