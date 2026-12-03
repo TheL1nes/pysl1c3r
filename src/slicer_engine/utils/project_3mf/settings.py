@@ -38,12 +38,20 @@ def project_settings_result(
         settings.printer_model
         or settings.printer_settings_id
         or settings.nozzle_diameter
+        or settings.printable_area
     ):
+        bed_shape = []
+        for point in settings.printable_area:
+            coordinates = point.split("x")
+            if len(coordinates) != 2:
+                raise ValueError("Invalid 3MF printable area point")
+            bed_shape.append((float(coordinates[0]), float(coordinates[1])))
         printer = Project3MFPrinter(
             source=source,
             model=settings.printer_model or None,
             profile=settings.printer_settings_id or None,
             nozzle_diameters_mm=settings.nozzle_diameter,
+            bed_shape_mm=bed_shape or None,
         )
     slot_fields = {
         "filament_colour",
