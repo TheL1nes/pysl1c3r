@@ -1,9 +1,12 @@
 from .settings import DragonfruitSlicerSettings
 
-__all__ = ["photon_mono_m7_max_standard_resin", "sonic_mega_8k_v2"]
+__all__ = [
+    "get_photon_mono_m7_max_standard_resin_settings",
+    "get_sonic_mega_8k_v2_settings",
+]
 
 
-def photon_mono_m7_max_standard_resin(
+def get_photon_mono_m7_max_standard_resin_settings(
     *, material_density_g_ml: float, wait_before_exposure_s: float
 ) -> DragonfruitSlicerSettings:
     return DragonfruitSlicerSettings(
@@ -22,7 +25,7 @@ def photon_mono_m7_max_standard_resin(
     )
 
 
-def sonic_mega_8k_v2(
+def get_sonic_mega_8k_v2_settings(
     settings: DragonfruitSlicerSettings,
 ) -> DragonfruitSlicerSettings:
     return settings.model_copy(
