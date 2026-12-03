@@ -650,13 +650,16 @@ ModelInfo info(const std::string& file)
 
 #ifndef PRUSA
 std::string render_model_png(const std::string& file, int width, int height,
-                                const std::string& view, const std::array<int, 4>& background)
+                                const std::string& view, const std::array<int, 4>& background,
+                                const std::array<int, 3>& model_color)
 {
     if (width < 32 || width > 4096 || height < 32 || height > 4096)
         throw std::invalid_argument("Invalid preview dimensions");
     if (view != "top" && view != "isometric") throw std::invalid_argument("Invalid preview view");
     for (int channel : background)
         if (channel < 0 || channel > 255) throw std::invalid_argument("Invalid preview background");
+    for (int channel : model_color)
+        if (channel < 0 || channel > 255) throw std::invalid_argument("Invalid preview model color");
     std::lock_guard<std::mutex> guard(mutex);
     Model model = load({file});
     model.add_default_instances();
@@ -718,9 +721,8 @@ std::string render_model_png(const std::string& file, int width, int height,
             const double z = w0 * a.z() + w1 * b.z() + w2 * c.z();
             if (z <= depth[i]) continue;
             depth[i] = z;
-            pixels[i * 4] = char(shade);
-            pixels[i * 4 + 1] = char(shade);
-            pixels[i * 4 + 2] = char(shade);
+            for (size_t channel = 0; channel < 3; ++channel)
+                pixels[i * 4 + channel] = char(shade * model_color[channel] / 255);
             pixels[i * 4 + 3] = char(255);
         }
     }

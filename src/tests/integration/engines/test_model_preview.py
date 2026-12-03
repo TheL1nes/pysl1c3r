@@ -39,7 +39,13 @@ def test_render_model_png_and_preserve_original():
     # given
     file = MODELS / "box.step"
     original = file.read_bytes()
-    settings = ModelPreviewSettings(width=200, height=100, view="top")
+    settings = ModelPreviewSettings(
+        width=200,
+        height=100,
+        view="top",
+        model_color=(255, 0, 0),
+        background=(1, 2, 3, 0),
+    )
 
     # when
     preview = OrcaSlicer().preview_model(file, settings=settings)
@@ -53,8 +59,9 @@ def test_render_model_png_and_preserve_original():
     pixels = png_pixels(preview.data)
     row_size = 1 + 200 * 4
     assert pixels[0] == pixels[50 * row_size] == 0
-    assert pixels[1:5] == bytes((255, 255, 255, 255))
-    assert pixels[50 * row_size + 1 + 100 * 4] < 255
+    assert pixels[1:5] == bytes((1, 2, 3, 0))
+    center = 50 * row_size + 1 + 100 * 4
+    assert pixels[center : center + 4] == bytes((225, 0, 0, 255))
     assert file.read_bytes() == original
 
 
@@ -79,3 +86,5 @@ def test_preview_dimensions_are_bounded():
     # when / then
     with pytest.raises(ValidationError):
         ModelPreviewSettings(width=4097)
+    with pytest.raises(ValidationError):
+        ModelPreviewSettings(model_color=(256, 0, 0))

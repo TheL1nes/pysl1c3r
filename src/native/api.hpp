@@ -97,7 +97,8 @@ ProfileCompatibility check_profile_compatibility(const std::string& options_json
 ModelInfo info(const std::string& file);
 #ifndef PRUSA
 std::string render_model_png(const std::string& file, int width, int height,
-                             const std::string& view, const std::array<int, 4>& background);
+                             const std::string& view, const std::array<int, 4>& background,
+                             const std::array<int, 3>& model_color);
 struct PreparedMesh {
     ModelInfo info;
     std::array<std::array<double, 4>, 4> transform;

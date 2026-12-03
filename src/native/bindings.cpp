@@ -87,11 +87,12 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
 #ifndef PRUSA
     m.def("render_model_png", [](const std::string& file, int width, int height,
-                                 const std::string& view, const std::array<int, 4>& background) {
+                                 const std::string& view, const std::array<int, 4>& background,
+                                 const std::array<int, 3>& model_color) {
         std::string png;
         {
             py::gil_scoped_release release;
-            png = render_model_png(file, width, height, view, background);
+            png = render_model_png(file, width, height, view, background, model_color);
         }
         return py::bytes(png);
     });

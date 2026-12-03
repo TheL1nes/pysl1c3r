@@ -289,9 +289,12 @@ from slicer_engine import OrcaSlicer
 from slicer_engine.schemas.engines.model_preview import ModelPreviewSettings
 
 preview = OrcaSlicer().preview_model(
-    Path("model.stl"), settings=ModelPreviewSettings(width=512, height=512)
+    Path("model.stl"), settings=ModelPreviewSettings(
+        width=512, height=512,
+        model_color=(240, 100, 40), background=(255, 255, 255, 0),
+    )
 )
 Path("preview.png").write_bytes(preview.data)
 ```
 
-Generated previews use the model geometry and do not render material colors. They are separate from embedded 3MF thumbnails.
+Generated previews use the chosen model color and do not render material colors from the project. They are separate from embedded 3MF thumbnails.
