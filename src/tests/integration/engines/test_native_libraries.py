@@ -442,6 +442,7 @@ def test_step_with_unicode_path(case, tmp_path, monkeypatch):
 
 
 def test_supports_for_disconnected_resin_islands(tmp_path):
+    # given
     file = tmp_path / "nearby islands.stl"
     file.write_bytes(
         bytes(80)
@@ -462,9 +463,12 @@ def test_supports_for_disconnected_resin_islands(tmp_path):
             display_pixels_y=128,
         ),
     )
+    # when
     estimate = prusa.estimate(file, settings=settings)
-    assert estimate.support_material_g > 0
     sliced = prusa.slice(file, settings=settings).estimate
+
+    # then
+    assert estimate.support_material_g > 0
     assert sliced.support_material_g == pytest.approx(
         estimate.support_material_g
     )
@@ -475,6 +479,7 @@ def test_supports_for_disconnected_resin_islands(tmp_path):
 
 
 def test_prusa_filament_compensation_matches_gcode(model, tmp_path):
+    # given
     slicer = PrusaSlicer()
     settings = PSFDMSliceSettings(
         output=tmp_path,
@@ -484,14 +489,11 @@ def test_prusa_filament_compensation_matches_gcode(model, tmp_path):
             used_filament_compensation=1.5,
         ),
     )
+    # when
     compensated = slicer.estimate(model, settings=settings)
     assert settings.options is not None
     settings.options.used_filament_compensation = 1.0
     baseline = slicer.estimate(model, settings=settings)
-    assert baseline.model_material_ml is not None
-    assert compensated.model_material_ml == pytest.approx(
-        baseline.model_material_ml * 1.5
-    )
     settings.options.used_filament_compensation = 1.5
     result = slicer.slice(model, settings=settings)
     footer = next(
@@ -500,6 +502,12 @@ def test_prusa_filament_compensation_matches_gcode(model, tmp_path):
         if line.startswith("; filament used [g] = ")
     )
     mass = sum(float(value) for value in footer.split("=", 1)[1].split(","))
+
+    # then
+    assert baseline.model_material_ml is not None
+    assert compensated.model_material_ml == pytest.approx(
+        baseline.model_material_ml * 1.5
+    )
     assert compensated.material_g == pytest.approx(mass, abs=0.01)
 
 
