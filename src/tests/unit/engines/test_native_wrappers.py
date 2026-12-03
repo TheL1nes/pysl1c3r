@@ -47,6 +47,9 @@ from slicer_engine.schemas.engines.orca_slicer import (
 from slicer_engine.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaOptions,
 )
+from slicer_engine.schemas.engines.orca_slicer.model_info import (
+    OrcaPreparedMesh,
+)
 from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
     LayersAndPerimetersOptions as OrcaLayers,
 )
@@ -74,6 +77,20 @@ from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
 )
 
 __all__: list[str] = []
+
+
+def test_orca_mesh_builder_is_lazy_and_preserves_order(monkeypatch):
+    engine = OrcaSlicer()
+    save = Mock(return_value=Mock(spec=OrcaPreparedMesh))
+    monkeypatch.setattr(engine.slicer, "save_prepared_mesh", save)
+    source, output = Path("model.stl"), Path("prepared.stl")
+
+    builder = engine.prepare_mesh(source).rotate_z(45).auto_orient().center()
+    save.assert_not_called()
+    assert builder.save(output) is save.return_value
+    save.assert_called_once_with(
+        source, output, [("rotate_z", 45), ("auto_orient", 0), ("center", 0)]
+    )
 
 
 @pytest.fixture

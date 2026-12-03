@@ -8,6 +8,7 @@ import pytest
 
 from slicer_engine import DragonfruitSlicer, OrcaSlicer
 from slicer_engine.core import ModelReadError, NativeSlicerError
+from slicer_engine.engines.orca_slicer import orca
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
 from slicer_engine.schemas.engines.orca_slicer.model_info import (
     OrcaPreparedMesh,
@@ -29,7 +30,7 @@ def vertices(stl: bytes) -> list[tuple[float, float, float]]:
 
 
 @pytest.mark.native_slicer
-def test_prepare_orca_mesh_for_dragonfruit(tmp_path: Path):
+def test_prepare_orca_mesh_for_dragonfruit(tmp_path: Path, monkeypatch):
     source = tmp_path / "source.stl"
     source.write_bytes(
         bytes(80)
@@ -38,9 +39,16 @@ def test_prepare_orca_mesh_for_dragonfruit(tmp_path: Path):
     )
     original = source.read_bytes()
     engine = OrcaSlicer()
-    result = engine.prepare_mesh(
-        source, output_file_path=tmp_path / "prepared.stl", rotate_z=45
-    )
+    native = Mock(wraps=orca.prepare_mesh)
+    monkeypatch.setattr(orca, "prepare_mesh", native)
+    builder = engine.prepare_mesh(source).auto_orient().rotate_z(45).center()
+    native.assert_not_called()
+    result = builder.save(tmp_path / "prepared.stl")
+    assert native.call_args.args[2] == [
+        ("auto_orient", 0),
+        ("rotate_z", 45),
+        ("center", 0),
+    ]
     assert isinstance(result, OrcaPreparedMesh)
     assert source.read_bytes() == original
     assert result.geometry.volume == pytest.approx(1200)
@@ -83,8 +91,8 @@ def test_prepare_orca_mesh_for_dragonfruit(tmp_path: Path):
     )
     assert not list(tmp_path.glob("*.gcode"))
 
-    unrotated = engine.prepare_mesh(
-        source, output_file_path=tmp_path / "unrotated.stl", auto_orient=False
+    unrotated = (
+        engine.prepare_mesh(source).center().save(tmp_path / "unrotated.stl")
     )
     for actual_row, expected_row in zip(
         unrotated.transform,
@@ -102,50 +110,43 @@ def test_prepare_mesh_rejects_invalid_paths_and_rotation(tmp_path: Path):
     )
     engine = OrcaSlicer()
     with pytest.raises(ValueError, match="requires an STL"):
-        engine.prepare_mesh(source, output_file_path=tmp_path / "mesh.3mf")
+        engine.prepare_mesh(source).save(tmp_path / "mesh.3mf")
     with pytest.raises(ValueError, match="requires an STL"):
-        engine.prepare_mesh(
-            tmp_path / "mesh.3mf", output_file_path=tmp_path / "mesh.stl"
-        )
+        engine.prepare_mesh(tmp_path / "mesh.3mf").save(tmp_path / "mesh.stl")
     with pytest.raises(ValueError, match="finite"):
-        engine.prepare_mesh(
-            source, output_file_path=tmp_path / "mesh.stl", rotate_z=math.nan
-        )
-    extreme = engine.prepare_mesh(
-        source,
-        output_file_path=tmp_path / "extreme.stl",
-        auto_orient=False,
-        rotate_z=1e308,
+        engine.prepare_mesh(source).rotate_z(math.nan)
+    extreme = (
+        engine.prepare_mesh(source)
+        .rotate_z(1e308)
+        .save(tmp_path / "extreme.stl")
     )
     assert all(
         math.isfinite(value) for row in extreme.transform for value in row
     )
     with pytest.raises(FileNotFoundError):
-        engine.prepare_mesh(
-            source, output_file_path=tmp_path / "missing" / "mesh.stl"
-        )
+        engine.prepare_mesh(source).save(tmp_path / "missing" / "mesh.stl")
     with pytest.raises(FileNotFoundError):
-        engine.prepare_mesh(
-            tmp_path / "missing.stl", output_file_path=tmp_path / "mesh.stl"
+        engine.prepare_mesh(tmp_path / "missing.stl").save(
+            tmp_path / "mesh.stl"
         )
     before = source.read_bytes()
     with pytest.raises(FileExistsError):
-        engine.prepare_mesh(source, output_file_path=source)
+        engine.prepare_mesh(source).save(source)
     assert source.read_bytes() == before
     output = tmp_path / "existing.stl"
     output.write_bytes(b"keep")
     with pytest.raises(FileExistsError):
-        engine.prepare_mesh(source, output_file_path=output)
+        engine.prepare_mesh(source).save(output)
     assert output.read_bytes() == b"keep"
     broken_link = tmp_path / "broken.stl"
     broken_link.symlink_to(tmp_path / "target.stl")
     with pytest.raises(FileExistsError):
-        engine.prepare_mesh(source, output_file_path=broken_link)
+        engine.prepare_mesh(source).save(broken_link)
     assert not (tmp_path / "target.stl").exists()
     corrupt = tmp_path / "corrupt.stl"
     corrupt.write_bytes(b"corrupt")
     with pytest.raises(ModelReadError):
-        engine.prepare_mesh(corrupt, output_file_path=tmp_path / "mesh.stl")
+        engine.prepare_mesh(corrupt).save(tmp_path / "mesh.stl")
 
 
 @pytest.mark.native_slicer
@@ -161,9 +162,7 @@ def test_prepare_mesh_cleans_up_after_native_failure(
         Mock(side_effect=ValueError("native failure")),
     )
     with pytest.raises(NativeSlicerError, match="native failure"):
-        OrcaSlicer().prepare_mesh(
-            source, output_file_path=tmp_path / "mesh.stl"
-        )
+        OrcaSlicer().prepare_mesh(source).save(tmp_path / "mesh.stl")
     assert sorted(path.name for path in tmp_path.iterdir()) == ["source.stl"]
 
 
@@ -173,8 +172,12 @@ def test_prepare_step_model_for_dragonfruit(tmp_path: Path):
     engine = OrcaSlicer()
     original = source.read_bytes()
     info = engine.info(source)[0]
-    prepared = engine.prepare_mesh(
-        source, output_file_path=tmp_path / "prepared.stl", rotate_z=45
+    prepared = (
+        engine.prepare_mesh(source)
+        .auto_orient()
+        .rotate_z(45)
+        .center()
+        .save(tmp_path / "prepared.stl")
     )
     assert source.read_bytes() == original
     assert prepared.geometry.volume == pytest.approx(info.volume, rel=1e-5)
