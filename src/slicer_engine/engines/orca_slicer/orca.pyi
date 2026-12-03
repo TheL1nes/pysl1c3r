@@ -20,6 +20,7 @@ __all__ = [
     "GeometryDiagnostics",
     "MaterialAssignment",
     "ModelInfo",
+    "PlacementError",
     "PreparedMesh",
     "ProfileCompatibility",
     "Result",
@@ -33,6 +34,8 @@ __all__ = [
     "run",
     "validate_configuration",
 ]
+
+class PlacementError(Exception): ...
 
 class PreparedMesh:
     @property

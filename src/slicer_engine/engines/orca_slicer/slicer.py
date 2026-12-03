@@ -46,6 +46,7 @@ from slicer_engine.schemas.engines.project_3mf import (
 from slicer_engine.utils.project_3mf import inspect_3mf_structure
 
 from . import orca
+from .errors import orca_errors
 from .model_validator import OrcaSlicerModelValidator
 from .slice_files import generate_orca_slicer_slice_files
 
@@ -258,7 +259,7 @@ class OrcaSlicerSlicer(
         plate, plate_instances = project_plate(files, effective.plate_id)
         transforms_json = native_transforms(effective.transform_options)
         with generate_orca_slicer_slice_files(effective) as profiles:
-            with native_errors(NativeSlicerError):
+            with orca_errors():
                 result = orca.run(
                     [str(file.resolve()) for file in files],
                     self.options_configuration(settings),
@@ -289,7 +290,7 @@ class OrcaSlicerSlicer(
         output = (directory / f"{uuid4().hex}.gcode").resolve()
         transforms_json = native_transforms(effective.transform_options)
         with generate_orca_slicer_slice_files(effective) as profiles:
-            with native_errors(NativeSlicerError):
+            with orca_errors():
                 result = orca.run(
                     [str(file.resolve()) for file in files],
                     self.options_configuration(settings),
