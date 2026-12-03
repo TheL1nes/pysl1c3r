@@ -18,6 +18,7 @@ __all__ = [
     "GeometryDiagnostics",
     "MaterialAssignment",
     "ModelInfo",
+    "PreparedMesh",
     "ProfileCompatibility",
     "Result",
     "STLRepairStats",
@@ -25,10 +26,21 @@ __all__ = [
     "export_project",
     "info",
     "inspect_geometry",
+    "prepare_mesh",
     "repair_stl",
     "run",
     "validate_configuration",
 ]
+
+class PreparedMesh:
+    @property
+    def info(self) -> ModelInfo: ...
+    @property
+    def transform(self) -> list[list[float]]: ...
+
+def prepare_mesh(
+    file: str, output_path: str, auto_orient: bool, rotate_z: float, /
+) -> PreparedMesh: ...
 
 class FilamentUsage:
     @property

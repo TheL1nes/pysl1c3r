@@ -263,8 +263,11 @@ def test_typed_options_and_transforms_preserve_values():
     ):
         with pytest.raises(ValidationError):
             PrusaOptions.model_validate(values)
+    assert json.loads(native_transforms(OrcaTransformOptions(orient=1))) == {
+        "orient": 1
+    }
     with pytest.raises(ValueError, match="not supported"):
-        native_transforms(OrcaTransformOptions(orient=1))
+        native_transforms(OrcaTransformOptions(assemble=True))
 
 
 def test_result_contracts_forward_runtime_events_and_empty_plate_totals():

@@ -16,6 +16,7 @@
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/Format/bbs_3mf.hpp"
 #include "libslic3r/ModelArrange.hpp"
+#include "libslic3r/Orient.hpp"
 #include <boost/algorithm/string/predicate.hpp>
 #endif
 #include <tbb/task_arena.h>
@@ -376,12 +377,23 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
 #endif
             model.add_default_instances();
             const auto transforms = configuration::json::parse(transforms_json);
+#ifndef PRUSA
+            if (const auto orient = transforms.find("orient"); orient != transforms.end()) {
+                const std::string value = configuration::scalar_text(*orient);
+                if (value != "0" && value != "1") throw std::invalid_argument("Invalid orientation setting");
+                if (value == "1") for (auto* object : model.objects) orientation::orient(object);
+            }
+#endif
             bool arrange = false;
             bool dont_arrange = false;
             bool ensure_on_bed = true;
             for (const auto& [key, item] : transforms.items()) {
                 const std::string value = configuration::scalar_text(item);
-                if (key == "scale") {
+                if (key == "orient") {
+#ifdef PRUSA
+                    throw std::invalid_argument("Prusa auto-orientation is unavailable");
+#endif
+                } else if (key == "scale") {
                     const double factor = std::stod(value);
                     if (!std::isfinite(factor) || factor <= 0) throw std::invalid_argument("Invalid scale");
                     for (auto* object : model.objects) object->scale(factor);
@@ -593,6 +605,37 @@ ModelInfo info(const std::string& file)
     return {box.min.x(), box.min.y(), box.min.z(), box.max.x(), box.max.y(), box.max.z(),
             mesh.volume(), mesh.facets_count(), mesh.stats().number_of_parts, mesh.stats().manifold()};
 }
+
+#ifndef PRUSA
+PreparedMesh prepare_mesh(const std::string& file, const std::string& output_path, bool auto_orient, double rotate_z)
+{
+    if (!std::isfinite(rotate_z)) throw std::invalid_argument("Rotation must be finite");
+    std::lock_guard<std::mutex> guard(mutex);
+    Model model = load({file});
+    model.add_default_instances();
+    if (model.objects.size() != 1 || model.objects.front()->volumes.size() != 1 || model.objects.front()->instances.size() != 1)
+        throw std::invalid_argument("Mesh preparation requires one object and one instance");
+    auto* object = model.objects.front();
+    auto* volume = object->volumes.front();
+    auto* instance = object->instances.front();
+    const Transform3d original = instance->get_matrix() * volume->get_matrix();
+    if (auto_orient) orientation::orient(object);
+    if (rotate_z != 0) object->rotate(std::remainder(rotate_z, 360.) * (3.14159265358979323846 / 180.), Z);
+    object->ensure_on_bed();
+    model.center_instances_around_point(Vec2d(0, 0));
+    const Transform3d transform = instance->get_matrix() * volume->get_matrix() * original.inverse();
+    TriangleMesh mesh = model.mesh();
+    const auto box = mesh.bounding_box();
+    PreparedMesh result;
+    result.info = {box.min.x(), box.min.y(), box.min.z(), box.max.x(), box.max.y(), box.max.z(),
+                   mesh.volume(), mesh.facets_count(), mesh.stats().number_of_parts, mesh.stats().manifold()};
+    for (size_t row = 0; row < 4; ++row)
+        for (size_t column = 0; column < 4; ++column)
+            result.transform[row][column] = transform.matrix()(row, column);
+    if (!mesh.write_binary(output_path.c_str())) throw std::runtime_error("Could not write STL mesh");
+    return result;
+}
+#endif
 
 void export_project(const std::vector<std::string>& files, const std::string& output_path)
 {
