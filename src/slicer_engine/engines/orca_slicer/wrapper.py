@@ -18,7 +18,7 @@ from slicer_engine.schemas.engines.orca_slicer.estimate import (
 from .model_info import OrcaSlicerModelInfo
 from .model_validator import OrcaSlicerModelValidator
 from .project_exporter import OrcaSlicerProjectExporter
-from .slicer import OrcaSlicerSlicer
+from .slicer import OrcaMeshBuilder, OrcaSlicerSlicer
 
 __all__ = ["OrcaSlicer"]
 
@@ -55,6 +55,9 @@ class OrcaSlicer(
 
     def info(self, *files: Path) -> list[OrcaSlicerModelInfomation]:
         return self.model_info.info(*files)
+
+    def prepare_mesh(self, file: Path) -> OrcaMeshBuilder:
+        return self.slicer.prepare_mesh(file)
 
     def estimate(
         self,

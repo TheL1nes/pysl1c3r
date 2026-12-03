@@ -1,6 +1,8 @@
 #pragma once
+#include <array>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace slicer_engine {
@@ -91,5 +93,13 @@ ProfileCompatibility check_profile_compatibility(const std::string& options_json
     const std::string& print_name, const std::vector<std::string>& filament_names);
 #endif
 ModelInfo info(const std::string& file);
+#ifndef PRUSA
+struct PreparedMesh {
+    ModelInfo info;
+    std::array<std::array<double, 4>, 4> transform;
+};
+PreparedMesh prepare_mesh(const std::string& file, const std::string& output_path,
+                          const std::vector<std::pair<std::string, std::optional<double>>>& operations);
+#endif
 void export_project(const std::vector<std::string>& files, const std::string& output_path);
 }

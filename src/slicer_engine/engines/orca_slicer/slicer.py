@@ -1,7 +1,14 @@
+from __future__ import annotations
+
 import json
+import math
+import os
 from pathlib import Path
-from tempfile import gettempdir
+from tempfile import TemporaryDirectory, gettempdir
+from typing import Literal, Self
 from uuid import uuid4
+
+from pydantic import TypeAdapter
 
 from slicer_engine.core import PrintTechnology
 from slicer_engine.core.exceptions.common import NativeSlicerError
@@ -15,6 +22,7 @@ from slicer_engine.engines.configuration import (
 from slicer_engine.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
+from slicer_engine.schemas.engines.model_info import ModelInfo
 from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerSlicerSettingsType,
     OrcaSlicerSliceSettingsType,
@@ -27,6 +35,10 @@ from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
 from slicer_engine.schemas.engines.orca_slicer.material_assignment import (
     OrcaMaterialAssignment,
 )
+from slicer_engine.schemas.engines.orca_slicer.model_info import (
+    OrcaPreparedMesh,
+    TransformMatrix,
+)
 from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPlate,
     Project3MFPlateReferenceStatus,
@@ -37,7 +49,38 @@ from . import orca
 from .model_validator import OrcaSlicerModelValidator
 from .slice_files import generate_orca_slicer_slice_files
 
-__all__ = ["OrcaSlicerSlicer"]
+__all__ = ["OrcaMeshBuilder", "OrcaSlicerSlicer"]
+
+MeshOperation = (
+    tuple[Literal["auto_orient", "center"], None]
+    | tuple[Literal["rotate_z"], float]
+)
+
+
+class OrcaMeshBuilder:
+    def __init__(self, slicer: OrcaSlicerSlicer, file: Path):
+        self.slicer = slicer
+        self.file = file
+        self.operations: list[MeshOperation] = []
+
+    def auto_orient(self) -> Self:
+        self.operations.append(("auto_orient", None))
+        return self
+
+    def rotate_z(self, angle: float) -> Self:
+        if not math.isfinite(angle):
+            raise ValueError("Rotation must be finite")
+        self.operations.append(("rotate_z", angle))
+        return self
+
+    def center(self) -> Self:
+        self.operations.append(("center", None))
+        return self
+
+    def save(self, output_file_path: Path) -> OrcaPreparedMesh:
+        return self.slicer.save_prepared_mesh(
+            self.file, output_file_path, self.operations
+        )
 
 
 def native_material_assignments(
@@ -109,6 +152,47 @@ class OrcaSlicerSlicer(
         OrcaSlicerModelValidator,
     ]
 ):
+    def prepare_mesh(self, file: Path) -> OrcaMeshBuilder:
+        return OrcaMeshBuilder(self, file)
+
+    def save_prepared_mesh(
+        self,
+        file: Path,
+        output_file_path: Path,
+        operations: list[MeshOperation],
+    ) -> OrcaPreparedMesh:
+        if (
+            file.suffix.lower() not in {".stl", ".step", ".stp"}
+            or output_file_path.suffix.lower() != ".stl"
+        ):
+            raise ValueError(
+                "Mesh preparation requires an STL or STEP input and an STL output"
+            )
+        files, _ = self._before_slice(file)
+        output = output_file_path.absolute()
+        if not output.parent.is_dir():
+            raise FileNotFoundError(output.parent)
+        if output.exists() or output.is_symlink():
+            raise FileExistsError(output)
+        with TemporaryDirectory(dir=output.parent) as directory:
+            temporary = Path(directory) / "mesh.stl"
+            with native_errors(NativeSlicerError):
+                native = orca.prepare_mesh(
+                    str(files[0].resolve()),
+                    str(temporary),
+                    operations,
+                )
+            geometry = ModelInfo.model_validate(
+                native.info, from_attributes=True
+            )
+            transform = TypeAdapter(TransformMatrix).validate_python(
+                native.transform
+            )
+            os.link(temporary, output)
+        return OrcaPreparedMesh(
+            output_path=output, geometry=geometry, transform=transform
+        )
+
     def validate_configuration(
         self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
     ) -> ConfigurationValidation:
