@@ -257,6 +257,10 @@ When the support generator cannot place a collision-free column with the configu
 
 Column clearance is checked against the model using the same 32-sided frustums as the exported support mesh, allowing contact penetration of one tip radius at model-facing ends. Island detection checks connectivity to the previous sampled layer and omits surface details falling entirely between slice planes. Components missed by the initial scan are scanned again locally at a finer resolution. If vertical placement fails for a floating island, a bounded search offsets the shaft and inclines its contact heads by at most 45 degrees. Both ends must remain anchored to the build plate or model, and the entire support must pass the collision check. Short model-to-model bridges preserve the configured taper angles, reducing the shaft diameter toward the tip diameter when full-length tapers cannot fit. An island without a valid support raises `SupportCollisionError`; an unresolved component raises `SupportScanMissedComponentError`. Both are available from `slicer_engine.core`. Geometry checks do not establish mechanical printability for a particular resin and printer.
 
+Dragonfruit support estimates account for overlaps between columns. Exported STL supports are separate closed shells, so their summed volume can count overlapping regions more than once. For the Sappho regression model, the estimate is 0.06261 ml and exported shell volume minus model volume is 0.06365 ml. The 2% test tolerance applies to this model, not to all geometries.
+
+For the FDM overhang regression, Prusa and Orca support estimates agree within 0.5% with net extrusion in the exported G-code support sections. This tolerance applies to that test and its profiles.
+
 The wheel includes the Rust extension and encoder licenses; no Rust toolchain is required at runtime. Vendored source provenance is recorded in `src/native/dragonfruit/core/SOURCES.json`.
 
 ## Native schema generators
