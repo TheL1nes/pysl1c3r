@@ -15,6 +15,11 @@ class ModelPreviewSettings(BaseSlicerSchema):
     width: int = Field(default=512, ge=32, le=4096)
     height: int = Field(default=512, ge=32, le=4096)
     view: Literal["isometric", "top"] = "isometric"
+    model_color: tuple[ColorChannel, ColorChannel, ColorChannel] = (
+        255,
+        255,
+        255,
+    )
     background: tuple[
         ColorChannel, ColorChannel, ColorChannel, ColorChannel
     ] = (255, 255, 255, 255)

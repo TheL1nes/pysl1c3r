@@ -42,6 +42,7 @@ def render_model_png(
     height: int,
     view: Literal["isometric", "top"],
     background: tuple[int, int, int, int],
+    model_color: tuple[int, int, int],
     /,
 ) -> bytes: ...
 

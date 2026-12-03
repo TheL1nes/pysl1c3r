@@ -168,6 +168,7 @@ class OrcaSlicerSlicer(
                 settings.height,
                 settings.view,
                 settings.background,
+                settings.model_color,
             )
         return ModelPreview(
             width=settings.width,
