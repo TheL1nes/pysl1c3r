@@ -441,6 +441,8 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
             );
             BoundingBoxf box;
             if (bed) for (const auto& point : bed->values) box.merge(point);
+            if (ensure_on_bed)
+                for (auto* object : model.objects) object->ensure_on_bed();
             if (arrange && !dont_arrange) {
 #ifdef PRUSA
                 if (!bed || bed->values.empty()) throw PlacementError("A build plate is required for arrangement");
@@ -490,8 +492,6 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
             else
 #endif
                 model.center_instances_around_point(box.defined ? box.center() : Vec2d(0, 0));
-            if (ensure_on_bed)
-                for (auto* object : model.objects) object->ensure_on_bed();
 #ifndef PRUSA
             if (arrange && !dont_arrange)
                 for (const auto* object : model.objects)
