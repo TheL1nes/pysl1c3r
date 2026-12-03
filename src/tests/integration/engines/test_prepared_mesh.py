@@ -49,7 +49,7 @@ def test_prepare_orca_mesh_for_dragonfruit(tmp_path: Path):
     assert result.geometry.min_y == pytest.approx(-result.geometry.max_y)
     assert result.geometry.min_z == pytest.approx(0, abs=1e-6)
     assert result.transform[3] == pytest.approx((0, 0, 0, 1))
-    expected = sorted(
+    expected = [
         tuple(
             sum(
                 result.transform[row][column] * (*point, 1)[column]
@@ -58,8 +58,10 @@ def test_prepare_orca_mesh_for_dragonfruit(tmp_path: Path):
             for row in range(3)
         )
         for point in vertices(original)
-    )
-    actual = sorted(vertices(result.output_path.read_bytes()))
+    ]
+    actual = vertices(result.output_path.read_bytes())
+    expected.sort(key=lambda point: tuple(round(value, 4) for value in point))
+    actual.sort(key=lambda point: tuple(round(value, 4) for value in point))
     assert len(actual) == len(expected)
     for actual_point, expected_point in zip(actual, expected, strict=True):
         assert actual_point == pytest.approx(expected_point, abs=1e-5)
