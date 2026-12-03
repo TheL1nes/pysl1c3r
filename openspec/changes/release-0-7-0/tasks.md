@@ -25,7 +25,7 @@
 - [x] 4.2 Expose auto-orientation, Z rotation and centering in the requested order; test transforms and bounds.
 - [x] 4.3 Implement plate arrangement and explicit placement failures; test multiple objects and insufficient volume.
 - [x] 4.4 Validate FDM and SLA support settings, painted regions, islands and collisions; add real-model regressions including Sappho.
-- [ ] 4.5 Compare estimated supports with exported geometry and document known limitations.
+- [x] 4.5 Compare estimated supports with exported geometry and document known limitations.
 
 ## 5. Estimates and previews
 
