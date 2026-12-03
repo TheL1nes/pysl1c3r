@@ -28,6 +28,8 @@ Volumes use ml (= cm³); geometry coordinates use mm. Weights use the configured
 
 STL, OBJ, 3MF and STEP are supported. Prusa's `merge` and Orca's `arrange` use upstream placement functions. Other supported transforms include scaling, rotations and placement on the bed; unsupported transforms raise an error. Native calculations release the GIL. `threads` controls parallelism; `release_memory` releases reusable allocator buffers after a job.
 
+Arranging models uses a single physical plate and raises `BuildPlateExceededError` if an object cannot fit within the configured volume. Orca arrangement respects bed exclusion areas and permits rotation when `allow_rotations=True`. Configuration validation reports placement failures without slicing.
+
 
 ## Inspecting 3MF projects
 
