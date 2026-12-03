@@ -1,7 +1,7 @@
 from slicer_engine.schemas.engines.dragonfruit import (
     DragonfruitSlicerSettings,
-    photon_mono_m7_max_standard_resin,
-    sonic_mega_8k_v2,
+    get_photon_mono_m7_max_standard_resin_settings,
+    get_sonic_mega_8k_v2_settings,
 )
 
 __all__: list[str] = []
@@ -12,7 +12,7 @@ def test_photon_standard_resin_profile() -> None:
     density = 1.13
     wait_before_exposure = 1
     # when
-    settings = photon_mono_m7_max_standard_resin(
+    settings = get_photon_mono_m7_max_standard_resin_settings(
         material_density_g_ml=density,
         wait_before_exposure_s=wait_before_exposure,
     )
@@ -45,7 +45,7 @@ def test_phrozen_profile_preserves_user_settings() -> None:
         exposure_time_s=4, material_density_g_ml=1.13
     )
     # when
-    result = sonic_mega_8k_v2(settings)
+    result = get_sonic_mega_8k_v2_settings(settings)
     # then
     assert (
         result.build_width_mm,

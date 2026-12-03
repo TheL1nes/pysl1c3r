@@ -135,22 +135,22 @@ print(OrcaSlicer(slicer_settings=settings).estimate(Path("model.stl")))
 
 The Orca profiles are not identical to Prusa's; for example, their infill patterns differ. The Orca profile names CORE One and does not explicitly identify CORE One+. Both profile sets use a 250 × 220 × 270 mm volume, as stated by [Prusa](https://www.prusa3d.com/core-one/).
 
-For Dragonfruit, `photon_mono_m7_max_standard_resin(material_density_g_ml=..., wait_before_exposure_s=...)` returns settings for the Photon Mono M7 Max and Anycubic Standard Resin at standard speed. [Anycubic's resin manual](https://store.anycubic.com/pages/resin-user-manual) supplies exposure, motion and 0.05 mm layer height; its [product listing](https://store.anycubic.com/collections/11th-aniversary) supplies the 298 × 164 × 300 mm volume. The caller must provide density and wait before exposure: the manufacturer's light-off time does not establish an equivalent Dragonfruit wait, and an exact density for grey resin has not been verified. Other fields, including support settings and wait after exposure, use library defaults, not verified manufacturer values.
+For Dragonfruit, `get_photon_mono_m7_max_standard_resin_settings(material_density_g_ml=..., wait_before_exposure_s=...)` returns settings for the Photon Mono M7 Max and Anycubic Standard Resin at standard speed. [Anycubic's resin manual](https://store.anycubic.com/pages/resin-user-manual) supplies exposure, motion and 0.05 mm layer height; its [product listing](https://store.anycubic.com/collections/11th-aniversary) supplies the 298 × 164 × 300 mm volume. The caller must provide density and wait before exposure: the manufacturer's light-off time does not establish an equivalent Dragonfruit wait, and an exact density for grey resin has not been verified. Other fields, including support settings and wait after exposure, use library defaults, not verified manufacturer values.
 
-`sonic_mega_8k_v2(settings)` returns a copy with the [Phrozen manufacturer's build volume](https://helpcenter.phrozen3d.com/hc/en-us/articles/6316129319705-How-to-Manually-Add-Your-3D-Printer-to-Slicer-Software). Exposure, density and motion remain the caller's settings; no manufacturer profile for this printer with Anycubic Standard Resin has been verified. Both Dragonfruit helpers are exported from `slicer_engine.schemas.engines.dragonfruit`.
+`get_sonic_mega_8k_v2_settings(settings)` returns a copy with the [Phrozen manufacturer's build volume](https://helpcenter.phrozen3d.com/hc/en-us/articles/6316129319705-How-to-Manually-Add-Your-3D-Printer-to-Slicer-Software). Exposure, density and motion remain the caller's settings; no manufacturer profile for this printer with Anycubic Standard Resin has been verified. Both Dragonfruit helpers are exported from `slicer_engine.schemas.engines.dragonfruit`.
 
 ```python
 from slicer_engine.schemas.engines.dragonfruit import (
     DragonfruitSlicerSettings,
-    photon_mono_m7_max_standard_resin,
-    sonic_mega_8k_v2,
+    get_photon_mono_m7_max_standard_resin_settings,
+    get_sonic_mega_8k_v2_settings,
 )
 
 # Replace these example values with measurements for your resin and printer.
-photon = photon_mono_m7_max_standard_resin(
+photon = get_photon_mono_m7_max_standard_resin_settings(
     material_density_g_ml=1.13, wait_before_exposure_s=0.5
 )
-phrozen = sonic_mega_8k_v2(DragonfruitSlicerSettings(
+phrozen = get_sonic_mega_8k_v2_settings(DragonfruitSlicerSettings(
     material_density_g_ml=1.13, exposure_time_s=3.5,
     bottom_exposure_time_s=30, bottom_layer_count=5,
     lift_distance_mm=8, lift_speed_mm_min=60,
