@@ -159,6 +159,7 @@ def read_prusa_project_settings(
     scalar_fields = {"printer_model", "printer_settings_id", "filament_vendor"}
     vector_fields = {"filament_colour", "filament_type", "filament_settings_id"}
     numeric_fields = {
+        "bed_shape",
         "filament_density",
         "filament_diameter",
         "nozzle_diameter",
@@ -174,14 +175,15 @@ def read_prusa_project_settings(
             or key not in scalar_fields | vector_fields | numeric_fields
         ):
             continue
-        if key in data or (key == "filament_vendor" and vendor is not None):
+        target = "printable_area" if key == "bed_shape" else key
+        if target in data or (key == "filament_vendor" and vendor is not None):
             raise ValueError(f"Duplicate Prusa project setting: {key}")
         if key == "filament_vendor":
             vendor = parse_prusa_scalar(value)
         elif key in vector_fields:
             data[key] = parse_prusa_strings(value)
         elif key in numeric_fields:
-            data[key] = value.split(",") if value else []
+            data[target] = value.split(",") if value else []
         else:
             data[key] = parse_prusa_scalar(value)
     settings = Project3MFSettings.model_validate(data)

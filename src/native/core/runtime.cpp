@@ -28,7 +28,6 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
-#include <algorithm>
 #include <cctype>
 #include <set>
 #include <mutex>
@@ -186,6 +185,112 @@ static Model load(const std::vector<std::string>& files, int plate_id = 0,
     }
     if (model.objects.empty()) throw std::invalid_argument("Empty model");
     return model;
+}
+
+static Transform3d project_transform(const configuration::json& values)
+{
+    if (!values.is_array() || values.size() != 12)
+        throw std::invalid_argument("A 3MF transform must have 12 values");
+    Transform3d transform = Transform3d::Identity();
+    for (size_t row = 0; row < 3; ++row) {
+        for (size_t column = 0; column < 3; ++column)
+            transform(row, column) = values[column * 3 + row].get<double>();
+        transform(row, 3) = values[9 + row].get<double>();
+    }
+    if (!transform.matrix().allFinite()) throw std::invalid_argument("Invalid 3MF transform");
+    return transform;
+}
+
+static void add_project_part(ModelObject& object, const configuration::json& part)
+{
+    const std::string file = part.at("file_path").get<std::string>();
+    Model source = load({file});
+    source.add_default_instances();
+    const Transform3d transform = project_transform(part.at("transform").at("values"));
+    for (const auto* source_object : source.objects)
+        for (const auto* source_instance : source_object->instances)
+            for (const auto* source_volume : source_object->volumes) {
+                auto* volume = object.add_volume(*source_volume);
+                const Transform3d placement = transform * source_instance->get_matrix() * source_volume->get_matrix();
+                volume->set_transformation(placement);
+                if (!volume->get_matrix().matrix().isApprox(placement.matrix(), 1e-8))
+                    throw std::invalid_argument("Part transform cannot be represented by the slicer");
+                if (!part.at("name").is_null()) volume->name = part.at("name").get<std::string>();
+                if (!part.at("material_slot").is_null())
+                    volume->config.set("extruder", part.at("material_slot").get<int>());
+            }
+}
+
+static DynamicPrintConfig project_config(const configuration::json& project)
+{
+    using configuration::json;
+    json options = json::object();
+    const auto& printer = project.at("printer");
+    if (!printer.is_null()) {
+        for (const auto& [source, target] : {
+                 std::pair{"model", "printer_model"},
+                 std::pair{"profile", "printer_settings_id"},
+                 std::pair{"nozzle_diameters_mm", "nozzle_diameter"}}) {
+            const auto& value = printer.at(source);
+            if (!value.is_null() && (!value.is_array() || !value.empty())) options[target] = value;
+        }
+        if (!printer.at("bed_shape_mm").is_null())
+#ifdef PRUSA
+            options["bed_shape"] = printer.at("bed_shape_mm");
+#else
+            options["printable_area"] = printer.at("bed_shape_mm");
+#endif
+    }
+    auto slots = project.at("material_slots").get<std::vector<json>>();
+    std::sort(slots.begin(), slots.end(), [](const auto& left, const auto& right) {
+        return left.at("slot").template get<int>() < right.at("slot").template get<int>();
+    });
+    for (size_t index = 0; index < slots.size(); ++index)
+        if (slots[index].at("slot").get<size_t>() != index + 1)
+            throw std::invalid_argument("Material slots must be consecutive from 1");
+    for (const auto& [source, target] : {
+             std::pair{"color", "filament_colour"}, std::pair{"material", "filament_type"},
+             std::pair{"profile", "filament_settings_id"}, std::pair{"density_g_cm3", "filament_density"},
+             std::pair{"diameter_mm", "filament_diameter"}, std::pair{"manufacturer", "filament_vendor"},
+             std::pair{"filament_id", "filament_ids"}}) {
+        json values = json::array();
+        bool any = false, missing = false;
+        for (const auto& slot : slots) {
+            const auto& value = slot.at(source);
+            any |= !value.is_null();
+            missing |= value.is_null();
+            values.push_back(value);
+        }
+        if (!any) continue;
+        if (missing) throw std::invalid_argument(std::string("Incomplete material setting: ") + source);
+#ifdef PRUSA
+        if (std::string(source) == "color" &&
+            std::any_of(values.begin(), values.end(), [](const auto& value) {
+                return value.template get<std::string>().size() != 7;
+            }))
+            throw std::invalid_argument("Prusa filament colors must be RGB");
+        if (std::string(source) == "filament_id")
+            throw std::invalid_argument("Prusa does not support filament IDs");
+        if (std::string(source) == "manufacturer") {
+            if (!std::all_of(values.begin(), values.end(), [&](const auto& value) { return value == values[0]; }))
+                throw std::invalid_argument("Prusa requires a shared filament manufacturer");
+            options[target] = values[0];
+            continue;
+        }
+#endif
+        options[target] = std::move(values);
+    }
+    DynamicPrintConfig config;
+    configuration::apply_json(config, options.dump());
+#ifndef PRUSA
+    if (!config.has("filament_colour")) {
+        // Orca's 3MF writer requires this option when writing plate metadata.
+        auto* colors = config.option<ConfigOptionStrings>("filament_colour", true);
+        const auto color = colors->values.at(0);
+        colors->values.resize(std::max<size_t>(1, slots.size()), color);
+    }
+#endif
+    return config;
 }
 
 static DynamicPrintConfig load_configuration(const std::string& technology,
@@ -937,6 +1042,91 @@ void export_project(const std::vector<std::string>& files, const std::string& ou
     const bool ok = store_3mf(output_path.c_str(), &model, &config, true);
 #else
     StoreParams params;
+    params.path = output_path.c_str();
+    params.model = &model;
+    params.config = &config;
+    const bool ok = store_bbs_3mf(params);
+#endif
+    if (!ok) throw std::runtime_error("Cannot write 3MF project");
+}
+
+void create_project(const std::string& project_json, const std::string& output_path)
+{
+    std::lock_guard<std::mutex> guard(mutex);
+    const auto project = configuration::json::parse(project_json);
+    DynamicPrintConfig config = project_config(project);
+    auto plates = project.at("plates");
+    if (!plates.is_array() || plates.empty()) throw std::invalid_argument("At least one plate is required");
+    std::sort(plates.begin(), plates.end(), [](const auto& left, const auto& right) {
+        return left.at("plate_id").template get<size_t>() < right.at("plate_id").template get<size_t>();
+    });
+#ifdef PRUSA
+    if (plates.size() > MultipleBeds::get_max_beds()) throw std::invalid_argument("Too many Prusa plates");
+    const auto* bed_shape = config.option<ConfigOptionPoints>("bed_shape");
+    MultipleBeds beds;
+#else
+    const auto* bed_shape = config.option<ConfigOptionPoints>("printable_area");
+#endif
+    if (plates.size() > 1 && (!bed_shape || bed_shape->values.size() < 3))
+        throw std::invalid_argument("Multiple plates require a printer bed shape");
+    BoundingBoxf bed;
+#ifndef PRUSA
+    Vec2d bed_size = Vec2d::Zero();
+#endif
+    if (bed_shape && !bed_shape->values.empty()) {
+        bed = BoundingBoxf(bed_shape->values);
+        if (bed.size().x() <= 0 || bed.size().y() <= 0) throw std::invalid_argument("Invalid printer bed shape");
+#ifdef PRUSA
+        beds.update_build_volume(bed);
+#else
+        bed_size = bed.size();
+#endif
+    }
+#ifndef PRUSA
+    std::vector<std::unique_ptr<PlateData>> plate_data;
+    StoreParams params;
+#endif
+    Model model;
+    for (size_t index = 0; index < plates.size(); ++index) {
+        const auto& plate = plates[index];
+        if (plate.at("plate_id").get<size_t>() != index + 1)
+            throw std::invalid_argument("Plate IDs must be consecutive from 1");
+#ifdef PRUSA
+        if (!plate.at("name").is_null()) throw std::invalid_argument("Prusa does not support plate names");
+        const Vec3d shift = beds.get_bed_translation(int(index));
+#else
+        const size_t columns = size_t(std::ceil(std::sqrt(double(plates.size()))));
+        const Vec3d shift(double(index % columns) * int(bed_size.x()) * 1.2,
+                          -double(index / columns) * int(bed_size.y()) * 1.2, 0.);
+        auto data = std::make_unique<PlateData>();
+        data->plate_index = int(index);
+        if (!plate.at("name").is_null()) data->plate_name = plate.at("name").get<std::string>();
+#endif
+        for (const auto& specification : plate.at("objects")) {
+            auto* object = model.add_object();
+            if (!specification.at("name").is_null()) object->name = specification.at("name").get<std::string>();
+            for (const auto& part : specification.at("parts")) add_project_part(*object, part);
+            if (object->volumes.empty()) throw std::invalid_argument("Project object contains no geometry");
+            auto* instance = object->add_instance();
+            Transform3d transform = project_transform(specification.at("transform").at("values"));
+            transform.translation() += shift;
+            Geometry::Transformation placement;
+            placement.set_matrix(transform);
+            instance->set_transformation(placement);
+            if (!instance->get_matrix().matrix().isApprox(transform.matrix(), 1e-8))
+                throw std::invalid_argument("Object transform cannot be represented by the slicer");
+#ifndef PRUSA
+            data->objects_and_instances.emplace_back(int(model.objects.size() - 1), 0);
+#endif
+        }
+#ifndef PRUSA
+        params.plate_data_list.push_back(data.get());
+        plate_data.push_back(std::move(data));
+#endif
+    }
+#ifdef PRUSA
+    const bool ok = store_3mf(output_path.c_str(), &model, &config, true);
+#else
     params.path = output_path.c_str();
     params.model = &model;
     params.config = &config;

@@ -118,4 +118,5 @@ PreparedMesh prepare_mesh(const std::string& file, const std::string& output_pat
                           const std::vector<std::pair<std::string, std::optional<double>>>& operations);
 #endif
 void export_project(const std::vector<std::string>& files, const std::string& output_path);
+void create_project(const std::string& project_json, const std::string& output_path);
 }
