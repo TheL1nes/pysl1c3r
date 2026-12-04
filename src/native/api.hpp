@@ -77,6 +77,10 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
 #else
            , int plate_id
 #endif
+           , const std::vector<size_t>& priority_profiles
+#ifndef PRUSA
+           , const std::vector<std::string>& filament_option_keys
+#endif
            );
 ConfigurationValidation validate_configuration(const std::vector<std::string>& files, const std::string& options_json,
     const std::vector<std::string>& profiles, const std::string& transforms_json, const std::string& technology,
@@ -86,6 +90,10 @@ ConfigurationValidation validate_configuration(const std::vector<std::string>& f
     const std::vector<std::vector<size_t>>& plate_instances
 #else
     , int plate_id
+#endif
+    , const std::vector<size_t>& priority_profiles
+#ifndef PRUSA
+    , const std::vector<std::string>& filament_option_keys
 #endif
     );
 #ifdef PRUSA

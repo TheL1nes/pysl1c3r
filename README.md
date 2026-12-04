@@ -35,6 +35,22 @@ Arranging models uses a single physical plate and raises `BuildPlateExceededErro
 
 `inspect_3mf_structure(path)` from `slicer_engine.utils.project_3mf` reads objects, plate references, materials, previews and saved estimates without slicing. `read_3mf_preview(project, preview)` from `slicer_engine.utils.project_3mf.preview` retrieves an embedded preview. Missing metadata remains absent, and unresolved plate references are reported explicitly.
 
+Convert a supported Bambu-compatible project to a separate PrusaSlicer project:
+
+```python
+from pathlib import Path
+from slicer_engine.utils.project_3mf import normalize_3mf_for_prusa
+
+result = normalize_3mf_for_prusa(
+    Path("bambu.3mf"), output_file_path=Path("prusa.3mf")
+)
+print(result.unconverted_settings, result.metadata_losses, result.property_losses)
+```
+
+The output must not already exist. The result also lists source archive entries and unreferenced objects omitted from the rebuilt project. It preserves supported part assignments, paint, geometry, plate placement and selected settings, including common infill patterns, skirt, nozzle temperatures and whether supports are enabled or restricted to the build plate. Support style and other unconverted settings are listed separately. `plate_metadata_losses` identifies omitted plate metadata, including physical extruder mappings; standard 3MF material properties and Orca face properties are also reported as lost. Inspect the result before using the converted project. Conversion requires resolved, consecutive plate references and, for multiple plates, a supported bed shape. It rejects ambiguous part mappings and unsupported geometry rather than guessing.
+
+Prusa and Orca use the print settings embedded in a 3MF as the base for slicing, estimation and configuration validation. Explicit profiles and settings supplied to the wrapper take precedence. Profile compatibility checks are skipped for 3MF because they cannot yet evaluate the project's complete configuration. Conflicting project settings in multiple files and settings outside the backend's valid ranges are rejected. A project's custom G-code must be compatible with the selected backend; incompatible commands are reported as errors.
+
 Inspection rejects duplicate or unsafe archive paths and limits archives to 10,000 entries and 2 GiB of declared uncompressed data. Model XML is limited to 512 MiB per entry, other XML to 64 MiB, and previews to 16 MiB; model structure and placement counts are also bounded. The model mesh is streamed rather than retained. ZIP directory metadata must still be read when opening an archive, and these checks do not establish that geometry is printable.
 
 ## Validating model geometry

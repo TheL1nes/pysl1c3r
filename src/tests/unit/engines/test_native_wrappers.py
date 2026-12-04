@@ -613,7 +613,8 @@ def test_partial_settings_preserve_instance_values(
         assert effective.transform_options.rotate == 0
         assert effective.transform_options.ensure_on_bed is False
         options = json.loads(engine.slicer.options_configuration(overrides))
-        assert "layer_height" not in options
+        assert options["layer_height"] == "0.15"
+        assert engine.slicer.priority_profiles((None, None, None), None) == []
         assert options["enable_support"] is False
         assert options["top_shell_layers"] == 0
         assert options["filament_retraction_length"] == [None]

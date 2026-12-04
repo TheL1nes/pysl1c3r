@@ -68,6 +68,7 @@ def validate_configuration(
     threads: int,
     release_memory: bool,
     plate_id: int = ...,
+    priority_profiles: list[int] = ...,
     /,
 ) -> ConfigurationValidation: ...
 def run(
@@ -81,6 +82,7 @@ def run(
     threads: int,
     release_memory: bool,
     plate_id: int = ...,
+    priority_profiles: list[int] = ...,
     /,
 ) -> Result: ...
 def info(file: str, /) -> ModelInfo: ...

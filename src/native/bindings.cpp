@@ -74,11 +74,12 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     m.def("validate_configuration", &validate_configuration, py::arg("files"), py::arg("options_json"), py::arg("profiles"),
         py::arg("transforms_json"), py::arg("technology"), py::arg("resources"), py::arg("threads"), py::arg("release_memory"),
         py::arg("filament_count") = 0, py::arg("assignments") = std::vector<MaterialAssignment>{}, py::arg("plate_id") = 0,
-        py::arg("plate_instances") = std::vector<std::vector<size_t>>{}, py::call_guard<py::gil_scoped_release>());
+        py::arg("plate_instances") = std::vector<std::vector<size_t>>{}, py::arg("priority_profiles") = std::vector<size_t>{},
+        py::arg("filament_option_keys") = std::vector<std::string>{}, py::call_guard<py::gil_scoped_release>());
 #else
     m.def("validate_configuration", &validate_configuration, py::arg("files"), py::arg("options_json"), py::arg("profiles"),
         py::arg("transforms_json"), py::arg("technology"), py::arg("resources"), py::arg("threads"), py::arg("release_memory"),
-        py::arg("plate_id") = 0, py::call_guard<py::gil_scoped_release>());
+        py::arg("plate_id") = 0, py::arg("priority_profiles") = std::vector<size_t>{}, py::call_guard<py::gil_scoped_release>());
 #endif
     py::class_<ProfileCompatibility>(m, "ProfileCompatibility", py::module_local())
         .def_readonly("checked", &ProfileCompatibility::checked)
@@ -88,11 +89,12 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     m.def("run", &run, py::arg("files"), py::arg("options_json"), py::arg("profiles"), py::arg("transforms_json"),
         py::arg("technology"), py::arg("output_path"), py::arg("resources"), py::arg("threads"), py::arg("release_memory"),
         py::arg("filament_count") = 0, py::arg("assignments") = std::vector<MaterialAssignment>{}, py::arg("plate_id") = 0,
-        py::arg("plate_instances") = std::vector<std::vector<size_t>>{}, py::call_guard<py::gil_scoped_release>());
+        py::arg("plate_instances") = std::vector<std::vector<size_t>>{}, py::arg("priority_profiles") = std::vector<size_t>{},
+        py::arg("filament_option_keys") = std::vector<std::string>{}, py::call_guard<py::gil_scoped_release>());
 #else
     m.def("run", &run, py::arg("files"), py::arg("options_json"), py::arg("profiles"), py::arg("transforms_json"),
         py::arg("technology"), py::arg("output_path"), py::arg("resources"), py::arg("threads"), py::arg("release_memory"),
-        py::arg("plate_id") = 0, py::call_guard<py::gil_scoped_release>());
+        py::arg("plate_id") = 0, py::arg("priority_profiles") = std::vector<size_t>{}, py::call_guard<py::gil_scoped_release>());
 #endif
     m.def("info", &info, py::call_guard<py::gil_scoped_release>());
 #ifndef PRUSA

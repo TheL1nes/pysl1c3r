@@ -31,9 +31,26 @@ def test_component_transform_is_composed_in_build_order(tmp_path):
     result = inspect_3mf_structure(project)
     placed = result.instances[0].placed_objects[0]
     assert placed.object_id == 1
+    assert placed.component_indices == (0,)
     assert placed.transform.values == pytest.approx(
         (0, 1, 0, -1, 0, 0, 0, 0, 1, 10, 22, 0)
     )
+
+
+def test_repeated_component_references_keep_distinct_paths(tmp_path):
+    project = tmp_path / "components.3mf"
+    with ZipFile(project, "w") as archive:
+        archive.writestr(
+            "3D/3dmodel.model",
+            '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+            '<resources><object id="1"/><object id="2"><components>'
+            '<component objectid="1"/><component objectid="1"/>'
+            '</components></object><object id="3"><components>'
+            '<component objectid="2"/></components></object></resources>'
+            '<build><item objectid="3"/></build></model>',
+        )
+    placed = inspect_3mf_structure(project).instances[0].placed_objects
+    assert [item.component_indices for item in placed] == [(0, 0), (0, 1)]
 
 
 def test_component_cycles_are_rejected(tmp_path):

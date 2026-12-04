@@ -13,17 +13,21 @@ __all__ = [
     "Project3MFComponent",
     "Project3MFInstance",
     "Project3MFMaterialSlot",
+    "Project3MFMetadataLoss",
+    "Project3MFNormalizationResult",
     "Project3MFObject",
     "Project3MFObjectMetadata",
     "Project3MFPart",
     "Project3MFPlacedObject",
     "Project3MFPlate",
     "Project3MFPlateInstance",
+    "Project3MFPlateMetadataLoss",
     "Project3MFPlateReferenceStatus",
     "Project3MFPreview",
     "Project3MFPreviewFormat",
     "Project3MFPreviewScope",
     "Project3MFPrinter",
+    "Project3MFPropertyLoss",
     "Project3MFSavedEstimate",
     "Project3MFSavedMaterial",
     "Project3MFSettings",
@@ -65,6 +69,7 @@ class Project3MFPreviewScope(StrEnum):
 
 
 class Project3MFSettings(BaseModel):
+    printable_area: list[str] = Field(default_factory=list)
     filament_colour: list[str | None] = Field(default_factory=list)
     filament_type: list[str | None] = Field(default_factory=list)
     filament_vendor: list[str | None] = Field(default_factory=list)
@@ -116,6 +121,7 @@ class Project3MFPrinter(BaseSlicerResult):
     source: Project3MFSource = Project3MFSource.BAMBU_COMPATIBLE
     model: str | None = None
     profile: str | None = None
+    bed_shape_mm: list[tuple[float, float]] | None = None
     nozzle_diameters_mm: list[Annotated[float, Field(gt=0)] | None] = Field(
         default_factory=list
     )
@@ -201,6 +207,7 @@ class Project3MFPlacedObject(BaseSlicerResult):
     model_path: str
     unit: Project3MFUnit
     transform: Project3MFTransform
+    component_indices: tuple[Annotated[int, Field(ge=0)], ...] = ()
 
 
 class Project3MFInstance(BaseSlicerResult):
@@ -269,3 +276,35 @@ class Project3MF(BaseSlicerResult):
     objects: list[Project3MFObject]
     instances: list[Project3MFInstance]
     plates: list[Project3MFPlate] | None = None
+
+
+class Project3MFMetadataLoss(BaseSlicerResult):
+    object_id: int = Field(ge=1)
+    part_index: int | None = Field(default=None, ge=0)
+    part_id: int | None = Field(default=None, ge=1)
+    keys: list[str] = Field(min_length=1)
+
+
+class Project3MFPlateMetadataLoss(BaseSlicerResult):
+    plate_id: int = Field(ge=1)
+    keys: list[str] = Field(min_length=1)
+
+
+class Project3MFPropertyLoss(BaseSlicerResult):
+    model_path: str
+    object_id: int = Field(ge=1)
+    object_defaults: bool = False
+    triangle_overrides: bool = False
+    face_properties: bool = False
+
+
+class Project3MFNormalizationResult(BaseSlicerResult):
+    output_file_path: FilePath
+    unconverted_settings: list[str] = Field(default_factory=list)
+    omitted_archive_entries: list[str] = Field(default_factory=list)
+    omitted_objects: list[Project3MFObject] = Field(default_factory=list)
+    metadata_losses: list[Project3MFMetadataLoss] = Field(default_factory=list)
+    plate_metadata_losses: list[Project3MFPlateMetadataLoss] = Field(
+        default_factory=list
+    )
+    property_losses: list[Project3MFPropertyLoss] = Field(default_factory=list)
