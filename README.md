@@ -35,6 +35,30 @@ Arranging models uses a single physical plate and raises `BuildPlateExceededErro
 
 `inspect_3mf_structure(path)` from `slicer_engine.utils.project_3mf` reads objects, plate references, materials, previews and saved estimates without slicing. `read_3mf_preview(project, preview)` from `slicer_engine.utils.project_3mf.preview` retrieves an embedded preview. Missing metadata remains absent, and unresolved plate references are reported explicitly.
 
+Create a project for PrusaSlicer FDM or OrcaSlicer from models:
+
+```python
+from pathlib import Path
+from slicer_engine import OrcaSlicer
+from slicer_engine.schemas.engines.project_3mf import (
+    Project3MFCreate, Project3MFCreateObject, Project3MFCreatePart,
+    Project3MFCreatePlate, Project3MFMaterialSlot, Project3MFPrinter,
+)
+
+project = Project3MFCreate(
+    plates=[Project3MFCreatePlate(plate_id=1, objects=[
+        Project3MFCreateObject(parts=[
+            Project3MFCreatePart(file_path=Path("model.stl"), material_slot=1)
+        ])
+    ])],
+    material_slots=[Project3MFMaterialSlot(slot=1, color="#FF0000", material="PLA")],
+    printer=Project3MFPrinter(bed_shape_mm=[(0, 0), (200, 0), (200, 200), (0, 200)]),
+)
+OrcaSlicer().create_project(project, output_file_path=Path("project.3mf"))
+```
+
+Objects and parts accept `Project3MFTransform` matrices in 3MF order. Plate and material slot IDs must be consecutive from 1. Multiple plates require a bed shape; Prusa does not support plate names, filament IDs or alpha in filament colors. Material settings supplied for one slot must also be supplied for the other slots. If colors are omitted, Orca writes its default filament color for each slot. Unsupported data and unrepresentable transforms raise an error. The output must not already exist, and source files are left untouched.
+
 Convert a supported Bambu-compatible project to a separate PrusaSlicer project:
 
 ```python

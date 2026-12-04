@@ -114,8 +114,9 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     m.def("prepare_mesh", &prepare_mesh, py::call_guard<py::gil_scoped_release>());
 #endif
     m.def("export_project", &export_project, py::call_guard<py::gil_scoped_release>());
+    m.def("create_project", &create_project, py::call_guard<py::gil_scoped_release>());
     std::vector<std::string> exports{
-        "Estimate", "ModelInfo", "Result", "export_project", "info", "run"};
+        "Estimate", "ModelInfo", "Result", "create_project", "export_project", "info", "run"};
     exports.insert(exports.end(), {"GeometryDiagnostics", "inspect_geometry"});
     exports.insert(exports.end(), {"STLRepairStats", "repair_stl"});
     exports.insert(exports.end(), {"ConfigurationValidation", "validate_configuration"});

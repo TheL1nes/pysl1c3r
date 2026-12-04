@@ -1,7 +1,14 @@
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, FilePath, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    FilePath,
+    field_validator,
+    model_validator,
+)
 
 from slicer_engine.core import BaseSlicerResult
 
@@ -11,6 +18,10 @@ __all__ = [
     "Project3MFBaseMaterialGroup",
     "Project3MFColorGroup",
     "Project3MFComponent",
+    "Project3MFCreate",
+    "Project3MFCreateObject",
+    "Project3MFCreatePart",
+    "Project3MFCreatePlate",
     "Project3MFInstance",
     "Project3MFMaterialSlot",
     "Project3MFMetadataLoss",
@@ -164,6 +175,67 @@ class Project3MFTransform(BaseSlicerResult):
         float,
         float,
     ] = (1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+
+class Project3MFCreatePart(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    file_path: FilePath
+    name: str | None = None
+    transform: Project3MFTransform = Field(default_factory=Project3MFTransform)
+    material_slot: int | None = Field(default=None, ge=1)
+
+
+class Project3MFCreateObject(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    parts: list[Project3MFCreatePart] = Field(min_length=1)
+    name: str | None = None
+    transform: Project3MFTransform = Field(default_factory=Project3MFTransform)
+
+
+class Project3MFCreatePlate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    plate_id: int = Field(ge=1)
+    objects: list[Project3MFCreateObject] = Field(min_length=1)
+    name: str | None = None
+
+
+class Project3MFCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    plates: list[Project3MFCreatePlate] = Field(min_length=1)
+    material_slots: list[Project3MFMaterialSlot] = Field(default_factory=list)
+    printer: Project3MFPrinter | None = None
+
+    @model_validator(mode="after")
+    def validate_references(self) -> "Project3MFCreate":
+        if self.printer is not None:
+            bed = self.printer.bed_shape_mm
+            if bed is not None and len(bed) < 3:
+                raise ValueError(
+                    "Printer bed shape needs at least three points"
+                )
+            if any(value is None for value in self.printer.nozzle_diameters_mm):
+                raise ValueError("Printer nozzle diameters cannot be missing")
+        plate_ids = [plate.plate_id for plate in self.plates]
+        slots = [slot.slot for slot in self.material_slots]
+        if len(set(plate_ids)) != len(plate_ids):
+            raise ValueError("Plate IDs must be unique")
+        if len(set(slots)) != len(slots):
+            raise ValueError("Material slots must be unique")
+        for plate in self.plates:
+            for obj in plate.objects:
+                for part in obj.parts:
+                    if (
+                        part.material_slot is not None
+                        and part.material_slot not in slots
+                    ):
+                        raise ValueError(
+                            "Part references an unknown material slot"
+                        )
+        return self
 
 
 class Project3MFComponent(BaseSlicerResult):
