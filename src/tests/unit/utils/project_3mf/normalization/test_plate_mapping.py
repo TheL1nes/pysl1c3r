@@ -27,6 +27,21 @@ def test_real_bambu_plate_translation():
     assert translations[1] == pytest.approx((48.8, 0))
 
 
+def test_fractional_bed_size_uses_orca_plate_spacing():
+    source = (
+        Path(__file__).parents[4]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    project = inspect_3mf_structure(source)
+    project.printers[0].bed_shape_mm = [
+        (0, 0),
+        (256.5, 0),
+        (256.5, 256.5),
+        (0, 256.5),
+    ]
+    assert prusa_plate_translations(project)[1] == pytest.approx((49.3, 0))
+
+
 def test_missing_bed_shape_is_rejected():
     source = (
         Path(__file__).parents[4]
