@@ -157,6 +157,7 @@ def prusa_enum_settings(
     for source_key, target_key in (
         ("sparse_infill_pattern", "fill_pattern"),
         ("seam_position", "seam_position"),
+        ("draft_shield", "draft_shield"),
     ):
         if source_key not in extra_settings:
             continue
@@ -167,6 +168,7 @@ def prusa_enum_settings(
             value = {
                 "sparse_infill_pattern": orca.sparse_infill_pattern,
                 "seam_position": orca.seam_position,
+                "draft_shield": orca.draft_shield,
             }[source_key]
             PrusaPrintOptions.model_validate({target_key: value})
         except ValidationError:
