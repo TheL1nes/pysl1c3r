@@ -262,6 +262,29 @@ def test_normalized_bambu_project_opens_in_prusa(tmp_path: Path):
     assert sha256(source.read_bytes()).digest() == original_hash
 
 
+def test_normalized_project_preserves_instance_transforms(tmp_path: Path):
+    source = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    original = inspect_3mf_structure(source)
+    output = normalize_3mf_for_prusa(
+        source, output_file_path=tmp_path / "normalized.3mf"
+    ).output_file_path
+    result = inspect_3mf_structure(output)
+    assert len(original.instances) == len(result.instances) == 2
+    for before, after in zip(original.instances, result.instances, strict=True):
+        assert after.transform.values[:9] == pytest.approx(
+            before.transform.values[:9]
+        )
+        assert after.transform.values[11] == pytest.approx(
+            before.transform.values[11]
+        )
+    assert result.instances[0].transform.values[9:11] == pytest.approx(
+        original.instances[0].transform.values[9:11]
+    )
+
+
 def test_normalized_dual_nozzle_project_opens_in_prusa(tmp_path: Path):
     source = (
         Path(__file__).parents[2]
