@@ -119,6 +119,7 @@ def test_incomplete_temperatures_are_reported(tmp_path: Path):
             json.dumps(
                 {
                     "enable_support": "1",
+                    "draft_shield": "enabled",
                     "sparse_infill_pattern": "crosshatch",
                     "seam_position": "aligned_back",
                     "wall_generator": None,
@@ -132,6 +133,7 @@ def test_incomplete_temperatures_are_reported(tmp_path: Path):
     with ZipFile(source) as archive:
         settings, missing = prusa_settings(project, archive)
         assert "; support_material = 1" in settings
+        assert "; draft_shield = enabled" in settings
         assert missing == [
             "nozzle_temperature",
             "nozzle_temperature_initial_layer",
