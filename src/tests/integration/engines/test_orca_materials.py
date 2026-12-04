@@ -12,6 +12,10 @@ from slicer_engine.schemas.engines.orca_slicer import (
     OrcaSlicerPrusaSliceSettings,
 )
 from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.orca_slicer.options.filament_options import (
+    OrcaSlicerFilamentOptions,
+    TemperatureOptions,
+)
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
@@ -33,6 +37,9 @@ def test_orca_assigns_materials_to_objects(tmp_path: Path) -> None:
         printer="Bambu Lab P1P 0.4 nozzle",
         process="0.20mm Standard @BBL P1P",
         filaments=["Generic PLA @BBL P1P", "Generic PETG @BBL P1P"],
+        filament_options=OrcaSlicerFilamentOptions(
+            temperature=TemperatureOptions(nozzle_temperature=[230])
+        ),
         options=PrintOptions(
             curr_bed_type="Textured PEI Plate", enable_prime_tower=True
         ),
@@ -46,6 +53,15 @@ def test_orca_assigns_materials_to_objects(tmp_path: Path) -> None:
     engine = OrcaSlicer()
     result = engine.slice(*files, settings=settings)
     assert result.settings.filament_density == pytest.approx([1.24, 1.27])
+    assert result.settings.nozzle_temperature == [230, 230]
+    assert settings.options is not None
+    settings.options.nozzle_temperature = [210, 250]
+    assert engine.slice(
+        *files, settings=settings
+    ).settings.nozzle_temperature == [
+        210,
+        250,
+    ]
     gcode = result.output_path.read_text()
     assert {"T0", "T1"} <= set(gcode.splitlines())
     assert {item.filament_slot for item in result.estimate.filaments} == {1, 2}

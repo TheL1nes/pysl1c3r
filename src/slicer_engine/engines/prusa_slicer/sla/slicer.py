@@ -72,6 +72,7 @@ class PSSLASlicer(
                 self.slicer_settings.threads,
                 self.slicer_settings.release_memory,
                 plate_id,
+                self.priority_profiles(profiles, settings),
             )
         return PrusaPrintEstimate.model_validate(
             result.estimate, from_attributes=True
@@ -99,6 +100,7 @@ class PSSLASlicer(
                 self.slicer_settings.threads,
                 self.slicer_settings.release_memory,
                 plate_id,
+                self.priority_profiles(profiles, settings),
             )
         return PrusaSliceResult(
             plate_id=plate_id or None,
