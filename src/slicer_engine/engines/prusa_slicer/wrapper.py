@@ -12,6 +12,7 @@ from slicer_engine.engines.base import (
 from slicer_engine.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
+from slicer_engine.schemas.engines.project_3mf import Project3MFCreate
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
     PSFDMSliceSettings,
@@ -117,6 +118,15 @@ class PrusaSlicer(
         )
         self.project_exporter = PSFDMProjectExporter(
             slicer_settings=self.slicer_settings
+        )
+
+    def create_project(
+        self, project: Project3MFCreate, *, output_file_path: Path
+    ) -> Path:
+        if not isinstance(self.project_exporter, PSFDMProjectExporter):
+            raise TypeError("Project creation requires an FDM project exporter")
+        return self.project_exporter.create(
+            project, output_file_path=output_file_path
         )
 
 
