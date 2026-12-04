@@ -36,7 +36,7 @@
 
 ## 6. 3MF creation, painting and normalization
 
-- [x] 6.1 Normalize supported Bambu projects for target slicers, preserving geometry, transforms, assignments and settings where supported; test real projects.
+- [ ] 6.1 Normalize supported Bambu projects for target slicers, preserving geometry, transforms, assignments and settings where supported; test real projects.
 - [ ] 6.2 Report unsupported and lost data, preserve the source and document conversion limitations; test round trips and loss reporting.
 - [ ] 6.3 Create 3MF projects from one or more models with typed objects, parts, transforms, plates, material slots and printer settings; verify generated projects in supported target slicers.
 - [ ] 6.4 Apply, replace and remove typed material and color paint on explicit model regions; test multiple materials, boundaries and invalid assignments without altering unrelated regions.

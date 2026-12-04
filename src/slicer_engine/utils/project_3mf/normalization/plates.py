@@ -26,36 +26,21 @@ def prusa_plate_translations(project: Project3MF) -> list[tuple[float, float]]:
         None,
     )
     shape = printer.bed_shape_mm if printer else None
-    if not plates or not shape or len(plates) > MAX_PRUSA_PLATES:
-        raise ValueError("Cannot map plates without a supported bed shape")
+    if not plates or len(plates) > MAX_PRUSA_PLATES:
+        raise ValueError("Cannot map an unsupported number of plates")
     if sorted(plate.plate_id for plate in plates) != list(
         range(1, len(plates) + 1)
     ) or any(not plate.instances for plate in plates):
         raise ValueError("Cannot map empty or nonconsecutive plates")
+    plate_indices = resolved_plate_indices(project)
+    if len(plates) == 1:
+        return [(0.0, 0.0)] * len(project.instances)
+    if not shape:
+        raise ValueError("Cannot map plates without a supported bed shape")
     width = max(x for x, _ in shape) - min(x for x, _ in shape)
     height = max(y for _, y in shape) - min(y for _, y in shape)
-    if (
-        width <= 0
-        or height <= 0
-        or width != int(width)
-        or height != int(height)
-    ):
+    if any(size <= 0 or size != int(size) for size in (width, height)):
         raise ValueError("Cannot map plates with an unsupported bed size")
-    plate_indices: list[list[int]] = []
-    for plate in plates:
-        indices = []
-        for ref in plate.instances:
-            if (
-                ref.status != Project3MFPlateReferenceStatus.RESOLVED
-                or ref.build_item_index is None
-            ):
-                raise ValueError("Cannot map unresolved plate instances")
-            indices.append(ref.build_item_index)
-        plate_indices.append(indices)
-    if sorted(index for indices in plate_indices for index in indices) != list(
-        range(len(project.instances))
-    ):
-        raise ValueError("Plate instances do not match build items")
     cols = isqrt(len(plates) - 1) + 1
     gap = min(
         PRUSA_MAX_PLATE_GAP_MM, hypot(width, height) * PRUSA_PLATE_GAP_FACTOR
@@ -81,3 +66,22 @@ def prusa_plate_translations(project: Project3MF) -> list[tuple[float, float]]:
         for index in indices:
             translations[index] = (dx, dy)
     return translations
+
+
+def resolved_plate_indices(project: Project3MF) -> list[list[int]]:
+    plate_indices: list[list[int]] = []
+    for plate in project.plates or []:
+        indices = []
+        for ref in plate.instances:
+            if (
+                ref.status != Project3MFPlateReferenceStatus.RESOLVED
+                or ref.build_item_index is None
+            ):
+                raise ValueError("Cannot map unresolved plate instances")
+            indices.append(ref.build_item_index)
+        plate_indices.append(indices)
+    if sorted(index for indices in plate_indices for index in indices) != list(
+        range(len(project.instances))
+    ):
+        raise ValueError("Plate instances do not match build items")
+    return plate_indices

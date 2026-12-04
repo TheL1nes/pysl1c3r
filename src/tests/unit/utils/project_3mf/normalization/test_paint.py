@@ -79,6 +79,49 @@ def test_reflected_paint_preserves_each_colored_region():
         assert paint_regions(paint, source) == paint_regions(reflected, target)
 
 
+@pytest.mark.parametrize(
+    ("paint", "expected"),
+    [
+        (
+            "481",
+            [(1, ((1, 0), (0, 1), (0, 0.5))), (2, ((0, 0.5), (0, 0), (1, 0)))],
+        ),
+        (
+            "0482",
+            [
+                (0, ((1, 0), (0.5, 0.5), (0.5, 0))),
+                (1, ((0.5, 0.5), (0, 1), (0.5, 0))),
+                (2, ((0, 1), (0, 0), (0.5, 0))),
+            ],
+        ),
+        (
+            "0480C3",
+            [
+                (0, ((1, 0), (0.5, 0.5), (0.5, 0))),
+                (1, ((0.5, 0.5), (0, 1), (0, 0.5))),
+                (2, ((0, 0.5), (0, 0), (0.5, 0))),
+                (3, ((0.5, 0.5), (0, 0.5), (0.5, 0))),
+            ],
+        ),
+    ],
+)
+def test_reflected_paint_matches_prusa_regions(
+    paint: str, expected: list[tuple[int, tuple[tuple[float, float], ...]]]
+):
+    # given: regions decoded by PrusaSlicer for the original triangle
+    target: Triangle = (
+        (Fraction(0), Fraction(0)),
+        (Fraction(0), Fraction(1)),
+        (Fraction(1), Fraction(0)),
+    )
+    # when
+    reflected = reflect_paint(paint)
+    # then
+    assert paint_regions(reflected, target) == sorted(
+        (tuple(sorted(points)), state) for state, points in expected
+    )
+
+
 def test_paint_plan_rejects_degenerate_vertex_mapping():
     with pytest.raises(ValueError, match="Cannot preserve reflected"):
         paint_plan(1, 0, (0, 0, 0))

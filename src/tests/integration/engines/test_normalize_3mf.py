@@ -7,7 +7,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine import PrusaSlicer
+from slicer_engine import OrcaSlicer, PrusaSlicer
 from slicer_engine.schemas.engines.prusa_slicer import PSFDMSliceSettings
 from slicer_engine.utils.project_3mf import inspect_3mf_structure, normalization
 from slicer_engine.utils.project_3mf.normalization import (
@@ -66,6 +66,10 @@ def test_normalized_bambu_project_opens_in_prusa(tmp_path: Path):
     output = result.output_file_path
     assert "machine_start_gcode" in result.unconverted_settings
     assert "filament_colour" not in result.unconverted_settings
+    assert "enable_support" not in result.unconverted_settings
+    assert "nozzle_temperature" not in result.unconverted_settings
+    assert "skirt_loops" not in result.unconverted_settings
+    assert "sparse_infill_pattern" not in result.unconverted_settings
     assert "Metadata/model_settings.config" in result.omitted_archive_entries
     assert any(
         loss.object_id == 12
@@ -91,8 +95,13 @@ def test_normalized_bambu_project_opens_in_prusa(tmp_path: Path):
         "#CD1126",
         "#FEFEFE",
     ]
-    info = PrusaSlicer().info(output)
-    assert info[0].number_of_facets > 0
+    original_info = OrcaSlicer().info(source)[0]
+    normalized_info = PrusaSlicer().info(output)[0]
+    assert normalized_info.number_of_facets == original_info.number_of_facets
+    assert normalized_info.number_of_parts == original_info.number_of_parts
+    assert normalized_info.volume == pytest.approx(
+        original_info.volume, rel=1e-5
+    )
     estimates = [
         PrusaSlicer().estimate(
             output, settings=PSFDMSliceSettings(output=tmp_path, plate_id=plate)
@@ -112,10 +121,62 @@ def test_normalized_dual_nozzle_project_opens_in_prusa(tmp_path: Path):
     result = normalize_3mf_for_prusa(
         source, output_file_path=tmp_path / "normalized.3mf"
     )
+    assert any(
+        loss.plate_id == 1
+        and "filament_maps" in loss.keys
+        and "model_instance/identify_id" in loss.keys
+        for loss in result.plate_metadata_losses
+    )
     info = PrusaSlicer().info(result.output_file_path)[0]
     assert info.number_of_parts == 8
     assert info.volume == pytest.approx(62.5778, rel=0.001)
     assert PrusaSlicer().estimate(result.output_file_path).material_g > 0
+
+
+def test_normalized_single_plate_without_bed_shape(tmp_path: Path):
+    source = (
+        Path(__file__).parents[2] / "test_data/models/three_mf/orca-badge.3mf"
+    )
+    assert not any(
+        printer.bed_shape_mm
+        for printer in inspect_3mf_structure(source).printers
+    )
+    result = normalize_3mf_for_prusa(
+        source, output_file_path=tmp_path / "normalized.3mf"
+    )
+    original = OrcaSlicer().info(source)[0]
+    normalized = PrusaSlicer().info(result.output_file_path)[0]
+    assert normalized.number_of_facets == original.number_of_facets
+    assert normalized.number_of_parts == original.number_of_parts
+    assert normalized.volume == pytest.approx(original.volume, rel=1e-5)
+    assert any(loss.face_properties for loss in result.property_losses)
+
+
+def test_fuzzy_skin_survives_prusa_round_trip(tmp_path: Path):
+    fixture = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    source = tmp_path / "painted.3mf"
+    with ZipFile(fixture) as original, ZipFile(source, "w") as archive:
+        for entry in original.infolist():
+            data = original.read(entry)
+            if entry.filename == "3D/Objects/object_1.model":
+                assert b'<triangle v1="0"' in data
+                data = data.replace(
+                    b'<triangle v1="0"',
+                    b'<triangle paint_fuzzy_skin="4" v1="0"',
+                    1,
+                )
+            archive.writestr(entry, data)
+    result = normalize_3mf_for_prusa(
+        source, output_file_path=tmp_path / "normalized.3mf"
+    )
+    output = PrusaSlicer().export_project(
+        result.output_file_path, output_file_path=tmp_path / "exported.3mf"
+    )
+    with ZipFile(output) as archive:
+        assert b'slic3rpe:fuzzy_skin="4"' in archive.read("3D/3dmodel.model")
 
 
 def test_part_inherits_object_extruder(tmp_path: Path):
