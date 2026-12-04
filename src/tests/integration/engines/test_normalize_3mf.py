@@ -133,6 +133,37 @@ def test_normalized_dual_nozzle_project_opens_in_prusa(tmp_path: Path):
     assert PrusaSlicer().estimate(result.output_file_path).material_g > 0
 
 
+def test_normalized_fractional_bed_keeps_both_plates(tmp_path: Path):
+    fixture = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    source = tmp_path / "fractional-bed.3mf"
+    with ZipFile(fixture) as original, ZipFile(source, "w") as archive:
+        for entry in original.infolist():
+            data = original.read(entry)
+            if entry.filename == "Metadata/project_settings.config":
+                settings = json.loads(data)
+                settings["printable_area"] = [
+                    "0x0",
+                    "256.5x0",
+                    "256.5x256.5",
+                    "0x256.5",
+                ]
+                data = json.dumps(settings).encode()
+            archive.writestr(entry, data)
+    result = normalize_3mf_for_prusa(
+        source, output_file_path=tmp_path / "normalized.3mf"
+    )
+    for plate in (1, 2):
+        estimate = PrusaSlicer().estimate(
+            result.output_file_path,
+            settings=PSFDMSliceSettings(output=tmp_path, plate_id=plate),
+        )
+        assert estimate.plate_id == plate
+        assert estimate.material_g > 0
+
+
 def test_normalized_single_plate_without_bed_shape(tmp_path: Path):
     source = (
         Path(__file__).parents[2] / "test_data/models/three_mf/orca-badge.3mf"

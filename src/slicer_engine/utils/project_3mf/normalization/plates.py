@@ -39,7 +39,7 @@ def prusa_plate_translations(project: Project3MF) -> list[tuple[float, float]]:
         raise ValueError("Cannot map plates without a supported bed shape")
     width = max(x for x, _ in shape) - min(x for x, _ in shape)
     height = max(y for _, y in shape) - min(y for _, y in shape)
-    if any(size <= 0 or size != int(size) for size in (width, height)):
+    if any(int(size) <= 0 for size in (width, height)):
         raise ValueError("Cannot map plates with an unsupported bed size")
     cols = isqrt(len(plates) - 1) + 1
     gap = min(
@@ -57,11 +57,11 @@ def prusa_plate_translations(project: Project3MF) -> list[tuple[float, float]]:
         )
         dx = (
             prusa_col * (width + gap)
-            - col * width * (1 + BAMBU_PLATE_GAP_FACTOR)
+            - col * int(width) * (1 + BAMBU_PLATE_GAP_FACTOR)
         ) / scale
         dy = (
             prusa_row * (height + gap)
-            + row * height * (1 + BAMBU_PLATE_GAP_FACTOR)
+            + row * int(height) * (1 + BAMBU_PLATE_GAP_FACTOR)
         ) / scale
         for index in indices:
             translations[index] = (dx, dy)
