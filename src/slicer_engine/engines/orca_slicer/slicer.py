@@ -228,11 +228,13 @@ class OrcaSlicerSlicer(
         profile_errors: list[str] = []
         with generate_orca_slicer_slice_files(effective) as profiles:
             with native_errors(NativeSlicerError):
+                priorities = self.priority_profiles(profiles, settings)
                 if (
                     all(profiles)
                     and effective.printer
                     and effective.process
                     and effective.filaments
+                    and not any(file.suffix.lower() == ".3mf" for file in files)
                 ):
                     compatibility = orca.check_profile_compatibility(
                         self.options_configuration(settings),
@@ -256,6 +258,8 @@ class OrcaSlicerSlicer(
                     native_material_assignments(effective.material_assignments),
                     effective.plate_id or 0,
                     plate_instances,
+                    priorities,
+                    self.filament_option_keys(settings),
                 )
         return ConfigurationValidation.from_native(
             result, profile_checked, profile_errors
@@ -298,6 +302,8 @@ class OrcaSlicerSlicer(
                     native_material_assignments(effective.material_assignments),
                     effective.plate_id or 0,
                     plate_instances,
+                    self.priority_profiles(profiles, settings),
+                    self.filament_option_keys(settings),
                 )
         return OrcaPrintEstimate.model_validate(
             result.estimate, from_attributes=True
@@ -329,6 +335,8 @@ class OrcaSlicerSlicer(
                     native_material_assignments(effective.material_assignments),
                     effective.plate_id or 0,
                     plate_instances,
+                    self.priority_profiles(profiles, settings),
+                    self.filament_option_keys(settings),
                 )
         return OrcaSliceResult(
             estimate=OrcaPrintEstimate.model_validate(
@@ -339,27 +347,66 @@ class OrcaSlicerSlicer(
             calculation_time=result.calculation_time,
         )
 
+    def priority_profiles(
+        self,
+        profiles: tuple[Path | None, ...],
+        settings: OrcaSlicerSliceSettingsType | None,
+    ) -> list[int]:
+        if not all(profiles):
+            return []
+        fields = {
+            field
+            for layer in (self.slicer_settings, settings)
+            if layer is not None
+            for field in ("printer", "process", "filaments")
+            if field in layer.model_fields_set
+            and getattr(layer, field) is not None
+        }
+        default_filaments = (
+            type(self.slicer_settings)
+            .model_fields["filaments"]
+            .get_default(call_default_factory=True)
+        )
+        if self.slicer_settings.filaments != default_filaments:
+            fields.add("filaments")
+        result = []
+        if "printer" in fields:
+            result.append(0)
+        if "process" in fields:
+            result.append(1)
+        if "filaments" in fields:
+            result.extend(range(2, len(profiles)))
+        return result
+
+    def filament_option_keys(
+        self, settings: OrcaSlicerSliceSettingsType | None
+    ) -> list[str]:
+        keys: set[str] = set()
+        for layer in (self.slicer_settings, settings):
+            if layer is not None:
+                if layer.process_options is not None:
+                    keys.difference_update(layer.process_options.to_dict())
+                if layer.filament_options is not None:
+                    keys.update(layer.filament_options.to_dict())
+                if layer.options is not None:
+                    keys.difference_update(layer.options.model_fields_set)
+        return sorted(keys)
+
     def options_configuration(
         self, settings: OrcaSlicerSliceSettingsType | None
     ) -> str:
-        excluded = set(BaseSlicerSchema.model_fields)
-        if settings is not None:
-            for group in (settings.process_options, settings.filament_options):
-                if group is not None:
-                    excluded.update(group.to_dict())
-        options = (
-            self.slicer_settings.options.model_dump(
-                mode="json", exclude_unset=True, exclude=excluded
-            )
-            if self.slicer_settings.options is not None
-            else {}
-        )
-        if settings is not None and settings.options is not None:
-            options.update(
-                settings.options.model_dump(
-                    mode="json",
-                    exclude_unset=True,
-                    exclude=set(BaseSlicerSchema.model_fields),
-                )
-            )
+        options = {}
+        for layer in (self.slicer_settings, settings):
+            if layer is not None:
+                for group in (layer.process_options, layer.filament_options):
+                    if group is not None:
+                        options.update(group.to_dict())
+                if layer.options is not None:
+                    options.update(
+                        layer.options.model_dump(
+                            mode="json",
+                            exclude_unset=True,
+                            exclude=set(BaseSlicerSchema.model_fields),
+                        )
+                    )
         return json.dumps(options)
