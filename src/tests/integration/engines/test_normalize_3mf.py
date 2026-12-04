@@ -8,13 +8,162 @@ from zipfile import ZipFile
 import pytest
 
 from slicer_engine import OrcaSlicer, PrusaSlicer
+from slicer_engine.core import NativeSlicerError
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationCheck,
+)
+from slicer_engine.schemas.engines.orca_slicer.input import (
+    PrintOptions as OrcaPrintOptions,
+)
+from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+    LayersAndPerimetersOptions,
+    OrcaSlicerProcessOptions,
+)
+from slicer_engine.schemas.engines.orca_slicer.settings.slice_settings import (
+    OrcaSlicerBBLSliceSettings,
+)
+from slicer_engine.schemas.engines.orca_slicer.settings.slicer_settings import (
+    OrcaSlicerBBLSlicerSettings,
+)
 from slicer_engine.schemas.engines.prusa_slicer import PSFDMSliceSettings
+from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
 from slicer_engine.utils.project_3mf import inspect_3mf_structure, normalization
 from slicer_engine.utils.project_3mf.normalization import (
     normalize_3mf_for_prusa,
 )
 
 __all__: list[str] = []
+
+
+def test_normalized_project_settings_are_used_and_can_be_overridden(
+    tmp_path: Path,
+):
+    fixture = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    estimates = []
+    overridden = []
+    projects = []
+    engine = PrusaSlicer()
+    for shield in ("disabled", "enabled"):
+        source = tmp_path / f"{shield}.3mf"
+        with ZipFile(fixture) as original, ZipFile(source, "w") as archive:
+            for entry in original.infolist():
+                data = original.read(entry)
+                if entry.filename == "Metadata/project_settings.config":
+                    settings = json.loads(data)
+                    settings.update(
+                        draft_shield=shield, skirt_loops="1", skirt_height="1"
+                    )
+                    data = json.dumps(settings).encode()
+                archive.writestr(entry, data)
+        project = normalize_3mf_for_prusa(
+            source, output_file_path=tmp_path / f"{shield}-prusa.3mf"
+        ).output_file_path
+        projects.append(project)
+        estimates.append(
+            engine.estimate(
+                project,
+                settings=PSFDMSliceSettings(output=tmp_path, plate_id=1),
+            ).material_g
+        )
+        overridden.append(
+            engine.estimate(
+                project,
+                settings=PSFDMSliceSettings(
+                    output=tmp_path,
+                    plate_id=1,
+                    options=PrintOptions(
+                        draft_shield="disabled", skirts=1, skirt_height=1
+                    ),
+                ),
+            ).material_g
+        )
+        if shield == "enabled":
+            validation = engine.validate_configuration(
+                project,
+                settings=PSFDMSliceSettings(output=tmp_path, plate_id=1),
+            )
+            assert (
+                ConfigurationCheck.PROFILE_COMPATIBILITY in validation.skipped
+            )
+            result = engine.slice(
+                project,
+                settings=PSFDMSliceSettings(
+                    output=tmp_path,
+                    plate_id=1,
+                    print_profile="P1P Standard - 0.20mm",
+                ),
+            )
+            assert result.settings.draft_shield == "disabled"
+    assert estimates[0] != pytest.approx(estimates[1])
+    assert overridden[0] == pytest.approx(overridden[1])
+    with pytest.raises(NativeSlicerError, match="Conflicting 3MF project"):
+        engine.estimate(*projects)
+
+
+def test_orca_project_settings_are_used_and_can_be_overridden(tmp_path: Path):
+    fixture = (
+        Path(__file__).parents[2] / "test_data/models/three_mf/orca-badge.3mf"
+    )
+    estimates = []
+    overridden = []
+    projects = []
+    engine = OrcaSlicer()
+    for walls in (1, 5):
+        project = tmp_path / f"{walls}.3mf"
+        with ZipFile(fixture) as original, ZipFile(project, "w") as archive:
+            for entry in original.infolist():
+                data = original.read(entry)
+                if entry.filename == "Metadata/project_settings.config":
+                    settings = json.loads(data)
+                    settings["wall_loops"] = str(walls)
+                    data = json.dumps(settings).encode()
+                archive.writestr(entry, data)
+        projects.append(project)
+        estimates.append(engine.estimate(project).estimated_print_time)
+        for settings in (
+            OrcaSlicerBBLSliceSettings(
+                outputdir=tmp_path, options=OrcaPrintOptions(wall_loops=1)
+            ),
+            OrcaSlicerBBLSliceSettings(
+                outputdir=tmp_path,
+                process_options=OrcaSlicerProcessOptions(
+                    layers_and_perimeters=LayersAndPerimetersOptions(
+                        wall_loops=1
+                    )
+                ),
+            ),
+        ):
+            overridden.append(
+                engine.estimate(project, settings=settings).estimated_print_time
+            )
+        if walls == 5:
+            validation = engine.validate_configuration(project)
+            assert (
+                ConfigurationCheck.PROFILE_COMPATIBILITY in validation.skipped
+            )
+            result = engine.slice(
+                project,
+                settings=OrcaSlicerBBLSliceSettings(
+                    outputdir=tmp_path,
+                    printer="Bambu Lab P1P 0.4 nozzle",
+                    process="0.20mm Standard @BBL P1P",
+                    filaments=["Generic PLA @BBL P1P"],
+                ),
+            )
+            assert result.settings.wall_loops == 2
+    assert estimates[0] != pytest.approx(estimates[1])
+    assert all(value == pytest.approx(overridden[0]) for value in overridden)
+    slicer_settings = OrcaSlicerBBLSlicerSettings()
+    slicer_settings.filaments.append("Bambu PLA Basic @BBL X1C")
+    result = OrcaSlicer(slicer_settings=slicer_settings).slice(
+        projects[0], settings=OrcaSlicerBBLSliceSettings(outputdir=tmp_path)
+    )
+    assert len(result.settings.filament_density) == 2
+    with pytest.raises(NativeSlicerError, match="Conflicting 3MF project"):
+        engine.estimate(*projects)
 
 
 def test_normalization_does_not_overwrite_existing_files(tmp_path: Path):

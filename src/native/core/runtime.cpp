@@ -5,6 +5,7 @@
 #include "libslic3r/BuildVolume.hpp"
 #include "libslic3r/Preset.hpp"
 #include "libslic3r/PlaceholderParser.hpp"
+#include <boost/algorithm/string/predicate.hpp>
 #ifdef PRUSA
 #include "libslic3r/FileReader.hpp"
 #include "libslic3r/GCode/GCodeProcessor.hpp"
@@ -20,7 +21,6 @@
 #include "libslic3r/Format/bbs_3mf.hpp"
 #include "libslic3r/ModelArrange.hpp"
 #include "libslic3r/Orient.hpp"
-#include <boost/algorithm/string/predicate.hpp>
 #endif
 #include <tbb/task_arena.h>
 #include <tbb/scalable_allocator.h>
@@ -136,27 +136,52 @@ static arrangement::ArrangePolygons bed_exclusions(const DynamicPrintConfig& con
 }
 #endif
 
-static Model load(const std::vector<std::string>& files, int plate_id = 0)
+static Model load(const std::vector<std::string>& files, int plate_id = 0,
+                  DynamicPrintConfig* project_config = nullptr
+#ifdef PRUSA
+                  , boost::optional<Semver>* project_version = nullptr
+#endif
+                  )
 {
     if (files.empty()) throw std::invalid_argument("At least one model is required");
 #ifndef PRUSA
     set_temporary_dir(std::filesystem::temp_directory_path().string());
 #endif
     Model model;
+    bool has_project_config = false;
     for (const auto& file : files) {
         if (!std::filesystem::is_regular_file(file)) throw std::invalid_argument("Model does not exist: " + file);
+        DynamicPrintConfig imported_config;
+        ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Enable);
+        const bool import_config = project_config && boost::algorithm::iends_with(file, ".3mf");
 #ifdef PRUSA
-        Model part = FileReader::load_model(file);
+        boost::optional<Semver> version;
+        Model part = import_config
+            ? FileReader::load_model_with_config(file, &imported_config, &substitutions,
+                version, FileReader::LoadAttribute::AddDefaultInstances)
+            : FileReader::load_model(file);
+        if (project_version && import_config) *project_version = version;
 #else
         constexpr double step_linear_deflection_mm = 0.003;
         constexpr double step_angular_deflection_rad = 0.5;
+        std::vector<Preset*> project_presets;
+        ScopeGuard cleanup_presets([&] { for (auto* preset : project_presets) delete preset; });
         const auto strategy = LoadStrategy::AddDefaultInstances | LoadStrategy::LoadModel;
         Model part = boost::algorithm::iends_with(file, ".step") || boost::algorithm::iends_with(file, ".stp")
             ? Model::read_from_step(file, strategy, nullptr, nullptr, nullptr,
                 step_linear_deflection_mm, step_angular_deflection_rad, false)
-            : Model::read_from_file(file, nullptr, nullptr, strategy, nullptr, nullptr,
+            : Model::read_from_file(file, import_config ? &imported_config : nullptr,
+                import_config ? &substitutions : nullptr,
+                import_config ? strategy | LoadStrategy::LoadConfig : strategy, nullptr, &project_presets,
                 nullptr, nullptr, nullptr, nullptr, nullptr, plate_id);
 #endif
+        if (import_config && !imported_config.keys().empty()) {
+            if (has_project_config && (!project_config->diff(imported_config).empty() ||
+                                       !imported_config.diff(*project_config).empty()))
+                throw std::invalid_argument("Conflicting 3MF project configurations are not supported");
+            project_config->apply(imported_config, true);
+            has_project_config = true;
+        }
         for (const auto* object : part.objects) model.add_object(*object);
     }
     if (model.objects.empty()) throw std::invalid_argument("Empty model");
@@ -165,7 +190,10 @@ static Model load(const std::vector<std::string>& files, int plate_id = 0)
 
 static DynamicPrintConfig load_configuration(const std::string& technology,
                                              const std::vector<std::string>& profiles,
-                                             const std::string& options_json, size_t filament_count = 0)
+                                             const std::string& options_json, size_t filament_count = 0,
+                                             const DynamicPrintConfig* project_config = nullptr,
+                                             const std::vector<size_t>& priority_profiles = {},
+                                             const std::vector<std::string>& filament_option_keys = {})
 {
     if (filament_count > profiles.size()) throw std::invalid_argument("Invalid filament profile count");
     DynamicPrintConfig config;
@@ -174,45 +202,70 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
     else
 #endif
         config.apply(FullPrintConfig(), true);
+    auto apply_profiles = [&](const std::vector<std::string>& paths, size_t filaments) {
 #ifndef PRUSA
-    std::vector<DynamicPrintConfig> filament_configs;
+        std::vector<DynamicPrintConfig> filament_configs;
 #endif
-    size_t index = 0;
-    for (const auto& profile : profiles) {
-        if (!std::filesystem::is_regular_file(profile)) throw std::invalid_argument("Profile does not exist: " + profile);
+        size_t index = 0;
+        for (const auto& profile : paths) {
+            if (!std::filesystem::is_regular_file(profile)) throw std::invalid_argument("Profile does not exist: " + profile);
 #ifdef PRUSA
-        config.load(profile, ForwardCompatibilitySubstitutionRule::Disable);
+            config.load(profile, ForwardCompatibilitySubstitutionRule::Disable);
 #else
-        ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Disable);
-        std::map<std::string, std::string> values;
-        std::string reason;
-        DynamicPrintConfig filament;
-        DynamicPrintConfig& destination = filament_count > 1 && index >= profiles.size() - filament_count ? filament : config;
-        if (destination.load_from_json(profile, substitutions, true, values, reason) != 0)
-            throw std::invalid_argument("Invalid profile: " + reason);
-        if (&destination == &filament) filament_configs.emplace_back(std::move(filament));
+            ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Disable);
+            std::map<std::string, std::string> values;
+            std::string reason;
+            DynamicPrintConfig filament;
+            DynamicPrintConfig& destination = filaments > 1 && index >= paths.size() - filaments ? filament : config;
+            if (destination.load_from_json(profile, substitutions, true, values, reason) != 0)
+                throw std::invalid_argument("Invalid profile: " + reason);
+            if (&destination == &filament) filament_configs.emplace_back(std::move(filament));
 #endif
-        ++index;
-    }
+            ++index;
+        }
 #ifndef PRUSA
-    if (filament_count > 1) {
-        for (const auto& key : Preset::filament_options()) {
-            if (key == "compatible_prints" || key == "compatible_printers") continue;
-            auto* destination = config.option(key, false);
-            if (!destination) continue;
-            if (destination->is_scalar()) {
-                if (const auto* source = filament_configs.front().option(key)) destination->set(source);
-            } else {
-                auto* values = static_cast<ConfigOptionVectorBase*>(destination);
-                values->resize(filament_count);
-                for (size_t i = 0; i < filament_count; ++i)
-                    if (const auto* source = filament_configs[i].option(key)) values->set_at(source, i, 0);
+        if (filaments > 1) {
+            for (const auto& key : Preset::filament_options()) {
+                if (key == "compatible_prints" || key == "compatible_printers") continue;
+                auto* destination = config.option(key, false);
+                if (!destination) continue;
+                if (destination->is_scalar()) {
+                    if (const auto* source = filament_configs.front().option(key)) destination->set(source);
+                } else {
+                    auto* values = static_cast<ConfigOptionVectorBase*>(destination);
+                    values->resize(filaments);
+                    for (size_t i = 0; i < filaments; ++i)
+                        if (const auto* source = filament_configs[i].option(key)) values->set_at(source, i, 0);
+                }
             }
         }
+#endif
+    };
+    apply_profiles(profiles, filament_count);
+    if (project_config && !project_config->keys().empty()) {
+        config.apply(*project_config, true);
+        std::vector<std::string> selected_profiles;
+        size_t selected_filaments = 0;
+        for (const auto index : priority_profiles) {
+            if (index >= profiles.size()) throw std::invalid_argument("Invalid profile index");
+            selected_profiles.push_back(profiles[index]);
+            if (index >= profiles.size() - filament_count) ++selected_filaments;
+        }
+        apply_profiles(selected_profiles, selected_filaments);
     }
+#ifndef PRUSA
+    const auto* original_diameters = config.option<ConfigOptionFloats>("filament_diameter");
+    const auto material_count = original_diameters ? original_diameters->size() : 0;
 #endif
     configuration::apply_json(config, options_json);
 #ifndef PRUSA
+    for (const auto& key : filament_option_keys) {
+        auto* values = dynamic_cast<ConfigOptionVectorBase*>(config.option(key, false));
+        if (values && !values->empty() && material_count > 1) {
+            values->resize(material_count);
+            for (size_t i = 1; i < material_count; ++i) values->set_at(values, i, 0);
+        }
+    }
     auto* colours = config.option<ConfigOptionStrings>("filament_colour");
     const auto* diameters = config.option<ConfigOptionFloats>("filament_diameter");
     if (colours && diameters && colours->size() < diameters->size()) {
@@ -342,6 +395,10 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
 #else
            , int plate_id
 #endif
+           , const std::vector<size_t>& priority_profiles
+#ifndef PRUSA
+           , const std::vector<std::string>& filament_option_keys
+#endif
            )
 {
     if (threads < 1) throw std::invalid_argument("threads must be positive");
@@ -365,9 +422,22 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
         arena.execute([&] {
             set_logging_level(0);
             if (!resources.empty()) set_resources_dir(resources);
+            DynamicPrintConfig project_config;
+#ifdef PRUSA
+            boost::optional<Semver> project_version;
+            Model model = load(files, plate_id, &project_config, &project_version);
+#else
+            Model model = load(files, plate_id, &project_config);
+#endif
             DynamicPrintConfig config = load_configuration(technology, profiles, options_json
 #ifndef PRUSA
                 , filament_count
+#else
+                , 0
+#endif
+                , &project_config, priority_profiles
+#ifndef PRUSA
+                , filament_option_keys
 #endif
             );
             result.output_path = output_path;
@@ -391,25 +461,24 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
             }
 #endif
             if (technology == "fdm") config.normalize_fdm();
-            if (validation) {
+            if (validation || !project_config.keys().empty()) {
+                std::string config_error;
 #ifdef PRUSA
-                validation->error = technology == "sla" ? validate_sla_configuration(config) : config.validate();
+                config_error = technology == "sla" ? validate_sla_configuration(config) : config.validate();
 #else
                 for (const auto& [setting, message] : config.validate()) {
-                    if (!validation->error.empty()) validation->error += "; ";
-                    validation->error += setting + ": " + message;
+                    if (!config_error.empty()) config_error += "; ";
+                    config_error += setting + ": " + message;
                 }
 #endif
-                if (!validation->error.empty()) return;
+                if (!config_error.empty()) {
+                    if (!validation) throw std::invalid_argument(config_error);
+                    validation->error = std::move(config_error);
+                    return;
+                }
             }
 #ifdef PRUSA
-            boost::optional<Semver> project_version;
-            Model model;
             if (plate_id) {
-                DynamicPrintConfig project_config;
-                ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Enable);
-                model = FileReader::load_model_with_config(files.front(), &project_config, &substitutions,
-                    project_version, FileReader::LoadAttribute::AddDefaultInstances);
                 if (plate_id > MultipleBeds::get_max_beds()) throw std::invalid_argument("Plate number exceeds PrusaSlicer limit");
                 const auto* shape = config.option<ConfigOptionPoints>("bed_shape");
                 if (!shape || shape->values.empty()) throw std::invalid_argument("Plate selection requires a configured bed shape");
@@ -436,9 +505,7 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
                     }
                 }
                 model = std::move(selected);
-            } else model = load(files);
-#else
-            Model model = load(files, plate_id);
+            }
 #endif
 #ifndef PRUSA
             if (plate_id) {
@@ -653,6 +720,10 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
 #else
            , int plate_id
 #endif
+           , const std::vector<size_t>& priority_profiles
+#ifndef PRUSA
+           , const std::vector<std::string>& filament_option_keys
+#endif
            )
 {
     return run_impl(files, options_json, profiles, transforms_json, technology, output_path, resources, threads, release_memory, nullptr
@@ -660,6 +731,10 @@ Result run(const std::vector<std::string>& files, const std::string& options_jso
         , filament_count, assignments, plate_id, plate_instances
 #else
         , plate_id
+#endif
+        , priority_profiles
+#ifndef PRUSA
+        , filament_option_keys
 #endif
     );
 }
@@ -673,6 +748,10 @@ ConfigurationValidation validate_configuration(const std::vector<std::string>& f
 #else
     , int plate_id
 #endif
+    , const std::vector<size_t>& priority_profiles
+#ifndef PRUSA
+    , const std::vector<std::string>& filament_option_keys
+#endif
     )
 {
     ConfigurationValidation validation;
@@ -681,6 +760,10 @@ ConfigurationValidation validate_configuration(const std::vector<std::string>& f
         , filament_count, assignments, plate_id, plate_instances
 #else
         , plate_id
+#endif
+        , priority_profiles
+#ifndef PRUSA
+        , filament_option_keys
 #endif
     ); } catch (const PlacementError& error) {
         validation.model_checked = true;

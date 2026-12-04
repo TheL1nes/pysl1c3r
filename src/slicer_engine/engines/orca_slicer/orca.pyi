@@ -132,6 +132,8 @@ def validate_configuration(
     assignments: list[MaterialAssignment] = ...,
     plate_id: int = ...,
     plate_instances: list[list[int]] = ...,
+    priority_profiles: list[int] = ...,
+    filament_option_keys: list[str] = ...,
     /,
 ) -> ConfigurationValidation: ...
 def run(
@@ -148,6 +150,8 @@ def run(
     assignments: list[MaterialAssignment] = ...,
     plate_id: int = ...,
     plate_instances: list[list[int]] = ...,
+    priority_profiles: list[int] = ...,
+    filament_option_keys: list[str] = ...,
     /,
 ) -> Result: ...
 def info(file: str, /) -> ModelInfo: ...

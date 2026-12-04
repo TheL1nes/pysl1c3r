@@ -6,8 +6,10 @@ from zipfile import ZipFile
 import pytest
 
 from slicer_engine import OrcaSlicer
+from slicer_engine.core import NativeSlicerError
 from slicer_engine.engines.orca_slicer.slicer import project_plate
 from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
 from slicer_engine.utils.project_3mf import inspect_3mf_structure
 from tests.fixtures.meshes import box_triangles
 
@@ -185,18 +187,39 @@ def test_orca_rejects_invalid_plate_references(
 @pytest.mark.native_slicer
 @pytest.mark.parametrize(
     ("plate_id", "object_id", "material_g"),
-    [(1, 10, 3.628), (2, 12, 4.236)],
+    [(1, 10, 7.827), (2, 12, 9.100)],
 )
 def test_orca_selects_real_bambu_plate(
-    plate_id: int, object_id: int, material_g: float
+    plate_id: int, object_id: int, material_g: float, tmp_path: Path
 ) -> None:
     project = (
         Path(__file__).parents[2]
         / "test_data/models/three_mf/kuwait-multiplate.3mf"
     )
 
+    with pytest.raises(NativeSlicerError, match="raft_first_layer_expansion"):
+        OrcaSlicer().slice(
+            project,
+            settings=OrcaSlicerBBLSliceSettings(
+                plate_id=plate_id, outputdir=tmp_path
+            ),
+        )
+    assert not list(tmp_path.glob("*.gcode"))
+
     estimate = OrcaSlicer().estimate(
-        project, settings=OrcaSlicerBBLSliceSettings(plate_id=plate_id)
+        project,
+        settings=OrcaSlicerBBLSliceSettings(
+            plate_id=plate_id,
+            options=PrintOptions(
+                machine_start_gcode="",
+                change_filament_gcode="",
+                raft_first_layer_expansion=0,
+                solid_infill_filament=1,
+                sparse_infill_filament=1,
+                tree_support_wall_count=0,
+                wall_filament=1,
+            ),
+        ),
     )
 
     assert estimate.plate is not None
