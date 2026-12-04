@@ -18,6 +18,7 @@ from slicer_engine.schemas.engines.orca_slicer.estimate import (
     OrcaPrintEstimate,
     OrcaSliceResult,
 )
+from slicer_engine.schemas.engines.project_3mf import Project3MFCreate
 
 from .model_info import OrcaSlicerModelInfo
 from .model_validator import OrcaSlicerModelValidator
@@ -88,4 +89,11 @@ class OrcaSlicer(
     def export_project(self, *files: Path, output_file_path: Path) -> Path:
         return self.project_exporter.export(
             *files, output_file_path=output_file_path
+        )
+
+    def create_project(
+        self, project: Project3MFCreate, *, output_file_path: Path
+    ) -> Path:
+        return self.project_exporter.create(
+            project, output_file_path=output_file_path
         )
