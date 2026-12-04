@@ -1,18 +1,31 @@
-from typing import Literal
+from typing import Annotated, Literal
 from zipfile import ZipFile
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+)
 
+from slicer_engine.schemas.engines.orca_slicer.input import (
+    PrintOptions as OrcaPrintOptions,
+)
 from slicer_engine.schemas.engines.project_3mf import (
     Project3MF,
+    Project3MFSettings,
     Project3MFSource,
+)
+from slicer_engine.schemas.engines.prusa_slicer.input import (
+    PrintOptions as PrusaPrintOptions,
 )
 from slicer_engine.utils.project_3mf.settings import (
     BAMBU_PROJECT_SETTINGS_PATH,
     XML_SIZE_LIMIT,
 )
 
-__all__ = ["prusa_settings", "unconverted_settings"]
+__all__ = ["prusa_settings"]
 
 
 class BambuPrintSettings(BaseModel):
@@ -27,6 +40,28 @@ class BambuPrintSettings(BaseModel):
     bottom_shell_thickness: float | None = Field(default=None, ge=0)
     sparse_infill_density: float | None = Field(default=None, ge=0, le=100)
     wall_generator: Literal["classic", "arachne"] | None = None
+    skirt_distance: float | None = Field(default=None, ge=0, le=60)
+    skirt_height: int | None = Field(default=None, ge=0, le=10000)
+    skirt_loops: int | None = Field(default=None, ge=0, le=10)
+    enable_support: bool | None = None
+    support_on_build_plate_only: bool | None = None
+    nozzle_temperature: (
+        list[Annotated[int, Field(ge=0, le=1500)] | None] | None
+    ) = None
+    nozzle_temperature_initial_layer: (
+        list[Annotated[int, Field(ge=0, le=1500)] | None] | None
+    ) = None
+
+    @field_validator(
+        "nozzle_temperature", "nozzle_temperature_initial_layer", mode="before"
+    )
+    @classmethod
+    def parse_temperatures(
+        cls, values: list[float | str | None] | None
+    ) -> list[float | str | None] | None:
+        if not isinstance(values, list):
+            return values
+        return Project3MFSettings.normalize_empty_values(values)
 
     @field_validator("sparse_infill_density", mode="before")
     @classmethod
@@ -38,50 +73,118 @@ class BambuPrintSettings(BaseModel):
         return value
 
 
-def unconverted_settings(archive: ZipFile) -> list[str]:
-    if BAMBU_PROJECT_SETTINGS_PATH not in archive.namelist():
-        return []
-    entry = archive.getinfo(BAMBU_PROJECT_SETTINGS_PATH)
-    if entry.file_size > XML_SIZE_LIMIT:
-        raise ValueError("3MF project settings exceed size limit")
-    source = BambuPrintSettings.model_validate_json(archive.read(entry))
-    converted = {
-        "printable_area",
-        "filament_colour",
-        "filament_type",
-        "filament_density",
-        "filament_diameter",
-    }
-    return sorted(set(source.model_extra or {}) - converted)
+def prusa_print_settings(
+    source: BambuPrintSettings, material_count: int
+) -> tuple[list[str], set[str]]:
+    unconverted = set(source.model_extra or {})
+    fields = (
+        ("layer_height", "layer_height", source.layer_height),
+        (
+            "initial_layer_print_height",
+            "first_layer_height",
+            source.initial_layer_print_height,
+        ),
+        ("wall_loops", "perimeters", source.wall_loops),
+        ("top_shell_layers", "top_solid_layers", source.top_shell_layers),
+        (
+            "bottom_shell_layers",
+            "bottom_solid_layers",
+            source.bottom_shell_layers,
+        ),
+        (
+            "top_shell_thickness",
+            "top_solid_min_thickness",
+            source.top_shell_thickness,
+        ),
+        (
+            "bottom_shell_thickness",
+            "bottom_solid_min_thickness",
+            source.bottom_shell_thickness,
+        ),
+        ("wall_generator", "perimeter_generator", source.wall_generator),
+        ("skirt_distance", "skirt_distance", source.skirt_distance),
+        ("skirt_height", "skirt_height", source.skirt_height),
+        ("skirt_loops", "skirts", source.skirt_loops),
+        (
+            "sparse_infill_density",
+            "fill_density",
+            f"{source.sparse_infill_density}%"
+            if source.sparse_infill_density is not None
+            else None,
+        ),
+        ("enable_support", "support_material", source.enable_support),
+        (
+            "support_on_build_plate_only",
+            "support_material_buildplate_only",
+            source.support_on_build_plate_only,
+        ),
+    )
+    result = []
+    for source_key, target_key, value in fields:
+        if value is not None:
+            if isinstance(value, bool):
+                value = int(value)
+            result.append(f"; {target_key} = {value}")
+        elif source_key in source.model_fields_set:
+            unconverted.add(source_key)
+    for source_key, target_key, values in (
+        ("nozzle_temperature", "temperature", source.nozzle_temperature),
+        (
+            "nozzle_temperature_initial_layer",
+            "first_layer_temperature",
+            source.nozzle_temperature_initial_layer,
+        ),
+    ):
+        if (
+            values
+            and None not in values
+            and len(values) == (material_count or 1)
+        ):
+            result.append(f"; {target_key} = {','.join(map(str, values))}")
+        elif source_key in source.model_fields_set:
+            unconverted.add(source_key)
+    enum_settings, converted = prusa_enum_settings(source)
+    result.extend(enum_settings)
+    return result, unconverted - converted
 
 
-def prusa_print_settings(project: Project3MF) -> list[str]:
-    with ZipFile(project.file_path) as archive:
-        if BAMBU_PROJECT_SETTINGS_PATH not in archive.namelist():
-            return []
+def prusa_enum_settings(
+    source: BambuPrintSettings,
+) -> tuple[list[str], set[str]]:
+    result: list[str] = []
+    converted: set[str] = set()
+    extra_settings = source.model_extra or {}
+    for source_key, target_key in (
+        ("sparse_infill_pattern", "fill_pattern"),
+        ("seam_position", "seam_position"),
+    ):
+        if source_key not in extra_settings:
+            continue
+        try:
+            orca = OrcaPrintOptions.model_validate(
+                {source_key: extra_settings[source_key]}
+            )
+            value = {
+                "sparse_infill_pattern": orca.sparse_infill_pattern,
+                "seam_position": orca.seam_position,
+            }[source_key]
+            PrusaPrintOptions.model_validate({target_key: value})
+        except ValidationError:
+            continue
+        result.append(f"; {target_key} = {value}")
+        converted.add(source_key)
+    return result, converted
+
+
+def prusa_settings(
+    project: Project3MF, archive: ZipFile
+) -> tuple[str, list[str]]:
+    source = BambuPrintSettings()
+    if BAMBU_PROJECT_SETTINGS_PATH in archive.namelist():
         entry = archive.getinfo(BAMBU_PROJECT_SETTINGS_PATH)
         if entry.file_size > XML_SIZE_LIMIT:
             raise ValueError("3MF project settings exceed size limit")
         source = BambuPrintSettings.model_validate_json(archive.read(entry))
-    fields = (
-        ("layer_height", source.layer_height),
-        ("first_layer_height", source.initial_layer_print_height),
-        ("perimeters", source.wall_loops),
-        ("top_solid_layers", source.top_shell_layers),
-        ("bottom_solid_layers", source.bottom_shell_layers),
-        ("top_solid_min_thickness", source.top_shell_thickness),
-        ("bottom_solid_min_thickness", source.bottom_shell_thickness),
-        ("perimeter_generator", source.wall_generator),
-    )
-    result = [
-        f"; {key} = {value}" for key, value in fields if value is not None
-    ]
-    if source.sparse_infill_density is not None:
-        result.append(f"; fill_density = {source.sparse_infill_density}%")
-    return result
-
-
-def prusa_settings(project: Project3MF) -> str:
     printer = next(
         (
             item
@@ -91,9 +194,11 @@ def prusa_settings(project: Project3MF) -> str:
         None,
     )
     lines: list[str] = []
+    converted: set[str] = set()
     if printer and printer.bed_shape_mm:
         shape = ",".join(f"{x}x{y}" for x, y in printer.bed_shape_mm)
         lines.append(f"; bed_shape = {shape}")
+        converted.add("printable_area")
     slots = [
         slot
         for slot in project.material_slots or []
@@ -141,5 +246,8 @@ def prusa_settings(project: Project3MF) -> str:
             lines.append(f"; {key} = {';'.join(encoded)}")
         else:
             lines.append(f"; {key} = {','.join(present)}")
-    lines.extend(prusa_print_settings(project))
-    return "\n" + "\n".join(lines) + "\n" if lines else ""
+        converted.add(key)
+    print_settings, unconverted = prusa_print_settings(source, len(slots))
+    lines.extend(print_settings)
+    settings = "\n" + "\n".join(lines) + "\n" if lines else ""
+    return settings, sorted(unconverted - converted)

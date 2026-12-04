@@ -9,7 +9,6 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from slicer_engine.schemas.engines.project_3mf import (
     Project3MFNormalizationResult,
     Project3MFPropertyLoss,
-    Project3MFSource,
 )
 from slicer_engine.utils.project_3mf.inspection import inspect_3mf_structure
 from slicer_engine.utils.project_3mf.normalization.losses import (
@@ -18,6 +17,7 @@ from slicer_engine.utils.project_3mf.normalization.losses import (
 )
 from slicer_engine.utils.project_3mf.normalization.part import (
     write_normalized_part,
+    write_volume_metadata,
 )
 from slicer_engine.utils.project_3mf.normalization.parts import (
     direct_mesh_part_ranges,
@@ -28,18 +28,9 @@ from slicer_engine.utils.project_3mf.normalization.plates import (
 )
 from slicer_engine.utils.project_3mf.normalization.settings import (
     prusa_settings,
-    unconverted_settings,
 )
 
 __all__ = ["normalize_3mf_for_prusa"]
-
-ROLES = {
-    "normal_part": "ModelPart",
-    "negative_part": "NegativeVolume",
-    "modifier_part": "ParameterModifier",
-    "support_enforcer": "SupportEnforcer",
-    "support_blocker": "SupportBlocker",
-}
 
 
 def normalize_3mf_for_prusa(
@@ -52,7 +43,6 @@ def normalize_3mf_for_prusa(
         raise ValueError("Output must be a 3MF file")
     objects = {(obj.model_path, obj.object_id): obj for obj in project.objects}
     translations = prusa_plate_translations(project)
-    settings = prusa_settings(project)
     omitted_objects = unreferenced_objects(project)
     property_losses: dict[tuple[str, int], Project3MFPropertyLoss] = {}
     with TemporaryDirectory(dir=output_file_path.parent) as directory:
@@ -61,8 +51,8 @@ def normalize_3mf_for_prusa(
             ZipFile(source) as original,
             ZipFile(staged, "w", ZIP_DEFLATED) as target,
         ):
-            missing_settings = unconverted_settings(original)
-            missing_metadata = metadata_losses(original)
+            settings, missing_settings = prusa_settings(project, original)
+            missing_metadata, missing_plate_metadata = metadata_losses(original)
             omitted_entries = sorted(
                 entry.filename
                 for entry in original.infolist()
@@ -137,43 +127,9 @@ def normalize_3mf_for_prusa(
                             merge_property_losses(
                                 property_losses, part.property_losses
                             )
-                            kind = (
-                                part.metadata.kind
-                                if part.metadata
-                                else "normal_part"
+                            write_volume_metadata(
+                                config, root, part, triangle_offset
                             )
-                            if kind not in ROLES:
-                                raise ValueError(
-                                    f"Unsupported Bambu part type: {kind}"
-                                )
-                            config.write(
-                                f'<volume firstid="{triangle_offset}" lastid="{triangle_offset + part.triangles - 1}"><metadata type="volume" key="volume_type" value={quoteattr(ROLES[kind])}/>'.encode()
-                            )
-                            if part.metadata and part.metadata.name:
-                                config.write(
-                                    f'<metadata type="volume" key="name" value={quoteattr(part.metadata.name)}/>'.encode()
-                                )
-                            extruder = (
-                                part.metadata.declared_extruder
-                                if part.metadata
-                                else None
-                            )
-                            if extruder is None:
-                                extruder = next(
-                                    (
-                                        item.declared_extruder
-                                        for item in root.slicer_metadata
-                                        if item.source
-                                        == Project3MFSource.BAMBU_COMPATIBLE
-                                        and item.declared_extruder is not None
-                                    ),
-                                    None,
-                                )
-                            if extruder is not None:
-                                config.write(
-                                    f'<metadata type="volume" key="extruder" value="{extruder}"/>'.encode()
-                                )
-                            config.write(b"</volume>")
                             vertex_offset += part.vertices
                             triangle_offset += part.triangles
                         vertices.seek(0)
@@ -212,5 +168,6 @@ def normalize_3mf_for_prusa(
         omitted_archive_entries=omitted_entries,
         omitted_objects=omitted_objects,
         metadata_losses=missing_metadata,
+        plate_metadata_losses=missing_plate_metadata,
         property_losses=list(property_losses.values()),
     )

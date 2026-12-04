@@ -39,7 +39,7 @@ def test_missing_bed_shape_is_rejected():
 
 
 @pytest.mark.parametrize(
-    "change", ["id", "size", "empty", "unresolved", "duplicate"]
+    "change", ["id", "size", "empty", "unresolved", "duplicate", "no_plates"]
 )
 def test_ambiguous_plate_layout_is_rejected(change: str):
     source = (
@@ -56,9 +56,11 @@ def test_ambiguous_plate_layout_is_rejected(change: str):
         project.plates[1].instances.clear()
     elif change == "unresolved":
         project.plates[1].instances[0].build_item_index = None
-    else:
+    elif change == "duplicate":
         project.plates[1].instances[0].build_item_index = (
             project.plates[0].instances[0].build_item_index
         )
+    else:
+        project.plates = []
     with pytest.raises(ValueError):
         prusa_plate_translations(project)

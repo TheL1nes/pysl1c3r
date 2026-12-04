@@ -1,5 +1,6 @@
 from typing import BinaryIO, NamedTuple
 from xml.parsers import expat
+from xml.sax.saxutils import quoteattr
 from zipfile import ZipFile
 
 from slicer_engine.schemas.engines.project_3mf import (
@@ -7,6 +8,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPart,
     Project3MFPlacedObject,
     Project3MFPropertyLoss,
+    Project3MFSource,
     Project3MFTransform,
     Project3MFUnit,
 )
@@ -20,9 +22,16 @@ from slicer_engine.utils.project_3mf.placement import (
 )
 from slicer_engine.utils.project_3mf.xml import MODEL_XML_SIZE_LIMIT
 
-__all__ = ["write_normalized_part"]
+__all__ = ["write_normalized_part", "write_volume_metadata"]
 
 READ_CHUNK_SIZE = 64 * 1024
+ROLES = {
+    "normal_part": "ModelPart",
+    "negative_part": "NegativeVolume",
+    "modifier_part": "ParameterModifier",
+    "support_enforcer": "SupportEnforcer",
+    "support_blocker": "SupportBlocker",
+}
 
 
 class NormalizedPart(NamedTuple):
@@ -30,6 +39,40 @@ class NormalizedPart(NamedTuple):
     triangles: int
     metadata: Project3MFPart | None
     property_losses: list[Project3MFPropertyLoss]
+
+
+def write_volume_metadata(
+    config: BinaryIO,
+    root: Project3MFObject,
+    part: NormalizedPart,
+    triangle_offset: int,
+) -> None:
+    kind = part.metadata.kind if part.metadata else "normal_part"
+    if kind not in ROLES:
+        raise ValueError(f"Unsupported Bambu part type: {kind}")
+    config.write(
+        f'<volume firstid="{triangle_offset}" lastid="{triangle_offset + part.triangles - 1}"><metadata type="volume" key="volume_type" value={quoteattr(ROLES[kind])}/>'.encode()
+    )
+    if part.metadata and part.metadata.name:
+        config.write(
+            f'<metadata type="volume" key="name" value={quoteattr(part.metadata.name)}/>'.encode()
+        )
+    extruder = part.metadata.declared_extruder if part.metadata else None
+    if extruder is None:
+        extruder = next(
+            (
+                item.declared_extruder
+                for item in root.slicer_metadata
+                if item.source == Project3MFSource.BAMBU_COMPATIBLE
+                and item.declared_extruder is not None
+            ),
+            None,
+        )
+    if extruder is not None:
+        config.write(
+            f'<metadata type="volume" key="extruder" value="{extruder}"/>'.encode()
+        )
+    config.write(b"</volume>")
 
 
 def write_normalized_part(
@@ -108,13 +151,14 @@ def write_normalized_part(
         current.property_group_id is not None
         or current.property_index is not None
     )
-    if writer.property_overrides or defaults:
+    if writer.property_overrides or writer.face_properties or defaults:
         losses.append(
             Project3MFPropertyLoss(
                 model_path=current.model_path,
                 object_id=current.object_id,
                 object_defaults=defaults,
                 triangle_overrides=writer.property_overrides,
+                face_properties=writer.face_properties,
             )
         )
     return NormalizedPart(

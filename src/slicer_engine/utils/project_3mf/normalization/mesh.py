@@ -15,6 +15,7 @@ BAMBU_PAINT_ATTRIBUTES = {
     "paint_color": ("paint_color", 15),
     "paint_supports": ("slic3rpe:custom_supports", 2),
     "paint_seam": ("slic3rpe:custom_seam", 2),
+    "paint_fuzzy_skin": ("slic3rpe:fuzzy_skin", 1),
 }
 
 
@@ -63,6 +64,7 @@ class PrusaMeshWriter:
         self.mesh_triangle_count = 0
         self.triangle_range = triangle_range
         self.property_overrides = False
+        self.face_properties = False
         self.elements: list[str] = []
         self.active = False
         self.found = False
@@ -114,10 +116,12 @@ class PrusaMeshWriter:
             "v1",
             "v2",
             "v3",
+            "face_property",
             *BAMBU_PAINT_ATTRIBUTES,
             *property_names,
         }:
             raise ValueError("Unsupported 3MF triangle properties")
+        self.face_properties |= "face_property" in attrs
         for name in property_names & attrs.keys():
             if int(attrs[name]) < (1 if name == "pid" else 0):
                 raise ValueError("Invalid 3MF triangle property")

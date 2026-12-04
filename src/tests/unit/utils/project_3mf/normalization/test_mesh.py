@@ -28,7 +28,7 @@ def test_mesh_writer_preserves_paint_with_reflected_winding():
         '<resources><object id="1"><mesh><vertices>'
         '<vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/>'
         '<vertex x="0" y="1" z="0"/></vertices><triangles>'
-        '<triangle v1="0" v2="1" v3="2" paint_color="4"/>'
+        '<triangle v1="0" v2="1" v3="2" paint_color="4" paint_fuzzy_skin="4"/>'
         "</triangles></mesh></object></resources></model>",
         True,
     )
@@ -37,7 +37,7 @@ def test_mesh_writer_preserves_paint_with_reflected_winding():
         writer.validate(2)
     assert b'x="2.0"' in vertices.getvalue()
     assert triangles.getvalue() == (
-        b'<triangle v1="5" v2="4" v3="3" paint_color="4"/>'
+        b'<triangle v1="5" v2="4" v3="3" paint_color="4" slic3rpe:fuzzy_skin="4"/>'
     )
 
 

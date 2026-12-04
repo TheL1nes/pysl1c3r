@@ -21,6 +21,7 @@ __all__ = [
     "Project3MFPlacedObject",
     "Project3MFPlate",
     "Project3MFPlateInstance",
+    "Project3MFPlateMetadataLoss",
     "Project3MFPlateReferenceStatus",
     "Project3MFPreview",
     "Project3MFPreviewFormat",
@@ -284,11 +285,17 @@ class Project3MFMetadataLoss(BaseSlicerResult):
     keys: list[str] = Field(min_length=1)
 
 
+class Project3MFPlateMetadataLoss(BaseSlicerResult):
+    plate_id: int = Field(ge=1)
+    keys: list[str] = Field(min_length=1)
+
+
 class Project3MFPropertyLoss(BaseSlicerResult):
     model_path: str
     object_id: int = Field(ge=1)
     object_defaults: bool = False
     triangle_overrides: bool = False
+    face_properties: bool = False
 
 
 class Project3MFNormalizationResult(BaseSlicerResult):
@@ -297,4 +304,7 @@ class Project3MFNormalizationResult(BaseSlicerResult):
     omitted_archive_entries: list[str] = Field(default_factory=list)
     omitted_objects: list[Project3MFObject] = Field(default_factory=list)
     metadata_losses: list[Project3MFMetadataLoss] = Field(default_factory=list)
+    plate_metadata_losses: list[Project3MFPlateMetadataLoss] = Field(
+        default_factory=list
+    )
     property_losses: list[Project3MFPropertyLoss] = Field(default_factory=list)
