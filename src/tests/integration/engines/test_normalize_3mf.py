@@ -1,5 +1,6 @@
 import json
 import re
+from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
 from xml.etree import ElementTree
@@ -201,6 +202,43 @@ def test_normalization_rejects_unsupported_project_without_output(
     with pytest.raises(ValueError):
         normalize_3mf_for_prusa(source, output_file_path=target)
     assert not target.exists()
+
+
+def test_normalization_reports_unreferenced_objects(tmp_path: Path):
+    # given
+    fixture = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    source = tmp_path / "unused.3mf"
+    with ZipFile(fixture) as original, ZipFile(source, "w") as archive:
+        for entry in original.infolist():
+            data = original.read(entry)
+            if entry.filename == "3D/3dmodel.model":
+                root = ElementTree.fromstring(data)
+                namespace = "{http://schemas.microsoft.com/3dmanufacturing/core/2015/02}"
+                resources = root.find(f"{namespace}resources")
+                assert resources is not None
+                obj = resources.find(f"{namespace}object")
+                assert obj is not None
+                unused = deepcopy(obj)
+                unused.set("id", "9999")
+                resources.append(unused)
+                data = ElementTree.tostring(root, encoding="utf-8")
+            archive.writestr(entry, data)
+    original_hash = sha256(source.read_bytes()).digest()
+
+    # when
+    result = normalize_3mf_for_prusa(
+        source, output_file_path=tmp_path / "normalized.3mf"
+    )
+
+    # then
+    assert any(
+        obj.model_path == "3D/3dmodel.model" and obj.object_id == 9999
+        for obj in result.omitted_objects
+    )
+    assert sha256(source.read_bytes()).digest() == original_hash
 
 
 def test_normalized_bambu_project_opens_in_prusa(tmp_path: Path):
