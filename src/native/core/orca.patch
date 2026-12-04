@@ -119,25 +119,3 @@ index f58a587..454a160 100644
  
  set(CPACK_WIX_UPGRADE_GUID "058245e8-20e0-4a95-9ab7-1acfe17ad511")
  set(CPACK_GENERATOR NSIS)
-diff --git a/src/libslic3r/Print.cpp b/src/libslic3r/Print.cpp
---- a/src/libslic3r/Print.cpp
-+++ b/src/libslic3r/Print.cpp
-@@ -2784,6 +2784,7 @@ void Print::_make_wipe_tower()
-         wipe_tower.generate(m_wipe_tower_data.tool_changes);
-         m_wipe_tower_data.depth      = wipe_tower.get_depth();
-         m_wipe_tower_data.brim_width = wipe_tower.get_brim_width();
-+        m_wipe_tower_data.height     = wipe_tower.get_height();
- 
-         // Unload the current filament over the purge tower.
-         coordf_t layer_height = m_objects.front()->config().layer_height.value;
-diff --git a/src/libslic3r/Print.hpp b/src/libslic3r/Print.hpp
---- a/src/libslic3r/Print.hpp
-+++ b/src/libslic3r/Print.hpp
-@@ -745,6 +745,7 @@ struct WipeTowerData
-         number_of_toolchanges = -1;
-         depth = 0.f;
-         brim_width = 0.f;
-+        height = 0.f;
-     }
- 
- private:
