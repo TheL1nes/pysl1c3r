@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-from typing import Literal
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -12,7 +11,6 @@ from slicer_engine.schemas.engines.orca_slicer.settings.slice_settings import (
     OrcaSlicerBBLSliceSettings,
 )
 from slicer_engine.schemas.engines.project_3mf import (
-    Project3MFPaintColor,
     Project3MFPaintMaterial,
     Project3MFPaintRegion,
 )
@@ -122,10 +120,7 @@ def test_prusa_slices_painted_material(tmp_path: Path) -> None:
 
 
 @pytest.mark.native_slicer
-@pytest.mark.parametrize("channel", ["material", "color"])
-def test_orca_estimation_respects_material_and_color_channels(
-    tmp_path: Path, channel: Literal["material", "color"]
-) -> None:
+def test_orca_estimation_respects_material_paint(tmp_path: Path) -> None:
     # given
     fixture = (
         Path(__file__).parents[2] / "test_data/models/three_mf/orca-badge.3mf"
@@ -140,14 +135,6 @@ def test_orca_estimation_respects_material_and_color_channels(
                 data = json.dumps(
                     {"filament_colour": ["#FF0000", "#00FF00"]}
                 ).encode()
-            if channel == "color" and info.filename == model_path:
-                data = data.replace(
-                    b"<resources>",
-                    b'<resources><basematerials id="9999"><base name="PLA" displaycolor="#FF0000"/></basematerials>',
-                ).replace(
-                    b'<object id="37"',
-                    b'<object id="37" pid="9999" pindex="0"',
-                )
             archive.writestr(info, data)
     namespace = {
         "c": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
@@ -162,11 +149,7 @@ def test_orca_estimation_respects_material_and_color_channels(
         triangle_indices=tuple(range(len(triangles))),
     )
     painted = tmp_path / "painted.3mf"
-    edit = (
-        Project3MFPaintMaterial(region=region, material_slot=1)
-        if channel == "material"
-        else Project3MFPaintColor(region=region, color="#AABBCC")
-    )
+    edit = Project3MFPaintMaterial(region=region, material_slot=1)
     paint_3mf(source, edit, output_file_path=painted)
     settings = OrcaSlicerBBLSliceSettings(
         outputdir=tmp_path,
@@ -188,8 +171,5 @@ def test_orca_estimation_respects_material_and_color_channels(
         item.filament_slot: item.material_g for item in before.filaments
     }
     modified = {item.filament_slot: item.material_g for item in after.filaments}
-    if channel == "material":
-        assert modified[1] > original[1] + 0.01
-        assert modified[2] < original[2] - 0.01
-    else:
-        assert modified == pytest.approx(original, rel=1e-4)
+    assert modified[1] > original[1] + 0.01
+    assert modified[2] < original[2] - 0.01

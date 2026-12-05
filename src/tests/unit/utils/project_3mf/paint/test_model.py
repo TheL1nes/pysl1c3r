@@ -4,13 +4,11 @@ from xml.etree import ElementTree
 import pytest
 
 from slicer_engine.schemas.engines.project_3mf import (
-    Project3MFPaintColor,
     Project3MFPaintMaterial,
     Project3MFPaintRegion,
     Project3MFSource,
 )
 from slicer_engine.utils.project_3mf.normalization.paint import validate_paint
-from slicer_engine.utils.project_3mf.paint.colors import ColorProperties
 from slicer_engine.utils.project_3mf.paint.model import (
     ModelPaintWriter,
     TriangleEdit,
@@ -47,7 +45,6 @@ def test_finds_only_requested_triangle_and_preserves_its_attributes() -> None:
     assert xml[patch.offset :].startswith(b'<m:triangle v1="2"')
     assert patch.attributes["ext:label"] == "keep"
     assert patch.namespaces["ext"] == "urn:extension"
-    assert (patch.object_pid, patch.object_pindex) == ("5", "1")
     assert writer.resources_end == xml.index(b"</m:resources>")
 
 
@@ -88,7 +85,7 @@ def test_material_edit_only_changes_the_selected_triangle(
         f'<model xmlns="{CORE}" xmlns:prusa="http://schemas.slic3r.org/3mf/2017/06">'
         '<resources><object id="3"><mesh><triangles>'
         '<triangle v1="0" v2="1" v3="2" paint_color="4"/>'
-        '<triangle v1="2" v2="1" v3="3" prusa:mmu_segmentation="8" custom="a&gt;b"/>'
+        '<triangle v1="2" v2="1" v3="3" pid="5" p1="1" prusa:mmu_segmentation="8" custom="a&gt;b"/>'
         "</triangles></mesh></object></resources></model>"
     ).encode()
     region = Project3MFPaintRegion(
@@ -108,6 +105,7 @@ def test_material_edit_only_changes_the_selected_triangle(
     assert b'<triangle v1="0" v2="1" v3="2" paint_color="4"/>' in result
     assert b"prusa:mmu_segmentation=" not in result
     assert b'custom="a&gt;b"' in result
+    assert b'pid="5" p1="1"' in result
     assert (b'paint_color="0C"' in result) == (slot == 3)
 
 
@@ -246,37 +244,6 @@ def test_modified_stream_is_rejected_after_parsing(inside_tag: bool) -> None:
         writer.write_materials(source, BytesIO())
 
 
-def test_missing_color_properties_are_not_silently_discarded() -> None:
-    # given
-    xml = (
-        f'<model xmlns="{CORE}"><resources><object id="1"><mesh><triangles>'
-        '<triangle v1="0" v2="1" v3="2"/></triangles></mesh></object>'
-        "</resources></model>"
-    ).encode()
-    region = Project3MFPaintRegion(
-        model_path="3D/3dmodel.model", object_id=1, triangle_indices=(0,)
-    )
-    edit = Project3MFPaintColor(region=region, color="#FF0000")
-    writer = ModelPaintWriter({(1, 0): TriangleEdit(color=edit)})
-    source = BytesIO(xml)
-    writer.parse(source)
-
-    # when / then
-    with pytest.raises(ValueError, match="Missing 3MF color properties"):
-        writer.write_materials(source, BytesIO())
-
-
-def test_missing_resource_location_cannot_produce_a_painted_model() -> None:
-    # given
-    writer = ModelPaintWriter({})
-
-    # when / then
-    with pytest.raises(ValueError, match="model has no resources"):
-        writer.write_materials(
-            BytesIO(b"<model/>"), BytesIO(), resources=b"<group/>"
-        )
-
-
 def test_copy_rejects_reversed_offsets() -> None:
     # given
     source = BytesIO(b"model")
@@ -285,12 +252,3 @@ def test_copy_rejects_reversed_offsets() -> None:
     # when / then
     with pytest.raises(ValueError, match="Invalid 3MF model offsets"):
         copy_until(source, BytesIO(), 2)
-
-
-def test_color_properties_require_model_resources() -> None:
-    # given
-    model = ElementTree.Element(f"{{{CORE}}}model")
-
-    # when / then
-    with pytest.raises(ValueError, match="model has no resources"):
-        ColorProperties(model, set())

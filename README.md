@@ -94,7 +94,7 @@ result = paint_3mf(
 print(result.possibly_stale_entries)
 ```
 
-`Project3MFPaintColor` sets a visual 3MF color independently of material paint; `color=None` removes a triangle override. Color edits require explicit object-level 3MF properties, because an absent default cannot be reconstructed without guessing. Color-group or multiproperty metadata and some layered properties are rejected when they cannot be preserved. The pinned PrusaSlicer and OrcaSlicer versions ignore per-triangle standard 3MF colors; `unsupported_applied_color_slicers` reports this for applied colors. Material paint remains supported by both. Recognized previews, sliced G-code and slicer estimate metadata may become stale and are listed in `possibly_stale_entries`. The output must not already exist; the source is preserved.
+The filament color comes from the selected slot in the project. Recognized previews, sliced G-code and slicer estimate metadata may become stale and are listed in `possibly_stale_entries`. The output must not already exist; the source is preserved.
 
 Prusa and Orca use the print settings embedded in a 3MF as the base for slicing, estimation and configuration validation. Explicit profiles and settings supplied to the wrapper take precedence. Profile compatibility checks are skipped for 3MF because they cannot yet evaluate the project's complete configuration. Conflicting project settings in multiple files and settings outside the backend's valid ranges are rejected. A project's custom G-code must be compatible with the selected backend; incompatible commands are reported as errors.
 

@@ -7,25 +7,22 @@ from zipfile import ZipFile
 
 from slicer_engine.schemas.engines.project_3mf import (
     Project3MF,
-    Project3MFPaintColor,
     Project3MFPaintMaterial,
     Project3MFPaintResult,
     Project3MFSource,
 )
 from slicer_engine.utils.project_3mf.inspection import inspect_3mf_structure
-from slicer_engine.utils.project_3mf.paint.colors import ColorProperties
 from slicer_engine.utils.project_3mf.paint.model import (
     ModelPaintWriter,
     TriangleEdit,
 )
-from slicer_engine.utils.project_3mf.xml import read_xml
 
 __all__ = ["paint_3mf"]
 
 
 def paint_3mf(
     source: Path,
-    *edits: Project3MFPaintMaterial | Project3MFPaintColor,
+    *edits: Project3MFPaintMaterial,
     output_file_path: Path,
 ) -> Project3MFPaintResult:
     project = inspect_3mf_structure(source)
@@ -51,30 +48,7 @@ def paint_3mf(
                                     assignments[info.filename]
                                 )
                                 writer.parse(model)
-                                color_edits = [
-                                    patch
-                                    for patch in writer.patches
-                                    if patch.edit.color is not None
-                                ]
-                                if color_edits:
-                                    colors = ColorProperties(
-                                        read_xml(
-                                            original, info.filename, model=True
-                                        ),
-                                        writer.resource_ids,
-                                    )
-                                    attributes = {
-                                        patch.offset: colors.apply(patch)
-                                        for patch in color_edits
-                                    }
-                                    writer.write_materials(
-                                        model,
-                                        output_stream,
-                                        colors=attributes,
-                                        resources=colors.xml(),
-                                    )
-                                else:
-                                    writer.write_materials(model, output_stream)
+                                writer.write_materials(model, output_stream)
                         else:
                             copyfileobj(input_stream, output_stream)
             stale = sorted(
@@ -88,21 +62,12 @@ def paint_3mf(
     return Project3MFPaintResult(
         output_file_path=output_file_path,
         possibly_stale_entries=sorted(set(stale)),
-        unsupported_applied_color_slicers=(
-            ["PrusaSlicer", "OrcaSlicer"]
-            if any(
-                isinstance(edit, Project3MFPaintColor)
-                and edit.color is not None
-                for edit in edits
-            )
-            else []
-        ),
     )
 
 
 def validated_assignments(
     project: Project3MF,
-    edits: tuple[Project3MFPaintMaterial | Project3MFPaintColor, ...],
+    edits: tuple[Project3MFPaintMaterial, ...],
 ) -> dict[str, dict[tuple[int, int], TriangleEdit]]:
     objects = {(obj.model_path, obj.object_id) for obj in project.objects}
     assignments: dict[str, dict[tuple[int, int], TriangleEdit]] = {}
@@ -110,10 +75,7 @@ def validated_assignments(
         material_source = Project3MFSource.BAMBU_COMPATIBLE
         if (edit.region.model_path, edit.region.object_id) not in objects:
             raise ValueError("Paint region refers to a missing object")
-        if (
-            isinstance(edit, Project3MFPaintMaterial)
-            and edit.material_slot is not None
-        ):
+        if edit.material_slot is not None:
             slots = [
                 slot
                 for slot in project.material_slots or []
@@ -128,11 +90,7 @@ def validated_assignments(
         model_edits = assignments.setdefault(edit.region.model_path, {})
         for triangle in edit.region.triangle_indices:
             key = (edit.region.object_id, triangle)
-            previous = model_edits.get(key, TriangleEdit())
-            if isinstance(edit, Project3MFPaintMaterial):
-                model_edits[key] = previous._replace(
-                    material=edit, material_source=material_source
-                )
-            else:
-                model_edits[key] = previous._replace(color=edit)
+            model_edits[key] = TriangleEdit(
+                material=edit, material_source=material_source
+            )
     return assignments
