@@ -1,0 +1,4 @@
+schema: spec-driven
+
+context: |
+  Write OpenSpec artifacts in English. Follow the repository's AGENTS.md.

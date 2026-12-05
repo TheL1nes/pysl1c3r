@@ -47,6 +47,9 @@ from slicer_engine.schemas.engines.orca_slicer import (
 from slicer_engine.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaOptions,
 )
+from slicer_engine.schemas.engines.orca_slicer.model_info import (
+    OrcaPreparedMesh,
+)
 from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
     LayersAndPerimetersOptions as OrcaLayers,
 )
@@ -74,6 +77,25 @@ from slicer_engine.schemas.engines.prusa_slicer.options.fff_options import (
 )
 
 __all__: list[str] = []
+
+
+def test_orca_mesh_builder_is_lazy_and_preserves_order(monkeypatch):
+    # given
+    engine = OrcaSlicer()
+    save = Mock(return_value=Mock(spec=OrcaPreparedMesh))
+    monkeypatch.setattr(engine.slicer, "save_prepared_mesh", save)
+    source, output = Path("model.stl"), Path("prepared.stl")
+
+    # when
+    builder = engine.prepare_mesh(source).rotate_z(45).auto_orient().center()
+    save.assert_not_called()
+    # then
+    assert builder.save(output) is save.return_value
+    save.assert_called_once_with(
+        source,
+        output,
+        [("rotate_z", 45), ("auto_orient", None), ("center", None)],
+    )
 
 
 @pytest.fixture
@@ -199,7 +221,7 @@ def test_orca_resolves_native_profiles_and_releases_temporary_files(
         if args[5]:
             Path(args[5]).touch()
         return SimpleNamespace(
-            estimate=estimate,
+            estimate=SimpleNamespace(**estimate.model_dump(), filaments=[]),
             output_path=args[5],
             settings_json=args[1],
             calculation_time=0.1,
@@ -263,8 +285,11 @@ def test_typed_options_and_transforms_preserve_values():
     ):
         with pytest.raises(ValidationError):
             PrusaOptions.model_validate(values)
+    assert json.loads(native_transforms(OrcaTransformOptions(orient=1))) == {
+        "orient": 1
+    }
     with pytest.raises(ValueError, match="not supported"):
-        native_transforms(OrcaTransformOptions(orient=1))
+        native_transforms(OrcaTransformOptions(assemble=True))
 
 
 def test_result_contracts_forward_runtime_events_and_empty_plate_totals():
@@ -588,7 +613,8 @@ def test_partial_settings_preserve_instance_values(
         assert effective.transform_options.rotate == 0
         assert effective.transform_options.ensure_on_bed is False
         options = json.loads(engine.slicer.options_configuration(overrides))
-        assert "layer_height" not in options
+        assert options["layer_height"] == "0.15"
+        assert engine.slicer.priority_profiles((None, None, None), None) == []
         assert options["enable_support"] is False
         assert options["top_shell_layers"] == 0
         assert options["filament_retraction_length"] == [None]

@@ -2,19 +2,23 @@ from pathlib import Path
 from tempfile import gettempdir
 from uuid import uuid4
 
-from slicer_engine.core import PATH_TO_PRUSA_SLICER_FDM_DATADIR
-from slicer_engine.core.exceptions.common import NativeSlicerError
-from slicer_engine.engines.common.native_errors import native_errors
-from slicer_engine.schemas.engines.estimate import PrintEstimate
+from slicer_engine.core import PATH_TO_PRUSA_SLICER_FDM_DATADIR, PrintTechnology
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
     PSFDMSliceSettings,
 )
 from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
-from slicer_engine.schemas.engines.slice_result import SliceResult
+from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
+    PrusaPrintEstimate,
+    PrusaSliceResult,
+)
 
 from .. import prusa
 from ..common import PSCommonSlicer
+from ..common.errors import prusa_errors
 from .model_validator import PSFDMModelValidator
 
 __all__ = ["PSFDMSlicer"]
@@ -28,6 +32,13 @@ class PSFDMSlicer(
         PATH_TO_PRUSA_SLICER_FDM_DATADIR / "print",
         PATH_TO_PRUSA_SLICER_FDM_DATADIR / "filament",
     )
+
+    def validate_configuration(
+        self, *files: Path, settings: PSFDMSliceSettings | None = None
+    ) -> ConfigurationValidation:
+        return self.check_configuration(
+            *files, settings=settings, technology=PrintTechnology.FDM
+        )
 
     def __init__(
         self,
@@ -44,49 +55,56 @@ class PSFDMSlicer(
         self,
         *files: Path,
         settings: PSFDMSliceSettings | None = None,
-    ) -> PrintEstimate:
+    ) -> PrusaPrintEstimate:
         files, settings = self._before_slice(*files, settings=settings)
+        plate_id = self.selected_plate(files, settings)
         profiles, options = self.configuration(settings)
         transforms_json = self.transform_configuration(settings)
-        with native_errors(NativeSlicerError):
+        with prusa_errors():
             result = prusa.run(
                 [str(file.resolve()) for file in files],
                 options,
                 [str(profile.resolve()) for profile in profiles],
                 transforms_json,
-                "fdm",
+                PrintTechnology.FDM,
                 "",
                 "",
                 self.slicer_settings.threads,
                 self.slicer_settings.release_memory,
+                plate_id,
+                self.priority_profiles(profiles, settings),
             )
-        return PrintEstimate.model_validate(
+        return PrusaPrintEstimate.model_validate(
             result.estimate, from_attributes=True
-        )
+        ).model_copy(update={"plate_id": plate_id or None})
 
     def _slice(
         self,
         *files: Path,
         settings: PSFDMSliceSettings | None = None,
-    ) -> SliceResult[PrintOptions]:
+    ) -> PrusaSliceResult:
+        plate_id = self.selected_plate(files, settings)
         profiles, options = self.configuration(settings)
         directory = settings.output if settings else Path(gettempdir())
         output = (directory / f"{uuid4().hex}.gcode").resolve()
         transforms_json = self.transform_configuration(settings)
-        with native_errors(NativeSlicerError):
+        with prusa_errors():
             result = prusa.run(
                 [str(file.resolve()) for file in files],
                 options,
                 [str(profile.resolve()) for profile in profiles],
                 transforms_json,
-                "fdm",
+                PrintTechnology.FDM,
                 str(output),
                 "",
                 self.slicer_settings.threads,
                 self.slicer_settings.release_memory,
+                plate_id,
+                self.priority_profiles(profiles, settings),
             )
-        return SliceResult[PrintOptions](
-            estimate=PrintEstimate.model_validate(
+        return PrusaSliceResult(
+            plate_id=plate_id or None,
+            estimate=PrusaPrintEstimate.model_validate(
                 result.estimate, from_attributes=True
             ),
             output_path=Path(result.output_path),

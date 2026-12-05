@@ -13,9 +13,11 @@ __all__ = [
 type PrusaSlicerFDMPrinterProfileType = Literal[
     "Bambu Lab P1P",
     "Bambu Lab P1P w Bed Leveling",
+    "Prusa CORE One 0.4 nozzle",
 ]
 
 type PrusaSlicerFDMPrintProfileType = Literal[
+    "0.20mm SPEED @COREONE 0.4",
     "P1P Decor - 0.10mm",
     "P1P Decor - 0.15mm",
     "P1P Standard - 0.10mm",
@@ -31,6 +33,7 @@ type PrusaSlicerFDMMaterialProfileType = Literal[
     "Bambu PC",
     "Bambu PLA",
     "Bambu TPU",
+    "Prusament PLA @COREONE",
 ]
 
 

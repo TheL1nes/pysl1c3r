@@ -28,6 +28,230 @@ Volumes use ml (= cm³); geometry coordinates use mm. Weights use the configured
 
 STL, OBJ, 3MF and STEP are supported. Prusa's `merge` and Orca's `arrange` use upstream placement functions. Other supported transforms include scaling, rotations and placement on the bed; unsupported transforms raise an error. Native calculations release the GIL. `threads` controls parallelism; `release_memory` releases reusable allocator buffers after a job.
 
+Arranging models uses a single physical plate and raises `BuildPlateExceededError` if an object cannot fit within the configured volume. Orca arrangement respects bed exclusion areas and permits rotation when `allow_rotations=True`. Configuration validation reports placement failures without slicing.
+
+
+## Inspecting 3MF projects
+
+`inspect_3mf_structure(path)` from `slicer_engine.utils.project_3mf` reads objects, plate references, materials, previews and saved estimates without slicing. `read_3mf_preview(project, preview)` from `slicer_engine.utils.project_3mf.preview` retrieves an embedded preview. Missing metadata remains absent, and unresolved plate references are reported explicitly.
+
+Create a project for PrusaSlicer FDM or OrcaSlicer from models:
+
+```python
+from pathlib import Path
+from slicer_engine import OrcaSlicer
+from slicer_engine.schemas.engines.project_3mf import (
+    Project3MFCreate, Project3MFCreateObject, Project3MFCreatePart,
+    Project3MFCreatePlate, Project3MFMaterialSlot, Project3MFPrinter,
+)
+
+project = Project3MFCreate(
+    plates=[Project3MFCreatePlate(plate_id=1, objects=[
+        Project3MFCreateObject(parts=[
+            Project3MFCreatePart(file_path=Path("model.stl"), material_slot=1)
+        ])
+    ])],
+    material_slots=[
+        Project3MFMaterialSlot(slot=1, color="#FF0000", material="PLA"),
+        Project3MFMaterialSlot(slot=2, color="#00FF00", material="PLA"),
+    ],
+    printer=Project3MFPrinter(bed_shape_mm=[(0, 0), (200, 0), (200, 200), (0, 200)]),
+)
+OrcaSlicer().create_project(project, output_file_path=Path("project.3mf"))
+```
+
+Objects and parts accept `Project3MFTransform` matrices in 3MF order. Plate and material slot IDs must be consecutive from 1. Multiple plates require a bed shape; Prusa does not support plate names, filament IDs or alpha in filament colors. Material settings supplied for one slot must also be supplied for the other slots. If colors are omitted, Orca writes its default filament color for each slot. Unsupported data and unrepresentable transforms raise an error. The output must not already exist, and source files are left untouched.
+
+Convert a supported Bambu-compatible project to a separate PrusaSlicer project:
+
+```python
+from pathlib import Path
+from slicer_engine.utils.project_3mf import normalize_3mf_for_prusa
+
+result = normalize_3mf_for_prusa(
+    Path("bambu.3mf"), output_file_path=Path("prusa.3mf")
+)
+print(result.unconverted_settings, result.metadata_losses, result.property_losses)
+```
+
+The output must not already exist. The result also lists source archive entries and unreferenced objects omitted from the rebuilt project. It preserves supported part assignments, paint, geometry, plate placement and selected settings, including common infill patterns, skirt, nozzle temperatures and whether supports are enabled or restricted to the build plate. Support style and other unconverted settings are listed separately. `plate_metadata_losses` identifies omitted plate metadata, including physical extruder mappings; standard 3MF material properties and Orca face properties are also reported as lost. Inspect the result before using the converted project. Conversion requires resolved, consecutive plate references and, for multiple plates, a supported bed shape. It rejects ambiguous part mappings and unsupported geometry rather than guessing.
+
+## Painting 3MF regions
+
+`paint_3mf` writes a separate project. Regions refer to a model path, object ID and zero-based triangle indices from that object's mesh; every instance of the same mesh is affected. Material paint selects a configured filament slot and can be removed with `material_slot=None`.
+
+Open the resulting file directly in the slicer matching its format to keep its project settings and plates. Passing an existing project through the engine's `export_project` may discard filament settings and plate metadata.
+
+```python
+from pathlib import Path
+from slicer_engine.schemas.engines.project_3mf import (
+    Project3MFPaintMaterial, Project3MFPaintRegion,
+)
+from slicer_engine.utils.project_3mf import inspect_3mf_structure, paint_3mf
+
+source = Path("project.3mf")
+mesh = inspect_3mf_structure(source).instances[0].placed_objects[0]
+region = Project3MFPaintRegion(
+    model_path=mesh.model_path, object_id=mesh.object_id, triangle_indices=(0, 1),
+)
+result = paint_3mf(
+    source, Project3MFPaintMaterial(region=region, material_slot=2),
+    output_file_path=Path("painted.3mf"),
+)
+print(result.possibly_stale_entries)
+```
+
+The example selects the first mesh in the project created above and requires at least two triangles. A missing input file, unknown region or missing or ambiguous filament slot is rejected. The filament color comes from the selected slot in the project. Recognized previews, sliced G-code and slicer estimate metadata may become stale and are listed in `possibly_stale_entries`. The output must not already exist; the source is preserved.
+
+Prusa and Orca use the print settings embedded in a 3MF as the base for slicing, estimation and configuration validation. Explicit profiles and settings supplied to the wrapper take precedence. Profile compatibility checks are skipped for 3MF because they cannot yet evaluate the project's complete configuration. Conflicting project settings in multiple files and settings outside the backend's valid ranges are rejected. A project's custom G-code must be compatible with the selected backend; incompatible commands are reported as errors.
+
+Inspection rejects duplicate or unsafe archive paths and limits archives to 10,000 entries and 2 GiB of declared uncompressed data. Model XML is limited to 512 MiB per entry, other XML to 64 MiB, and previews to 16 MiB; model structure and placement counts are also bounded. The model mesh is streamed rather than retained. ZIP directory metadata must still be read when opening an archive, and these checks do not establish that geometry is printable.
+
+## Validating model geometry
+
+Use `validate_geometry(path)` from `slicer_engine.utils.geometry_validation` to check STL, OBJ, 3MF and STEP models and get typed findings and lists of checks performed and skipped without slicing. OrcaSlicer is used by default; pass `backend="prusa"` to use PrusaSlicer, which cannot load every Bambu 3MF project. Disconnected components are warnings. Orientation is evaluated for a closed, consistently wound single shell. Self-intersection checks are currently reported as skipped.
+
+Use `repair_stl_geometry(path, output_path=...)` to explicitly repair an STL with OrcaSlicer, or pass `backend="prusa"` for PrusaSlicer. It writes a new binary STL without replacing an existing file and returns validation reports before and after repair. PrusaSlicer also provides repair statistics; OrcaSlicer does not expose them. Open edges and other findings may remain; self-intersections are not checked.
+
+`engine.validate_configuration(*files, settings=...)` checks the configured build volume without slicing. Prusa and Orca also run their native print and profile compatibility checks; Orca checks bed exclusion areas. The result reports `fits`, `model_checked`, `print_checked`, `errors` and `skipped`. Profile conditions that cannot be evaluated are reported as skipped; vendor metadata is not checked. Dragonfruit checks the configured footprint and support elevation, and checks height when `build_height_mm` is provided. It reports print configuration and profile compatibility checks as skipped; generated supports and mesh geometry are not validated by this operation.
+
+## Materials and plates
+
+Orca settings accept ordered `filaments` and `material_assignments` using `OrcaMaterialAssignment`. Object and part indices start at zero; filament slots start at one. An object assignment applies to its parts, and a part assignment overrides it. Colors and purge settings use Orca's typed `PrintOptions` fields. Choose printer and filament profiles compatible with the physical printer and its material feeder.
+
+```python
+from pathlib import Path
+from slicer_engine import OrcaSlicer
+from slicer_engine.schemas.engines.orca_slicer import OrcaMaterialAssignment, OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
+
+settings = OrcaSlicerBBLSliceSettings(
+    printer="Bambu Lab P1P 0.4 nozzle",
+    process="0.20mm Standard @BBL P1P",
+    filaments=["Generic PLA @BBL P1P", "Generic PETG @BBL P1P"],
+    material_assignments=[
+        OrcaMaterialAssignment(object_index=0, filament_slot=1),
+        OrcaMaterialAssignment(object_index=1, filament_slot=2),
+    ],
+    options=PrintOptions(curr_bed_type="Textured PEI Plate", enable_prime_tower=True),
+)
+result = OrcaSlicer().slice(Path("model.stl"), Path("second-model.stl"), settings=settings)
+print(result.output_path)
+```
+
+The purge volume matrix must be square and cover every used filament slot. The default has four slots; provide `flush_volumes_matrix` for more.
+
+PrusaSlicer FDM and SLA accept a 1-based `plate_id` in slicer or slice settings for a Prusa 3MF project. Estimates and slice results identify the selected plate:
+
+```python
+from pathlib import Path
+from slicer_engine import PrusaSlicer
+from slicer_engine.schemas.engines.prusa_slicer import PSFDMSliceSettings
+
+settings = PSFDMSliceSettings(output=Path("/tmp"), plate_id=2)
+estimate = PrusaSlicer().estimate(Path("project.3mf"), settings=settings)
+print(estimate.plate_id, estimate.material_g)
+```
+
+For SLA, use `PrusaSlicerSLA` and `PSSLASliceSettings`:
+
+```python
+from pathlib import Path
+from slicer_engine import PrusaSlicerSLA
+from slicer_engine.schemas.engines.prusa_slicer import PSSLASliceSettings
+
+settings = PSSLASliceSettings(output=Path("/tmp"), plate_id=2)
+estimate = PrusaSlicerSLA().estimate(Path("project.3mf"), settings=settings)
+print(estimate.plate_id, estimate.material_g)
+```
+
+Selecting a Prusa plate requires a single 3MF project. Arranging the selected plate with `merge` is unsupported and raises `PlateOperationUnsupportedError`. The same selection applies to `slice()` and `validate_configuration()`.
+
+Select a plate from an Orca or Bambu 3MF project with `plate_id`. The estimate identifies its objects and reports material usage per filament slot:
+
+```python
+from pathlib import Path
+from slicer_engine import OrcaSlicer
+from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+
+settings = OrcaSlicerBBLSliceSettings(plate_id=2)
+estimate = OrcaSlicer().estimate(Path("project.3mf"), settings=settings)
+assert estimate.plate is not None
+print(estimate.plate.instances)
+for filament in estimate.filaments:
+    print(filament.filament_slot, filament.material_g)
+```
+
+Material totals include extrusion such as purge. Orca does not expose a separate purge-only amount, so `purge_material_g` and `purge_material_ml` are `None`.
+
+Orca plate selection requires one 3MF project with consecutive plate IDs starting at 1 and unambiguous object references. Invalid or missing plate references raise `ValueError`. The same selection applies to `slice()` and `validate_configuration()`; without a selected plate, `estimate.plate` is `None`. Prusa results expose the selected `plate_id`, but do not provide Orca's per-filament usage breakdown.
+
+## Printer and material profiles
+
+Prusa FDM includes the 0.4 mm CORE One printer, Prusament PLA and 0.20 mm SPEED presets from the [pinned PrusaSlicer 2.9.7 manufacturer bundle](https://github.com/prusa3d/PrusaSlicer/blob/450d70dd81c9b8990bc6bc8e690e31f82ddceb11/resources/profiles/PrusaResearch.ini), with inheritance resolved. The manufacturer bundle identifies the printer model as CORE One and CORE One+. Select these presets with `PSFDMSlicerSettings(printer_profile="Prusa CORE One 0.4 nozzle", material_profile="Prusament PLA @COREONE", print_profile="0.20mm SPEED @COREONE 0.4")`.
+
+Orca also includes its own [CORE One profiles from the pinned upstream revision](https://github.com/OrcaSlicer/OrcaSlicer/tree/f2d10a0b5760c142e532e09f26fabd485579234c/resources/profiles/Prusa). For example:
+
+```python
+from pathlib import Path
+from slicer_engine import OrcaSlicer
+from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerPrusaSlicerSettings
+
+settings = OrcaSlicerPrusaSlicerSettings(
+    printer="Prusa CORE One 0.4 nozzle",
+    process="0.20mm SPEED @CORE One 0.4",
+    filaments=["Prusament PLA @CORE One"],
+)
+print(OrcaSlicer(slicer_settings=settings).estimate(Path("model.stl")))
+```
+
+The Orca profiles are not identical to Prusa's; for example, their infill patterns differ. The Orca profile names CORE One and does not explicitly identify CORE One+. Both profile sets use a 250 × 220 × 270 mm volume, as stated by [Prusa](https://www.prusa3d.com/core-one/).
+
+For Dragonfruit, `get_printer_settings(printer, settings)` accepts `"photon_mono_m7_max"` or `"sonic_mega_8k_v2"` and returns a copy of the supplied settings. For the Photon and Anycubic Standard Resin, [Anycubic's resin manual](https://store.anycubic.com/pages/resin-user-manual) supplies exposure, motion and 0.05 mm layer height; its [product listing](https://store.anycubic.com/collections/11th-aniversary) supplies the 298 × 164 × 300 mm volume. Set resin density and wait before exposure yourself: the manufacturer's light-off time does not establish an equivalent Dragonfruit wait, and an exact density for grey resin has not been verified. Other fields, including support settings and wait after exposure, remain as supplied.
+
+For the Sonic Mega 8K V2, only the [manufacturer's build volume](https://helpcenter.phrozen3d.com/hc/en-us/articles/6316129319705-How-to-Manually-Add-Your-3D-Printer-to-Slicer-Software) is set. Exposure, density and motion remain as supplied; no manufacturer profile for this printer with Anycubic Standard Resin has been verified.
+
+```python
+from slicer_engine.schemas.engines.dragonfruit import (
+    DragonfruitSlicerSettings,
+    get_printer_settings,
+)
+
+# Replace these example values with measurements for your resin and printer.
+photon = get_printer_settings(
+    "photon_mono_m7_max",
+    DragonfruitSlicerSettings(material_density_g_ml=1.13, wait_before_exposure_s=0.5),
+)
+phrozen = get_printer_settings(
+    "sonic_mega_8k_v2",
+    DragonfruitSlicerSettings(
+        material_density_g_ml=1.13, exposure_time_s=3.5,
+        bottom_exposure_time_s=30, bottom_layer_count=5,
+        lift_distance_mm=8, lift_speed_mm_min=60,
+        retract_speed_mm_min=150, wait_before_exposure_s=5,
+    ),
+)
+```
+
+Orca can orient a model for Dragonfruit without slicing:
+
+```python
+from pathlib import Path
+from slicer_engine import DragonfruitSlicer, OrcaSlicer
+
+prepared = (
+    OrcaSlicer()
+    .prepare_mesh(Path("model.stl"))
+    .auto_orient()
+    .rotate_z(45)
+    .center()
+    .save(Path("prepared.stl"))
+)
+estimate = DragonfruitSlicer().estimate(prepared.output_path)
+```
+
+Operations run in the specified order when `save()` is called. `center()` places the model at XY zero and on the build plane. The result includes its bounds and a 4×4 transformation matrix. Preparation accepts a single-object STL or STEP and creates a new STL without overwriting existing files.
+
 ## Structure
 
 Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `slicer-engine` distribution.
@@ -35,6 +259,8 @@ Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and 
 ## Build and test
 
 Building requires Python 3.12, CMake 3.25 or newer, Ninja, a C++17 compiler, Rust 1.97.0 or newer, and uv. Native development dependencies are installed with `scripts/install_build_dependencies.sh` (Homebrew on macOS, apt as root on Ubuntu 24.04). On macOS, install Xcode Command Line Tools first with `xcode-select --install`. The build script prepares pinned upstream checkouts and dependencies, then invokes CMake to compile the bindings. Builds disable GUI and localization targets while preserving STEP support. OpenCV is excluded: Orca uses it for GUI color quantization. Build, tests and runtime do not require Docker.
+
+The Prusa backend uses PrusaSlicer 2.9.7. Its SLA estimate calculates material and time statistics without rasterizing layers.
 
 ```bash
 bash scripts/build_wheel.sh dist
@@ -51,7 +277,7 @@ Select a local build with `SLICER_ENGINE_BACKEND=prusa bash scripts/build_wheel.
 
 The tested Linux wheel targets x86_64, Python 3.12 and glibc 2.39 or newer. The macOS build targets the host architecture (Apple Silicon or Intel) and uses the host macOS major version as its default deployment target; override `MACOSX_DEPLOYMENT_TARGET` to request an older compatible version. It builds pinned native dependencies and uses delocate to bundle external dylibs. Wheels include native libraries and licenses; runtime installation needs no compiler or Homebrew. macOS execution remains unverified until native builds and tests pass on a Mac. Windows is currently outside the supported build scope.
 
-Follow the [macOS validation task](docs/macos-validation.md) for the `macos` ARM64 runner and local troubleshooting commands. The initial manual `native-build-macos-arm64` matrix publishes three backend archives; `test-macos-arm64` assembles and tests a wheel from Registry. macOS publication stays disabled until validation passes. Record Apple Silicon and Intel results separately. Wrapper release acceptance covers API behavior, agreement with the native backends and package installation; physical-print calibration is outside that scope.
+The initial manual `native-build-macos-arm64` matrix publishes three backend archives; `test-macos-arm64` assembles and tests a wheel from Registry. macOS publication stays disabled until validation passes. Record Apple Silicon and Intel results separately. Wrapper release acceptance covers API behavior, agreement with the native backends and package installation; physical-print calibration is outside that scope.
 
 Tests run against the installed wheel in an isolated environment and cover native slicing and estimation, profiles, supports, Unicode STEP paths, 3MF export and recovery after failed jobs. Python coverage must reach 100%, excluding abstract declarations.
 
@@ -62,9 +288,13 @@ python scripts/compare_upstream.py --engine prusa-fdm --executable /path/to/prus
   --output build/comparison src/tests/test_data/raw_data/fdm_stls/CaliCat_Platform.stl
 ```
 
-Other engines are `prusa-sla` and `orca`; `--supports` enables automatic supports (and the SLA pad). The script uses the wrapper's default profiles, sets two native threads, and matches placement without automatic rotations. For Orca, it translates a copy of the STL to the configured bed center and supplies that same copy to both engines. Prusa receives an explicit bed center. SLA rasterization uses 256×256 pixels in the reference export. Results include file/profile hashes, the reference command, signed differences and fixed tolerances: 0.0051 g/ml and 1.01 s for FDM footer rounding, 0.00001 g/ml/s for SLA archive statistics. A difference outside tolerance returns exit code 1. The script compares total usage and time; file statistics do not independently expose model/support role weights. `--command-prefix` can run the executable in an existing reference environment. See [the 0.6.1 comparison report](docs/upstream-comparison-0.6.1.md).
+Other engines are `prusa-sla` and `orca`; `--supports` enables automatic supports (and the SLA pad). The script uses the wrapper's default profiles, sets two native threads, and matches placement without automatic rotations. For Orca, it translates a copy of the STL to the configured bed center and supplies that same copy to both engines. Prusa receives an explicit bed center. SLA rasterization uses 256×256 pixels in the reference export. Results include file/profile hashes, the reference command, signed differences and fixed tolerances: 0.0051 g/ml and 1.01 s for FDM footer rounding, 0.00001 g/ml/s for SLA archive statistics. A difference outside tolerance returns exit code 1. The script compares total usage and time; file statistics do not independently expose model/support role weights. `--command-prefix` can run the executable in an existing reference environment.
 
 Match the reference CPU budget as well. On Linux, append `taskset -c CPU_A,CPU_B` to the command prefix, selecting two CPUs available to the job. When using Docker for the reference, place `taskset` after the image name. Unrestricted CLI runs produced different support geometry on two corpus models even with identical profiles; the report records the controlled runs and those observations. This comparison does not establish invariance across thread counts.
+
+On macOS arm64, a comparison with official PrusaSlicer 2.9.7 gave these estimate-minus-export deltas: FDM CaliCat without supports +0.00291 g, +0.000086 ml and +0.502 s; FDM `cap.stl` with supports −0.00444 g, −0.004874 ml and +0.316 s; SLA `cap.stl` with supports and pad −0.00000016 ml and +0.00000031 s. The library used two threads and the Prusa CLI received `--threads 2`. The reference exports contain total material and time, not separate model and support quantities.
+
+Official OrcaSlicer 2.3.1 on the same Mac did not match the library within those tolerances for `cap.stl`: with supports the estimate exceeded the export by 0.1482 g, 0.1133 ml and 15.23 s; without supports the differences were 0.1559 g, 0.1307 ml and 19.50 s. A repeat with supports produced a different reference total (49.49 g rather than 49.50 g). The library used two threads; the Orca CLI was not restricted to two CPUs. The cause of these differences is not established, so these measurements are not a general error bound.
 
 To measure repeated estimates on real models, run each backend in its own process:
 
@@ -95,11 +325,17 @@ result = slicer.slice(model, settings=settings)
 previews = slicer.preview_layers(result.output_path, range(1, 4))
 ```
 
+`preview_layers` returns layer numbers mapped to PNG bytes for supported archives, including CTB, GOO, AZF, NanoDLP and Lumen. Layer numbers start at 1; Python range stop is exclusive, and steps and reverse ranges are supported. An empty range returns an empty mapping. A layer below 1 raises `ValueError`; unreadable archives and out-of-range layers raise `LayerPreviewError`.
+
 Estimation generates column supports automatically and reports total, model and support usage in grams and ml. Print time uses configured exposure, waits and motion. `output_mesh=Path("supported.stl")` optionally exports the supported mesh. Models are centered and normalized in Z before slicing. Support detection compares vector cross-sections at the configured layer height and keeps only the current and previous model layer in memory. `scan_pixel_size_mm` is retained for API compatibility and no longer controls support detection. Contacts may share an existing support footprint; every new island must overlap the previous model layer or a generated support. Straight and inclined columns are checked for model collisions. If the search cannot find a valid support with the configured dimensions, `SupportCollisionError` reports the island height. Native calls release the GIL.
 
 When the support generator cannot place a collision-free column with the configured dimensions, estimation raises `SupportCollisionError`.
 
 Column clearance is checked against the model using the same 32-sided frustums as the exported support mesh, allowing contact penetration of one tip radius at model-facing ends. Island detection checks connectivity to the previous sampled layer and omits surface details falling entirely between slice planes. Components missed by the initial scan are scanned again locally at a finer resolution. If vertical placement fails for a floating island, a bounded search offsets the shaft and inclines its contact heads by at most 45 degrees. Both ends must remain anchored to the build plate or model, and the entire support must pass the collision check. Short model-to-model bridges preserve the configured taper angles, reducing the shaft diameter toward the tip diameter when full-length tapers cannot fit. An island without a valid support raises `SupportCollisionError`; an unresolved component raises `SupportScanMissedComponentError`. Both are available from `slicer_engine.core`. Geometry checks do not establish mechanical printability for a particular resin and printer.
+
+Dragonfruit support estimates account for overlaps between columns. Exported STL supports are separate closed shells, so their summed volume can count overlapping regions more than once. For the Sappho regression model, the estimate is 0.06261 ml and exported shell volume minus model volume is 0.06365 ml. The 2% test tolerance applies to this model, not to all geometries.
+
+For the FDM overhang regression, Prusa and Orca support estimates agree within 0.5% with net extrusion in the exported G-code support sections. This tolerance applies to that test and its profiles.
 
 The wheel includes the Rust extension and encoder licenses; no Rust toolchain is required at runtime. Vendored source provenance is recorded in `src/native/dragonfruit/core/SOURCES.json`.
 
@@ -116,3 +352,33 @@ python scripts/dragonfruit/generate_schemas --source src/native/dragonfruit --ou
 ```
 
 The generated models describe native transport records: for example, native and public estimate times are numbers of seconds. Rust fields without Serde defaults remain required in the generated input models. Wrapper models continue to provide application defaults and validate geometry and material totals. Unknown source types cause generation to fail rather than producing an untyped field. Change the generator and regenerate files instead of editing generated classes.
+
+Generate a model preview without slicing:
+
+```python
+from pathlib import Path
+from slicer_engine import OrcaSlicer
+from slicer_engine.schemas.engines.model_preview import ModelPreviewSettings
+
+preview = OrcaSlicer().preview_model(
+    Path("model.stl"), settings=ModelPreviewSettings(
+        width=512, height=512,
+        model_color=(240, 100, 40), background=(255, 255, 255, 0),
+    )
+)
+Path("preview.png").write_bytes(preview.data)
+```
+
+Generated previews use the chosen model color and do not render material colors from the project. They are separate from embedded 3MF thumbnails.
+
+Render a layer from a PrusaSlicer or OrcaSlicer G-code file:
+
+```python
+from pathlib import Path
+from slicer_engine.utils.gcode import render_gcode_layer
+
+png = render_gcode_layer(Path("print.gcode"), layer=0, width=512, height=512)
+Path("layer.png").write_bytes(png)
+```
+
+Layers are numbered from zero. Travel is gray and extrusion colors distinguish tool slots; these colors do not reproduce filament colors in the project. The parser reads the complete G-code file in memory. An absent layer or a multi-height file without recognized layer markers raises `ValueError`.

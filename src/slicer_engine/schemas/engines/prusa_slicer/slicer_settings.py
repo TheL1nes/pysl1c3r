@@ -1,3 +1,5 @@
+from pydantic import Field
+
 from slicer_engine.core import (
     BaseSlicerSettings,
     PrusaSlicerFDMMaterialProfileType,
@@ -38,6 +40,7 @@ __all__ = ["PSFDMSlicerSettings", "PSSLASlicerSettings", "PSSlicerSettings"]
 
 
 class PSSlicerSettings(BaseSlicerSettings):
+    plate_id: int | None = Field(default=None, ge=1, le=2147483647)
     options: PrintOptions | None = None
     material_profile: str | None = None
     print_profile: str | None = None

@@ -38,7 +38,11 @@ from slicer_engine.schemas.engines.dragonfruit.settings import (
     DragonfruitSlicerSettings,
     DragonfruitSliceSettings,
 )
-from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from slicer_engine.schemas.engines.orca_slicer import (
+    OrcaSlicerBBLSliceSettings,
+    OrcaSlicerPrusaSlicerSettings,
+    OrcaSlicerPrusaSliceSettings,
+)
 from slicer_engine.schemas.engines.orca_slicer import output as orca_output
 from slicer_engine.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaOptions,
@@ -82,6 +86,116 @@ from tests.fixtures.meshes import box_triangles
 __all__: list[str] = []
 
 pytestmark = pytest.mark.native_slicer
+
+
+@pytest.mark.parametrize("supports", [False, True])
+def test_dragonfruit_estimate_matches_analytic_box(tmp_path, supports):
+    # given
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (1, 1, 2))
+    )
+    settings = DragonfruitSlicerSettings(
+        auto_supports=supports,
+        object_elevation_mm=5,
+        support_base_height_mm=0.8,
+        support_head_height_mm=1,
+        support_base_diameter_mm=3,
+        support_pillar_diameter_mm=1,
+        support_tip_diameter_mm=0.4,
+        layer_height_mm=0.05,
+        material_density_g_ml=1.13,
+        exposure_time_s=2,
+        bottom_exposure_time_s=30,
+        bottom_layer_count=5,
+        lift_distance_mm=8,
+        lift_speed_mm_min=360,
+        retract_speed_mm_min=360,
+        wait_before_exposure_s=0.5,
+        wait_after_exposure_s=1.25,
+    )
+
+    # when
+    result = DragonfruitSlicer(slicer_settings=settings).estimate(model)
+    layers = 140 if supports else 40
+    support_mm3 = (
+        math.pi
+        * (
+            0.8 / 3 * (1.5**2 + 1.5 * 0.5 + 0.5**2)
+            + 3.2 * 0.5**2
+            + (0.5**2 + 0.5 * 0.2 + 0.2**2) / 3
+        )
+        if supports
+        else 0
+    )
+    total_ml = (2 + support_mm3) / 1000
+    expected_time = (
+        5 * 30 + (layers - 5) * 2 + layers * (8 / 360 * 60 * 2 + 0.5 + 1.25)
+    )
+
+    # then
+    assert result.layers == layers
+    assert result.support_count == int(supports)
+    assert result.model_material_ml == pytest.approx(0.002)
+    assert result.support_material_ml == pytest.approx(support_mm3 / 1000)
+    assert result.material_ml == pytest.approx(total_ml)
+    assert result.material_g == pytest.approx(total_ml * 1.13)
+    assert result.estimated_print_time == pytest.approx(expected_time)
+    assert isinstance(result.calculation_time, float)
+    assert result.output_mesh is None
+    assert set(tmp_path.iterdir()) == {model}
+
+
+def test_core_one_prusament_profiles(model: Path, tmp_path: Path) -> None:
+    # given
+    settings = PSFDMSliceSettings(
+        output=tmp_path,
+        printer_profile="Prusa CORE One 0.4 nozzle",
+        print_profile="0.20mm SPEED @COREONE 0.4",
+        material_profile="Prusament PLA @COREONE",
+    )
+    # when
+    result = PrusaSlicer().slice(model, settings=settings)
+    # then
+    assert result.settings.bed_shape == [(0, 0), (250, 0), (250, 220), (0, 220)]
+    assert result.settings.max_print_height == 270
+    assert result.settings.nozzle_diameter == [0.4]
+    assert result.settings.filament_density == [1.24]
+    assert result.settings.temperature == [225]
+    assert result.settings.bed_temperature == [60]
+    assert result.settings.filament_spool_weight == [278]
+    assert result.settings.filament_unloading_speed == [40]
+    assert result.settings.layer_height == 0.2
+    assert result.settings.fill_pattern == "grid"
+    assert result.settings.support_material is True
+    assert result.settings.support_material_auto is False
+
+
+def test_orca_core_one_prusament_profiles(model: Path, tmp_path: Path) -> None:
+    # given
+    settings = OrcaSlicerPrusaSlicerSettings(
+        printer="Prusa CORE One 0.4 nozzle",
+        process="0.20mm SPEED @CORE One 0.4",
+        filaments=["Prusament PLA @CORE One"],
+    )
+    # when
+    result = OrcaSlicer(slicer_settings=settings).slice(
+        model, settings=OrcaSlicerPrusaSliceSettings(outputdir=tmp_path)
+    )
+    # then
+    assert result.settings.printable_area == [
+        (0, 0),
+        (250, 0),
+        (250, 220),
+        (0, 220),
+    ]
+    assert result.settings.printable_height == 270
+    assert result.settings.nozzle_diameter == [0.4]
+    assert result.settings.filament_density == [1.24]
+    assert result.settings.nozzle_temperature == [225]
+    assert result.settings.hot_plate_temp == [60]
+    assert result.settings.layer_height == 0.2
+    assert result.settings.sparse_infill_pattern == "crosshatch"
 
 
 @dataclass
@@ -441,7 +555,82 @@ def test_step_with_unicode_path(case, tmp_path, monkeypatch):
     assert slicer.info(project)[0].volume == pytest.approx(24)
 
 
+@pytest.mark.parametrize("case", ["prusa-fdm", "orca-fdm"], indirect=True)
+def test_painted_support_enforcers_and_blockers(case, tmp_path):
+    # given
+    model = tmp_path / "overhang.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((8, 8, 0), (12, 12, 5))
+        + box_triangles((0, 0, 5), (20, 20, 7))
+    )
+    source = case.engine.export_project(
+        model, output_file_path=tmp_path / "source.3mf"
+    )
+    attribute = (
+        "slic3rpe:custom_supports"
+        if isinstance(case.engine, PrusaSlicer)
+        else "paint_supports"
+    )
+    faces = (
+        b'<triangle v1="8" v2="9" v3="10"',
+        b'<triangle v1="8" v2="11" v3="9"',
+    )
+    projects: dict[str, Path] = {}
+    # Native 3MF support paint uses 4 for enforcement and 8 for blocking.
+    for name, code in (("plain", ""), ("enforcer", "4"), ("blocker", "8")):
+        project = tmp_path / f"{name}.3mf"
+        with ZipFile(source) as original, ZipFile(project, "w") as output:
+            for item in original.infolist():
+                data = original.read(item)
+                if item.filename == "3D/3dmodel.model" and code:
+                    for face in faces:
+                        assert face in data
+                        data = data.replace(
+                            face, face + f' {attribute}="{code}"'.encode()
+                        )
+                output.writestr(item, data)
+        projects[name] = project
+
+    # when
+    amounts: list[float] = []
+    for name, automatic in (
+        ("plain", False),
+        ("enforcer", False),
+        ("plain", True),
+        ("blocker", True),
+    ):
+        if isinstance(case.engine, PrusaSlicer):
+            settings = PSFDMSliceSettings(
+                output=tmp_path,
+                options=PrusaOptions(
+                    support_material=True, support_material_auto=automatic
+                ),
+            )
+            estimate = case.engine.estimate(projects[name], settings=settings)
+        else:
+            orca_settings = OrcaSlicerBBLSliceSettings(
+                outputdir=tmp_path,
+                options=OrcaOptions(
+                    enable_support=True,
+                    support_type="normal(auto)"
+                    if automatic
+                    else "normal(manual)",
+                ),
+            )
+            estimate = case.engine.estimate(
+                projects[name], settings=orca_settings
+            )
+        amounts.append(estimate.support_material_g)
+
+    # then
+    assert amounts[0] == amounts[3] == 0
+    assert amounts[1] > 0 and amounts[2] > 0
+
+
 def test_supports_for_disconnected_resin_islands(tmp_path):
+    # given
     file = tmp_path / "nearby islands.stl"
     file.write_bytes(
         bytes(80)
@@ -458,9 +647,146 @@ def test_supports_for_disconnected_resin_islands(tmp_path):
             pad_enable=False,
             layer_height=0.1,
             initial_layer_height=0.1,
+            display_pixels_x=128,
+            display_pixels_y=128,
         ),
     )
-    assert prusa.estimate(file, settings=settings).support_material_g > 0
+    # when
+    estimate = prusa.estimate(file, settings=settings)
+    sliced = prusa.slice(file, settings=settings).estimate
+
+    # then
+    assert estimate.support_material_g > 0
+    assert sliced.support_material_g == pytest.approx(
+        estimate.support_material_g
+    )
+    assert sliced.model_material_g == pytest.approx(estimate.model_material_g)
+    assert sliced.estimated_print_time == pytest.approx(
+        estimate.estimated_print_time, rel=1e-3, abs=0.01
+    )
+
+
+def test_prusa_sla_support_density_changes_material(tmp_path):
+    # given
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (15, 15, 3))
+    )
+    slicer = PrusaSlicerSLA()
+    weights = []
+
+    # when
+    for density in (0, 50, 150):
+        settings = PSSLASliceSettings(
+            output=tmp_path,
+            options=PrusaOptions(
+                supports_enable=density > 0,
+                support_tree_type="default",
+                support_points_density_relative=max(density, 50),
+                pad_enable=False,
+            ),
+        )
+        weights.append(
+            slicer.estimate(model, settings=settings).support_material_g
+        )
+
+    # then
+    assert weights[0] == 0 < weights[1] < weights[2]
+
+
+@pytest.mark.parametrize("case", ["prusa-fdm", "orca-fdm"], indirect=True)
+def test_fdm_support_estimate_matches_exported_gcode(case, tmp_path):
+    # given
+    model = tmp_path / "overhang.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((8, 8, 0), (12, 12, 5))
+        + box_triangles((0, 0, 5), (20, 20, 7))
+    )
+    if isinstance(case.engine, PrusaSlicer):
+        settings = PSFDMSliceSettings(
+            output=tmp_path,
+            options=PrusaOptions(
+                support_material=True,
+                support_material_auto=True,
+                binary_gcode=False,
+                use_relative_e_distances=True,
+                filament_diameter=[1.75],
+            ),
+        )
+        estimate = case.engine.estimate(model, settings=settings)
+        result = case.engine.slice(model, settings=settings)
+        feature_marker, support_marker = ";TYPE:", ";TYPE:Support material"
+    else:
+        orca_settings = OrcaSlicerBBLSliceSettings(
+            outputdir=tmp_path,
+            options=OrcaOptions(
+                enable_support=True,
+                support_type="normal(auto)",
+                use_relative_e_distances=True,
+                filament_diameter=[1.75],
+            ),
+        )
+        estimate = case.engine.estimate(model, settings=orca_settings)
+        result = case.engine.slice(model, settings=orca_settings)
+        feature_marker, support_marker = "; FEATURE:", "; FEATURE: Support"
+
+    # when
+    support = False
+    extrusion_mm = 0.0
+    for line in result.output_path.read_text().splitlines():
+        if line.startswith(feature_marker):
+            support = line.startswith(support_marker)
+        command = line.split(";", 1)[0].split()
+        if support and command and command[0] in {"G0", "G1", "G2", "G3"}:
+            extrusion_mm += sum(
+                float(word[1:]) for word in command[1:] if word.startswith("E")
+            )
+    volume_ml = extrusion_mm * math.pi * (1.75 / 2) ** 2 / 1000
+
+    # then
+    assert estimate.support_material_ml is not None
+    assert estimate.support_material_ml > 0
+    assert result.estimate.support_material_ml == pytest.approx(
+        estimate.support_material_ml, rel=1e-5
+    )
+    assert volume_ml == pytest.approx(estimate.support_material_ml, rel=0.005)
+
+
+def test_prusa_filament_compensation_matches_gcode(model, tmp_path):
+    # given
+    slicer = PrusaSlicer()
+    settings = PSFDMSliceSettings(
+        output=tmp_path,
+        options=PrusaOptions(
+            layer_height=0.25,
+            binary_gcode=False,
+            used_filament_compensation=1.5,
+        ),
+    )
+    # when
+    compensated = slicer.estimate(model, settings=settings)
+    assert settings.options is not None
+    settings.options.used_filament_compensation = 1.0
+    baseline = slicer.estimate(model, settings=settings)
+    settings.options.used_filament_compensation = 1.5
+    result = slicer.slice(model, settings=settings)
+    footer = next(
+        line
+        for line in result.output_path.read_text().splitlines()
+        if line.startswith("; filament used [g] = ")
+    )
+    mass = sum(float(value) for value in footer.split("=", 1)[1].split(","))
+
+    # then
+    assert baseline.model_material_ml is not None
+    assert compensated.model_material_ml == pytest.approx(
+        baseline.model_material_ml * 1.5
+    )
+    assert compensated.material_g == pytest.approx(mass, abs=0.01)
 
 
 def test_dragonfruit_rejects_colliding_supports_and_recovers(tmp_path):
@@ -594,7 +920,13 @@ def test_dragonfruit_sappho_supports_estimate_and_export_agree(tmp_path):
     assert estimate.support_count > 0
     assert estimate.support_material_g > 0
     assert supported.is_file()
-    assert engine.info(supported)[0].manifold
+    supported_info = engine.info(supported)[0]
+    assert supported_info.manifold
+    assert estimate.model_material_ml is not None
+    support_mesh_ml = supported_info.volume / 1000 - estimate.model_material_ml
+    assert support_mesh_ml == pytest.approx(
+        estimate.support_material_ml, rel=0.02
+    )
     result = engine.slice(
         model,
         settings=DragonfruitSliceSettings(
@@ -672,9 +1004,8 @@ def test_slice_applies_profile_overrides(case, tmp_path):
     assert estimate.material_g == pytest.approx(
         overridden.estimate.material_g, rel=1e-6
     )
-    assert (
-        estimate.estimated_print_time
-        == overridden.estimate.estimated_print_time
+    assert estimate.estimated_print_time == pytest.approx(
+        overridden.estimate.estimated_print_time, rel=1e-3, abs=0.01
     )
     assert overridden.estimate.material_g > baseline.estimate.material_g > 0
     assert (

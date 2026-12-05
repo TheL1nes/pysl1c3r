@@ -6,11 +6,13 @@ from slicer_engine.engines.base import (
     BaseFDMSlicerEngine,
     BaseProjectExporter,
     BaseSLASlicerEngine,
-    BaseSlicer,
     BaseSlicerEngine,
     IModelValidator,
 )
-from slicer_engine.schemas.engines.estimate import PrintEstimate
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
+from slicer_engine.schemas.engines.project_3mf import Project3MFCreate
 from slicer_engine.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
     PSFDMSliceSettings,
@@ -18,16 +20,18 @@ from slicer_engine.schemas.engines.prusa_slicer import (
     PSSLASlicerSettings,
     PSSLASliceSettings,
 )
-from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
+    PrusaPrintEstimate,
+    PrusaSliceResult,
+)
 from slicer_engine.schemas.engines.prusa_slicer.slice_settings import (
     PSSliceSettings,
 )
 from slicer_engine.schemas.engines.prusa_slicer.slicer_settings import (
     PSSlicerSettings,
 )
-from slicer_engine.schemas.engines.slice_result import SliceResult
 
-from .common import PSModelInfo
+from .common import PSCommonSlicer, PSModelInfo
 from .fdm import PSFDMModelValidator, PSFDMProjectExporter, PSFDMSlicer
 from .sla import PSSLAModelValidator, PSSLAProjectExporter, PSSLASlicer
 
@@ -42,17 +46,16 @@ class BasePrusaSlicer(
     BaseSlicerEngine[
         SlicerSettingsType,
         SliceSettingsType,
-        SliceResult[PrintOptions],
+        PrusaSliceResult,
         PSModelInfomation,
         SliceSettingsType,
     ],
     Generic[SlicerSettingsType, SliceSettingsType, ModelValidatorType],  # noqa: UP046
     ABC,
 ):
-    slicer: BaseSlicer[
+    slicer: PSCommonSlicer[
         SlicerSettingsType,
         SliceSettingsType,
-        SliceResult[PrintOptions],
         ModelValidatorType,
     ]
     model_validator: ModelValidatorType
@@ -71,12 +74,17 @@ class BasePrusaSlicer(
 
     def estimate(
         self, *files: Path, settings: SliceSettingsType | None = None
-    ) -> PrintEstimate:
+    ) -> PrusaPrintEstimate:
         return self.slicer.estimate(*files, settings=settings)
+
+    def validate_configuration(
+        self, *files: Path, settings: SliceSettingsType | None = None
+    ) -> ConfigurationValidation:
+        return self.slicer.validate_configuration(*files, settings=settings)
 
     def slice(
         self, *files: Path, settings: SliceSettingsType | None = None
-    ) -> SliceResult[PrintOptions]:
+    ) -> PrusaSliceResult:
         return self.slicer.slice(*files, settings=settings)
 
     def export_project(self, *files: Path, output_file_path: Path) -> Path:
@@ -92,7 +100,7 @@ class PrusaSlicer(
     BaseFDMSlicerEngine[
         PSFDMSlicerSettings,
         PSFDMSliceSettings,
-        SliceResult[PrintOptions],
+        PrusaSliceResult,
         PSModelInfomation,
         PSFDMSliceSettings,
     ],
@@ -112,6 +120,15 @@ class PrusaSlicer(
             slicer_settings=self.slicer_settings
         )
 
+    def create_project(
+        self, project: Project3MFCreate, *, output_file_path: Path
+    ) -> Path:
+        if not isinstance(self.project_exporter, PSFDMProjectExporter):
+            raise TypeError("Project creation requires an FDM project exporter")
+        return self.project_exporter.create(
+            project, output_file_path=output_file_path
+        )
+
 
 PrusaSlicerFDM = PrusaSlicer
 
@@ -123,7 +140,7 @@ class PrusaSlicerSLA(
     BaseSLASlicerEngine[
         PSSLASlicerSettings,
         PSSLASliceSettings,
-        SliceResult[PrintOptions],
+        PrusaSliceResult,
         PSModelInfomation,
         PSSLASliceSettings,
     ],

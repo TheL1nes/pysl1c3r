@@ -1,8 +1,8 @@
 diff --git a/src/libslic3r/GCode.cpp b/src/libslic3r/GCode.cpp
-index a086f68..aee45ee 100644
+index 3250397..57fd1a5 100644
 --- a/src/libslic3r/GCode.cpp
 +++ b/src/libslic3r/GCode.cpp
-@@ -579,6 +579,21 @@ GCodeGenerator::GCodeGenerator(const Print* print) :
+@@ -605,6 +605,21 @@ GCodeGenerator::GCodeGenerator(const Print* print) :
      m_print(print)
      {}
  
@@ -24,7 +24,7 @@ index a086f68..aee45ee 100644
  void GCodeGenerator::do_export(Print* print, const char* path, GCodeProcessorResult* result, ThumbnailsGeneratorCallback thumbnail_cb)
  {
      CNumericLocalesSetter locales_setter;
-@@ -3219,12 +3234,12 @@ std::string GCodeGenerator::extrude_support(const std::vector<GCode::ExtrusionOr
+@@ -3245,12 +3260,12 @@ std::string GCodeGenerator::extrude_support(const std::vector<GCode::ExtrusionOr
  
  bool GCodeGenerator::GCodeOutputStream::is_error() const 
  {
@@ -39,7 +39,7 @@ index a086f68..aee45ee 100644
  }
  
  void GCodeGenerator::GCodeOutputStream::close()
-@@ -3241,7 +3256,7 @@ void GCodeGenerator::GCodeOutputStream::write(const char *what)
+@@ -3267,7 +3282,7 @@ void GCodeGenerator::GCodeOutputStream::write(const char *what)
          //FIXME don't allocate a string, maybe process a batch of lines?
          std::string gcode(m_find_replace ? m_find_replace->process_layer(what) : what);
          // writes string to file
@@ -49,7 +49,7 @@ index a086f68..aee45ee 100644
      }
  }
 diff --git a/src/libslic3r/GCode.hpp b/src/libslic3r/GCode.hpp
-index 7617dc4..9d494aa 100644
+index 3367fac..149e02d 100644
 --- a/src/libslic3r/GCode.hpp
 +++ b/src/libslic3r/GCode.hpp
 @@ -113,6 +113,7 @@ public:
@@ -61,58 +61,96 @@ index 7617dc4..9d494aa 100644
      // Exported for the helper classes (OozePrevention, Wipe) and for the Perl binding for unit tests.
      const Vec2d&    origin() const { return m_origin; }
 diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
-index 3a36903..6eaa98c 100644
+index 10c6676..b613193 100644
 --- a/src/libslic3r/GCode/GCodeProcessor.cpp
 +++ b/src/libslic3r/GCode/GCodeProcessor.cpp
-@@ -462,6 +462,7 @@ void GCodeProcessor::UsedFilaments::reset()
+@@ -472,6 +472,7 @@ void GCodeProcessor::UsedFilaments::reset()
  
      role_cache = 0.0;
      filaments_per_role.clear();
 +    volumes_per_role.clear();
  
      extruder_retracted_volume.clear();
- }
-@@ -515,6 +516,7 @@ void GCodeProcessor::UsedFilaments::process_role_cache(const GCodeProcessor* pro
+ 
+@@ -539,6 +540,7 @@ void GCodeProcessor::UsedFilaments::process_role_cache(const GCodeProcessor* pro
          filament.second = role_cache * processor->m_result.filament_densities[processor->m_extruder_id] * 0.001;
  
-         GCodeExtrusionRole active_role = processor->m_extrusion_role;
+         const GCodeExtrusionRole active_role = processor->m_extrusion_role;
 +        volumes_per_role[active_role] += role_cache;
          if (filaments_per_role.find(active_role) != filaments_per_role.end()) {
              filaments_per_role[active_role].first += filament.first;
              filaments_per_role[active_role].second += filament.second;
-@@ -4828,6 +4830,7 @@ void GCodeProcessor::update_estimated_statistics()
+@@ -4973,6 +4975,7 @@ void GCodeProcessor::update_estimated_statistics()
      m_result.print_statistics.volumes_per_color_change  = m_used_filaments.volumes_per_color_change;
      m_result.print_statistics.volumes_per_extruder      = m_used_filaments.volumes_per_extruder;
      m_result.print_statistics.used_filaments_per_role   = m_used_filaments.filaments_per_role;
 +    m_result.print_statistics.volumes_per_role = m_used_filaments.volumes_per_role;
- }
+     m_result.print_statistics.wipe_tower_per_extruder   = m_used_filaments.wipe_tower_per_extruder;
+     m_result.print_statistics.flush_per_extruder        = m_used_filaments.flush_per_extruder;
  
- double GCodeProcessor::extract_absolute_position_on_axis(Axis axis, const GCodeReader::GCodeLine& line, double area_filament_cross_section)
+@@ -4984,6 +4987,8 @@ void GCodeProcessor::update_estimated_statistics()
+         for (auto* volumes : { &ps.volumes_per_extruder, &ps.wipe_tower_per_extruder, &ps.flush_per_extruder })
+             for (auto& [id, v] : *volumes)
+                 v *= m_used_filament_compensation;
++        for (auto& [role, volume] : ps.volumes_per_role)
++            volume *= m_used_filament_compensation;
+         for (auto& [role, filament] : ps.used_filaments_per_role) {
+             filament.first  *= m_used_filament_compensation;
+             filament.second *= m_used_filament_compensation;
 diff --git a/src/libslic3r/GCode/GCodeProcessor.hpp b/src/libslic3r/GCode/GCodeProcessor.hpp
-index 5fb014f..865c52d 100644
+index 2de33ef..6f7b8c9 100644
 --- a/src/libslic3r/GCode/GCodeProcessor.hpp
 +++ b/src/libslic3r/GCode/GCodeProcessor.hpp
-@@ -66,6 +66,7 @@ namespace Slic3r {
+@@ -67,6 +67,7 @@ namespace Slic3r {
          std::vector<double>                                     volumes_per_color_change;
          std::map<size_t, double>                                volumes_per_extruder;
          std::map<GCodeExtrusionRole, std::pair<double, double>> used_filaments_per_role;
 +        std::map<GCodeExtrusionRole, double> volumes_per_role;
          std::map<size_t, double>                                cost_per_extruder;
- 
-         std::array<Mode, static_cast<size_t>(ETimeMode::Count)> modes;
-@@ -80,6 +81,7 @@ namespace Slic3r {
+         std::map<size_t, double>                                wipe_tower_per_extruder;
+         std::map<size_t, double>                                flush_per_extruder;
+@@ -83,6 +84,7 @@ namespace Slic3r {
              volumes_per_color_change.shrink_to_fit();
              volumes_per_extruder.clear();
              used_filaments_per_role.clear();
 +            volumes_per_role.clear();
              cost_per_extruder.clear();
-         }
-     };
-@@ -407,6 +409,7 @@ namespace Slic3r {
+             wipe_tower_per_extruder.clear();
+             flush_per_extruder.clear();
+@@ -432,6 +434,7 @@ namespace Slic3r {
  
              double role_cache;
              std::map<GCodeExtrusionRole, std::pair<double, double>> filaments_per_role; // ExtrusionRole -> (m, g)
 +            std::map<GCodeExtrusionRole, double> volumes_per_role;
  
              void reset();
+ 
+diff --git a/src/libslic3r/SLAPrintSteps.cpp b/src/libslic3r/SLAPrintSteps.cpp
+index 62b52fe..06ff283 100644
+--- a/src/libslic3r/SLAPrintSteps.cpp
++++ b/src/libslic3r/SLAPrintSteps.cpp
+@@ -21,6 +21,7 @@
+ #include <libslic3r/QuadricEdgeCollapse.hpp>
+ #include <libslic3r/ClipperUtils.hpp>
+ #include <libslic3r/KDTreeIndirect.hpp>
++#include <tbb/parallel_for.h>
+ #include <chrono>
+ #include <algorithm>
+ #include <array>
+@@ -1285,6 +1286,16 @@ static SLAPrintStatistics create_sla_statistics(const std::vector<SLALayerInfo>&
+ // calculating print statistics from the merge result.
+ void SLAPrint::Steps::merge_slices_and_eval_stats()
+ {
++    if (!m_print->step_state_with_timestamp(slapsRasterize).enabled) {
++        initialize_printer_input();
++        std::vector<SLALayerInfo> layers_info(m_print->m_printer_input.size());
++        tbb::parallel_for(size_t(0), layers_info.size(), [this, &layers_info](size_t idx) {
++            if (!canceled()) printlayerfn(*m_print, idx, layers_info);
++        });
++        throw_if_canceled();
++        const bool is_prusa_print = SLAPrint::is_prusa_print(m_print->printer_config().printer_model);
++        m_print->m_print_statistics = create_sla_statistics(layers_info, is_prusa_print);
++    }
+     report_status(-2, "", SlicingStatus::RELOAD_SLA_PREVIEW);
+ }
  
