@@ -1,4 +1,39 @@
-__all__ = ["Estimate", "ModelInfo", "Result"]
+__all__ = [
+    "ConfigurationValidation",
+    "Estimate",
+    "ModelInfo",
+    "ProfileCompatibility",
+    "Result",
+    "STLRepairStats",
+]
+
+class STLRepairStats:
+    @property
+    def edges_fixed(self) -> int | None: ...
+    @property
+    def degenerate_facets(self) -> int | None: ...
+    @property
+    def facets_removed(self) -> int | None: ...
+    @property
+    def facets_reversed(self) -> int | None: ...
+    @property
+    def backwards_edges(self) -> int | None: ...
+
+class ProfileCompatibility:
+    @property
+    def checked(self) -> bool: ...
+    @property
+    def errors(self) -> list[str]: ...
+
+class ConfigurationValidation:
+    @property
+    def fits(self) -> bool: ...
+    @property
+    def model_checked(self) -> bool: ...
+    @property
+    def print_checked(self) -> bool: ...
+    @property
+    def error(self) -> str: ...
 
 class Estimate:
     @property

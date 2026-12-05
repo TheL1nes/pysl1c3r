@@ -1,3 +1,5 @@
+from enum import StrEnum
+
 from slicer_engine.core.types.core import ConstType
 
 __all__ = [
@@ -9,7 +11,13 @@ __all__ = [
     "REGEX_TOML_LABEL_KEY",
     "STR_NONE_VALUES",
     "STR_NONE_VALUES",
+    "PrintTechnology",
 ]
+
+
+class PrintTechnology(StrEnum):
+    FDM = "fdm"
+    SLA = "sla"
 
 
 COMMON_ALLOWED_MESH_FILES: ConstType[list[str]] = [

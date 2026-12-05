@@ -349,11 +349,15 @@ class PrintOptions(BasePrusaSlicerOptions):
             description="Delay after exposure before layer separation.",
         )
     )
-    delay_before_exposure: list[Annotated[float, Field(ge=0.0, le=30.0)]] = (
+    delay_before_exposure: list[Annotated[float, Field(ge=0.0, le=300.0)]] = (
         Field(
             default=[3.0, 3.0],
-            description="Delay before exposure after previous layer separation.",
+            description="Sets a fixed pause before an exposure of the new layer starts. This setting is ignored if 'Dynamic delay before exposure' is enabled.",
         )
+    )
+    delay_to_reflood: list[Annotated[float, Field(ge=0.0, le=300.0)]] = Field(
+        default=[0.0, 0.0],
+        description="Defines the pause between the separation movement (tilt down, Z-hop) and the return movement (tilt up). Increasing this time allows the resin more time to fully reflood the peeled-off layer.",
     )
     deretract_speed: list[float] = Field(
         default=[0.0],
@@ -398,6 +402,26 @@ class PrintOptions(BasePrusaSlicerOptions):
     duplicate_distance: Annotated[float, Field(ge=0.0)] = Field(
         default=6.0,
         description="Distance used for the auto-arrange feature of the plater.",
+    )
+    dynamic_delay_before_profile: list[Literal["disabled", "neg0_2"]] = Field(
+        default=["disabled", "disabled"],
+        description="Switches between predefined algorithms that influence how the dynamic delay before exposure function behaves.",
+    )
+    dynamic_delay_before_timeout: list[
+        Annotated[float, Field(ge=0.0, le=120.0)]
+    ] = Field(
+        default=[50.0, 50.0],
+        description="Sets the maximum allowed time for waiting for the pressure sensors to stabilize during dynamic delay before exposure. Once this timeout expires, the printer starts exposing the next layer regardless of resin pressure stabilization.",
+    )
+    dynamic_tilt_down_profile: list[Literal["disabled", "first_peak"]] = Field(
+        default=["disabled", "disabled"],
+        description="Switches between predefined algorithms that influence how the dynamic tilt down function behaves.",
+    )
+    dynamic_tilt_up_profile: list[Literal["disabled", "threshold_slowdown"]] = (
+        Field(
+            default=["disabled", "disabled"],
+            description="Switches between predefined algorithms that influence how the dynamic tilt up function behaves.",
+        )
     )
     elefant_foot_compensation: Annotated[float, Field(ge=0.0)] = Field(
         default=0.0,
@@ -568,6 +592,14 @@ class PrintOptions(BasePrusaSlicerOptions):
     filament_diameter: list[Annotated[float, Field(ge=0.0)]] = Field(
         default=[1.75],
         description="Enter your filament diameter here. Good precision is required, so use a caliper and do multiple measurements along the filament, then compute the average.",
+    )
+    filament_flush_speed: list[Annotated[float, Field(ge=0.0)]] = Field(
+        default=[0.0],
+        description="Extrusion speed used for flushing during a tool change. Used in custom toolchange G-code.",
+    )
+    filament_flush_volume: list[Annotated[float, Field(ge=0.0)]] = Field(
+        default=[0.0],
+        description="Volume of filament to flush during a tool change. Used in custom toolchange G-code.",
     )
     filament_infill_max_crossing_speed: list[
         Annotated[float, Field(ge=0.0)]
@@ -1204,6 +1236,12 @@ class PrintOptions(BasePrusaSlicerOptions):
         default=0.0,
         description="Will inflate or deflate the sliced 2D polygons according to the sign of the correction.",
     )
+    material_ow_branchingsupport_critical_angle: (
+        (Annotated[float, Field(ge=0.0, le=90.0)]) | None
+    ) = Field(
+        default=45.0,
+        description="The default angle for connecting support sticks and junctions.",
+    )
     material_ow_branchingsupport_head_front_diameter: (
         (Annotated[float, Field(ge=0.0)]) | None
     ) = Field(
@@ -1221,14 +1259,53 @@ class PrintOptions(BasePrusaSlicerOptions):
         default=1.0,
         description="Width from the back sphere center to the front sphere center",
     )
+    material_ow_branchingsupport_max_bridge_length: (
+        (Annotated[float, Field(ge=0.0)]) | None
+    ) = Field(default=5.0, description="The max length of a bridge")
+    material_ow_branchingsupport_max_bridges_on_pillar: (
+        (Annotated[int, Field(ge=0.0, le=50.0)]) | None
+    ) = Field(
+        default=2,
+        description="Maximum number of bridges that can be placed on a pillar. Bridges hold support point pinheads and connect to pillars as small branches.",
+    )
+    material_ow_branchingsupport_max_pillar_link_distance: (
+        (Annotated[float, Field(ge=0.0)]) | None
+    ) = Field(
+        default=10.0,
+        description="The max distance of two pillars to get linked with each other. A zero value will prohibit pillar cascading.",
+    )
     material_ow_branchingsupport_pillar_diameter: (
         (Annotated[float, Field(ge=0.0, le=15.0)]) | None
     ) = Field(default=1.0, description="Diameter in mm of the support pillars")
+    material_ow_branchingsupport_small_pillar_diameter_percent: (
+        (Annotated[float, Field(ge=1.0, le=100.0)]) | None
+    ) = Field(
+        default=50.0,
+        description="The percentage of smaller pillars compared to the normal pillar diameter which are used in problematic areas where a normal pilla cannot fit.",
+    )
     material_ow_elefant_foot_compensation: (
         (Annotated[float, Field(ge=0.0)]) | None
     ) = Field(
         default=0.0,
         description="The first layer will be shrunk in the XY plane by the configured value to compensate for the 1st layer squish aka an Elephant Foot effect.",
+    )
+    material_ow_faded_layers: (
+        (Annotated[int, Field(ge=3.0, le=20.0)]) | None
+    ) = Field(
+        default=10,
+        description="Number of the layers needed for the exposure time fade from initial exposure time to the exposure time",
+    )
+    material_ow_pad_wall_slope: (
+        (Annotated[float, Field(ge=45.0, le=90.0)]) | None
+    ) = Field(
+        default=90.0,
+        description="The slope of the pad wall relative to the bed plane. 90 degrees means straight walls.",
+    )
+    material_ow_support_critical_angle: (
+        (Annotated[float, Field(ge=0.0, le=90.0)]) | None
+    ) = Field(
+        default=45.0,
+        description="The default angle for connecting support sticks and junctions.",
     )
     material_ow_support_head_front_diameter: (
         (Annotated[float, Field(ge=0.0)]) | None
@@ -1247,6 +1324,21 @@ class PrintOptions(BasePrusaSlicerOptions):
         default=1.0,
         description="Width from the back sphere center to the front sphere center",
     )
+    material_ow_support_max_bridge_length: (
+        (Annotated[float, Field(ge=0.0)]) | None
+    ) = Field(default=15.0, description="The max length of a bridge")
+    material_ow_support_max_bridges_on_pillar: (
+        (Annotated[int, Field(ge=0.0, le=50.0)]) | None
+    ) = Field(
+        default=3,
+        description="Maximum number of bridges that can be placed on a pillar. Bridges hold support point pinheads and connect to pillars as small branches.",
+    )
+    material_ow_support_max_pillar_link_distance: (
+        (Annotated[float, Field(ge=0.0)]) | None
+    ) = Field(
+        default=10.0,
+        description="The max distance of two pillars to get linked with each other. A zero value will prohibit pillar cascading.",
+    )
     material_ow_support_pillar_diameter: (
         (Annotated[float, Field(ge=0.0, le=15.0)]) | None
     ) = Field(default=1.0, description="Diameter in mm of the support pillars")
@@ -1256,11 +1348,18 @@ class PrintOptions(BasePrusaSlicerOptions):
         default=100,
         description="This is a relative measure of support points density.",
     )
+    material_ow_support_small_pillar_diameter_percent: (
+        (Annotated[float, Field(ge=1.0, le=100.0)]) | None
+    ) = Field(
+        default=50.0,
+        description="The percentage of smaller pillars compared to the normal pillar diameter which are used in problematic areas where a normal pilla cannot fit.",
+    )
     material_print_speed: Literal["fast", "high_viscosity", "slow"] = Field(
         default="fast",
         description="A slower printing profile might be necessary when using materials with higher viscosity or with some hollowed parts. It slows down the tilt movement and adds a delay before exposure.",
     )
     material_type: str = Field(default="Tough", description="SLA material type")
+    material_uuid: str = ""
     material_vendor: str = "(Unknown)"
     max_exposure_time: Annotated[float, Field(ge=0.0)] = Field(
         default=100.0, description="Maximum exposure time"
@@ -1588,6 +1687,12 @@ class PrintOptions(BasePrusaSlicerOptions):
         description="Ignore HTTPS certificate revocation checks in case of missing or offline distribution points. One may want to enable this option for self signed certificates if connection fails.",
     )
     printhost_user: str = ""
+    printing_temperature: (Annotated[int, Field(ge=18.0, le=60.0)]) | None = (
+        Field(
+            default=None,
+            description="This value sets the target printing temperature. The printer will wait for the resin to reach this stable temperature before starting and will maintain it throughout the print. When disabled, the printer ignores the resin's current temperature and begins printing immediately.",
+        )
+    )
     profile_vendor: str = Field(
         default="", description="Name of profile vendor"
     )
@@ -2116,7 +2221,7 @@ class PrintOptions(BasePrusaSlicerOptions):
     )
     thumbnails: str = Field(
         default="",
-        description='Picture sizes to be stored into a .gcode / .bgcode and .sl1 / .sl1s files, in the following format: "XxY/EXT, XxY/EXT, ..."\nCurrently supported extensions are PNG, QOI and JPG.',
+        description='Picture sizes to be stored into a .gcode / .bgcode and .sl1 / .sl1s / .slx files, in the following format: "XxY/EXT, XxY/EXT, ..."\nCurrently supported extensions are PNG, QOI and JPG.',
     )
     thumbnails_format: Literal["JPG", "PNG", "QOI"] = Field(
         default="PNG",
@@ -2148,6 +2253,23 @@ class PrintOptions(BasePrusaSlicerOptions):
         ]
     ] = Field(
         default=["layer1750", "layer1750"],
+        description="Sets the final speed for the tilt-down separation move. Too high a speed, especially with less viscous resins, can cause resin to splash out of the tank.",
+    )
+    tilt_down_finish_speed_slx: list[
+        Literal[
+            "layer10240",
+            "layer11680",
+            "layer13120",
+            "layer160",
+            "layer1600",
+            "layer3040",
+            "layer4480",
+            "layer5920",
+            "layer7360",
+            "layer8800",
+        ]
+    ] = Field(
+        default=["layer160", "layer160"],
         description="Tilt speed used for the rest of the tilt down move.",
     )
     tilt_down_initial_speed: list[
@@ -2169,6 +2291,23 @@ class PrintOptions(BasePrusaSlicerOptions):
         ]
     ] = Field(
         default=["layer1750", "layer1750"],
+        description="Sets the initial speed for the tilt-down separation move. A high speed may negatively affect print quality or success, especially with certain resins or delicate geometries, but it speeds up the overall print time.",
+    )
+    tilt_down_initial_speed_slx: list[
+        Literal[
+            "layer10240",
+            "layer11680",
+            "layer13120",
+            "layer160",
+            "layer1600",
+            "layer3040",
+            "layer4480",
+            "layer5920",
+            "layer7360",
+            "layer8800",
+        ]
+    ] = Field(
+        default=["layer160", "layer160"],
         description="Tilt speed used for an initial portion of tilt down move.",
     )
     tilt_down_offset_delay: list[Annotated[float, Field(ge=0.0, le=20.0)]] = (
@@ -2180,7 +2319,7 @@ class PrintOptions(BasePrusaSlicerOptions):
     tilt_down_offset_steps: list[Annotated[int, Field(ge=0.0, le=10000.0)]] = (
         Field(
             default=[0, 0],
-            description="Number of steps to move down from the calibrated (horizontal) position with 'tilt_down_initial_speed'.",
+            description="Defines the distance (steps) over which the 'Tilt down initial speed' is applied. Once this distance is covered, the tilt moves at the 'Tilt down finish speed'. Setting to 0 immediately applies the finish speed. Maximum distance varies by printer, typically around 12,000 steps.",
         )
     )
     tilt_up_cycles: list[Annotated[int, Field(ge=0.0, le=10.0)]] = Field(
@@ -2209,6 +2348,23 @@ class PrintOptions(BasePrusaSlicerOptions):
         ]
     ] = Field(
         default=["layer1750", "layer1750"],
+        description="Sets the final speed for the tilt-up return movement. Excessive speed, especially with highly viscous resins, can lead to a loss of print quality, or in extreme cases, tilt motor skipping or damage to the print display.",
+    )
+    tilt_up_finish_speed_slx: list[
+        Literal[
+            "layer10240",
+            "layer11680",
+            "layer13120",
+            "layer160",
+            "layer1600",
+            "layer3040",
+            "layer4480",
+            "layer5920",
+            "layer7360",
+            "layer8800",
+        ]
+    ] = Field(
+        default=["layer160", "layer160"],
         description="Tilt speed used for the rest of the tilt-up.",
     )
     tilt_up_initial_speed: list[
@@ -2230,6 +2386,23 @@ class PrintOptions(BasePrusaSlicerOptions):
         ]
     ] = Field(
         default=["move8000", "move8000"],
+        description="Sets the initial speed for the tilt-up return movement.",
+    )
+    tilt_up_initial_speed_slx: list[
+        Literal[
+            "layer10240",
+            "layer11680",
+            "layer13120",
+            "layer160",
+            "layer1600",
+            "layer3040",
+            "layer4480",
+            "layer5920",
+            "layer7360",
+            "layer8800",
+        ]
+    ] = Field(
+        default=["layer160", "layer160"],
         description="Tilt speed used for an initial portion of tilt up move.",
     )
     tilt_up_offset_delay: list[Annotated[float, Field(ge=0.0, le=20.0)]] = (
@@ -2241,12 +2414,16 @@ class PrintOptions(BasePrusaSlicerOptions):
     tilt_up_offset_steps: list[Annotated[int, Field(ge=0.0, le=10000.0)]] = (
         Field(
             default=[1200, 1200],
-            description="Move tilt up to calibrated (horizontal) position minus this offset.",
+            description="Defines the distance over which the 'Tilt up initial speed' is applied. After this distance, the tilt moves at the 'Tilt up finish speed'. Setting to 0 immediately applies the finish speed.",
         )
     )
     toolchange_gcode: str = Field(
         default="",
         description="This custom code is inserted before every toolchange. Placeholder variables for all PrusaSlicer settings as well as {toolchange_z}, {previous_extruder} and {next_extruder} can be used. When a tool-changing command which changes to the correct extruder is included (such as T{next_extruder}), PrusaSlicer will emit no other such command. It is therefore possible to script custom behaviour both before and after the toolchange.",
+    )
+    toolchange_ordering: Literal["cyclic", "optimized"] = Field(
+        default="optimized",
+        description="Determines the order of tool changes on each layer.\nOptimized - Starts with the last used extruder to minimize tool changes.\nCyclic - Uses extruders in a fixed sequential order (1, 2, 3, ...) on every layer.",
     )
     top_fill_pattern: Literal[
         "3dhoneycomb",
@@ -2310,7 +2487,8 @@ class PrintOptions(BasePrusaSlicerOptions):
         description="The number of top solid layers is increased above top_solid_layers if necessary to satisfy minimum thickness of top shell. This is useful to prevent pillowing effect when printing with variable layer height.",
     )
     tower_hop_height: list[Annotated[float, Field(ge=0.0, le=100.0)]] = Field(
-        default=[0.0, 0.0], description="The height of the tower raise."
+        default=[0.0, 0.0],
+        description="An alternative separation move to tilting. After layer exposure, the platform lifts by this distance. A minimum of 5mm is recommended if tilting is disabled. If you use tilting, we suggest 0mm, although a combination of both is possible.",
     )
     tower_speed: list[
         Literal[
@@ -2372,11 +2550,15 @@ class PrintOptions(BasePrusaSlicerOptions):
     )
     use_tilt: list[bool] = Field(
         default=[True, True],
-        description="If enabled, tilt is used for layer separation. Otherwise, all the parameters below are ignored.",
+        description="Enables or disables the tilting function. If disabled, the layer separation is performed using the 'Tower hop height' parameter.",
     )
     use_volumetric_e: bool = Field(
         default=False,
         description="This experimental setting uses outputs the E values in cubic millimeters instead of linear millimeters. If your firmware doesn't already know filament diameter(s), you can put commands like 'M200 D[filament_diameter_0] T0' in your start G-code in order to turn volumetric mode on and use the filament diameter associated to the filament selected in Slic3r. This is only supported in recent Marlin.",
+    )
+    used_filament_compensation: Annotated[float, Field(ge=0.5, le=2.0)] = Field(
+        default=1.0,
+        description="Multiplier applied to the filament consumption statistics (length, volume, weight and cost) written into the G-code and shown in the UI. It compensates for printers that extrude slightly more or less than commanded. The extrusion moves themselves are not affected.",
     )
     variable_layer_height: bool = Field(
         default=True,

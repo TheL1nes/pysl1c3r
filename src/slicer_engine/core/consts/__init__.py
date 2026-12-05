@@ -6,6 +6,7 @@ from .common import (
     NONE_STR,
     REGEX_TOML_LABEL_KEY,
     STR_NONE_VALUES,
+    PrintTechnology,
 )
 from .core import ONE_DAY_IN_SECONDS, PATH_TO_RESOURCES
 from .orca_slicer import (
@@ -63,6 +64,7 @@ __all__ = [
     "OrcaSlicerFDMRunStatusEnum",
     "OrcaSlicerGCodeBlockEnum",
     "OrcaSlicerProfileEnum",
+    "PrintTechnology",
     "PrusaSlicerFDMStatusEnum",
     "PrusaSlicerSLAStatusEnum",
 ]

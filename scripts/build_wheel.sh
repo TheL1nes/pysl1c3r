@@ -77,7 +77,10 @@ if [[ "$backend" != dragonfruit ]]; then
         git -C "$prusa_source" fetch --depth 1 origin "$prusa_revision"
         git -C "$prusa_source" checkout --detach FETCH_HEAD
     fi
-    [[ "$(git -c safe.directory="$prusa_source" -C "$prusa_source" rev-parse HEAD)" == "$prusa_revision" ]]
+    if [[ "$(git -c safe.directory="$prusa_source" -C "$prusa_source" rev-parse HEAD)" != "$prusa_revision" ]]; then
+        echo "Prusa source revision mismatch: $prusa_source (expected $prusa_revision)" >&2
+        exit 1
+    fi
     if [[ "$backend" != prusa ]]; then
         mkdir -p "$orca_source"
         orca_source="$(cd "$orca_source" && pwd)"
@@ -88,10 +91,23 @@ if [[ "$backend" != dragonfruit ]]; then
             git -C "$orca_source" fetch --depth 1 origin "$orca_revision"
             git -C "$orca_source" checkout --detach FETCH_HEAD
         fi
-        [[ "$(git -c safe.directory="$orca_source" -C "$orca_source" rev-parse HEAD)" == "$orca_revision" ]]
+        if [[ "$(git -c safe.directory="$orca_source" -C "$orca_source" rev-parse HEAD)" != "$orca_revision" ]]; then
+            echo "Orca source revision mismatch: $orca_source (expected $orca_revision)" >&2
+            exit 1
+        fi
     fi
 
     if [[ -z "${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-}" ]]; then
+        if [[ "$platform" == Darwin ]]; then
+            cp "$project_directory/src/native/core/boost-locale-source-group.patch" \
+                "$prusa_source/deps/+Boost/locale-source-group.patch"
+            for dependency_patch in gmp-download boost-dependency; do
+                patch_path="$project_directory/src/native/core/$dependency_patch.patch"
+                if ! git -C "$prusa_source" apply --reverse --check "$patch_path" 2>/dev/null; then
+                    git -C "$prusa_source" apply "$patch_path"
+                fi
+            done
+        fi
         cmake -S "$prusa_source/deps" -B "$build_directory/prusa-deps" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             "${dependency_settings[@]}" "${platform_settings[@]}"

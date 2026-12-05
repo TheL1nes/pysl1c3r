@@ -51,6 +51,15 @@ fn estimate(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, output_m
 }
 
 #[pyfunction]
+fn fits_build_volume(py: Python<'_>, files: Vec<PathBuf>, settings_json: String) -> PyResult<bool> {
+    py.detach(move || -> Result<bool, supports::DragonfruitError> {
+        if files.is_empty() { return Err(supports::DragonfruitError::ModelRead("At least one model is required".into())); }
+        let settings: supports::Settings = serde_json::from_str(&settings_json).map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
+        supports::fits_build_volume(&files, &settings)
+    }).map_err(dragonfruit_error)
+}
+
+#[pyfunction]
 fn slice(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, job_json: String, output: PathBuf) -> PyResult<String> {
     py.detach(move || -> Result<String, supports::DragonfruitError> {
         if files.is_empty() { return Err(supports::DragonfruitError::ModelRead("At least one model is required".into())); }
@@ -136,10 +145,11 @@ fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("SliceArchiveError", m.py().get_type::<SliceArchiveError>())?;
     m.add("EstimateSerializationError", m.py().get_type::<EstimateSerializationError>())?;
     m.add_function(wrap_pyfunction!(estimate, m)?)?;
+    m.add_function(wrap_pyfunction!(fits_build_volume, m)?)?;
     m.add_function(wrap_pyfunction!(slice, m)?)?;
     m.add_function(wrap_pyfunction!(info, m)?)?;
     m.add_function(wrap_pyfunction!(export_project, m)?)?;
     m.add_function(wrap_pyfunction!(preview_layers, m)?)?;
-    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "estimate", "export_project", "info", "preview_layers", "slice"])?;
+    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "estimate", "export_project", "fits_build_volume", "info", "preview_layers", "slice"])?;
     Ok(())
 }

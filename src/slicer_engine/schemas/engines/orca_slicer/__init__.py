@@ -1,3 +1,4 @@
+from .material_assignment import *
 from .model_info import *
 from .options import *
 from .settings import *

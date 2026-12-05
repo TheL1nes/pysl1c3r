@@ -4,6 +4,9 @@ from typing import Generic, TypeVar
 from pydantic import BaseModel, DirectoryPath, Field
 
 from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.orca_slicer.material_assignment import (
+    OrcaMaterialAssignment,
+)
 from slicer_engine.schemas.engines.orca_slicer.options import (
     OrcaSlicerFilamentOptions,
     OrcaSlicerProcessOptions,
@@ -30,6 +33,8 @@ class BaseOrcaSlicerSettings(
     printer: PrinterType | None = None
     filaments: list[FilamentType] | None = Field(default=None, min_length=1)
     process: ProcessType | None = None
+    material_assignments: list[OrcaMaterialAssignment] | None = None
+    plate_id: int | None = Field(default=None, ge=1, le=2147483647)
 
     outputdir: DirectoryPath | None = None
 

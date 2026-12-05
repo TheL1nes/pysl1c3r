@@ -1,25 +1,38 @@
 import json
-from abc import ABC
+from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import ClassVar, Generic, TypeVar
 
 from pydantic import BaseModel, JsonValue
 
+from slicer_engine.core import PrintTechnology
+from slicer_engine.core.exceptions.common import NativeSlicerError
+from slicer_engine.core.exceptions.prusa_slicer import (
+    PlateOperationUnsupportedError,
+)
 from slicer_engine.core.schema.mixin import BaseSlicerSchema
 from slicer_engine.engines.base import BaseSlicer, IModelValidator
+from slicer_engine.engines.common.native_errors import native_errors
 from slicer_engine.engines.configuration import (
     merge_settings,
     native_transforms,
 )
-from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
+from slicer_engine.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
 from slicer_engine.schemas.engines.prusa_slicer.options import TransformOptions
+from slicer_engine.schemas.engines.prusa_slicer.plate_result import (
+    PrusaPrintEstimate,
+    PrusaSliceResult,
+)
 from slicer_engine.schemas.engines.prusa_slicer.slice_settings import (
     PSSliceSettings,
 )
 from slicer_engine.schemas.engines.prusa_slicer.slicer_settings import (
     PSSlicerSettings,
 )
-from slicer_engine.schemas.engines.slice_result import SliceResult
+
+from .. import prusa
 
 __all__ = ["PSCommonSlicer"]
 
@@ -32,13 +45,119 @@ class PSCommonSlicer(
     BaseSlicer[
         SlicerSettingsType,
         SliceSettingsType,
-        SliceResult[PrintOptions],
+        PrusaSliceResult,
         ModelValidatorType,
     ],
     Generic[SlicerSettingsType, SliceSettingsType, ModelValidatorType],  # noqa: UP046
     ABC,
 ):
     profile_directories: ClassVar[tuple[Path, Path, Path]]
+
+    @abstractmethod
+    def estimate(
+        self, *files: Path, settings: SliceSettingsType | None = None
+    ) -> PrusaPrintEstimate: ...
+
+    def selected_plate(
+        self, files: tuple[Path, ...], settings: SliceSettingsType | None
+    ) -> int:
+        plate_id = (
+            settings.plate_id
+            if settings is not None and settings.plate_id is not None
+            else self.slicer_settings.plate_id
+        )
+        if plate_id is None:
+            return 0
+        if len(files) != 1 or files[0].suffix.lower() != ".3mf":
+            raise PlateOperationUnsupportedError(
+                "Plate selection requires one 3MF project"
+            )
+        transforms = merge_settings(
+            self.slicer_settings.transform_options or TransformOptions(),
+            settings.transform_options if settings is not None else None,
+        )
+        if transforms.merge and not transforms.dont_arrange:
+            raise PlateOperationUnsupportedError(
+                "Arranging a selected plate is unsupported"
+            )
+        return plate_id
+
+    @abstractmethod
+    def validate_configuration(
+        self, *files: Path, settings: SliceSettingsType | None = None
+    ) -> ConfigurationValidation: ...
+
+    def check_configuration(
+        self,
+        *files: Path,
+        settings: SliceSettingsType | None,
+        technology: PrintTechnology,
+    ) -> ConfigurationValidation:
+        files, settings = self._before_slice(*files, settings=settings)
+        plate_id = self.selected_plate(files, settings)
+        profiles, options = self.configuration(settings)
+        priorities = self.priority_profiles(profiles, settings)
+        profile_paths = [
+            next(
+                (
+                    str(path.resolve())
+                    for path in profiles
+                    if path.parent == directory
+                ),
+                "",
+            )
+            for directory in self.profile_directories
+        ]
+        profile_checked = False
+        profile_errors: list[str] = []
+        with native_errors(NativeSlicerError):
+            if not any(file.suffix.lower() == ".3mf" for file in files):
+                compatibility = prusa.check_profile_compatibility(
+                    options,
+                    profile_paths[0],
+                    profile_paths[1],
+                    profile_paths[2],
+                    technology,
+                )
+                profile_checked = compatibility.checked
+                profile_errors = compatibility.errors
+            result = prusa.validate_configuration(
+                [str(file.resolve()) for file in files],
+                options,
+                [str(profile.resolve()) for profile in profiles],
+                self.transform_configuration(settings),
+                technology,
+                "",
+                self.slicer_settings.threads,
+                self.slicer_settings.release_memory,
+                plate_id,
+                priorities,
+            )
+        return ConfigurationValidation.from_native(
+            result, profile_checked, profile_errors
+        )
+
+    def priority_profiles(
+        self, profiles: list[Path], settings: SliceSettingsType | None
+    ) -> list[int]:
+        result = []
+        for field, directory in zip(
+            ("printer_profile", "print_profile", "material_profile"),
+            self.profile_directories,
+            strict=True,
+        ):
+            if any(
+                layer is not None
+                and field in layer.model_fields_set
+                and getattr(layer, field) is not None
+                for layer in (self.slicer_settings, settings)
+            ):
+                result.extend(
+                    i
+                    for i, profile in enumerate(profiles)
+                    if profile.parent == directory
+                )
+        return result
 
     def configuration(
         self, settings: SliceSettingsType | None

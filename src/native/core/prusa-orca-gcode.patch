@@ -1,0 +1,11 @@
+--- a/src/libslic3r/GCode/GCodeProcessor.cpp
++++ b/src/libslic3r/GCode/GCodeProcessor.cpp
+@@ -2022,7 +2022,7 @@
+     }
+ 
+     // layer change tag
+-    if (comment == reserved_tag(ETags::Layer_Change)) {
++    if (comment == reserved_tag(ETags::Layer_Change) || comment == " CHANGE_LAYER") {
+         ++m_layer_id;
+         return;
+     }
