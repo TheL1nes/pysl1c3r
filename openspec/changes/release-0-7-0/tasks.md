@@ -41,7 +41,7 @@
 - [x] 6.3 Create 3MF projects from one or more models with typed objects, parts, transforms, plates, material slots and printer settings; verify generated projects in supported target slicers.
 - [x] 6.4 Apply, replace and remove typed filament assignments on explicit model regions; use configured filament colors and test multiple materials, boundaries and invalid assignments without altering unrelated regions.
 - [x] 6.5 Export painted projects in supported slicer formats and verify paint, material assignments, geometry and plates by round trip; report unsupported or ambiguous mappings.
-- [ ] 6.6 Document and test project creation and painting APIs, including missing inputs, unsupported capabilities and preservation of source files.
+- [x] 6.6 Document and test project creation and painting APIs, including missing inputs, unsupported capabilities and preservation of source files.
 
 ## 7. Native versions and UVTools
 

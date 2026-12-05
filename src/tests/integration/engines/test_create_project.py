@@ -1,6 +1,9 @@
 import struct
+import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import patch
+from zipfile import ZipFile
 
 import pytest
 
@@ -46,6 +49,40 @@ def project(model: Path) -> Project3MFCreate:
             )
         ]
     )
+
+
+@pytest.mark.native_slicer
+def test_readme_create_and_paint_example(tmp_path: Path, model: Path) -> None:
+    # given
+    readme = Path("README.md").read_text()
+    creation = readme.split("Create a project for PrusaSlicer FDM", 1)[1]
+    painting = readme.split("## Painting 3MF regions", 1)[1]
+    creation_code = creation.split("```python", 1)[1].split("```", 1)[0]
+    painting_code = painting.split("```python", 1)[1].split("```", 1)[0]
+    original = model.read_bytes()
+
+    # when
+    subprocess.run(
+        [sys.executable, "-c", creation_code],
+        cwd=tmp_path,
+        check=True,
+    )
+    original_project = (tmp_path / "project.3mf").read_bytes()
+    subprocess.run(
+        [sys.executable, "-c", painting_code], cwd=tmp_path, check=True
+    )
+    source = inspect_3mf_structure(tmp_path / "project.3mf")
+    painted = inspect_3mf_structure(tmp_path / "painted.3mf")
+
+    # then
+    assert model.read_bytes() == original
+    assert (tmp_path / "project.3mf").read_bytes() == original_project
+    assert painted.material_slots == source.material_slots
+    assert painted.instances == source.instances
+    assert painted.plates == source.plates
+    mesh = source.instances[0].placed_objects[0]
+    with ZipFile(tmp_path / "painted.3mf") as archive:
+        assert b'paint_color="8"' in archive.read(mesh.model_path)
 
 
 @pytest.mark.native_slicer

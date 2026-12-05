@@ -17,7 +17,7 @@ tar -C "$project_directory/src" --exclude='tests/test_data/raw_data/*_stls' -cf 
 cp -R "$project_directory/src/native" "$suite_directory/src/native"
 cp -R "$project_directory/scripts/schema_generation" "$suite_directory/scripts/schema_generation"
 cp "$project_directory/scripts/native_artifacts.py" "$suite_directory/scripts/"
-cp "$project_directory/pyproject.toml" "$suite_directory/"
+cp "$project_directory/pyproject.toml" "$project_directory/README.md" "$suite_directory/"
 cd "$suite_directory"
 export PYTHONPATH="$suite_directory"
 export PATH="$test_environment/bin:$PATH"
