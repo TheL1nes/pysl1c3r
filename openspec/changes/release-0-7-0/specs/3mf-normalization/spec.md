@@ -1,6 +1,6 @@
 ## Purpose
 
-Create and normalize 3MF projects for target slicers, apply material and color paint, and disclose unsupported or lost information.
+Create and normalize 3MF projects for target slicers, apply filament paint, and disclose unsupported or lost information.
 
 ## ADDED Requirements
 
@@ -38,11 +38,11 @@ The system SHALL create a separate 3MF project from one or more input models usi
 
 ### Requirement: Paint model regions
 
-The system SHALL provide a typed API to apply, replace and remove material and color assignments on explicit regions of a model, including individual mesh triangles. It SHALL validate region and material references, preserve the geometry and unrelated assignments, and distinguish visual color from print material selection.
+The system SHALL provide a typed API to apply, replace and remove filament assignments on explicit regions of a model, including individual mesh triangles. It SHALL validate region and filament references and preserve geometry and unrelated assignments. A painted region's color comes from its configured filament slot.
 
 #### Scenario: Paint different regions
 
-- **WHEN** different regions of an object are painted with different configured materials and colors
+- **WHEN** different regions of an object are painted with different configured filament slots
 - **THEN** each region retains its intended assignment while unpainted regions remain unchanged
 
 #### Scenario: Invalid painting request

@@ -73,6 +73,29 @@ print(result.unconverted_settings, result.metadata_losses, result.property_losse
 
 The output must not already exist. The result also lists source archive entries and unreferenced objects omitted from the rebuilt project. It preserves supported part assignments, paint, geometry, plate placement and selected settings, including common infill patterns, skirt, nozzle temperatures and whether supports are enabled or restricted to the build plate. Support style and other unconverted settings are listed separately. `plate_metadata_losses` identifies omitted plate metadata, including physical extruder mappings; standard 3MF material properties and Orca face properties are also reported as lost. Inspect the result before using the converted project. Conversion requires resolved, consecutive plate references and, for multiple plates, a supported bed shape. It rejects ambiguous part mappings and unsupported geometry rather than guessing.
 
+## Painting 3MF regions
+
+`paint_3mf` writes a separate project. Regions refer to a model path, object ID and zero-based triangle indices from that object's mesh; every instance of the same mesh is affected. Material paint selects a configured filament slot and can be removed with `material_slot=None`.
+
+```python
+from pathlib import Path
+from slicer_engine.schemas.engines.project_3mf import (
+    Project3MFPaintMaterial, Project3MFPaintRegion,
+)
+from slicer_engine.utils.project_3mf import paint_3mf
+
+region = Project3MFPaintRegion(
+    model_path="3D/3dmodel.model", object_id=1, triangle_indices=(0, 1),
+)
+result = paint_3mf(
+    Path("project.3mf"), Project3MFPaintMaterial(region=region, material_slot=2),
+    output_file_path=Path("painted.3mf"),
+)
+print(result.possibly_stale_entries)
+```
+
+The filament color comes from the selected slot in the project. Recognized previews, sliced G-code and slicer estimate metadata may become stale and are listed in `possibly_stale_entries`. The output must not already exist; the source is preserved.
+
 Prusa and Orca use the print settings embedded in a 3MF as the base for slicing, estimation and configuration validation. Explicit profiles and settings supplied to the wrapper take precedence. Profile compatibility checks are skipped for 3MF because they cannot yet evaluate the project's complete configuration. Conflicting project settings in multiple files and settings outside the backend's valid ranges are rejected. A project's custom G-code must be compatible with the selected backend; incompatible commands are reported as errors.
 
 Inspection rejects duplicate or unsafe archive paths and limits archives to 10,000 entries and 2 GiB of declared uncompressed data. Model XML is limited to 512 MiB per entry, other XML to 64 MiB, and previews to 16 MiB; model structure and placement counts are also bounded. The model mesh is streamed rather than retained. ZIP directory metadata must still be read when opening an archive, and these checks do not establish that geometry is printable.
