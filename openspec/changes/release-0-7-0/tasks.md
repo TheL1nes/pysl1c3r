@@ -39,7 +39,7 @@
 - [x] 6.1 Normalize supported Bambu projects for target slicers, preserving geometry, transforms, assignments and settings where supported; test real projects.
 - [x] 6.2 Report unsupported and lost data, preserve the source and document conversion limitations; test round trips and loss reporting.
 - [x] 6.3 Create 3MF projects from one or more models with typed objects, parts, transforms, plates, material slots and printer settings; verify generated projects in supported target slicers.
-- [ ] 6.4 Apply, replace and remove typed material and color paint on explicit model regions; test multiple materials, boundaries and invalid assignments without altering unrelated regions.
+- [x] 6.4 Apply, replace and remove typed filament assignments on explicit model regions; use configured filament colors and test multiple materials, boundaries and invalid assignments without altering unrelated regions.
 - [ ] 6.5 Export painted projects in supported slicer formats and verify paint, material assignments, geometry and plates by round trip; report unsupported or ambiguous mappings.
 - [ ] 6.6 Document and test project creation and painting APIs, including missing inputs, unsupported capabilities and preservation of source files.
 
