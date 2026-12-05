@@ -227,6 +227,37 @@ def test_invalid_paint_assignment_preserves_source(
     assert not output.exists()
 
 
+def test_ambiguous_filament_slot_is_rejected(tmp_path: Path) -> None:
+    # given
+    fixture = (
+        Path(__file__).parents[4]
+        / "test_data/models/three_mf/prusa-fdm-roundtrip.3mf"
+    )
+    source = tmp_path / "ambiguous.3mf"
+    with ZipFile(fixture) as original, ZipFile(source, "w") as archive:
+        for entry in original.infolist():
+            archive.writestr(entry, original.read(entry))
+        archive.writestr(
+            "Metadata/project_settings.config",
+            json.dumps({"filament_colour": ["#FF0000"]}),
+        )
+    original_bytes = source.read_bytes()
+    region = Project3MFPaintRegion(
+        model_path=MODEL, object_id=1, triangle_indices=(0,)
+    )
+    output = tmp_path / "painted.3mf"
+
+    # when / then
+    with pytest.raises(ValueError, match="slot is missing or ambiguous"):
+        paint_3mf(
+            source,
+            Project3MFPaintMaterial(region=region, material_slot=1),
+            output_file_path=output,
+        )
+    assert source.read_bytes() == original_bytes
+    assert not output.exists()
+
+
 def test_existing_output_is_not_overwritten(
     project: Path, tmp_path: Path
 ) -> None:

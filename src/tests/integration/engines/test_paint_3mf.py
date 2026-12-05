@@ -15,20 +15,29 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPaintRegion,
 )
 from slicer_engine.schemas.engines.prusa_slicer import PSFDMSliceSettings
+from slicer_engine.utils.project_3mf.inspection import inspect_3mf_structure
 from slicer_engine.utils.project_3mf.paint import paint_3mf
 
 __all__: list[str] = []
 
 
 @pytest.mark.parametrize(
-    ("engine", "name", "model_path", "object_id"),
+    ("engine", "name", "model_path", "object_id", "plate_count"),
     [
-        (PrusaSlicer, "prusa-fdm-roundtrip.3mf", "3D/3dmodel.model", 1),
+        (PrusaSlicer, "prusa-fdm-roundtrip.3mf", "3D/3dmodel.model", 1, 0),
         (
             OrcaSlicer,
             "bambu-auto-pa-line-dual.3mf",
             "3D/Objects/object_1.model",
             1,
+            1,
+        ),
+        (
+            OrcaSlicer,
+            "kuwait-multiplate.3mf",
+            "3D/Objects/object_1.model",
+            1,
+            2,
         ),
     ],
 )
@@ -37,6 +46,7 @@ def test_native_backend_reads_material_painted_project(
     name: str,
     model_path: str,
     object_id: int,
+    plate_count: int,
     tmp_path: Path,
 ) -> None:
     # given
@@ -50,16 +60,41 @@ def test_native_backend_reads_material_painted_project(
     output = tmp_path / "painted.3mf"
     slicer = engine()
     original = slicer.info(source)[0]
+    original_project = inspect_3mf_structure(source)
+    original_bytes = source.read_bytes()
 
     # when
     paint_3mf(source, edit, output_file_path=output)
     result = slicer.info(output)[0]
+    painted_project = inspect_3mf_structure(output)
 
     # then
     assert result.volume == pytest.approx(original.volume)
     assert result.size_x == pytest.approx(original.size_x)
     assert result.size_y == pytest.approx(original.size_y)
     assert result.size_z == pytest.approx(original.size_z)
+    assert source.read_bytes() == original_bytes
+    assert painted_project.material_slots == original_project.material_slots
+    assert painted_project.instances == original_project.instances
+    assert painted_project.plates == original_project.plates
+    assert len(painted_project.plates or []) == plate_count
+    with ZipFile(output) as archive:
+        model = ElementTree.fromstring(archive.read(model_path))
+    namespace = {
+        "c": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+    }
+    triangle = model.find(
+        f"c:resources/c:object[@id='{object_id}']/c:mesh/"
+        "c:triangles/c:triangle",
+        namespace,
+    )
+    assert triangle is not None
+    attribute = (
+        "{http://schemas.slic3r.org/3mf/2017/06}mmu_segmentation"
+        if engine is PrusaSlicer
+        else "paint_color"
+    )
+    assert triangle.get(attribute) == "8"
 
 
 @pytest.mark.native_slicer
