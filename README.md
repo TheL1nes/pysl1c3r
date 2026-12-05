@@ -51,7 +51,10 @@ project = Project3MFCreate(
             Project3MFCreatePart(file_path=Path("model.stl"), material_slot=1)
         ])
     ])],
-    material_slots=[Project3MFMaterialSlot(slot=1, color="#FF0000", material="PLA")],
+    material_slots=[
+        Project3MFMaterialSlot(slot=1, color="#FF0000", material="PLA"),
+        Project3MFMaterialSlot(slot=2, color="#00FF00", material="PLA"),
+    ],
     printer=Project3MFPrinter(bed_shape_mm=[(0, 0), (200, 0), (200, 200), (0, 200)]),
 )
 OrcaSlicer().create_project(project, output_file_path=Path("project.3mf"))
@@ -84,19 +87,21 @@ from pathlib import Path
 from slicer_engine.schemas.engines.project_3mf import (
     Project3MFPaintMaterial, Project3MFPaintRegion,
 )
-from slicer_engine.utils.project_3mf import paint_3mf
+from slicer_engine.utils.project_3mf import inspect_3mf_structure, paint_3mf
 
+source = Path("project.3mf")
+mesh = inspect_3mf_structure(source).instances[0].placed_objects[0]
 region = Project3MFPaintRegion(
-    model_path="3D/3dmodel.model", object_id=1, triangle_indices=(0, 1),
+    model_path=mesh.model_path, object_id=mesh.object_id, triangle_indices=(0, 1),
 )
 result = paint_3mf(
-    Path("project.3mf"), Project3MFPaintMaterial(region=region, material_slot=2),
+    source, Project3MFPaintMaterial(region=region, material_slot=2),
     output_file_path=Path("painted.3mf"),
 )
 print(result.possibly_stale_entries)
 ```
 
-The filament color comes from the selected slot in the project. Recognized previews, sliced G-code and slicer estimate metadata may become stale and are listed in `possibly_stale_entries`. The output must not already exist; the source is preserved.
+The example selects the first mesh in the project created above and requires at least two triangles. A missing input file, unknown region or missing or ambiguous filament slot is rejected. The filament color comes from the selected slot in the project. Recognized previews, sliced G-code and slicer estimate metadata may become stale and are listed in `possibly_stale_entries`. The output must not already exist; the source is preserved.
 
 Prusa and Orca use the print settings embedded in a 3MF as the base for slicing, estimation and configuration validation. Explicit profiles and settings supplied to the wrapper take precedence. Profile compatibility checks are skipped for 3MF because they cannot yet evaluate the project's complete configuration. Conflicting project settings in multiple files and settings outside the backend's valid ranges are rejected. A project's custom G-code must be compatible with the selected backend; incompatible commands are reported as errors.
 

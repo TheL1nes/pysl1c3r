@@ -34,6 +34,8 @@ def test_project_creation_validates_plate_and_material_references(
 
     # then
     assert project.plates[0].objects[0].parts[0].material_slot == 1
+    with pytest.raises(ValidationError, match="Path does not point to a file"):
+        Project3MFCreatePart(file_path=tmp_path / "missing.stl")
     with pytest.raises(ValidationError, match="unknown material slot"):
         Project3MFCreate(plates=[plate])
     with pytest.raises(ValidationError, match="Plate IDs must be unique"):
