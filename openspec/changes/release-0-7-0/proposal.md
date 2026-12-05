@@ -7,7 +7,7 @@ The library needs consistent support for 3MF projects, multiple materials and pl
 ## What Changes
 
 - Add 3MF project inspection, creation from models and normalization, print validation and explicit model repair.
-- Support typed painting of model regions with material and color assignments and preserve those assignments in supported 3MF projects.
+- Support typed painting of model regions with filament assignments and preserve those assignments in supported 3MF projects.
 - Extend multi-material and multi-plate handling, profiles, orientation, supports, estimates and previews.
 - Measure resource use, update native slicers and integrate UVTools in the Python process without a CLI.
 - **BREAKING**: rename the package and distribution to `pysl1c3r`; the compatibility and migration policy must be decided before the rename.

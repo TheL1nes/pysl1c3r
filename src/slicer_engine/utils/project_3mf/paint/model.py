@@ -3,7 +3,6 @@ from xml.parsers import expat
 from xml.sax.saxutils import quoteattr
 
 from slicer_engine.schemas.engines.project_3mf import (
-    Project3MFPaintColor,
     Project3MFPaintMaterial,
     Project3MFSource,
 )
@@ -16,8 +15,7 @@ READ_SIZE = 64 * 1024
 
 
 class TriangleEdit(NamedTuple):
-    material: Project3MFPaintMaterial | None = None
-    color: Project3MFPaintColor | None = None
+    material: Project3MFPaintMaterial
     material_source: Project3MFSource = Project3MFSource.BAMBU_COMPATIBLE
 
 
@@ -27,8 +25,6 @@ class TrianglePatch(NamedTuple):
     attributes: dict[str, str]
     namespaces: dict[str, str]
     edit: TriangleEdit
-    object_pid: str | None
-    object_pindex: str | None
 
 
 class ModelPaintWriter:
@@ -41,8 +37,6 @@ class ModelPaintWriter:
         self.resource_ids: set[int] = set()
         self.resources_end: int | None = None
         self.object_id = 0
-        self.object_pid: str | None = None
-        self.object_pindex: str | None = None
         self.triangle_index = 0
         self.parser = expat.ParserCreate()
         self.parser.StartElementHandler = self.start
@@ -84,8 +78,6 @@ class ModelPaintWriter:
             and tag == f"{CORE_NAMESPACE}}}object"
         ):
             self.object_id = int(attributes["id"])
-            self.object_pid = attributes.get("pid")
-            self.object_pindex = attributes.get("pindex")
             self.triangle_index = 0
         self.add_triangle_patch(name, attributes, namespaces)
 
@@ -110,8 +102,6 @@ class ModelPaintWriter:
                         attributes.copy(),
                         namespaces,
                         edit,
-                        self.object_pid,
-                        self.object_pindex,
                     )
                 )
             self.triangle_index += 1
@@ -152,9 +142,6 @@ class ModelPaintWriter:
         self,
         source: BinaryIO,
         output: IO[bytes],
-        *,
-        colors: dict[int, dict[str, str]] | None = None,
-        resources: bytes = b"",
     ) -> None:
         source.seek(0)
         header = source.read(4)
@@ -164,15 +151,7 @@ class ModelPaintWriter:
         for patch in self.patches:
             copy_until(source, output, patch.offset)
             tag = read_tag(source)
-            attrs = (colors or {}).get(patch.offset)
-            if patch.edit.color is not None and attrs is None:
-                raise ValueError("Missing 3MF color properties")
-            output.write(material_tag(patch, tag, attrs))
-        if resources:
-            if self.resources_end is None:
-                raise ValueError("3MF model has no resources")
-            copy_until(source, output, self.resources_end)
-            output.write(resources)
+            output.write(material_tag(patch, tag))
         while chunk := source.read(READ_SIZE):
             output.write(chunk)
 
@@ -210,30 +189,27 @@ def copy_until(source: BinaryIO, output: IO[bytes], offset: int) -> None:
         remaining -= len(chunk)
 
 
-def material_tag(
-    patch: TrianglePatch, tag: bytes, attributes: dict[str, str] | None = None
-) -> bytes:
-    attributes = (attributes or patch.attributes).copy()
-    if patch.edit.material is not None:
-        for name in tuple(attributes):
-            prefix, separator, local = name.partition(":")
-            if name == "paint_color" or (
-                separator
-                and local == "mmu_segmentation"
-                and patch.namespaces.get(prefix) == PRUSA_NAMESPACE
-            ):
-                del attributes[name]
-        slot = patch.edit.material.material_slot
-        if slot is not None:
-            if patch.edit.material_source == Project3MFSource.PRUSA:
-                namespace = patch.namespaces.get("slic3rpe")
-                if namespace and namespace != PRUSA_NAMESPACE:
-                    raise ValueError("Conflicting Prusa 3MF namespace")
-                if not namespace:
-                    attributes["xmlns:slic3rpe"] = PRUSA_NAMESPACE
-                attributes["slic3rpe:mmu_segmentation"] = encoded_material(slot)
-            else:
-                attributes["paint_color"] = encoded_material(slot)
+def material_tag(patch: TrianglePatch, tag: bytes) -> bytes:
+    attributes = patch.attributes.copy()
+    for name in tuple(attributes):
+        prefix, separator, local = name.partition(":")
+        if name == "paint_color" or (
+            separator
+            and local == "mmu_segmentation"
+            and patch.namespaces.get(prefix) == PRUSA_NAMESPACE
+        ):
+            del attributes[name]
+    slot = patch.edit.material.material_slot
+    if slot is not None:
+        if patch.edit.material_source == Project3MFSource.PRUSA:
+            namespace = patch.namespaces.get("slic3rpe")
+            if namespace and namespace != PRUSA_NAMESPACE:
+                raise ValueError("Conflicting Prusa 3MF namespace")
+            if not namespace:
+                attributes["xmlns:slic3rpe"] = PRUSA_NAMESPACE
+            attributes["slic3rpe:mmu_segmentation"] = encoded_material(slot)
+        else:
+            attributes["paint_color"] = encoded_material(slot)
     return write_tag(
         patch.name, attributes, empty=tag.rstrip().endswith(b"/>")
     ).encode("utf-8")

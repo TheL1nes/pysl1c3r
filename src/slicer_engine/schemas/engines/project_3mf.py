@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import (
     BaseModel,
@@ -28,7 +28,6 @@ __all__ = [
     "Project3MFNormalizationResult",
     "Project3MFObject",
     "Project3MFObjectMetadata",
-    "Project3MFPaintColor",
     "Project3MFPaintMaterial",
     "Project3MFPaintRegion",
     "Project3MFPaintResult",
@@ -194,25 +193,13 @@ class Project3MFPaintRegion(BaseModel):
 class Project3MFPaintMaterial(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    kind: Literal["material"] = "material"
     region: Project3MFPaintRegion
     material_slot: int | None = Field(ge=1)
-
-
-class Project3MFPaintColor(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    kind: Literal["color"] = "color"
-    region: Project3MFPaintRegion
-    color: str | None = Field(pattern=r"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
 
 
 class Project3MFPaintResult(BaseSlicerResult):
     output_file_path: FilePath
     possibly_stale_entries: list[str] = Field(default_factory=list)
-    unsupported_applied_color_slicers: list[
-        Literal["PrusaSlicer", "OrcaSlicer"]
-    ] = Field(default_factory=list)
 
 
 class Project3MFCreatePart(BaseModel):
