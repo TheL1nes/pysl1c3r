@@ -77,6 +77,8 @@ The output must not already exist. The result also lists source archive entries 
 
 `paint_3mf` writes a separate project. Regions refer to a model path, object ID and zero-based triangle indices from that object's mesh; every instance of the same mesh is affected. Material paint selects a configured filament slot and can be removed with `material_slot=None`.
 
+Open the resulting file directly in the slicer matching its format to keep its project settings and plates. Passing an existing project through the engine's `export_project` may discard filament settings and plate metadata.
+
 ```python
 from pathlib import Path
 from slicer_engine.schemas.engines.project_3mf import (
