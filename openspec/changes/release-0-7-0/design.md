@@ -28,6 +28,10 @@ The AOT shared libraries were approximately 54 MiB on Linux and 51 MiB on macOS,
 
 An experimental in-process hostfxr bridge using pybind11 opened the same archive and reported 18 layers on both platforms. One macOS run took 0.48 seconds and used approximately 100 MiB peak RSS; one Linux run took 0.30 seconds and used approximately 116 MiB peak RSS. These figures include Python startup and process memory and are not release package measurements. Linux also required Emgu's native OpenCV library and its system dependencies. Distribution, reproducible benchmarks, error handling and archive operations beyond this read remain to be evaluated.
 
+For the in-process integration, use a framework-dependent UVTools component loaded through hostfxr, with a matching .NET runtime distributed alongside it and invoked through pybind11. The prototype worked on both platforms without an installed .NET SDK. The standard self-contained .NET publish cannot be initialized as a component through `hostfxr_initialize_for_runtime_config`.
+
+The framework-dependent prototype and runtime occupied approximately 136 MiB on macOS arm64, including Emgu's native library. On Linux x86_64 the component, .NET runtime and Emgu library occupied approximately 168 MiB, excluding further system libraries required by Emgu/OpenCV. These are uncompressed directory sizes, not wheel sizes. Linux native dependency packaging, runtime coexistence with other .NET users in the same process, error handling and the remaining UVTools operations must be verified during implementation.
+
 ## Risks / Trade-offs
 
 - 3MF conversion can lose semantics: report preserved and lost data and test real slicer projects.
