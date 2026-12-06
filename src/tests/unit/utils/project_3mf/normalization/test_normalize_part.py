@@ -4,10 +4,10 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine.schemas.engines.project_3mf import Project3MFPart
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
-from slicer_engine.utils.project_3mf.normalization import part as conversion
-from slicer_engine.utils.project_3mf.normalization.part import (
+from pysl1c3r.schemas.engines.project_3mf import Project3MFPart
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf.normalization import part as conversion
+from pysl1c3r.utils.project_3mf.normalization.part import (
     write_normalized_part,
 )
 

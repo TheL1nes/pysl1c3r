@@ -2,10 +2,10 @@ import os
 from itertools import chain
 from pathlib import Path
 
-from slicer_engine.schemas.engines.orca_slicer import (
+from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerModelInfomation,
 )
-from slicer_engine.schemas.engines.prusa_slicer import PSModelInfomation
+from pysl1c3r.schemas.engines.prusa_slicer import PSModelInfomation
 
 __all__ = [
     "BAD_FDM_STLS_FILES_TO_SLICE",

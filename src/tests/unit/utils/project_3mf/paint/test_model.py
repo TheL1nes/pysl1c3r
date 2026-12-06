@@ -3,13 +3,13 @@ from xml.etree import ElementTree
 
 import pytest
 
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPaintMaterial,
     Project3MFPaintRegion,
     Project3MFSource,
 )
-from slicer_engine.utils.project_3mf.normalization.paint import validate_paint
-from slicer_engine.utils.project_3mf.paint.model import (
+from pysl1c3r.utils.project_3mf.normalization.paint import validate_paint
+from pysl1c3r.utils.project_3mf.paint.model import (
     ModelPaintWriter,
     TriangleEdit,
     copy_until,

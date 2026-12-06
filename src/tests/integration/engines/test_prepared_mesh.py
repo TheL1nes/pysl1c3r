@@ -6,14 +6,14 @@ from unittest.mock import Mock
 
 import pytest
 
-from slicer_engine import DragonfruitSlicer, OrcaSlicer
-from slicer_engine.core import ModelReadError, NativeSlicerError
-from slicer_engine.engines.orca_slicer import orca
-from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
-from slicer_engine.schemas.engines.orca_slicer.model_info import (
+from pysl1c3r import DragonfruitSlicer, OrcaSlicer
+from pysl1c3r.core import ModelReadError, NativeSlicerError
+from pysl1c3r.engines.orca_slicer import orca
+from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from pysl1c3r.schemas.engines.orca_slicer.model_info import (
     OrcaPreparedMesh,
 )
-from slicer_engine.schemas.engines.orca_slicer.options import TransformOptions
+from pysl1c3r.schemas.engines.orca_slicer.options import TransformOptions
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
@@ -178,7 +178,7 @@ def test_prepare_mesh_cleans_up_after_native_failure(
         bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (5, 5, 5))
     )
     monkeypatch.setattr(
-        "slicer_engine.engines.orca_slicer.orca.prepare_mesh",
+        "pysl1c3r.engines.orca_slicer.orca.prepare_mesh",
         Mock(side_effect=ValueError("native failure")),
     )
     # when

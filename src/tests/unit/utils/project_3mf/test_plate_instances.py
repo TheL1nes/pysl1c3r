@@ -1,10 +1,10 @@
 from pathlib import Path
 from zipfile import ZipFile
 
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPlateReferenceStatus,
 )
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 
 __all__: list[str] = []
 

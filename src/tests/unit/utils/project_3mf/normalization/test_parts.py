@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFComponent,
     Project3MFObject,
     Project3MFObjectMetadata,
@@ -10,8 +10,8 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFSource,
     Project3MFUnit,
 )
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
-from slicer_engine.utils.project_3mf.normalization.parts import (
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf.normalization.parts import (
     direct_mesh_part_ranges,
     resolve_bambu_parts,
     unreferenced_objects,

@@ -1,0 +1,39 @@
+from pathlib import Path
+
+from pysl1c3r.core.exceptions.common import Export3MFError
+from pysl1c3r.engines.base import BaseProjectExporter
+from pysl1c3r.engines.common.native_errors import native_errors
+from pysl1c3r.schemas.engines.dragonfruit.models import (
+    EstimateSettings,
+)
+from pysl1c3r.schemas.engines.dragonfruit.settings import (
+    DragonfruitSlicerSettings,
+)
+
+from . import bindings
+from .model_validator import DragonfruitModelValidator
+
+__all__ = ["DragonfruitProjectExporter"]
+
+
+class DragonfruitProjectExporter(
+    BaseProjectExporter[DragonfruitSlicerSettings, DragonfruitModelValidator]
+):
+    def export(self, *files: Path, output_file_path: Path) -> Path:
+        output = output_file_path.resolve()
+        if output.suffix.lower() != ".3mf":
+            raise ValueError("Project output must be a 3MF file")
+        if not output.parent.is_dir():
+            raise FileNotFoundError(output.parent)
+        estimate_settings = EstimateSettings.model_validate(
+            self.slicer_settings.model_dump(
+                include=set(EstimateSettings.model_fields)
+            )
+        )
+        with native_errors(Export3MFError):
+            bindings.export_project(
+                [file.resolve() for file in files],
+                estimate_settings.model_dump_json(),
+                output,
+            )
+        return output

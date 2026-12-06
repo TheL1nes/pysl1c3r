@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from slicer_engine import OrcaSlicer, PrusaSlicer
-from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
-from slicer_engine.schemas.engines.prusa_slicer import PSFDMSliceSettings
-from slicer_engine.utils.gcode import render_gcode_layer
+from pysl1c3r import OrcaSlicer, PrusaSlicer
+from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from pysl1c3r.schemas.engines.prusa_slicer import PSFDMSliceSettings
+from pysl1c3r.utils.gcode import render_gcode_layer
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []

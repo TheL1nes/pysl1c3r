@@ -1,0 +1,412 @@
+from __future__ import annotations
+
+import json
+import math
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory, gettempdir
+from typing import Literal, Self
+from uuid import uuid4
+
+from pydantic import TypeAdapter
+
+from pysl1c3r.core import PrintTechnology
+from pysl1c3r.core.exceptions.common import NativeSlicerError
+from pysl1c3r.core.schema.mixin import BaseSlicerSchema
+from pysl1c3r.engines.base import BaseSlicer
+from pysl1c3r.engines.common.native_errors import native_errors
+from pysl1c3r.engines.configuration import (
+    merge_settings,
+    native_transforms,
+)
+from pysl1c3r.schemas.engines.configuration_validation import (
+    ConfigurationValidation,
+)
+from pysl1c3r.schemas.engines.model_info import ModelInfo
+from pysl1c3r.schemas.engines.model_preview import (
+    ModelPreview,
+    ModelPreviewSettings,
+)
+from pysl1c3r.schemas.engines.orca_slicer import (
+    OrcaSlicerSlicerSettingsType,
+    OrcaSlicerSliceSettingsType,
+)
+from pysl1c3r.schemas.engines.orca_slicer.estimate import (
+    OrcaPrintEstimate,
+    OrcaSliceResult,
+)
+from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.orca_slicer.material_assignment import (
+    OrcaMaterialAssignment,
+)
+from pysl1c3r.schemas.engines.orca_slicer.model_info import (
+    OrcaPreparedMesh,
+    TransformMatrix,
+)
+from pysl1c3r.schemas.engines.project_3mf import (
+    Project3MFPlate,
+    Project3MFPlateReferenceStatus,
+)
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+
+from . import orca
+from .errors import orca_errors
+from .model_validator import OrcaSlicerModelValidator
+from .slice_files import generate_orca_slicer_slice_files
+
+__all__ = ["OrcaMeshBuilder", "OrcaSlicerSlicer"]
+
+MeshOperation = (
+    tuple[Literal["auto_orient", "center"], None]
+    | tuple[Literal["rotate_z"], float]
+)
+
+
+class OrcaMeshBuilder:
+    def __init__(self, slicer: OrcaSlicerSlicer, file: Path):
+        self.slicer = slicer
+        self.file = file
+        self.operations: list[MeshOperation] = []
+
+    def auto_orient(self) -> Self:
+        self.operations.append(("auto_orient", None))
+        return self
+
+    def rotate_z(self, angle: float) -> Self:
+        if not math.isfinite(angle):
+            raise ValueError("Rotation must be finite")
+        self.operations.append(("rotate_z", angle))
+        return self
+
+    def center(self) -> Self:
+        self.operations.append(("center", None))
+        return self
+
+    def save(self, output_file_path: Path) -> OrcaPreparedMesh:
+        return self.slicer.save_prepared_mesh(
+            self.file, output_file_path, self.operations
+        )
+
+
+def native_material_assignments(
+    assignments: list[OrcaMaterialAssignment] | None,
+) -> list[orca.MaterialAssignment]:
+    return [
+        orca.MaterialAssignment(
+            item.object_index, item.part_index, item.filament_slot
+        )
+        for item in assignments or []
+    ]
+
+
+def project_plate(
+    files: tuple[Path, ...], plate_id: int | None
+) -> tuple[Project3MFPlate | None, list[list[int]]]:
+    if plate_id is None:
+        return None, []
+    if len(files) != 1 or files[0].suffix.lower() != ".3mf":
+        raise ValueError("Plate selection requires one 3MF project")
+    project = inspect_3mf_structure(files[0])
+    plates = project.plates or []
+    if sorted(plate.plate_id for plate in plates) != list(
+        range(1, len(plates) + 1)
+    ):
+        raise ValueError("Project plate IDs must be consecutive from 1")
+    plate = next(
+        (plate for plate in plates if plate.plate_id == plate_id), None
+    )
+    if plate is None:
+        raise ValueError(f"Plate {plate_id} not found")
+    indices = [instance.build_item_index for instance in plate.instances]
+    if (
+        not indices
+        or len(set(indices)) != len(indices)
+        or any(
+            instance.status != Project3MFPlateReferenceStatus.RESOLVED
+            for instance in plate.instances
+        )
+    ):
+        raise ValueError(
+            f"Plate {plate_id} has empty or ambiguous object references"
+        )
+    if any(
+        instance.build_item_index in indices
+        for other in plates
+        if other is not plate
+        for instance in other.instances
+    ):
+        raise ValueError("A build instance belongs to multiple plates")
+    selected_ids = {instance.object_id for instance in plate.instances}
+    grouped: dict[int, list[int]] = {}
+    counts: dict[int, int] = {}
+    for index, instance in enumerate(project.instances):
+        if instance.object_id in selected_ids:
+            grouped.setdefault(instance.object_id, [])
+            instance_index = counts.get(instance.object_id, 0)
+            counts[instance.object_id] = instance_index + 1
+            if index in indices:
+                grouped[instance.object_id].append(instance_index)
+    return plate, list(grouped.values())
+
+
+class OrcaSlicerSlicer(
+    BaseSlicer[
+        OrcaSlicerSlicerSettingsType,
+        OrcaSlicerSliceSettingsType,
+        OrcaSliceResult,
+        OrcaSlicerModelValidator,
+    ]
+):
+    def preview_model(
+        self, file: Path, *, settings: ModelPreviewSettings | None = None
+    ) -> ModelPreview:
+        settings = settings or ModelPreviewSettings()
+        with orca_errors():
+            data = orca.render_model_png(
+                str(file.resolve()),
+                settings.width,
+                settings.height,
+                settings.view,
+                settings.background,
+                settings.model_color,
+            )
+        return ModelPreview(
+            width=settings.width,
+            height=settings.height,
+            view=settings.view,
+            data=data,
+        )
+
+    def prepare_mesh(self, file: Path) -> OrcaMeshBuilder:
+        return OrcaMeshBuilder(self, file)
+
+    def save_prepared_mesh(
+        self,
+        file: Path,
+        output_file_path: Path,
+        operations: list[MeshOperation],
+    ) -> OrcaPreparedMesh:
+        if (
+            file.suffix.lower() not in {".stl", ".step", ".stp"}
+            or output_file_path.suffix.lower() != ".stl"
+        ):
+            raise ValueError(
+                "Mesh preparation requires an STL or STEP input and an STL output"
+            )
+        files, _ = self._before_slice(file)
+        output = output_file_path.absolute()
+        if not output.parent.is_dir():
+            raise FileNotFoundError(output.parent)
+        if output.exists() or output.is_symlink():
+            raise FileExistsError(output)
+        with TemporaryDirectory(dir=output.parent) as directory:
+            temporary = Path(directory) / "mesh.stl"
+            with native_errors(NativeSlicerError):
+                native = orca.prepare_mesh(
+                    str(files[0].resolve()),
+                    str(temporary),
+                    operations,
+                )
+            geometry = ModelInfo.model_validate(
+                native.info, from_attributes=True
+            )
+            transform = TypeAdapter(TransformMatrix).validate_python(
+                native.transform
+            )
+            os.link(temporary, output)
+        return OrcaPreparedMesh(
+            output_path=output, geometry=geometry, transform=transform
+        )
+
+    def validate_configuration(
+        self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
+    ) -> ConfigurationValidation:
+        files, settings = self._before_slice(*files, settings=settings)
+        effective = self.resolve_settings(settings)
+        _, plate_instances = project_plate(files, effective.plate_id)
+        profile_checked = False
+        profile_errors: list[str] = []
+        with generate_orca_slicer_slice_files(effective) as profiles:
+            with native_errors(NativeSlicerError):
+                priorities = self.priority_profiles(profiles, settings)
+                if (
+                    all(profiles)
+                    and effective.printer
+                    and effective.process
+                    and effective.filaments
+                    and not any(file.suffix.lower() == ".3mf" for file in files)
+                ):
+                    compatibility = orca.check_profile_compatibility(
+                        self.options_configuration(settings),
+                        [str(file.resolve()) for file in profiles if file],
+                        effective.printer,
+                        effective.process,
+                        list(effective.filaments),
+                    )
+                    profile_checked = compatibility.checked
+                    profile_errors = compatibility.errors
+                result = orca.validate_configuration(
+                    [str(file.resolve()) for file in files],
+                    self.options_configuration(settings),
+                    [str(file.resolve()) for file in profiles if file],
+                    native_transforms(effective.transform_options),
+                    PrintTechnology.FDM,
+                    "",
+                    self.slicer_settings.threads,
+                    self.slicer_settings.release_memory,
+                    sum(file is not None for file in profiles[2:]),
+                    native_material_assignments(effective.material_assignments),
+                    effective.plate_id or 0,
+                    plate_instances,
+                    priorities,
+                    self.filament_option_keys(settings),
+                )
+        return ConfigurationValidation.from_native(
+            result, profile_checked, profile_errors
+        )
+
+    def resolve_settings(
+        self, settings: OrcaSlicerSliceSettingsType | None
+    ) -> OrcaSlicerSlicerSettingsType:
+        if (
+            settings is not None
+            and settings.profile != self.slicer_settings.profile
+        ):
+            raise ValueError(
+                "Slice settings must use the instance's Orca profile family"
+            )
+        return merge_settings(self.slicer_settings, settings)
+
+    def estimate(
+        self,
+        *files: Path,
+        settings: OrcaSlicerSliceSettingsType | None = None,
+    ) -> OrcaPrintEstimate:
+        files, settings = self._before_slice(*files, settings=settings)
+        effective = self.resolve_settings(settings)
+        plate, plate_instances = project_plate(files, effective.plate_id)
+        transforms_json = native_transforms(effective.transform_options)
+        with generate_orca_slicer_slice_files(effective) as profiles:
+            with orca_errors():
+                result = orca.run(
+                    [str(file.resolve()) for file in files],
+                    self.options_configuration(settings),
+                    [str(file.resolve()) for file in profiles if file],
+                    transforms_json,
+                    PrintTechnology.FDM,
+                    "",
+                    "",
+                    self.slicer_settings.threads,
+                    self.slicer_settings.release_memory,
+                    sum(file is not None for file in profiles[2:]),
+                    native_material_assignments(effective.material_assignments),
+                    effective.plate_id or 0,
+                    plate_instances,
+                    self.priority_profiles(profiles, settings),
+                    self.filament_option_keys(settings),
+                )
+        return OrcaPrintEstimate.model_validate(
+            result.estimate, from_attributes=True
+        ).model_copy(update={"plate": plate})
+
+    def _slice(
+        self,
+        *files: Path,
+        settings: OrcaSlicerSliceSettingsType | None = None,
+    ) -> OrcaSliceResult:
+        effective = self.resolve_settings(settings)
+        plate, plate_instances = project_plate(files, effective.plate_id)
+        directory = effective.outputdir or Path(gettempdir())
+        output = (directory / f"{uuid4().hex}.gcode").resolve()
+        transforms_json = native_transforms(effective.transform_options)
+        with generate_orca_slicer_slice_files(effective) as profiles:
+            with orca_errors():
+                result = orca.run(
+                    [str(file.resolve()) for file in files],
+                    self.options_configuration(settings),
+                    [str(file.resolve()) for file in profiles if file],
+                    transforms_json,
+                    PrintTechnology.FDM,
+                    str(output),
+                    "",
+                    self.slicer_settings.threads,
+                    self.slicer_settings.release_memory,
+                    sum(file is not None for file in profiles[2:]),
+                    native_material_assignments(effective.material_assignments),
+                    effective.plate_id or 0,
+                    plate_instances,
+                    self.priority_profiles(profiles, settings),
+                    self.filament_option_keys(settings),
+                )
+        return OrcaSliceResult(
+            estimate=OrcaPrintEstimate.model_validate(
+                result.estimate, from_attributes=True
+            ).model_copy(update={"plate": plate}),
+            output_path=Path(result.output_path),
+            settings=PrintOptions.model_validate_json(result.settings_json),
+            calculation_time=result.calculation_time,
+        )
+
+    def priority_profiles(
+        self,
+        profiles: tuple[Path | None, ...],
+        settings: OrcaSlicerSliceSettingsType | None,
+    ) -> list[int]:
+        if not all(profiles):
+            return []
+        fields = {
+            field
+            for layer in (self.slicer_settings, settings)
+            if layer is not None
+            for field in ("printer", "process", "filaments")
+            if field in layer.model_fields_set
+            and getattr(layer, field) is not None
+        }
+        default_filaments = (
+            type(self.slicer_settings)
+            .model_fields["filaments"]
+            .get_default(call_default_factory=True)
+        )
+        if self.slicer_settings.filaments != default_filaments:
+            fields.add("filaments")
+        result = []
+        if "printer" in fields:
+            result.append(0)
+        if "process" in fields:
+            result.append(1)
+        if "filaments" in fields:
+            result.extend(range(2, len(profiles)))
+        return result
+
+    def filament_option_keys(
+        self, settings: OrcaSlicerSliceSettingsType | None
+    ) -> list[str]:
+        keys: set[str] = set()
+        for layer in (self.slicer_settings, settings):
+            if layer is not None:
+                if layer.process_options is not None:
+                    keys.difference_update(layer.process_options.to_dict())
+                if layer.filament_options is not None:
+                    keys.update(layer.filament_options.to_dict())
+                if layer.options is not None:
+                    keys.difference_update(layer.options.model_fields_set)
+        return sorted(keys)
+
+    def options_configuration(
+        self, settings: OrcaSlicerSliceSettingsType | None
+    ) -> str:
+        options = {}
+        for layer in (self.slicer_settings, settings):
+            if layer is not None:
+                for group in (layer.process_options, layer.filament_options):
+                    if group is not None:
+                        options.update(group.to_dict())
+                if layer.options is not None:
+                    options.update(
+                        layer.options.model_dump(
+                            mode="json",
+                            exclude_unset=True,
+                            exclude=set(BaseSlicerSchema.model_fields),
+                        )
+                    )
+        return json.dumps(options)

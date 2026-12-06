@@ -2,8 +2,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
 
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
-from slicer_engine.utils.project_3mf.preview import read_3mf_preview
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf.preview import read_3mf_preview
 
 __all__: list[str] = []
 
@@ -26,9 +26,7 @@ def test_archive_limits_apply_before_decompression(
     with ZipFile(path, "w", compression=ZIP_DEFLATED) as archive:
         archive.writestr("3D/3dmodel.model", MODEL)
         archive.writestr("padding", b"a" * 10_000)
-    monkeypatch.setattr(
-        f"slicer_engine.utils.project_3mf.archive.{limit}", value
-    )
+    monkeypatch.setattr(f"pysl1c3r.utils.project_3mf.archive.{limit}", value)
     with pytest.raises(ValueError, match=message):
         inspect_3mf_structure(path)
 
@@ -38,7 +36,7 @@ def test_model_xml_size_is_limited(tmp_path, monkeypatch):
     with ZipFile(path, "w") as archive:
         archive.writestr("3D/3dmodel.model", MODEL)
     monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf.xml.MODEL_XML_SIZE_LIMIT", 1
+        "pysl1c3r.utils.project_3mf.xml.MODEL_XML_SIZE_LIMIT", 1
     )
     with pytest.raises(ValueError, match="XML entry exceeds size limit"):
         inspect_3mf_structure(path)
@@ -57,7 +55,7 @@ def test_preview_revalidates_archive_limits(tmp_path, monkeypatch):
         )
     project = inspect_3mf_structure(path)
     monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf.archive.ARCHIVE_ENTRY_LIMIT", 1
+        "pysl1c3r.utils.project_3mf.archive.ARCHIVE_ENTRY_LIMIT", 1
     )
     with pytest.raises(ValueError, match="too many entries"):
         read_3mf_preview(project, project.previews[0])

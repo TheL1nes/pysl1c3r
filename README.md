@@ -1,10 +1,17 @@
-# slicer-engine
+# pysl1c3r
 
 Synchronous Python wrappers for Prusa FDM/SLA and Orca FDM through pybind11, and DragonFruit SLA through PyO3. Operations run in the Python process without AppImages, CLI subprocesses or UVTools.
 
+Version 0.7.0 renames the distribution and import package from `slicer-engine` / `slicer_engine` to `pysl1c3r`. Replace the dependency and import paths when upgrading. The old import name is not provided; applications that cannot migrate can continue using 0.6.x.
+
+```bash
+python -m pip uninstall slicer-engine
+python -m pip install pysl1c3r==0.7.0
+```
+
 ```python
 from pathlib import Path
-from slicer_engine import PrusaSlicer
+from pysl1c3r import PrusaSlicer
 
 slicer = PrusaSlicer()
 model = Path("model.stl")
@@ -16,7 +23,7 @@ project = slicer.export_project(model, output_file_path=Path("project.3mf"))
 
 Wrappers delegate to `slicer`, `model_info` and `project_exporter`. They retain the shared base classes, generic settings/result types and validation through `BaseSlicer.slice → _before_slice → _slice`. Prusa keeps separate `common`, `fdm` and `sla` components.
 
-Settings retain the existing profiles and grouped overrides. Their optional `options` field accepts the explicit `PrintOptions` model from `slicer_engine.schemas.engines.prusa_slicer.input` or `orca_slicer.input`. These models describe the native configuration registry; they contain no CLI commands. `slice()` returns a typed `SliceResult` containing the output path, estimate and resolved native settings.
+Settings retain the existing profiles and grouped overrides. Their optional `options` field accepts the explicit `PrintOptions` model from `pysl1c3r.schemas.engines.prusa_slicer.input` or `orca_slicer.input`. These models describe the native configuration registry; they contain no CLI commands. `slice()` returns a typed `SliceResult` containing the output path, estimate and resolved native settings.
 
 Settings are applied in this order: native defaults, selected profiles, instance overrides, then explicitly supplied call overrides. Within either override layer, flat `options` take precedence over grouped options. A call's profile selectors replace the instance selectors; Orca selectors must belong to the instance's profile family. Partial groups preserve their other instance fields. An omitted field or an optional `None` inherits the earlier value; explicit `False` and `0` override it when the field accepts them. Lists replace the entire earlier list. A `None` element inside a native nullable list retains its upstream meaning (`nil`). Native option defaults are not applied over a selected profile unless explicitly supplied. Caller settings are not mutated.
 
@@ -33,14 +40,14 @@ Arranging models uses a single physical plate and raises `BuildPlateExceededErro
 
 ## Inspecting 3MF projects
 
-`inspect_3mf_structure(path)` from `slicer_engine.utils.project_3mf` reads objects, plate references, materials, previews and saved estimates without slicing. `read_3mf_preview(project, preview)` from `slicer_engine.utils.project_3mf.preview` retrieves an embedded preview. Missing metadata remains absent, and unresolved plate references are reported explicitly.
+`inspect_3mf_structure(path)` from `pysl1c3r.utils.project_3mf` reads objects, plate references, materials, previews and saved estimates without slicing. `read_3mf_preview(project, preview)` from `pysl1c3r.utils.project_3mf.preview` retrieves an embedded preview. Missing metadata remains absent, and unresolved plate references are reported explicitly.
 
 Create a project for PrusaSlicer FDM or OrcaSlicer from models:
 
 ```python
 from pathlib import Path
-from slicer_engine import OrcaSlicer
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFCreate, Project3MFCreateObject, Project3MFCreatePart,
     Project3MFCreatePlate, Project3MFMaterialSlot, Project3MFPrinter,
 )
@@ -66,7 +73,7 @@ Convert a supported Bambu-compatible project to a separate PrusaSlicer project:
 
 ```python
 from pathlib import Path
-from slicer_engine.utils.project_3mf import normalize_3mf_for_prusa
+from pysl1c3r.utils.project_3mf import normalize_3mf_for_prusa
 
 result = normalize_3mf_for_prusa(
     Path("bambu.3mf"), output_file_path=Path("prusa.3mf")
@@ -84,10 +91,10 @@ Open the resulting file directly in the slicer matching its format to keep its p
 
 ```python
 from pathlib import Path
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPaintMaterial, Project3MFPaintRegion,
 )
-from slicer_engine.utils.project_3mf import inspect_3mf_structure, paint_3mf
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure, paint_3mf
 
 source = Path("project.3mf")
 mesh = inspect_3mf_structure(source).instances[0].placed_objects[0]
@@ -109,7 +116,7 @@ Inspection rejects duplicate or unsafe archive paths and limits archives to 10,0
 
 ## Validating model geometry
 
-Use `validate_geometry(path)` from `slicer_engine.utils.geometry_validation` to check STL, OBJ, 3MF and STEP models and get typed findings and lists of checks performed and skipped without slicing. OrcaSlicer is used by default; pass `backend="prusa"` to use PrusaSlicer, which cannot load every Bambu 3MF project. Disconnected components are warnings. Orientation is evaluated for a closed, consistently wound single shell. Self-intersection checks are currently reported as skipped.
+Use `validate_geometry(path)` from `pysl1c3r.utils.geometry_validation` to check STL, OBJ, 3MF and STEP models and get typed findings and lists of checks performed and skipped without slicing. OrcaSlicer is used by default; pass `backend="prusa"` to use PrusaSlicer, which cannot load every Bambu 3MF project. Disconnected components are warnings. Orientation is evaluated for a closed, consistently wound single shell. Self-intersection checks are currently reported as skipped.
 
 Use `repair_stl_geometry(path, output_path=...)` to explicitly repair an STL with OrcaSlicer, or pass `backend="prusa"` for PrusaSlicer. It writes a new binary STL without replacing an existing file and returns validation reports before and after repair. PrusaSlicer also provides repair statistics; OrcaSlicer does not expose them. Open edges and other findings may remain; self-intersections are not checked.
 
@@ -121,9 +128,9 @@ Orca settings accept ordered `filaments` and `material_assignments` using `OrcaM
 
 ```python
 from pathlib import Path
-from slicer_engine import OrcaSlicer
-from slicer_engine.schemas.engines.orca_slicer import OrcaMaterialAssignment, OrcaSlicerBBLSliceSettings
-from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.orca_slicer import OrcaMaterialAssignment, OrcaSlicerBBLSliceSettings
+from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
 
 settings = OrcaSlicerBBLSliceSettings(
     printer="Bambu Lab P1P 0.4 nozzle",
@@ -145,8 +152,8 @@ PrusaSlicer FDM and SLA accept a 1-based `plate_id` in slicer or slice settings 
 
 ```python
 from pathlib import Path
-from slicer_engine import PrusaSlicer
-from slicer_engine.schemas.engines.prusa_slicer import PSFDMSliceSettings
+from pysl1c3r import PrusaSlicer
+from pysl1c3r.schemas.engines.prusa_slicer import PSFDMSliceSettings
 
 settings = PSFDMSliceSettings(output=Path("/tmp"), plate_id=2)
 estimate = PrusaSlicer().estimate(Path("project.3mf"), settings=settings)
@@ -157,8 +164,8 @@ For SLA, use `PrusaSlicerSLA` and `PSSLASliceSettings`:
 
 ```python
 from pathlib import Path
-from slicer_engine import PrusaSlicerSLA
-from slicer_engine.schemas.engines.prusa_slicer import PSSLASliceSettings
+from pysl1c3r import PrusaSlicerSLA
+from pysl1c3r.schemas.engines.prusa_slicer import PSSLASliceSettings
 
 settings = PSSLASliceSettings(output=Path("/tmp"), plate_id=2)
 estimate = PrusaSlicerSLA().estimate(Path("project.3mf"), settings=settings)
@@ -171,8 +178,8 @@ Select a plate from an Orca or Bambu 3MF project with `plate_id`. The estimate i
 
 ```python
 from pathlib import Path
-from slicer_engine import OrcaSlicer
-from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
 
 settings = OrcaSlicerBBLSliceSettings(plate_id=2)
 estimate = OrcaSlicer().estimate(Path("project.3mf"), settings=settings)
@@ -194,8 +201,8 @@ Orca also includes its own [CORE One profiles from the pinned upstream revision]
 
 ```python
 from pathlib import Path
-from slicer_engine import OrcaSlicer
-from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerPrusaSlicerSettings
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerPrusaSlicerSettings
 
 settings = OrcaSlicerPrusaSlicerSettings(
     printer="Prusa CORE One 0.4 nozzle",
@@ -212,7 +219,7 @@ For Dragonfruit, `get_printer_settings(printer, settings)` accepts `"photon_mono
 For the Sonic Mega 8K V2, only the [manufacturer's build volume](https://helpcenter.phrozen3d.com/hc/en-us/articles/6316129319705-How-to-Manually-Add-Your-3D-Printer-to-Slicer-Software) is set. Exposure, density and motion remain as supplied; no manufacturer profile for this printer with Anycubic Standard Resin has been verified.
 
 ```python
-from slicer_engine.schemas.engines.dragonfruit import (
+from pysl1c3r.schemas.engines.dragonfruit import (
     DragonfruitSlicerSettings,
     get_printer_settings,
 )
@@ -237,7 +244,7 @@ Orca can orient a model for Dragonfruit without slicing:
 
 ```python
 from pathlib import Path
-from slicer_engine import DragonfruitSlicer, OrcaSlicer
+from pysl1c3r import DragonfruitSlicer, OrcaSlicer
 
 prepared = (
     OrcaSlicer()
@@ -254,7 +261,7 @@ Operations run in the specified order when `save()` is called. `center()` places
 
 ## Structure
 
-Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `slicer-engine` distribution.
+Python code and binding `.so`/`.pyi` files live in `src/pysl1c3r`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `pysl1c3r` distribution.
 
 ## Build and test
 
@@ -312,7 +319,7 @@ See the [Linux and macOS runtime measurements](scripts/benchmark_runtime.md) for
 
 ## Errors
 
-Malformed or unreadable models raise `ModelReadError`. Failures during native estimation, slicing and preview raise `NativeSlicerError`; native project-export failures raise `Export3MFError`. These exceptions inherit `BaseSlicerError`, expose the native message in `detail`, and retain the original exception in `__cause__`. Import them from `slicer_engine.core`.
+Malformed or unreadable models raise `ModelReadError`. Failures during native estimation, slicing and preview raise `NativeSlicerError`; native project-export failures raise `Export3MFError`. These exceptions inherit `BaseSlicerError`, expose the native message in `detail`, and retain the original exception in `__cause__`. Import them from `pysl1c3r.core`.
 
 Input validation remains separate: `slice` and `estimate` raise `FileNotFoundError` for missing files, `ValueError` for unsupported formats or an empty file list, and `ModelToSmallError` for negligible model volume. Pydantic settings validation raises `ValidationError`; unsupported transforms raise `ValueError`. A native failure does not make the engine instance unusable.
 
@@ -321,8 +328,8 @@ Input validation remains separate: `slice` and `estimate` raise `FileNotFoundErr
 `DragonfruitSlicer` uses native Rust libraries without Node.js or CLI subprocesses. It accepts binary STL and triangle position buffers (`.bin`). `DragonfruitSliceSettings` configures both `estimate` and `slice`; its `estimate` field contains resin timing, density and automatic support settings, while `job` configures rasterization and the output format. Explicit job dimensions and layer height apply to both operations.
 
 ```python
-from slicer_engine import DragonfruitSlicer
-from slicer_engine.schemas.engines.dragonfruit import DragonfruitSliceSettings, EstimateSettings
+from pysl1c3r import DragonfruitSlicer
+from pysl1c3r.schemas.engines.dragonfruit import DragonfruitSliceSettings, EstimateSettings
 
 slicer = DragonfruitSlicer()
 settings = DragonfruitSliceSettings(estimate=EstimateSettings(exposure_time_s=3))
@@ -337,7 +344,7 @@ Estimation generates column supports automatically and reports total, model and 
 
 When the support generator cannot place a collision-free column with the configured dimensions, estimation raises `SupportCollisionError`.
 
-Column clearance is checked against the model using the same 32-sided frustums as the exported support mesh, allowing contact penetration of one tip radius at model-facing ends. Island detection checks connectivity to the previous sampled layer and omits surface details falling entirely between slice planes. Components missed by the initial scan are scanned again locally at a finer resolution. If vertical placement fails for a floating island, a bounded search offsets the shaft and inclines its contact heads by at most 45 degrees. Both ends must remain anchored to the build plate or model, and the entire support must pass the collision check. Short model-to-model bridges preserve the configured taper angles, reducing the shaft diameter toward the tip diameter when full-length tapers cannot fit. An island without a valid support raises `SupportCollisionError`; an unresolved component raises `SupportScanMissedComponentError`. Both are available from `slicer_engine.core`. Geometry checks do not establish mechanical printability for a particular resin and printer.
+Column clearance is checked against the model using the same 32-sided frustums as the exported support mesh, allowing contact penetration of one tip radius at model-facing ends. Island detection checks connectivity to the previous sampled layer and omits surface details falling entirely between slice planes. Components missed by the initial scan are scanned again locally at a finer resolution. If vertical placement fails for a floating island, a bounded search offsets the shaft and inclines its contact heads by at most 45 degrees. Both ends must remain anchored to the build plate or model, and the entire support must pass the collision check. Short model-to-model bridges preserve the configured taper angles, reducing the shaft diameter toward the tip diameter when full-length tapers cannot fit. An island without a valid support raises `SupportCollisionError`; an unresolved component raises `SupportScanMissedComponentError`. Both are available from `pysl1c3r.core`. Geometry checks do not establish mechanical printability for a particular resin and printer.
 
 Dragonfruit support estimates account for overlaps between columns. Exported STL supports are separate closed shells, so their summed volume can count overlapping regions more than once. For the Sappho regression model, the estimate is 0.06261 ml and exported shell volume minus model volume is 0.06365 ml. The 2% test tolerance applies to this model, not to all geometries.
 
@@ -352,9 +359,9 @@ The generators read the native configuration registry and C++/Rust data declarat
 Run from a checkout with the built wheel and development dependencies installed. Prusa and Orca need their matching native Ninja build trees; the generator compiles a small registry reader using the core's compiler and link settings. DragonFruit reads the vendored Rust declarations directly.
 
 ```bash
-python scripts/prusaslicer/generate_schemas --source /src/PrusaSlicer --build-dir /build/prusa --output src/slicer_engine/schemas/engines/prusa_slicer
-python scripts/orcaslicer/generate_schemas --source /src/OrcaSlicer --build-dir /build/orca --output src/slicer_engine/schemas/engines/orca_slicer
-python scripts/dragonfruit/generate_schemas --source src/native/dragonfruit --output src/slicer_engine/schemas/engines/dragonfruit
+python scripts/prusaslicer/generate_schemas --source /src/PrusaSlicer --build-dir /build/prusa --output src/pysl1c3r/schemas/engines/prusa_slicer
+python scripts/orcaslicer/generate_schemas --source /src/OrcaSlicer --build-dir /build/orca --output src/pysl1c3r/schemas/engines/orca_slicer
+python scripts/dragonfruit/generate_schemas --source src/native/dragonfruit --output src/pysl1c3r/schemas/engines/dragonfruit
 ```
 
 The generated models describe native transport records: for example, native and public estimate times are numbers of seconds. Rust fields without Serde defaults remain required in the generated input models. Wrapper models continue to provide application defaults and validate geometry and material totals. Unknown source types cause generation to fail rather than producing an untyped field. Change the generator and regenerate files instead of editing generated classes.
@@ -363,8 +370,8 @@ Generate a model preview without slicing:
 
 ```python
 from pathlib import Path
-from slicer_engine import OrcaSlicer
-from slicer_engine.schemas.engines.model_preview import ModelPreviewSettings
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.model_preview import ModelPreviewSettings
 
 preview = OrcaSlicer().preview_model(
     Path("model.stl"), settings=ModelPreviewSettings(
@@ -381,7 +388,7 @@ Render a layer from a PrusaSlicer or OrcaSlicer G-code file:
 
 ```python
 from pathlib import Path
-from slicer_engine.utils.gcode import render_gcode_layer
+from pysl1c3r.utils.gcode import render_gcode_layer
 
 png = render_gcode_layer(Path("print.gcode"), layer=0, width=512, height=512)
 Path("layer.png").write_bytes(png)

@@ -4,25 +4,25 @@ from pathlib import Path
 
 import pytest
 
-from slicer_engine.core import ORCA_SLICER_SAFE_PROCESS_DEFAULTS
-from slicer_engine.engines.orca_slicer.slice_files import (
+from pysl1c3r.core import ORCA_SLICER_SAFE_PROCESS_DEFAULTS
+from pysl1c3r.engines.orca_slicer.slice_files import (
     apply_filament_overrides,
     apply_process_overrides,
     generate_orca_slicer_slice_files,
 )
-from slicer_engine.schemas.engines.orca_slicer import (
+from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerBBLSliceSettings,
     OrcaSlicerElegooSlicerSettings,
     OrcaSlicerPrusaSlicerSettings,
 )
-from slicer_engine.schemas.engines.orca_slicer.options.filament_options import (
+from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
     CoolingFanOptions,
     FilamentRetractionOptions,
     OrcaSlicerFilamentOptions,
     TemperatureOptions,
 )
-from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
     InfillOptions,
     LayersAndPerimetersOptions,
     OrcaSlicerProcessOptions,
