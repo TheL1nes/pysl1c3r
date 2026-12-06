@@ -1,5 +1,8 @@
 stages: [static-analysis, native, test, release]
 
+default:
+  interruptible: true
+
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -40,6 +43,7 @@ python-quality:
     KUBERNETES_HELPER_MEMORY_LIMIT: "1Gi"
 
 release:
+  interruptible: false
   needs:
     - job: test
       artifacts: true
