@@ -306,6 +306,8 @@ uv run --no-sync python scripts/benchmark_runtime.py --engine prusa-sla --repeat
 
 The script requires the built wheel and development dependencies. It emits JSON Lines with wall time, process CPU time, RSS before/after each job and the process-wide peak RSS, in MiB. The first estimate includes its initial setup, but timing excludes imports and engine construction; later iterations show retained memory. Failed estimates record `error` and a null `estimate`; subsequent jobs still run, and the script exits nonzero if any job failed. Choose `prusa-fdm`, `prusa-sla`, `orca` or `dragonfruit`, and pass multiple models to alternate workloads. `--no-release-memory` disables the Prusa/Orca allocator cleanup for comparison. Run without other compute-heavy workloads when comparing timings. Native libraries release the GIL, but calls within each C++ backend are serialized to protect upstream global state. For a hard timeout or memory limit, the application must own a separate worker process; cancelling a Python thread does not stop native computation.
 
+When using `concurrent.futures`, a timeout limits how long the caller waits, not how long the slicer runs. `Future.cancel()` can cancel a queued operation, but returns `False` once it is running. Exiting a `ThreadPoolExecutor` context waits for running operations to finish. Do not mutate an engine's settings while it is in use by another thread.
+
 See the [Linux and macOS runtime measurements](scripts/benchmark_runtime.md) for workloads, memory observations and error recovery.
 
 ## Errors
