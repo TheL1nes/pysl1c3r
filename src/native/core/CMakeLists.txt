@@ -94,7 +94,7 @@ if(SLICER_ENGINE_BACKEND STREQUAL "prusa")
         set_target_properties(OCCTWrapper PROPERTIES INSTALL_RPATH "${native_rpath}")
         if(UNIX AND NOT APPLE)
             file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/step-exports.map" "{ global: load_step_internal; local: *; };\n")
-            target_link_options(OCCTWrapper PRIVATE -Wl,-Bsymbolic -Wl,--as-needed
+            target_link_options(OCCTWrapper PRIVATE -Wl,-Bsymbolic -Wl,--as-needed -Wl,--disable-new-dtags
                 "-Wl,--version-script=${CMAKE_CURRENT_BINARY_DIR}/step-exports.map")
         endif()
         if(NOT APPLE)
