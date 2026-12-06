@@ -97,6 +97,9 @@ native-build:
 .macos-arm64:
   tags: [macos]
   resource_group: slicer-engine-macos-arm64
+  hooks:
+    pre_get_sources_script:
+      - if [ -f "${THREE_DCRA_CA:-}" ]; then export GIT_SSL_CAINFO="$THREE_DCRA_CA"; fi
   variables:
     UV_NATIVE_TLS: "true"
     UV_PYTHON: "3.12"
