@@ -1,22 +1,12 @@
 diff --git a/src/libslic3r/Print.cpp b/src/libslic3r/Print.cpp
+index c3d4b99..806eb42 100644
 --- a/src/libslic3r/Print.cpp
 +++ b/src/libslic3r/Print.cpp
-@@ -2784,6 +2784,7 @@ void Print::_make_wipe_tower()
-         wipe_tower.generate(m_wipe_tower_data.tool_changes);
+@@ -5539,6 +5539,7 @@ void Print::_make_wipe_tower()
          m_wipe_tower_data.depth      = wipe_tower.get_depth();
+         m_wipe_tower_data.width      = wipe_tower.width();
          m_wipe_tower_data.brim_width = wipe_tower.get_brim_width();
 +        m_wipe_tower_data.height     = wipe_tower.get_height();
+         m_wipe_tower_data.bbx = wipe_tower.get_bbx();
+         m_wipe_tower_data.rib_offset = wipe_tower.get_rib_offset();
  
-         // Unload the current filament over the purge tower.
-         coordf_t layer_height = m_objects.front()->config().layer_height.value;
-diff --git a/src/libslic3r/Print.hpp b/src/libslic3r/Print.hpp
---- a/src/libslic3r/Print.hpp
-+++ b/src/libslic3r/Print.hpp
-@@ -745,6 +745,7 @@ struct WipeTowerData
-         number_of_toolchanges = -1;
-         depth = 0.f;
-         brim_width = 0.f;
-+        height = 0.f;
-     }
- 
- private:

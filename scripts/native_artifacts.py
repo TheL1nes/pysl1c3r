@@ -49,6 +49,7 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
         "src/native/fdm",
         "src/native/core",
         "src/native/deps",
+        "src/native/licenses/orca",
         ":(exclude)src/native/core/prusa*.patch",
     ),
     "dragonfruit": ("src/native/dragonfruit", "rust-toolchain.toml"),
@@ -96,10 +97,8 @@ def native_revision(root: Path, backend: Backend) -> str:
 
 def is_native_file(name: str, backend: Backend) -> bool:
     folder = BINDINGS[backend].split("/")[0]
-    license_file = (
-        name.startswith("slicer_engine/licenses/dragonfruit/")
-        if backend == "dragonfruit"
-        else name == f"slicer_engine/licenses/{backend}-LICENSE"
+    license_file = name.startswith(f"slicer_engine/licenses/{backend}/") or (
+        name == f"slicer_engine/licenses/{backend}-LICENSE"
     )
     return license_file or (
         name.startswith(

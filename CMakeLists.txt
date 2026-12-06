@@ -40,10 +40,19 @@ if(cpp_engines)
     if(NOT build_jobs)
         set(build_jobs 1)
     endif()
-    string(REPLACE ";" "|" dependency_prefix "${CMAKE_PREFIX_PATH}")
+    set(SLICER_ENGINE_ORCA_DEPS_PREFIX "" CACHE PATH "Orca-specific dependency prefix")
     foreach(engine IN LISTS cpp_engines)
         string(TOUPPER "${engine}" ENGINE)
         set(SLICER_ENGINE_${ENGINE}_SOURCE "" CACHE PATH "Pinned ${engine} source checkout")
+        set(engine_prefix "${CMAKE_PREFIX_PATH}")
+        set(engine_dependencies)
+        if(engine STREQUAL "orca" AND SLICER_ENGINE_ORCA_DEPS_PREFIX)
+            list(PREPEND engine_prefix "${SLICER_ENGINE_ORCA_DEPS_PREFIX}")
+            list(APPEND engine_dependencies
+                "-DEXPAT_INCLUDE_DIR:PATH=${SLICER_ENGINE_ORCA_DEPS_PREFIX}/include"
+                "-DEXPAT_LIBRARY:FILEPATH=${SLICER_ENGINE_ORCA_DEPS_PREFIX}/lib/libexpat.a")
+        endif()
+        string(REPLACE ";" "|" dependency_prefix "${engine_prefix}")
         ExternalProject_Add(${engine}
             LIST_SEPARATOR "|"
             SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/native/core"
@@ -52,6 +61,7 @@ if(cpp_engines)
                 -DSLICER_ENGINE_BACKEND=${engine}
                 -DSLICER_ENGINE_SOURCE=${SLICER_ENGINE_${ENGINE}_SOURCE}
                 "-DCMAKE_PREFIX_PATH:STRING=${dependency_prefix}"
+                ${engine_dependencies}
                 -DOPENVDB_FIND_MODULE_PATH=${OPENVDB_FIND_MODULE_PATH}
                 -DLIBNOISE_LIBRARY=${LIBNOISE_LIBRARY}
                 -Dpybind11_DIR=${pybind11_DIR}
@@ -86,6 +96,9 @@ foreach(engine IN LISTS cpp_engines)
         DESTINATION slicer_engine/engines/${engine}_slicer COMPONENT python)
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/stage/slicer_engine/licenses/${engine}-LICENSE"
         DESTINATION slicer_engine/licenses COMPONENT python)
+    if(engine STREQUAL "orca")
+        install(DIRECTORY src/native/licenses/orca DESTINATION slicer_engine/licenses COMPONENT python)
+    endif()
 endforeach()
 if(NOT APPLE)
     configure_file(src/native/core/install_dependencies.cmake.in install_dependencies.cmake @ONLY)

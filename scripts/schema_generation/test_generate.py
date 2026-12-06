@@ -67,6 +67,14 @@ def test_cpp_registry_defaults_bounds_vectors_and_literal_none(
             default=[None],
             default_vector=True,
         ),
+        "point_groups": NativeOption(
+            kind="point_groups",
+            vector=True,
+            nullable=False,
+            has_default=True,
+            default=[[[1, 2], [3, 4]]],
+            default_vector=True,
+        ),
     }
     models, _ = cpp_models(
         metadata, "struct Estimate { double material_g = 0; };", engine
@@ -81,6 +89,7 @@ def test_cpp_registry_defaults_bounds_vectors_and_literal_none(
     assert settings.profile == "none"
     assert settings.offsets == [(1, 2)]
     assert settings.retraction == [None]
+    assert settings.point_groups == [[(1, 2), (3, 4)]]
     for invalid in (
         {"height": -1},
         {"mode": "unknown"},

@@ -45,7 +45,7 @@
 
 ## 7. Native versions and UVTools
 
-- [ ] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
+- [x] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
 - [ ] 7.2 Build and test backend-specific artifacts on Linux x86_64 and macOS arm64; document reproducible builds.
   - Complete [macOS CI validation](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/work_items/5), including STEP and support tests. Once ARM64 verification passes, require the macOS test job and enable publication of its wheel. Intel remains unverified; physical print measurements are not a wrapper acceptance condition.
 - [ ] 7.3 Prototype UVTools Native AOT with C ABI and pybind11; test archive access on Linux and macOS and record package size, startup time and memory.
