@@ -40,6 +40,7 @@ type NativeKind = Literal[
     "float_or_percent",
     "point2",
     "point3",
+    "point_groups",
     "bool",
     "enum",
 ]
@@ -51,6 +52,7 @@ SCALARS = {
     "float_or_percent": "float | Annotated[str, Field(pattern=r'^[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?%$')]",
     "point2": "Annotated[tuple[float, float], Field(strict=False)]",
     "point3": "Annotated[tuple[float, float, float], Field(strict=False)]",
+    "point_groups": "list[Annotated[tuple[float, float], Field(strict=False)]]",
     "bool": "bool",
     "enum": "str",
 }
@@ -125,7 +127,12 @@ def read_cpp_settings(
         ROOT / "src/native/core/schema.cpp"
     )
     run(compile_args, build)
-    link = shlex.split(commands[-1].removeprefix(": && ").removesuffix(" && :"))
+    link = shlex.split(
+        commands[-1]
+        .removeprefix(": && ")
+        .removesuffix(" && :")
+        .replace("-Xlinker -undefined -Xlinker dynamic_lookup", "")
+    )
     if "&&" in link:
         link = link[: link.index("&&")]
     link = [
@@ -200,6 +207,13 @@ def cpp_models(
     metadata: dict[str, NativeOption], header: str, engine: str
 ) -> tuple[list[str], list[str]]:
     fields: list[FieldDefinition] = []
+    point_defaults = {
+        ("point2", False): TypeAdapter(tuple[float, ...]),
+        ("point2", True): TypeAdapter(list[tuple[float, ...]]),
+        ("point3", False): TypeAdapter(tuple[float, ...]),
+        ("point3", True): TypeAdapter(list[tuple[float, ...]]),
+        ("point_groups", True): TypeAdapter(list[list[tuple[float, float]]]),
+    }
     for name, option in sorted(metadata.items()):
         annotation = SCALARS[option.kind]
         bounds = ", ".join(
@@ -225,16 +239,11 @@ def cpp_models(
                 else f" | {alternate}"
             )
         default = repr(option.default) if option.has_default else "None"
-        if option.has_default and (option.default_kind or option.kind) in (
-            "point2",
-            "point3",
-        ):
-            point_default = (
-                TypeAdapter(list[tuple[float, ...]])
-                if option.default_vector
-                else TypeAdapter(tuple[float, ...])
-            ).validate_python(option.default)
-            default = repr(point_default)
+        point_adapter = point_defaults.get(
+            (option.default_kind or option.kind, option.default_vector)
+        )
+        if option.has_default and point_adapter:
+            default = repr(point_adapter.validate_python(option.default))
         # ConfigDef shortcuts without defaults are optional overrides.
         if not option.has_default or (
             option.default is None and not option.nullable
@@ -254,7 +263,7 @@ def cpp_models(
             else "BaseOrcaSlicerOptions",
         )
     ]
-    return inputs, cpp_outputs(header)
+    return inputs, cpp_outputs(header) if header else []
 
 
 def cpp_outputs(header: str) -> list[str]:
@@ -422,6 +431,7 @@ def main(engine: str) -> None:
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--input-only", action="store_true")
     args = parser.parse_args()
     source = args.source.resolve(strict=True)
     if engine != "dragonfruit" and args.build_dir is None:
@@ -437,11 +447,16 @@ def main(engine: str) -> None:
                 source, args.build_dir.resolve(strict=True), work, engine
             )
             header = ROOT / "src/native/api.hpp"
-            inputs, outputs = cpp_models(metadata, header.read_text(), engine)
+            inputs, outputs = cpp_models(
+                metadata, "" if args.input_only else header.read_text(), engine
+            )
         write_models(work / "input.py", inputs)
-        write_models(work / "output.py", outputs)
+        if not args.input_only:
+            write_models(work / "output.py", outputs)
         args.output.mkdir(parents=True, exist_ok=True)
-        for name in ("input.py", "output.py"):
+        for name in (
+            ("input.py",) if args.input_only else ("input.py", "output.py")
+        ):
             (args.output / name).write_bytes((work / name).read_bytes())
     sys.stdout.write(
         f"{engine}: {len(inputs)} input models, {len(outputs)} output models\n"

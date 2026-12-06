@@ -77,6 +77,14 @@ inline json option_json(const ConfigOptionDef &definition, const ConfigOption &v
             const auto &point = static_cast<const ConfigOptionVector<Vec2d>&>(value).values[index];
             result.push_back(json::array({point.x(), point.y()})); break;
         }
+#if !defined(PRUSA) && !defined(SCHEMA_PRUSA)
+        case coPointsGroups: {
+            json points = json::array();
+            for (const auto &point : static_cast<const ConfigOptionPointsGroups&>(value).values[index])
+                points.push_back(json::array({point.x(), point.y()}));
+            result.push_back(std::move(points)); break;
+        }
+#endif
         case coFloatsOrPercents: {
             const auto &number = static_cast<const ConfigOptionVector<FloatOrPercent>&>(value).values[index];
             result.push_back(number.percent ? json(vector.vserialize()[index]) : json(number.value)); break;
@@ -103,12 +111,47 @@ inline void apply_json(Slic3r::DynamicPrintConfig& config, const std::string& in
     if (!values.is_object()) throw std::invalid_argument("Print settings must be an object");
     for (const auto& [key, value] : values.items()) {
         const auto* definition = config.def()->get(key);
-        if (!definition) throw std::invalid_argument("Unknown print setting: " + key);
+        if (!definition) {
+#if !defined(PRUSA) && !defined(SCHEMA_PRUSA)
+            if (!value.is_array() && !value.is_object() && !value.is_null()) {
+                std::string legacy_key = key;
+                std::string legacy_value = scalar_text(value);
+                Slic3r::PrintConfigDef::handle_legacy(legacy_key, legacy_value);
+                const auto* converted = legacy_key.empty() ? nullptr : config.def()->get(legacy_key);
+                if (legacy_key != key && converted) {
+                    if (converted->type == Slic3r::coString)
+                        legacy_value = Slic3r::escape_string_cstyle(legacy_value);
+                    config.set_deserialize_strict(legacy_key, legacy_value);
+                    continue;
+                }
+            }
+#endif
+            throw std::invalid_argument("Unknown print setting: " + key);
+        }
         std::string text;
         if (definition->type == Slic3r::coString) {
             text = Slic3r::escape_string_cstyle(value.get<std::string>());
         } else if (definition->type == Slic3r::coStrings && value.is_array()) {
             text = Slic3r::escape_strings_cstyle(value.get<std::vector<std::string>>());
+#if !defined(PRUSA) && !defined(SCHEMA_PRUSA)
+        } else if (definition->type == Slic3r::coPointsGroups) {
+            if (!value.is_array())
+                throw std::invalid_argument("Point groups must be an array");
+            Slic3r::ConfigOptionPointsGroups groups;
+            for (const auto& group : value) {
+                if (!group.is_array())
+                    throw std::invalid_argument("Point group must be an array");
+                Slic3r::Vec2ds points;
+                for (const auto& point : group) {
+                    if (!point.is_array() || point.size() != 2)
+                        throw std::invalid_argument("Point must contain two coordinates");
+                    points.emplace_back(point[0].get<double>(), point[1].get<double>());
+                }
+                groups.values.push_back(std::move(points));
+            }
+            config.set_key_value(key, groups.clone());
+            continue;
+#endif
         } else if (value.is_array()) {
             for (const auto& item : value) {
                 if (!text.empty()) text += ',';

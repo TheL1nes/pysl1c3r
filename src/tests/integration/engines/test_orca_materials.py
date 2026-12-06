@@ -51,16 +51,18 @@ def test_orca_assigns_materials_to_objects(tmp_path: Path) -> None:
         ],
     )
     engine = OrcaSlicer()
+    estimate = engine.estimate(*files, settings=settings)
+    assert {item.filament_slot for item in estimate.filaments} == {1, 2}
     result = engine.slice(*files, settings=settings)
     assert result.settings.filament_density == pytest.approx([1.24, 1.27])
     assert result.settings.nozzle_temperature == [230, 230]
     assert settings.options is not None
-    settings.options.nozzle_temperature = [210, 250]
+    settings.options.nozzle_temperature = [225, 230]
     assert engine.slice(
         *files, settings=settings
     ).settings.nozzle_temperature == [
-        210,
-        250,
+        225,
+        230,
     ]
     gcode = result.output_path.read_text()
     assert {"T0", "T1"} <= set(gcode.splitlines())
@@ -169,7 +171,10 @@ def test_orca_preserves_project_material_assignments(tmp_path: Path) -> None:
             "Generic PLA @BBL P1P",
         ],
         options=PrintOptions(
-            curr_bed_type="Textured PEI Plate", enable_prime_tower=True
+            curr_bed_type="Textured PEI Plate",
+            enable_prime_tower=True,
+            wipe_tower_x=[30],
+            wipe_tower_y=[30],
         ),
     )
     # when
