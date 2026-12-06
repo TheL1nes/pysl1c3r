@@ -20,6 +20,14 @@ Extend the existing library while retaining its abstractions, typed models, gene
 - Rename the distribution and Python package to `pysl1c3r`. Establish a compatibility and migration policy before implementing the rename. Retain `src/native`, `src/tests` and `scripts`.
 - Timeout and cancellation claims must match the actual native implementation. Do not promise forced in-process cancellation when unavailable; process isolation can be an explicit application-level option.
 
+## UVTools prototype results
+
+UVtools.Core 7.1.2 and .NET 10.0.100 were tested with a CTB archive containing 18 layers. The prototype exposed `FileFormat.Open` through a C ABI and pybind11. On Linux x86_64 and macOS arm64, Native AOT built a shared library, but opening the archive failed: BinarySerializer uses `MakeGenericMethod` for a generic method for which AOT had not generated native code. Rooting UVtools.Core and BinarySerializer did not resolve it. This establishes a failure of the tested configuration, not that upstream changes could never make AOT work.
+
+The AOT shared libraries were approximately 54 MiB on Linux and 51 MiB on macOS, excluding native dependencies and debug symbols. Startup time and memory for a successful AOT archive read cannot be measured because the operation failed.
+
+An experimental in-process hostfxr bridge using pybind11 opened the same archive and reported 18 layers on both platforms. One macOS run took 0.48 seconds and used approximately 100 MiB peak RSS; one Linux run took 0.30 seconds and used approximately 116 MiB peak RSS. These figures include Python startup and process memory and are not release package measurements. Linux also required Emgu's native OpenCV library and its system dependencies. Distribution, reproducible benchmarks, error handling and archive operations beyond this read remain to be evaluated.
+
 ## Risks / Trade-offs
 
 - 3MF conversion can lose semantics: report preserved and lost data and test real slicer projects.
