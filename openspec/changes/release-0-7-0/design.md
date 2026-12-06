@@ -32,6 +32,8 @@ For the in-process integration, use a framework-dependent UVTools component load
 
 The framework-dependent prototype and runtime occupied approximately 136 MiB on macOS arm64, including Emgu's native library. On Linux x86_64 the component, .NET runtime and Emgu library occupied approximately 168 MiB, excluding further system libraries required by Emgu/OpenCV. These are uncompressed directory sizes, not wheel sizes. Linux native dependency packaging, runtime coexistence with other .NET users in the same process, error handling and the remaining UVTools operations must be verified during implementation.
 
+UVtools.Core 7.1.2 declares AGPL-3.0-or-later. Emgu.CV 5.0.0.6584 offers GPL-3.0 or a commercial license. Verify distribution notices and the licenses of all bundled dependencies before release.
+
 ## Risks / Trade-offs
 
 - 3MF conversion can lose semantics: report preserved and lost data and test real slicer projects.
