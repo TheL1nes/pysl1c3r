@@ -52,6 +52,9 @@ def native_wheel(tmp_path: Path) -> Path:
         )
         archive.writestr("slicer_engine/licenses/", b"")
         archive.writestr(
+            "slicer_engine/licenses/orca/assimp/LICENSE", b"assimp license"
+        )
+        archive.writestr(
             "slicer_engine/licenses/LICENSE", b"old project license"
         )
         archive.writestr(
@@ -78,6 +81,7 @@ def native_repository(tmp_path: Path) -> Path:
         ("src/native/core/prusa.patch", {"prusa"}),
         ("src/native/core/orca.patch", {"orca"}),
         ("src/native/core/orca-revision.txt", {"orca"}),
+        ("src/native/licenses/orca/assimp/LICENSE", {"orca"}),
         ("src/native/core/prusa-revision.txt", {"prusa", "orca"}),
         ("src/native/api.hpp", {"prusa", "orca"}),
         ("src/native/dragonfruit/bindings.rs", {"dragonfruit"}),
@@ -139,6 +143,10 @@ def test_native_archive_contains_only_selected_backend(
         ): backend.encode(),
         "slicer_engine/engines/lib/libexample.so.1": b"dependency",
     }
+    if backend == "orca":
+        expected["slicer_engine/licenses/orca/assimp/LICENSE"] = (
+            b"assimp license"
+        )
     with tarfile.open(output) as archive:
         assert set(archive.getnames()) == set(expected)
         for member in archive:

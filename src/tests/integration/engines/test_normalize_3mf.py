@@ -120,6 +120,8 @@ def test_orca_project_settings_are_used_and_can_be_overridden(tmp_path: Path):
                 if entry.filename == "Metadata/project_settings.config":
                     settings = json.loads(data)
                     settings["wall_loops"] = str(walls)
+                    settings["wipe_tower_x"] = ["30"]
+                    settings["wipe_tower_y"] = ["30"]
                     data = json.dumps(settings).encode()
                 archive.writestr(entry, data)
         projects.append(project)
@@ -158,11 +160,12 @@ def test_orca_project_settings_are_used_and_can_be_overridden(tmp_path: Path):
     assert estimates[0] != pytest.approx(estimates[1])
     assert all(value == pytest.approx(overridden[0]) for value in overridden)
     slicer_settings = OrcaSlicerBBLSlicerSettings()
-    slicer_settings.filaments.append("Bambu PLA Basic @BBL X1C")
+    for _ in range(3):
+        slicer_settings.filaments.append("Bambu PLA Basic @BBL X1C")
     result = OrcaSlicer(slicer_settings=slicer_settings).slice(
         projects[0], settings=OrcaSlicerBBLSliceSettings(outputdir=tmp_path)
     )
-    assert len(result.settings.filament_density) == 2
+    assert len(result.settings.filament_density) == 4
     with pytest.raises(NativeSlicerError, match="Conflicting 3MF project"):
         engine.estimate(*projects)
 

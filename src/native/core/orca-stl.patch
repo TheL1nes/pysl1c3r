@@ -1,3 +1,5 @@
+diff --git a/deps_src/admesh/stlinit.cpp b/deps_src/admesh/stlinit.cpp
+index 3b8f598..7c7f3cb 100644
 --- a/deps_src/admesh/stlinit.cpp
 +++ b/deps_src/admesh/stlinit.cpp
 @@ -1,3 +1,4 @@
@@ -5,7 +7,7 @@
  /*  ADMesh -- process triangulated solid meshes
   *  Copyright (C) 1995, 1996  Anthony D. Martin <amartin@engr.csulb.edu>
   *  Copyright (C) 2013, 2014  several contributors, see AUTHORS
-@@ -59,22 +60,27 @@
+@@ -59,35 +60,27 @@ static FILE *stl_open_count_facets(stl_file *stl, const char *file, unsigned int
    	fseek(fp, 0, SEEK_END);
    	long file_size = ftell(fp);
  
@@ -23,6 +25,19 @@
 -    	if (chtest[s] > 127) {
 -      		stl->stats.type = binary;
 -      		break;
+-    	}
+-  	}
+-  	// Zero normals and coordinates like 10 or 15 have no byte above 127, so the test above can miss a binary file.
+-  	// Its size still matches its facet count; text read as that count would need a file of gigabytes.
+-  	if (stl->stats.type == ascii) {
+-    	uint32_t header_num_facets;
+-    	fseek(fp, custom_header_length, SEEK_SET);
+-    	if (fread(&header_num_facets, sizeof(uint32_t), 1, fp) == 1) {
+-#if BOOST_ENDIAN_BIG_BYTE
+-      		stl_internal_reverse_quads((char*)&header_num_facets, 4);
+-#endif /* BOOST_ENDIAN_BIG_BYTE */
+-      		if (header_size + uint64_t(header_num_facets) * SIZEOF_STL_FACET == file_size)
+-        		stl->stats.type = binary;
 -    	}
 -  	}
 +    unsigned char count[NUM_FACET_SIZE];

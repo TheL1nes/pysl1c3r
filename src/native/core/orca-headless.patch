@@ -1,33 +1,47 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 87f2026..c4c007a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -775,5 +775,5 @@ if(POLICY CMP0167)
+   cmake_policy(SET CMP0167 NEW)
+ endif()
+-set(Boost_NO_SYSTEM_PATHS TRUE)
++set(Boost_NO_SYSTEM_PATHS ${SLIC3R_STATIC})
+ find_package(Boost 1.83.0 REQUIRED COMPONENTS system filesystem thread log log_setup locale regex chrono atomic date_time iostreams program_options nowide)
+ 
+@@ -964,6 +964,7 @@ endforeach()
+ 
+ find_package(NLopt 1.4 REQUIRED)
+ 
++if(SLIC3R_GUI)
+ # Use bundled Python from deps instead of system Python
+ set(_bundled_python_version "3.12.13")
+ set(_bundled_python_abi "312")
+@@ -1044,6 +1045,7 @@ target_link_libraries(pybind11_embed INTERFACE pybind11_headers Python3::Python)
+ target_compile_definitions(pybind11_embed INTERFACE PYBIND11_SIMPLE_GIL_MANAGEMENT)
+ add_library(pybind11::embed ALIAS pybind11_embed)
+ 
++endif()
+ 
+ if(SLIC3R_STATIC)
+     set(OPENVDB_USE_STATIC_LIBS ON)
 diff --git a/src/libslic3r/CMakeLists.txt b/src/libslic3r/CMakeLists.txt
+index 92c739b..fd14270 100644
 --- a/src/libslic3r/CMakeLists.txt
 +++ b/src/libslic3r/CMakeLists.txt
-@@ -474,7 +474,9 @@
- cmake_policy(PUSH)
- cmake_policy(SET CMP0011 NEW)
- find_package(CGAL REQUIRED)
--find_package(OpenCV REQUIRED core)
-+if(SLIC3R_GUI)
-+    find_package(OpenCV REQUIRED core)
-+endif()
- cmake_policy(POP)
+@@ -689,6 +689,7 @@ endif()
  
- add_library(libslic3r_cgal STATIC 
-@@ -557,7 +559,6 @@ target_link_libraries(libslic3r
-         libigl
-         libnest2d
-         miniz
--        opencv_world
-     PRIVATE
-         ${CMAKE_DL_LIBS}
-         ${EXPAT_LIBRARIES}
-@@ -580,6 +581,24 @@ target_link_libraries(libslic3r
-         ZLIB::ZLIB
+ # Find the OCCT and related libraries
+-set(OpenCASCADE_DIR "${CMAKE_PREFIX_PATH}/lib/cmake/occt")
++list(GET CMAKE_PREFIX_PATH 0 orca_deps_prefix)
++set(OpenCASCADE_DIR "${orca_deps_prefix}/lib/cmake/occt")
+ find_package(OpenCASCADE REQUIRED)
+ target_include_directories(libslic3r SYSTEM PUBLIC ${OpenCASCADE_INCLUDE_DIR})
+ 
+@@ -793,6 +793,19 @@ target_link_libraries(libslic3r
+         OpenSSL::Crypto
      )
  
-+if(SLIC3R_GUI)
-+    target_link_libraries(libslic3r PUBLIC opencv_world)
-+endif()
-+
 +if(APPLE)
 +    get_target_property(png_library PNG::PNG IMPORTED_LOCATION_RELEASE)
 +    if(NOT png_library)
@@ -36,12 +50,11 @@ diff --git a/src/libslic3r/CMakeLists.txt b/src/libslic3r/CMakeLists.txt
 +    if(NOT png_library)
 +        message(FATAL_ERROR "Cannot locate PNG library for Orca")
 +    endif()
-+    message(STATUS "Orca PNG library: ${png_library}")
 +    if(png_library MATCHES "\\.a$")
 +        target_link_options(libslic3r INTERFACE "LINKER:-force_load,${png_library}")
 +    endif()
 +endif()
 +
- if(NOT WIN32)
-     # Link freetype for OCCT dependency (CAD operations need font rendering)
-     target_link_libraries(libslic3r PRIVATE ${FREETYPE_LIBRARIES})
+ if (APPLE)
+     find_library(FOUNDATION Foundation REQUIRED)
+     find_library(MODELIO ModelIO REQUIRED)

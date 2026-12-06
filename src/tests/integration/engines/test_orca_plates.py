@@ -187,7 +187,7 @@ def test_orca_rejects_invalid_plate_references(
 @pytest.mark.native_slicer
 @pytest.mark.parametrize(
     ("plate_id", "object_id", "material_g"),
-    [(1, 10, 7.827), (2, 12, 9.100)],
+    [(1, 10, 7.714), (2, 12, 8.932)],
 )
 def test_orca_selects_real_bambu_plate(
     plate_id: int, object_id: int, material_g: float, tmp_path: Path
@@ -214,10 +214,10 @@ def test_orca_selects_real_bambu_plate(
                 machine_start_gcode="",
                 change_filament_gcode="",
                 raft_first_layer_expansion=0,
-                solid_infill_filament=1,
-                sparse_infill_filament=1,
+                internal_solid_filament_id=0,
+                sparse_infill_filament_id=0,
                 tree_support_wall_count=0,
-                wall_filament=1,
+                outer_wall_filament_id=0,
             ),
         ),
     )

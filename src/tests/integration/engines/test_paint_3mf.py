@@ -168,7 +168,14 @@ def test_orca_estimation_respects_material_paint(tmp_path: Path) -> None:
             data = original.read(info)
             if info.filename == "Metadata/project_settings.config":
                 data = json.dumps(
-                    {"filament_colour": ["#FF0000", "#00FF00"]}
+                    {
+                        "filament_colour": [
+                            "#FF0000",
+                            "#00FF00",
+                            "#0000FF",
+                            "#FFFF00",
+                        ]
+                    }
                 ).encode()
             archive.writestr(info, data)
     namespace = {
@@ -190,9 +197,16 @@ def test_orca_estimation_respects_material_paint(tmp_path: Path) -> None:
         outputdir=tmp_path,
         printer="Bambu Lab P1P 0.4 nozzle",
         process="0.20mm Standard @BBL P1P",
-        filaments=["Generic PLA @BBL P1P", "Generic PETG @BBL P1P"],
+        filaments=[
+            "Generic PLA @BBL P1P",
+            "Generic PETG @BBL P1P",
+            "Generic PLA @BBL P1P",
+            "Generic PLA @BBL P1P",
+        ],
         options=PrintOptions(
-            curr_bed_type="Textured PEI Plate", enable_prime_tower=False
+            curr_bed_type="Textured PEI Plate",
+            enable_prime_tower=False,
+            nozzle_temperature=[230, 230, 230, 230],
         ),
     )
     slicer = OrcaSlicer()
