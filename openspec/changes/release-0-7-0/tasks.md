@@ -43,14 +43,12 @@
 - [x] 6.5 Export painted projects in supported slicer formats and verify paint, material assignments, geometry and plates by round trip; report unsupported or ambiguous mappings.
 - [x] 6.6 Document and test project creation and painting APIs, including missing inputs, unsupported capabilities and preservation of source files.
 
-## 7. Native versions and UVTools
+## 7. Native versions
 
 - [x] 7.1 Verify and pin stable PrusaSlicer, OrcaSlicer and Dragonfruit revisions and licenses; test generated schemas, native patches and STEP support.
 - [x] 7.2 Build and test backend-specific artifacts on Linux x86_64 and macOS arm64; document reproducible builds.
   - Complete [macOS CI validation](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/work_items/5), including STEP and support tests. Once ARM64 verification passes, require the macOS test job and enable publication of its wheel. Intel remains unverified; physical print measurements are not a wrapper acceptance condition.
-- [x] 7.3 Prototype UVTools Native AOT with C ABI and pybind11; test archive access on Linux and macOS and record package size, startup time and memory.
-- [ ] 7.4 If Native AOT is infeasible, evaluate in-process hostfxr; document the selected approach and its runtime dependencies.
-- [ ] 7.5 Implement typed archive metadata, time, layers, previews, diagnostics, conversion and explicit repair for supported formats; test originals remain unchanged and document limitations.
+- [x] 7.3 Remove UVTools and its .NET runtime from dependencies and builds; verify Linux and macOS packages do not include either. The existing configuration had no such dependency; the wheels from [pipeline 4797](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/4797) and their native library dependencies were inspected.
 
 ## 8. Runtime and package migration
 
