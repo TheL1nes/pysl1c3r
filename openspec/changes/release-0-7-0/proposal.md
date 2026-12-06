@@ -9,7 +9,7 @@ The library needs consistent support for 3MF projects, multiple materials and pl
 - Add 3MF project inspection, creation from models and normalization, print validation and explicit model repair.
 - Support typed painting of model regions with filament assignments and preserve those assignments in supported 3MF projects.
 - Extend multi-material and multi-plate handling, profiles, orientation, supports, estimates and previews.
-- Measure resource use, update native slicers and integrate UVTools in the Python process without a CLI.
+- Measure resource use and update native slicers.
 - **BREAKING**: rename the package and distribution to `pysl1c3r`; the compatibility and migration policy must be decided before the rename.
 
 ## Capabilities
@@ -27,7 +27,6 @@ The library needs consistent support for 3MF projects, multiple materials and pl
 - `estimate-accuracy`: print time and material consumption estimates.
 - `slicer-previews`: model, layer and G-code previews.
 - `runtime-resources`: resource measurements and continuous operation.
-- `uvtools-native-binding`: in-process access to SLA archives through UVTools.
 - `native-backends`: versions, builds and distribution of native slicers.
 - `python-package`: package name and public contract.
 
