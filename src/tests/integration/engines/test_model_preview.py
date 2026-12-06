@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from slicer_engine import OrcaSlicer
-from slicer_engine.schemas.engines.model_preview import ModelPreviewSettings
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
-from slicer_engine.utils.project_3mf.preview import read_3mf_preview
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.model_preview import ModelPreviewSettings
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf.preview import read_3mf_preview
 
 __all__: list[str] = []
 

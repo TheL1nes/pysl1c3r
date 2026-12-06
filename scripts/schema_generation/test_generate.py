@@ -3,8 +3,8 @@ import runpy
 import pytest
 from pydantic import ValidationError
 
-from slicer_engine.schemas.engines.dragonfruit import EstimateSettings, SliceJob
-from slicer_engine.schemas.engines.dragonfruit.input import Settings, SliceJobV3
+from pysl1c3r.schemas.engines.dragonfruit import EstimateSettings, SliceJob
+from pysl1c3r.schemas.engines.dragonfruit.input import Settings, SliceJobV3
 
 from .generate import (
     ROOT,

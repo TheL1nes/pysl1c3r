@@ -4,7 +4,7 @@ from zipfile import ZipFile
 import pytest
 from pydantic import ValidationError
 
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFCreate,
     Project3MFCreateObject,
     Project3MFCreatePart,
@@ -12,7 +12,7 @@ from slicer_engine.schemas.engines.project_3mf import (
     Project3MFMaterialSlot,
     Project3MFPrinter,
 )
-from slicer_engine.utils.project_3mf.settings import read_prusa_project_settings
+from pysl1c3r.utils.project_3mf.settings import read_prusa_project_settings
 
 __all__: list[str] = []
 

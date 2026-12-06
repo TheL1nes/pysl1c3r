@@ -3,8 +3,8 @@ from xml.parsers import expat
 
 import pytest
 
-from slicer_engine.schemas.engines.project_3mf import Project3MFTransform
-from slicer_engine.utils.project_3mf.normalization.mesh import PrusaMeshWriter
+from pysl1c3r.schemas.engines.project_3mf import Project3MFTransform
+from pysl1c3r.utils.project_3mf.normalization.mesh import PrusaMeshWriter
 
 __all__: list[str] = []
 

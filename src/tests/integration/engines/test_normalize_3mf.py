@@ -8,28 +8,28 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine import OrcaSlicer, PrusaSlicer
-from slicer_engine.core import NativeSlicerError
-from slicer_engine.schemas.engines.configuration_validation import (
+from pysl1c3r import OrcaSlicer, PrusaSlicer
+from pysl1c3r.core import NativeSlicerError
+from pysl1c3r.schemas.engines.configuration_validation import (
     ConfigurationCheck,
 )
-from slicer_engine.schemas.engines.orca_slicer.input import (
+from pysl1c3r.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaPrintOptions,
 )
-from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
     LayersAndPerimetersOptions,
     OrcaSlicerProcessOptions,
 )
-from slicer_engine.schemas.engines.orca_slicer.settings.slice_settings import (
+from pysl1c3r.schemas.engines.orca_slicer.settings.slice_settings import (
     OrcaSlicerBBLSliceSettings,
 )
-from slicer_engine.schemas.engines.orca_slicer.settings.slicer_settings import (
+from pysl1c3r.schemas.engines.orca_slicer.settings.slicer_settings import (
     OrcaSlicerBBLSlicerSettings,
 )
-from slicer_engine.schemas.engines.prusa_slicer import PSFDMSliceSettings
-from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
-from slicer_engine.utils.project_3mf import inspect_3mf_structure, normalization
-from slicer_engine.utils.project_3mf.normalization import (
+from pysl1c3r.schemas.engines.prusa_slicer import PSFDMSliceSettings
+from pysl1c3r.schemas.engines.prusa_slicer.input import PrintOptions
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure, normalization
+from pysl1c3r.utils.project_3mf.normalization import (
     normalize_3mf_for_prusa,
 )
 

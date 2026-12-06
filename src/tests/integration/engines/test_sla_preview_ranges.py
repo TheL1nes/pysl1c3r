@@ -4,9 +4,9 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine import DragonfruitSlicer
-from slicer_engine.core import LayerPreviewError
-from slicer_engine.schemas.engines.dragonfruit import (
+from pysl1c3r import DragonfruitSlicer
+from pysl1c3r.core import LayerPreviewError
+from pysl1c3r.schemas.engines.dragonfruit import (
     DragonfruitSliceSettings,
     SliceJob,
 )

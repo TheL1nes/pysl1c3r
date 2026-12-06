@@ -8,7 +8,7 @@ type = layers
 containers =
     src
 layers =
-    slicer_engine
+    pysl1c3r
     tests
 
 
@@ -16,7 +16,7 @@ layers =
 name = Application Layers Architecture
 type = layers
 containers =
-    src.slicer_engine
+    src.pysl1c3r
 layers =
     engines
     schemas
@@ -27,7 +27,7 @@ layers =
 name = Core Layers Architecture
 type = layers
 containers =
-    src.slicer_engine.core
+    src.pysl1c3r.core
 layers =
     consts
     types
@@ -73,4 +73,3 @@ layers =
     schemas
     models
     raw_data
-

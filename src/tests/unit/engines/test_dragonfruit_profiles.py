@@ -1,4 +1,4 @@
-from slicer_engine.schemas.engines.dragonfruit import (
+from pysl1c3r.schemas.engines.dragonfruit import (
     DragonfruitSlicerSettings,
     get_printer_settings,
 )

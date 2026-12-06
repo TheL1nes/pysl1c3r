@@ -4,7 +4,7 @@ from typing import Literal
 
 import pytest
 
-from slicer_engine.utils.geometry_validation import (
+from pysl1c3r.utils.geometry_validation import (
     repair_stl_geometry,
     validate_geometry,
 )

@@ -4,7 +4,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 
 __all__: list[str] = []
 
@@ -62,9 +62,7 @@ def test_project_settings_size_limit(tmp_path, monkeypatch):
             '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>',
         )
         archive.writestr("Metadata/project_settings.config", "{}")
-    monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf.settings.XML_SIZE_LIMIT", 1
-    )
+    monkeypatch.setattr("pysl1c3r.utils.project_3mf.settings.XML_SIZE_LIMIT", 1)
     with pytest.raises(ValueError, match="settings exceed size limit"):
         inspect_3mf_structure(project)
 

@@ -4,18 +4,18 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFSettings,
     Project3MFSource,
 )
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
-from slicer_engine.utils.project_3mf.normalization import settings as conversion
-from slicer_engine.utils.project_3mf.normalization.losses import metadata_losses
-from slicer_engine.utils.project_3mf.normalization.settings import (
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf.normalization import settings as conversion
+from pysl1c3r.utils.project_3mf.normalization.losses import metadata_losses
+from pysl1c3r.utils.project_3mf.normalization.settings import (
     BambuPrintSettings,
     prusa_settings,
 )
-from slicer_engine.utils.project_3mf.settings import (
+from pysl1c3r.utils.project_3mf.settings import (
     project_settings_result,
     read_prusa_project_settings,
 )
