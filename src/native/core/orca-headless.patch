@@ -2,6 +2,13 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
 index 87f2026..c4c007a 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
+@@ -775,5 +775,5 @@ if(POLICY CMP0167)
+   cmake_policy(SET CMP0167 NEW)
+ endif()
+-set(Boost_NO_SYSTEM_PATHS TRUE)
++set(Boost_NO_SYSTEM_PATHS ${SLIC3R_STATIC})
+ find_package(Boost 1.83.0 REQUIRED COMPONENTS system filesystem thread log log_setup locale regex chrono atomic date_time iostreams program_options nowide)
+ 
 @@ -964,6 +964,7 @@ endforeach()
  
  find_package(NLopt 1.4 REQUIRED)
