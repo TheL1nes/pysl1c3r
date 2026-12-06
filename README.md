@@ -2,7 +2,7 @@
 
 Synchronous Python wrappers for Prusa FDM/SLA and Orca FDM through pybind11, and DragonFruit SLA through PyO3. Operations run in the Python process without AppImages, CLI subprocesses or UVTools.
 
-Version 0.7.0 renames the distribution and import package from `slicer-engine` / `slicer_engine` to `pysl1c3r`. Replace the dependency and import paths when upgrading. The old import name is not provided; applications that cannot migrate can continue using 0.6.x.
+Version 0.7.0 renames the distribution and import package from `slicer-engine` / `slicer_engine` to `pysl1c3r`. Replace the dependency and import paths when upgrading. The old import name is not provided; applications that cannot migrate can continue using 0.6.x. Pickled objects referring to the old package must be loaded with 0.6.x and their data migrated before upgrading.
 
 ```bash
 python -m pip uninstall slicer-engine
