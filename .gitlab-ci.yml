@@ -153,10 +153,6 @@ native-build-macos-arm64:
         export SLICER_ENGINE_BUILD_DIRECTORY="$SLICER_ENGINE_BUILD_DIRECTORY-$(cat src/native/core/orca-revision.txt)"
       fi
     - |
-      if [ "$SLICER_ENGINE_BACKEND" = orca ] && [ -d "$SLICER_ENGINE_BUILD_DIRECTORY/orca-source/.git" ]; then
-        git -C "$SLICER_ENGINE_BUILD_DIRECTORY/orca-source" restore -- src/libslic3r/CMakeLists.txt
-      fi
-    - |
       if ! bash scripts/build_wheel.sh dist/macos-native > "$CI_PROJECT_DIR/build/macos-native-build.log" 2>&1; then
         tail -n 100 "$CI_PROJECT_DIR/build/macos-native-build.log"
         exit 1
