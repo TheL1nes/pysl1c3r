@@ -1,27 +1,29 @@
+diff --git a/src/libslic3r/PrintConfig.cpp b/src/libslic3r/PrintConfig.cpp
+index 0e40d90..edd3e65 100644
 --- a/src/libslic3r/PrintConfig.cpp
 +++ b/src/libslic3r/PrintConfig.cpp
-@@ -8506,17 +8506,14 @@
- 
- Polygons get_bed_excluded_area(const PrintConfig& cfg)
+@@ -13960,17 +13960,13 @@ static void append_legacy_bed_exclude_regions(
+     const Pointfs &legacy_points,
+     const double printable_height)
  {
--    const Pointfs exclude_area_points = cfg.bed_exclude_area.values;
+-    if (legacy_points.size() < 3)
+-        return;
 -
--    Polygon exclude_poly;
--    for (int i = 0; i < exclude_area_points.size(); i++) {
--        auto pt = exclude_area_points[i];
--        exclude_poly.points.emplace_back(scale_(pt.x()), scale_(pt.y()));
-+    const Pointfs& points = cfg.bed_exclude_area.values;
-+    Polygons exclusions;
-+    for (size_t i = 0; i + 3 < points.size(); i += 4) {
+-    Polygon polygon;
+-    polygon.points.reserve(legacy_points.size());
+-    for (const Vec2d &pt : legacy_points)
+-        polygon.points.emplace_back(scale_(pt.x()), scale_(pt.y()));
+-    polygon.make_counter_clockwise();
+-
+-    out.push_back({ std::move(polygon), 0.0, printable_height,
+-                    BedExcludeRegion::Purpose::MaterialKeepout, false });
++    for (size_t i = 0; i + 3 < legacy_points.size(); i += 4) {
 +        BoundingBoxf area;
-+        for (size_t j = 0; j < 4; ++j) area.merge(points[i + j]);
-+        exclusions.emplace_back(scaled(area).polygon());
-     }
--
--    exclude_poly.make_counter_clockwise();
--
--    return {exclude_poly};
-+    return exclusions;
++        for (size_t j = 0; j < 4; ++j)
++            area.merge(legacy_points[i + j]);
++        out.push_back({ scaled(area).polygon(), 0.0, printable_height,
++                        BedExcludeRegion::Purpose::MaterialKeepout, false });
++    }
  }
  
- Polygon get_bed_shape_with_excluded_area(const PrintConfig& cfg)
+ static void append_bed_exclusion_volume_regions(

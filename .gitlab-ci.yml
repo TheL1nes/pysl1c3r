@@ -1,9 +1,12 @@
 stages: [static-analysis, native, test, release]
 
+default:
+  interruptible: true
+
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
       when: never
     - when: always
 
@@ -40,6 +43,7 @@ python-quality:
     KUBERNETES_HELPER_MEMORY_LIMIT: "1Gi"
 
 release:
+  interruptible: false
   needs:
     - job: test
       artifacts: true
@@ -97,6 +101,9 @@ native-build:
 .macos-arm64:
   tags: [macos]
   resource_group: slicer-engine-macos-arm64
+  hooks:
+    pre_get_sources_script:
+      - if [ -f "${THREE_DCRA_CA:-}" ]; then export GIT_SSL_CAINFO="$THREE_DCRA_CA"; fi
   variables:
     UV_NATIVE_TLS: "true"
     UV_PYTHON: "3.12"
@@ -142,9 +149,8 @@ native-build-macos-arm64:
       if [ "$SLICER_ENGINE_BACKEND" != dragonfruit ]; then
         export SLICER_ENGINE_BUILD_DIRECTORY="$SLICER_ENGINE_BUILD_DIRECTORY-$(cat src/native/core/prusa-revision.txt)"
       fi
-    - |
-      if [ "$SLICER_ENGINE_BACKEND" = orca ] && [ -d "$SLICER_ENGINE_BUILD_DIRECTORY/orca-source/.git" ]; then
-        git -C "$SLICER_ENGINE_BUILD_DIRECTORY/orca-source" restore -- src/libslic3r/CMakeLists.txt
+      if [ "$SLICER_ENGINE_BACKEND" = orca ]; then
+        export SLICER_ENGINE_BUILD_DIRECTORY="$SLICER_ENGINE_BUILD_DIRECTORY-$(cat src/native/core/orca-revision.txt)"
       fi
     - |
       if ! bash scripts/build_wheel.sh dist/macos-native > "$CI_PROJECT_DIR/build/macos-native-build.log" 2>&1; then

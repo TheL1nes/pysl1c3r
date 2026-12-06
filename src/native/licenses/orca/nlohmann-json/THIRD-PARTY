@@ -1,0 +1,13 @@
+OrcaSlicer's bundled nlohmann/json 3.10.4 also identifies these components:
+
+- UTF-8 decoder: Copyright (c) 2008-2009 Bjoern Hoehrmann. MIT License; see
+  NOTICE for the MIT terms.
+- Grisu2 conversion: Copyright (c) 2009 Florian Loitsch. MIT License; see
+  NOTICE for the MIT terms.
+- Hedley: created by Evan Nemerson. CC0-1.0; see ../hedley/NOTICE.
+- Abseil utility code: Copyright 2017 The Abseil Authors. Apache License 2.0;
+  see LICENSE.Apache-2.0. The bundled cpp_future.hpp references Abseil revision
+  10cb35e459f5ecca5b2ff107635da0bfa41011b4.
+
+These attributions come from the bundled serializer.hpp, to_chars.hpp,
+hedley.hpp and cpp_future.hpp, and the nlohmann/json v3.10.4 upstream README.

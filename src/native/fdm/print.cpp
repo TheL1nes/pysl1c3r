@@ -20,6 +20,26 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
     print.set_status_silent();
     for (auto* object : model.objects) print.auto_assign_extruders(object);
     print.apply(model, config);
+#ifndef PRUSA
+    auto* matrix_setting = config.option<ConfigOptionFloats>("flush_volumes_matrix");
+    const auto* multipliers = config.option<ConfigOptionFloats>("flush_multiplier");
+    const auto* colours = config.option<ConfigOptionStrings>("filament_colour");
+    const auto used_extruders = print.extruders();
+    if (matrix_setting && multipliers && colours && multipliers->size() == 1 && colours->size() > 1) {
+        const auto side = static_cast<size_t>(std::sqrt(matrix_setting->size()));
+        const auto count = colours->size();
+        if (side * side == matrix_setting->size() && side > count &&
+            (used_extruders.empty() || *std::max_element(used_extruders.begin(), used_extruders.end()) < count)) {
+            std::vector<double> values;
+            values.reserve(count * count);
+            for (size_t row = 0; row < count; ++row)
+                for (size_t col = 0; col < count; ++col)
+                    values.push_back(matrix_setting->values[row * side + col]);
+            matrix_setting->values = std::move(values);
+            print.apply(model, config);
+        }
+    }
+#endif
 #ifdef PRUSA
     const std::string error = print.validate();
 #else

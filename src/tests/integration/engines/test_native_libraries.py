@@ -1,4 +1,5 @@
 import inspect
+import json
 import lzma
 import math
 import struct
@@ -273,6 +274,61 @@ def model(tmp_path):
         + box_triangles((-2, -2, 5), (2, 2, 7))
     )
     return file
+
+
+def test_orca_extruder_printable_area_roundtrip(model, tmp_path):
+    # given
+    areas = [[[0, 0], [200, 0], [200, 200], [0, 200]], []]
+
+    # when
+    result = orca.run(
+        [str(model)],
+        json.dumps(
+            {
+                "extruder_printable_area": areas,
+                "layer_change_gcode": "G92 E0",
+                "filament_density": [1.24],
+            }
+        ),
+        [],
+        "{}",
+        "fdm",
+        str(tmp_path / "output.gcode"),
+        "",
+        1,
+        False,
+    )
+
+    # then
+    assert json.loads(result.settings_json)["extruder_printable_area"] == areas
+
+
+def test_orca_converts_legacy_setting(model, tmp_path):
+    # given
+    options = {
+        "wipe_tower_width": 77,
+        "solid_infill_filament": 1,
+        "layer_change_gcode": "G92 E0",
+        "filament_density": [1.24],
+    }
+
+    # when
+    result = orca.run(
+        [str(model)],
+        json.dumps(options),
+        [],
+        "{}",
+        "fdm",
+        str(tmp_path / "output.gcode"),
+        "",
+        1,
+        False,
+    )
+
+    # then
+    result_settings = json.loads(result.settings_json)
+    assert result_settings["prime_tower_width"] == 77
+    assert result_settings["internal_solid_filament_id"] == 0
 
 
 @pytest.fixture

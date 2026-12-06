@@ -751,13 +751,11 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
 #endif
             if (validation) {
                 if (!bed || bed->values.empty()) throw std::invalid_argument("A build plate is required");
-                BuildVolume volume(bed->values, config.opt_float(
 #ifdef PRUSA
-                    "max_print_height"
+                BuildVolume volume(bed->values, config.opt_float("max_print_height"));
 #else
-                    "printable_height"
+                BuildVolume volume(bed->values, config.opt_float("printable_height"), {}, {});
 #endif
-                ));
                 if (!volume.valid()) throw std::invalid_argument("Invalid build plate shape");
                 TriangleMesh mesh;
                 for (const auto* object : model.objects) {

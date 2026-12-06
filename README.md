@@ -258,9 +258,11 @@ Python code and binding `.so`/`.pyi` files live in `src/slicer_engine`, C++ and 
 
 ## Build and test
 
-Building requires Python 3.12, CMake 3.25 or newer, Ninja, a C++17 compiler, Rust 1.97.0 or newer, and uv. Native development dependencies are installed with `scripts/install_build_dependencies.sh` (Homebrew on macOS, apt as root on Ubuntu 24.04). On macOS, install Xcode Command Line Tools first with `xcode-select --install`. The build script prepares pinned upstream checkouts and dependencies, then invokes CMake to compile the bindings. Builds disable GUI and localization targets while preserving STEP support. OpenCV is excluded: Orca uses it for GUI color quantization. Build, tests and runtime do not require Docker.
+Building requires Python 3.12, CMake 3.25 or newer, Ninja, a C++17 compiler, Rust 1.97.0 or newer, and uv. Native development dependencies are installed with `scripts/install_build_dependencies.sh` (Homebrew on macOS, apt as root on Ubuntu 24.04). On macOS, install Xcode Command Line Tools first with `xcode-select --install`. The build script prepares pinned upstream checkouts and dependencies, then invokes CMake to compile the bindings. Builds disable GUI and localization targets while preserving STEP support. Orca uses OpenCV for textured model processing. Build, tests and runtime do not require Docker.
 
-The Prusa backend uses PrusaSlicer 2.9.7. Its SLA estimate calculates material and time statistics without rasterizing layers.
+The backends use PrusaSlicer 2.9.7, OrcaSlicer 2.5.3 and Dragonfruit 0.2.3. The Prusa and Orca revisions are pinned in `src/native/core/`; Dragonfruit provenance is in `src/native/dragonfruit/core/SOURCES.json`. Prusa's SLA estimate calculates material and time statistics without rasterizing layers.
+
+Each backend's upstream license is AGPL-3.0; Dragonfruit specifies AGPL-3.0-or-later for its core and separate licenses for its plugins. The wheel includes these licenses and Orca dependency notices.
 
 ```bash
 bash scripts/build_wheel.sh dist
