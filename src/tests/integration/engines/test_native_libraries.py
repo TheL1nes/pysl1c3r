@@ -7,6 +7,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Event
 from zipfile import ZipFile
 
 import pytest
@@ -576,6 +577,37 @@ def test_concurrent_estimates_keep_results_and_errors_independent(
     assert case.engine.estimate(
         model, settings=case.settings
     ).material_g == pytest.approx(expected.material_g)
+
+
+def test_running_estimate_survives_timeout_and_cancel(case, tmp_path):
+    # given
+    fixture = (
+        Path(__file__).parents[2]
+        / "test_data/models/Sapphos_Head_Refined.positions.bin.xz"
+    )
+    positions = lzma.decompress(fixture.read_bytes())
+    model = tmp_path / "sappho.stl"
+    with model.open("wb") as stream:
+        stream.write(bytes(80) + struct.pack("<I", len(positions) // 36))
+        for start in range(0, len(positions), 36):
+            stream.write(bytes(12) + positions[start : start + 36] + bytes(2))
+    started = Event()
+
+    def estimate():
+        started.set()
+        return case.engine.estimate(model, settings=case.settings)
+
+    # when
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(estimate)
+        assert started.wait(timeout=30)
+        with pytest.raises(TimeoutError):
+            future.result(timeout=0.02)
+        assert not future.cancel()
+        result = future.result(timeout=120)
+
+    # then
+    assert result.material_g > 0
 
 
 @pytest.mark.parametrize(
