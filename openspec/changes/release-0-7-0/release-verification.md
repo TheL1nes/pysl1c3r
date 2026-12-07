@@ -13,5 +13,5 @@ Both wheels pass ZIP integrity checks, include all three backend bindings and co
 
 - The macOS wheel targets macOS 27 arm64; it is not an artifact for macOS 26. The native artifact key now distinguishes `MACOSX_DEPLOYMENT_TARGET`; build and test an artifact for any additional intended target before claiming its support.
 - The license files were checked for presence, not independently audited for every transitive native dependency.
-- Run `twine check` on the final release artifacts. The CI release job performs this check, but it was not run locally during this verification.
+- `twine check` passed for both pipeline 4804 wheels and the local prerelease source archive. Run it again on the final release artifacts; the CI release job performs this check.
 - Intel macOS and Windows are not covered by the release tests. The Linux wheel requires glibc 2.39 or newer.
