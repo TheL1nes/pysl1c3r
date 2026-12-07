@@ -1,4 +1,5 @@
 import subprocess
+import sys
 import tarfile
 import urllib.error
 import urllib.request
@@ -10,6 +11,7 @@ from zipfile import ZipFile
 
 import pytest
 
+import scripts.native_artifacts as native_artifacts
 from scripts.native_artifacts import (
     BACKENDS,
     Backend,
@@ -121,6 +123,31 @@ def test_python_release_reuses_bindings_but_build_requirements_invalidate_them(
         native_revision(native_repository, backend) != previous[backend]
         for backend in BACKENDS
     )
+
+
+def test_macos_native_revision_tracks_deployment_target(
+    native_repository: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(
+        native_artifacts.sysconfig, "get_platform", lambda: "macosx-27.0-arm64"
+    )
+    monkeypatch.setattr(
+        native_artifacts.platform,
+        "mac_ver",
+        lambda: ("27.2", ("", "", ""), "arm64"),
+    )
+    monkeypatch.delenv("MACOSX_DEPLOYMENT_TARGET", raising=False)
+    default = native_revision(native_repository, "prusa")
+
+    # when
+    monkeypatch.setenv("MACOSX_DEPLOYMENT_TARGET", "26.0")
+
+    # then
+    assert native_revision(native_repository, "prusa") != default
+    monkeypatch.setenv("MACOSX_DEPLOYMENT_TARGET", "27.0")
+    assert native_revision(native_repository, "prusa") == default
 
 
 @pytest.mark.parametrize("backend", ["prusa", "orca", "dragonfruit"])
