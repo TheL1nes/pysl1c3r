@@ -43,6 +43,8 @@ project = slicer.export_project(model, output_file_path=Path("project.3mf"))
 
 Wrappers delegate to `slicer`, `model_info` and `project_exporter`. They retain the shared base classes, generic settings/result types and validation through `BaseSlicer.slice → _before_slice → _slice`. Prusa keeps separate `common`, `fdm` and `sla` components.
 
+Dragonfruit's `info()` requires a closed, consistently oriented mesh. Its `manifold` field also checks vertex connectivity; it does not check geometric self-intersections.
+
 Settings retain the existing profiles and grouped overrides. Their optional `options` field accepts the explicit `PrintOptions` model from `pysl1c3r.schemas.engines.prusa_slicer.input` or `orca_slicer.input`. These models describe the native configuration registry; they contain no CLI commands. `slice()` returns a typed `SliceResult` containing the output path, estimate and resolved native settings.
 
 Settings are applied in this order: native defaults, selected profiles, instance overrides, then explicitly supplied call overrides. Within either override layer, flat `options` take precedence over grouped options. A call's profile selectors replace the instance selectors; Orca selectors must belong to the instance's profile family. Partial groups preserve their other instance fields. An omitted field or an optional `None` inherits the earlier value; explicit `False` and `0` override it when the field accepts them. Lists replace the entire earlier list. A `None` element inside a native nullable list retains its upstream meaning (`nil`). Native option defaults are not applied over a selected profile unless explicitly supplied. Caller settings are not mutated.

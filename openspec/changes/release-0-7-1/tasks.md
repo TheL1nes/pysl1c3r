@@ -4,6 +4,7 @@
 
 - [ ] 1.1 Reproduce issues #1–#4 and #15 on the published wheels; fix confirmed defects and run targeted geometry and support regressions, or record evidence that each is resolved.
 - [ ] 1.2 Reproduce issue #14 on published wheels in a subprocess; fix confirmed process failures and test the original sequence on Linux and macOS.
+- [ ] 1.3 Fix Dragonfruit `info().number_of_parts` for disconnected meshes; test the count with multiple component layouts on Linux and macOS.
 
 ## 2. Continuous operation
 

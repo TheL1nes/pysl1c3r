@@ -91,6 +91,55 @@ __all__: list[str] = []
 pytestmark = pytest.mark.native_slicer
 
 
+def test_dragonfruit_info_checks_vertex_manifoldness(tmp_path: Path):
+    # given
+    model = tmp_path / "touching.stl"
+    first = box_triangles((0, 0, 0), (1, 1, 1))
+    second = box_triangles((1, 1, 1), (2, 2, 2))
+    engine = DragonfruitSlicer()
+    model.write_bytes(bytes(80) + struct.pack("<I", 12) + first)
+
+    # when
+    closed = engine.info(model)[0]
+    model.write_bytes(bytes(80) + struct.pack("<I", 24) + first + second)
+    touching = engine.info(model)[0]
+
+    # then
+    assert closed.manifold
+    assert not touching.manifold
+
+
+def test_dragonfruit_info_detects_a_pinched_connected_mesh(tmp_path: Path):
+    # given
+    facets = []
+    for x in range(3):
+        cube = box_triangles((x, 0, 0), (x + 1, 1, 1))
+        for side in range(6):
+            if (side == 3 and x < 2) or (side == 5 and x > 0):
+                continue
+            facets.extend(
+                struct.iter_unpack("<12fH", cube[side * 100 : side * 100 + 100])
+            )
+    triangles = []
+    for facet in facets:
+        values = list(facet)
+        for index in (3, 6, 9):
+            if tuple(values[index : index + 3]) == (3, 1, 1):
+                values[index : index + 3] = [0, 0, 0]
+        triangles.append(struct.pack("<12fH", *values))
+    model = tmp_path / "pinched.stl"
+    model.write_bytes(
+        bytes(80) + struct.pack("<I", len(triangles)) + b"".join(triangles)
+    )
+
+    # when
+    info = DragonfruitSlicer().info(model)[0]
+
+    # then
+    assert info.number_of_parts == 1
+    assert not info.manifold
+
+
 def test_distribution_contains_renamed_native_bindings():
     # given
     installed = distribution("pysl1c3r")
