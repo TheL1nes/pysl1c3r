@@ -91,7 +91,10 @@ def native_revision(root: Path, backend: Backend) -> str:
     digest.update(json.dumps(metadata["build-system"], sort_keys=True).encode())
     target = sysconfig.get_platform().replace("-", "_")
     if sys.platform == "darwin":
-        target += "_" + platform.mac_ver()[0].split(".")[0]
+        target += "_" + os.environ.get(
+            "MACOSX_DEPLOYMENT_TARGET",
+            platform.mac_ver()[0].split(".")[0] + ".0",
+        )
     return f"cp{sys.version_info.major}{sys.version_info.minor}-{target}-{digest.hexdigest()}"
 
 
