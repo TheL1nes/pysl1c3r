@@ -59,5 +59,5 @@
 
 ## 9. Release integration
 
-- [ ] 9.1 Run integrated real-model and project regressions across supported backends and platforms; record results and unresolved limitations.
+- [x] 9.1 Run integrated real-model and project regressions across supported backends and platforms; record results and unresolved limitations. See [results](regression-results.md).
 - [ ] 9.2 Verify release packages, licenses, migrations and per-platform artifacts before preparing version 0.7.0.
