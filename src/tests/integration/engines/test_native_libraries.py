@@ -645,6 +645,27 @@ def test_failure_does_not_poison_native_engine(case, model, tmp_path):
     assert case.engine.estimate(model, settings=settings).material_g > 0
 
 
+def test_mixed_engines_recover_after_invalid_models(
+    model: Path, tmp_path: Path
+) -> None:
+    # given
+    broken = tmp_path / "broken.stl"
+    broken.write_bytes(b"invalid STL")
+    engines = (
+        PrusaSlicer(),
+        OrcaSlicer(),
+        PrusaSlicerSLA(),
+        DragonfruitSlicer(),
+    )
+
+    # when / then
+    for _ in range(2):
+        for engine in engines:
+            with pytest.raises(ModelReadError):
+                engine.estimate(broken)
+            assert engine.estimate(model).material_g > 0
+
+
 def test_concurrent_estimates_keep_results_and_errors_independent(
     case, model, tmp_path
 ):
