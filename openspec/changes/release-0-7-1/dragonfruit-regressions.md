@@ -8,7 +8,9 @@ The original cases in GitLab issues #1–#4 and #15 were exercised on the publis
 - #4: The case with a 0.05 mm wide component beside a larger box produced two supports with a tip over the small component on both platforms. Native tests also check support coverage for subpixel components.
 - #15: Both published wheels returned `manifold=True` for two closed cubes touching at one vertex. The fix checks the connected link of every vertex; Python regressions cover a closed cube, the touching-cubes case and a connected pinched mesh. Geometric self-intersections remain outside this check.
 
-The touching-cubes case also reported 13 parts rather than two on both published wheels. This separate defect is tracked by task 1.3.
+The touching-cubes case also reported 13 parts rather than two on both published wheels. For two separated cubes, the count was 13 with grouped triangles and two with interleaved triangles. The fix counts distinct component identifiers; the regression checks one to three cubes in both orders and the touching-cubes case.
+
+[Pipeline 4831](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/4831) passed 448 tests on each platform. Eight targeted checks also passed against each extracted CI wheel: Linux SHA-256 `9ad534dbe7b8d1c3f86a3c39fd3fe7b54295afd46acbc39581ba7cd426e1b8d2` and macOS SHA-256 `ed50216834e1b183f0a8524826ffb26e82aee4f671975c3e24e0febd2adb7ad6`. These are CI candidates, not published 0.7.1 wheels.
 
 On macOS 27 arm64, three separate processes read the 498,018-triangle Sappho model using `info()`. The published wheel took 0.124–0.126 s per call with a 230.6–230.9 MiB peak process RSS; the optimized local binding took 0.346–0.347 s with 278.9–279.0 MiB peak RSS. These are observations on one machine, not performance guarantees.
 
