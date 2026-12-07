@@ -42,3 +42,5 @@ the library does not supervise or recover from a native crash in its caller.
 The integration suite also exercises mixed engines after invalid inputs in one
 process, in addition to existing per-engine recovery and concurrent-estimate
 tests. Long-running measurements and forced crashes are not part of CI.
+[Pipeline 4833](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/4833)
+passed 449 tests with 100% Python coverage on each platform.
