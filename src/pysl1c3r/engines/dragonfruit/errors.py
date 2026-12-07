@@ -17,6 +17,7 @@ from pysl1c3r.core import (
     SupportProjectionWorkerError,
     SupportScanMissedComponentError,
     SupportScanTooLargeError,
+    UnsupportedCtbTimingError,
 )
 
 from . import bindings
@@ -38,6 +39,7 @@ DRAGONFRUIT_ERRORS: dict[type[Exception], type[BaseSlicerError]] = {
     bindings.SupportProjectionWorkerError: SupportProjectionWorkerError,
     bindings.SupportScanMissedComponentError: SupportScanMissedComponentError,
     bindings.SupportScanTooLargeError: SupportScanTooLargeError,
+    bindings.UnsupportedCtbTimingError: UnsupportedCtbTimingError,
 }
 
 
