@@ -37,6 +37,8 @@ pub enum SlicerV3Error {
     Cancelled,
     #[error("unsupported output format: {0}")]
     UnsupportedOutput(String),
+    #[error("unsupported CTB timing: {0}")]
+    UnsupportedCtbTiming(String),
     #[error("invalid dimensions {width}x{height}")]
     InvalidDimensions { width: u32, height: u32 },
     #[error(

@@ -29,6 +29,7 @@ from pysl1c3r.core import (
     ModelWriteError,
     SliceArchiveError,
     SupportCollisionError,
+    UnsupportedCtbTimingError,
 )
 from pysl1c3r.engines.dragonfruit import bindings as dragonfruit_bindings
 from pysl1c3r.engines.orca_slicer import orca
@@ -89,6 +90,77 @@ from tests.fixtures.meshes import box_triangles
 __all__: list[str] = []
 
 pytestmark = pytest.mark.native_slicer
+
+
+@pytest.mark.parametrize("version", ["v4", "v5"])
+def test_dragonfruit_ctb_uses_effective_timing_and_material(
+    tmp_path: Path, version: str
+):
+    # given
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (3, 3, 0.4))
+    )
+    settings = DragonfruitSliceSettings(
+        output=tmp_path,
+        estimate=EstimateSettings(
+            auto_supports=False,
+            layer_height_mm=0.05,
+            wait_before_exposure_s=0.5,
+            wait_after_exposure_s=0.2,
+        ),
+        job=SliceJob(
+            output_format=".ctb",
+            format_version=version,
+            source_width_px=64,
+            source_height_px=64,
+            width_px=64,
+            height_px=64,
+            build_width_mm=20,
+            build_depth_mm=20,
+            metadata_json=json.dumps(
+                {
+                    "ctb": {
+                        "bottomLayerCount": 2,
+                        "transitionLayerCount": 2,
+                        "bottomExposureSec": 20,
+                        "normalExposureSec": 4,
+                    }
+                }
+            ),
+        ),
+    )
+
+    # when
+    engine = DragonfruitSlicer()
+    estimate = engine.estimate(model, settings=settings)
+    result = engine.slice(model, settings=settings)
+    data = result.output_path.read_bytes()
+    parameters = struct.unpack_from("<I", data, 84)[0]
+
+    # then
+    assert result.estimate.estimated_print_time == pytest.approx(144.8)
+    assert estimate.estimated_print_time == pytest.approx(
+        result.estimate.estimated_print_time
+    )
+    assert struct.unpack_from("<I", data, 76)[0] == 145
+    assert struct.unpack_from("<f", data, parameters + 8)[0] == pytest.approx(6)
+    assert struct.unpack_from("<f", data, parameters + 20)[0] == pytest.approx(
+        result.estimate.material_ml
+    )
+    assert struct.unpack_from("<f", data, parameters + 24)[0] == pytest.approx(
+        result.estimate.material_g
+    )
+
+    # CTB v2 cannot encode the requested wait after exposure.
+    settings.job.format_version = "v2"
+    output_mesh = tmp_path / "existing.stl"
+    output_mesh.write_bytes(b"existing")
+    with pytest.raises(UnsupportedCtbTimingError, match="waits after exposure"):
+        engine.estimate(model, settings=settings, output_mesh=output_mesh)
+    assert output_mesh.read_bytes() == b"existing"
 
 
 def test_dragonfruit_info_checks_vertex_manifoldness(tmp_path: Path):

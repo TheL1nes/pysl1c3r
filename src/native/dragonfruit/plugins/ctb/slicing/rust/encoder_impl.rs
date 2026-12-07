@@ -33,6 +33,8 @@ use ctb_metadata::decode_embedded_disclaimer_bytes;
 #[cfg(test)]
 use ctb_types::{CtbPreparedLayer, CTB_DISCLAIMER_SIZE, CTB_HEADER_SIZE};
 
+pub use ctb_encoder::estimate_print_time;
+
 pub struct CtbPluginEncoder;
 
 fn choose_ctb_encode_threads() -> usize {
@@ -904,6 +906,40 @@ mod tests {
     }
 
     #[test]
+    fn estimate_rejects_motion_without_retract_speed() {
+        let mut job = make_test_job();
+        job.metadata_json = r#"{"material":{"liftDistanceMm":1,"liftSpeedMmMin":60}}"#.to_string();
+        assert!(matches!(
+            super::estimate_print_time(&job, 1),
+            Err(crate::engine::SlicerV3Error::UnsupportedCtbTiming(_))
+        ));
+    }
+
+    #[test]
+    fn estimate_includes_both_motion_stages_and_waits() {
+        let mut job = make_test_job();
+        job.metadata_json = r#"{"ctb": {
+            "version": 5, "settingsMode": "twostage",
+            "bottomLayerCount": 1, "bottomExposureSec": 20, "normalExposureSec": 3,
+            "bottomLiftDistanceMm": 2, "bottomLiftSpeedMmMin": 60,
+            "bottomLiftDistance2Mm": 4, "bottomLiftSpeed2MmMin": 120,
+            "bottomRetractHeight2Mm": 2, "bottomRetractSpeedMmMin": 60,
+            "bottomRetractSpeed2MmMin": 120,
+            "liftDistanceMm": 1, "liftSpeedMmMin": 60,
+            "liftDistance2Mm": 3, "liftSpeed2MmMin": 180,
+            "retractDistance2Mm": 1, "retractSpeedMmMin": 60,
+            "retractSpeed2MmMin": 120,
+            "bottomWaitTimeBeforeCureSec": 0.3,
+            "bottomWaitTimeAfterCureSec": 0.2, "bottomWaitTimeAfterLiftSec": 0.5,
+            "waitTimeBeforeCureSec": 0.1,
+            "waitTimeAfterCureSec": 0.2, "waitTimeAfterLiftSec": 0.3
+        }}"#.to_string();
+
+        let seconds = super::estimate_print_time(&job, 2).unwrap();
+        assert!((seconds - 39.1).abs() < 0.0001);
+    }
+
+    #[test]
     fn binary_mask_thresholds_values() {
         let (masked, lit) = normalize_to_binary_mask(&[0, 12, 127, 128, 255], 127);
         assert_eq!(masked, vec![0, 0, 0, 255, 255]);
@@ -1029,6 +1065,7 @@ mod tests {
             "material": {
                 "liftDistanceMm": 1.0,
                 "liftSpeedMmMin": 65.0,
+                "retractSpeedMmMin": 150.0,
                 "normalExposureSec": 2.0,
                 "bottomExposureSec": 20.0,
                 "bottomLayerCount": 2
@@ -1093,6 +1130,7 @@ mod tests {
             "material": {
                 "liftDistanceMm": 1.0,
                 "liftSpeedMmMin": 65.0,
+                "retractSpeedMmMin": 150.0,
                 "normalExposureSec": 2.0,
                 "bottomExposureSec": 20.0,
                 "bottomLayerCount": 2,
@@ -1445,6 +1483,7 @@ mod tests {
             "material": {
                 "liftDistanceMm": 1.0,
                 "liftSpeedMmMin": 65.0,
+                "retractSpeedMmMin": 150.0,
                 "normalExposureSec": 2.0,
                 "bottomExposureSec": 20.0,
                 "bottomLayerCount": 2,

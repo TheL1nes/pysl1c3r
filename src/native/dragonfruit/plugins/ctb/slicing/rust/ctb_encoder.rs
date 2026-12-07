@@ -8,6 +8,7 @@ use super::ctb_layout::{
 use super::ctb_metadata::{
     decode_embedded_disclaimer_bytes, parse_ctb_build_model_from_job,
     parse_ctb_resin_model_from_job, parse_machine_software_version,
+    parse_ctb_format_version_hint_from_job,
     parse_timing_model_from_metadata,
 };
 use super::ctb_preview::build_previews;
@@ -111,7 +112,7 @@ fn write_ctb_header(
     push_u32(out, slicer_size); //
 }
 
-fn write_ctb_print_parameters(out: &mut Vec<u8>, timing: CtbTimingModel) {
+fn write_ctb_print_parameters(out: &mut Vec<u8>, timing: CtbTimingModel, resin: &CtbResinModel) {
     // CTB print-parameter lift heights are TOTAL heights (stage1 + stage2).
     // UVTools/ChiTuBox derive stage1 lift height as (total_height - stage2_height).
     let bottom_lift_total_mm = timing.bottom_lift_distance_mm + timing.bottom_lift_distance2_mm;
@@ -122,9 +123,9 @@ fn write_ctb_print_parameters(out: &mut Vec<u8>, timing: CtbTimingModel) {
     push_f32(out, lift_total_mm.max(0.0));
     push_f32(out, timing.lift_speed_mm_min);
     push_f32(out, timing.retract_speed_mm_min);
-    push_f32(out, timing.retract_distance_mm);
-    push_f32(out, timing.retract_distance2_mm);
-    push_f32(out, timing.retract_speed2_mm_min);
+    push_f32(out, resin.material_ml);
+    push_f32(out, resin.material_g);
+    push_f32(out, 0.0);
     push_f32(out, timing.bottom_light_off_delay_sec);
     push_f32(out, timing.light_off_delay_sec);
     push_u32(out, timing.bottom_layer_count);
@@ -300,13 +301,13 @@ enum LayerDefLayout {
 
 //TODO generalize function
 fn interpolate_transition_layer_exposure(
-    layer: &CtbPreparedLayer,
+    layer_index: usize,
     timing: &CtbTimingModel
 ) -> f32 {
     return timing.bottom_exposure_sec
         - (timing.bottom_exposure_sec - timing.normal_exposure_sec)
             / (timing.transition_layer_count as f32)
-            * (layer.index as u32 - timing.bottom_layer_count + 1) as f32;
+            * (layer_index as u32 - timing.bottom_layer_count + 1) as f32;
 }
 
 fn write_layer_def_ex(
@@ -391,7 +392,7 @@ fn write_layer_def_ex(
         timing.bottom_exposure_sec
     } else {
         if (layer.index as u32) < (timing.bottom_layer_count + timing.transition_layer_count as u32) {
-                interpolate_transition_layer_exposure(layer, &timing)
+                interpolate_transition_layer_exposure(layer.index, &timing)
             } else { timing.normal_exposure_sec } //Layer exposure time
     };
     let light_off_sec = if is_bottom {
@@ -406,7 +407,11 @@ fn write_layer_def_ex(
     let lift_height_1 = clamp_non_negative(lift_distance);
     let lift_height_2 = clamp_non_negative(lift_distance2);
     let lift_height_total = clamp_non_negative(lift_height_1 + lift_height_2);
-    let retract_height_2 = clamp_non_negative(timing.retract_distance2_mm).min(lift_height_total);
+    let retract_height_2 = clamp_non_negative(if is_bottom {
+        timing.bottom_retract_height2_mm
+    } else {
+        timing.retract_distance2_mm
+    }).min(lift_height_total);
 
 
     match layout {
@@ -453,12 +458,27 @@ fn write_layer_def_ex(
     if matches!(layout, LayerDefLayout::Encrypted) { push_u32(out, 0); }
 }
 
-fn compute_print_time_seconds(prepared_count: usize, timing: CtbTimingModel) -> u32 {
-    let mut total = 0.0_f32;
-    for i in 0..prepared_count {
-        let is_bottom = (i as u32) < timing.bottom_layer_count;
+fn compute_print_time_seconds(layers: impl Iterator<Item = usize>, timing: CtbTimingModel) -> Result<f64, SlicerV3Error> {
+    let mut total = 0.0_f64;
+    let travel = |distance: f32, speed: f32| {
+        if distance <= 0.0 {
+            Ok(0.0)
+        } else if speed > 0.0 {
+            Ok(60.0 * distance as f64 / speed as f64)
+        } else {
+            Err(SlicerV3Error::UnsupportedCtbTiming(
+                "CTB requires a positive motion speed for nonzero travel".to_string(),
+            ))
+        }
+    };
+    for layer_index in layers {
+        let is_bottom = (layer_index as u32) < timing.bottom_layer_count;
         let exposure = if is_bottom {
             timing.bottom_exposure_sec
+        } else if (layer_index as u32)
+            < timing.bottom_layer_count.saturating_add(timing.transition_layer_count)
+        {
+            interpolate_transition_layer_exposure(layer_index, &timing)
         } else {
             timing.normal_exposure_sec
         };
@@ -468,12 +488,117 @@ fn compute_print_time_seconds(prepared_count: usize, timing: CtbTimingModel) -> 
             timing.light_off_delay_sec
         };
 
-        total += exposure.max(0.0)
-            + light_off.max(0.0)
-            + timing.lift_distance_mm.max(0.0)
-            + timing.retract_speed_mm_min.max(0.0) * 0.0;
+        let (lift1, lift2, lift_speed1, lift_speed2, retract_speed1, retract_speed2) = if is_bottom {
+            (
+                timing.bottom_lift_distance_mm, timing.bottom_lift_distance2_mm,
+                timing.bottom_lift_speed_mm_min, timing.bottom_lift_speed2_mm_min,
+                timing.bottom_retract_speed_mm_min, timing.bottom_retract_speed2_mm_min,
+            )
+        } else {
+            (
+                timing.lift_distance_mm, timing.lift_distance2_mm,
+                timing.lift_speed_mm_min, timing.lift_speed2_mm_min,
+                timing.retract_speed_mm_min, timing.retract_speed2_mm_min,
+            )
+        };
+        let retract2 = if is_bottom {
+            timing.bottom_retract_height2_mm
+        } else {
+            timing.retract_distance2_mm
+        }.min(lift1 + lift2);
+        let motor = travel(lift1, lift_speed1)? + travel(lift2, lift_speed2)?
+            + travel(lift1 + lift2 - retract2, retract_speed1)?
+            + travel(retract2, retract_speed2)?;
+        let waits = if (layer_index as u32) < timing.wait_time_bottom_layer_count {
+            timing.bottom_wait_time_before_cure_sec
+                + timing.bottom_wait_time_after_cure_sec
+                + timing.bottom_wait_time_after_lift_sec
+        } else {
+            timing.wait_time_before_cure_sec
+                + timing.wait_time_after_cure_sec
+                + timing.wait_time_after_lift_sec
+        };
+        total += exposure.max(0.0) as f64 + waits as f64 + motor.max(light_off as f64);
     }
-    total.round().max(0.0) as u32
+    Ok(total.max(0.0))
+}
+
+fn legacy_wait_timing(mut timing: CtbTimingModel) -> Result<CtbTimingModel, SlicerV3Error> {
+    if timing.wait_time_after_cure_sec > 0.0
+        || timing.wait_time_after_lift_sec > 0.0
+        || timing.bottom_wait_time_after_cure_sec > 0.0
+        || timing.bottom_wait_time_after_lift_sec > 0.0
+    {
+        return Err(SlicerV3Error::UnsupportedCtbTiming(
+            "CTB v2/v3 cannot encode waits after exposure or lift".to_string(),
+        ));
+    }
+    if timing.lift_distance2_mm > 0.0
+        || timing.bottom_lift_distance2_mm > 0.0
+        || timing.retract_speed_mm_min != timing.bottom_retract_speed_mm_min
+        || (timing.retract_distance2_mm > 0.0
+            && timing.retract_speed2_mm_min != timing.retract_speed_mm_min)
+        || (timing.bottom_retract_height2_mm > 0.0
+            && timing.bottom_retract_speed2_mm_min != timing.bottom_retract_speed_mm_min)
+    {
+        return Err(SlicerV3Error::UnsupportedCtbTiming(
+            "CTB v2/v3 cannot encode this motion".to_string(),
+        ));
+    }
+    if timing.wait_time_before_cure_sec == 0.0 && timing.bottom_wait_time_before_cure_sec == 0.0 {
+        return Ok(timing);
+    }
+    if timing.wait_time_bottom_layer_count != timing.bottom_layer_count
+        && timing.wait_time_before_cure_sec != timing.bottom_wait_time_before_cure_sec
+    {
+        return Err(SlicerV3Error::UnsupportedCtbTiming(
+            "CTB v2/v3 cannot encode a separate bottom wait layer count".to_string(),
+        ));
+    }
+    let delay = |distance: f32, lift: f32, retract: f32, light_off: f32, wait: f32| {
+        if wait == 0.0 {
+            return Ok(light_off);
+        }
+        if distance > 0.0 && (lift <= 0.0 || retract <= 0.0) {
+            return Err(SlicerV3Error::UnsupportedCtbTiming(
+                "CTB v2/v3 requires positive motion speeds to encode a wait".to_string(),
+            ));
+        }
+        let motion = if distance == 0.0 {
+            0.0
+        } else {
+            60.0 * distance * (1.0 / lift + 1.0 / retract)
+        };
+        Ok(light_off.max(motion) + wait)
+    };
+    timing.light_off_delay_sec = delay(
+        timing.lift_distance_mm,
+        timing.lift_speed_mm_min,
+        timing.retract_speed_mm_min,
+        timing.light_off_delay_sec,
+        timing.wait_time_before_cure_sec,
+    )?;
+    timing.bottom_light_off_delay_sec = delay(
+        timing.bottom_lift_distance_mm,
+        timing.bottom_lift_speed_mm_min,
+        timing.bottom_retract_speed_mm_min,
+        timing.bottom_light_off_delay_sec,
+        timing.bottom_wait_time_before_cure_sec,
+    )?;
+    timing.wait_time_before_cure_sec = 0.0;
+    timing.bottom_wait_time_before_cure_sec = 0.0;
+    Ok(timing)
+}
+
+pub fn estimate_print_time(job: &SliceJobV3, layer_count: u32) -> Result<f64, SlicerV3Error> {
+    let mut timing = parse_timing_model_from_metadata(&job.metadata_json);
+    let encrypted = parse_ctb_format_version_hint_from_job(job)
+        .map(|(_, encrypted)| encrypted)
+        .unwrap_or(false);
+    if !encrypted && parse_ctb_build_model_from_job(job).version <= 3 {
+        timing = legacy_wait_timing(timing)?;
+    }
+    compute_print_time_seconds(0..layer_count as usize, timing)
 }
 
 pub(super) fn build_ctb_container_bytes_with_progress(
@@ -481,8 +606,11 @@ pub(super) fn build_ctb_container_bytes_with_progress(
     prepared: &[CtbPreparedLayer],
     on_progress: Option<&dyn Fn(u32, u32)>,
 ) -> Result<Vec<u8>, SlicerV3Error> {
-    let timing = parse_timing_model_from_metadata(&job.metadata_json);
     let build = parse_ctb_build_model_from_job(job);
+    let mut timing = parse_timing_model_from_metadata(&job.metadata_json);
+    if build.version <= 3 {
+        timing = legacy_wait_timing(timing)?;
+    }
     let caps = ctb_version_caps(build.version);
     let resin = parse_ctb_resin_model_from_job(job, &build.machine_name);
 
@@ -546,7 +674,7 @@ pub(super) fn build_ctb_container_bytes_with_progress(
     let mut layer_defs_data = Vec::with_capacity(prepared.len() * CTB_LAYER_DEF_EX_SIZE as usize);
     let mut layer_payload_data = Vec::new();
 
-    let print_time_sec = compute_print_time_seconds(prepared.len(), timing);
+    let print_time_sec = compute_print_time_seconds(prepared.iter().map(|layer| layer.index), timing)?.round() as u32;
 
     let preview_offsets = CtbPreviewOffsets {
         large_record_offset: large_preview_record_offset,
@@ -590,7 +718,7 @@ pub(super) fn build_ctb_container_bytes_with_progress(
     );
     out.extend_from_slice(&previews[1].encoded);
 
-    write_ctb_print_parameters(&mut out, timing);
+    write_ctb_print_parameters(&mut out, timing, &resin);
     assert_eq!(
         out.len(),
         print_parameters_offset as usize + CTB_PRINT_PARAMETERS_SIZE as usize
@@ -697,6 +825,7 @@ pub(super) fn build_ctb_container_bytes_with_progress(
 fn write_encrypted_settings(
     out: &mut Vec<u8>,
     build: &CtbBuildModel,
+    resin: &CtbResinModel,
     job: &SliceJobV3,
     timing: CtbTimingModel,
     layer_count: u32,
@@ -739,9 +868,9 @@ fn write_encrypted_settings(
     push_f32(out, lift_total_mm.max(0.0));
     push_f32(out, timing.lift_speed_mm_min);
     push_f32(out, timing.retract_speed_mm_min);
-    push_f32(out, timing.retract_distance_mm);
-    push_f32(out, timing.retract_distance2_mm);
-    push_f32(out, timing.retract_speed2_mm_min);
+    push_f32(out, resin.material_ml);
+    push_f32(out, resin.material_g);
+    push_f32(out, 0.0);
     push_f32(out, timing.bottom_light_off_delay_sec);
     push_u32(out, 1);
     push_u16(out, timing.projector_duty_cycle_pwm);
@@ -830,7 +959,7 @@ pub(super) fn build_ctb_encrypted_container_bytes_with_progress(
     let (key, iv) = ctb_default_key_iv();
 
     let layer_count = prepared.len() as u32;
-    let print_time_sec = compute_print_time_seconds(prepared.len(), timing);
+    let print_time_sec = compute_print_time_seconds(prepared.iter().map(|layer| layer.index), timing)?.round() as u32;
     let machine_name_bytes = build.machine_name.as_bytes().to_vec();
     let machine_name_size = machine_name_bytes.len() as u32;
 
@@ -918,7 +1047,7 @@ pub(super) fn build_ctb_encrypted_container_bytes_with_progress(
     }
 
     let mut settings = Vec::with_capacity(CTB_ENCRYPTED_SETTINGS_SIZE as usize);
-    write_encrypted_settings(&mut settings, &build, job, timing, layer_count, print_time_sec, large_preview_offset, small_preview_offset, machine_name_offset, machine_name_size, disclaimer_offset, resin_parameters_address, layer_pointers_offset, checksum_value);
+    write_encrypted_settings(&mut settings, &build, &resin, job, timing, layer_count, print_time_sec, large_preview_offset, small_preview_offset, machine_name_offset, machine_name_size, disclaimer_offset, resin_parameters_address, layer_pointers_offset, checksum_value);
     if settings.len() != CTB_ENCRYPTED_SETTINGS_SIZE as usize {
         return Err(SlicerV3Error::UnsupportedOutput(format!(
             "internal encrypted CTB settings size mismatch: expected {}, got {}",

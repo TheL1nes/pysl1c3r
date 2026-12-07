@@ -7,7 +7,8 @@
     "I/O utility functions extracted without the CLI crate.",
     "The column support estimator exposes prepare() instead of a command.",
     "Line endings and trailing whitespace normalized in vendored Rust sources.",
-    "The CLI I/O helpers retain zip 0.6 for the wrapper and 3MF export."
+    "The CLI I/O helpers retain zip 0.6 for the wrapper and 3MF export.",
+    "CTB timing and resin fields use the effective print settings and estimate."
   ],
   "submodules": {
     "anycubic": "cb7b9c92e66d5904ba1afbdd955c74c8697dca20",
