@@ -8,7 +8,7 @@
 
 ## 2. Continuous operation
 
-- [ ] 2.1 Run mixed FDM and SLA jobs, errors and recovery repeatedly on Linux and macOS; record peak and retained memory, process failures and workload details, and fix reproducible defects with regressions.
+- [x] 2.1 Run mixed FDM and SLA jobs, errors and recovery repeatedly on Linux and macOS; record peak and retained memory, process failures and workload details, and fix reproducible defects with regressions.
 
 ## 3. Backend consistency
 
