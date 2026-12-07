@@ -38,4 +38,12 @@ Pipeline 4826 built and tested a macOS 27 arm64 wheel containing the fix:
 `a67baeb42eeffa2f983bcf36bda2eba03ad77c64d2a5385fc7df02e1806e160e`.
 The expanded sequence, including both memory-release settings and recovery
 after a rejected assignment, also passed against that installed wheel in two
-separate subprocess tests. Linux artifact and CI verification remain pending.
+separate subprocess tests.
+
+Pipeline 4829 passed 442 tests on each platform with the expanded sequence and
+100% reported coverage. Its Linux x86_64 wheel has SHA-256
+`d09b0381890d1ceaea8cb38768b28adb3507bfd462cb92bd5ee9b1a9890b4a60`;
+its macOS arm64 wheel has SHA-256
+`861c29787efee7b38325205d554e7e1ada83434aac119666621a7b2de808a272`.
+Both memory-release cases were also run against the extracted Linux wheel.
+These are CI candidate artifacts, not published 0.7.1 wheels.
