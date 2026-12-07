@@ -1,4 +1,6 @@
 import struct
+import subprocess
+import sys
 from pathlib import Path
 from xml.etree import ElementTree
 from zipfile import ZipFile
@@ -229,3 +231,109 @@ def test_orca_selects_real_bambu_plate(
     assert sum(item.material_g for item in estimate.filaments) == pytest.approx(
         estimate.material_g
     )
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize("release_memory", [True, False])
+def test_orca_real_plate_with_filament_profiles_and_following_job(
+    tmp_path: Path,
+    release_memory: bool,
+) -> None:
+    # given
+    project = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    profiles = Path(__file__).parents[2] / "test_data/profiles/orca-issue-14"
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (10, 10, 5))
+    )
+    code = """
+import json
+import sys
+from pathlib import Path
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.core import NativeSlicerError, PrintTechnology
+from pysl1c3r.engines.orca_slicer import orca
+from pysl1c3r.schemas.engines.orca_slicer import (
+    OrcaMaterialAssignment, OrcaSlicerBBLSlicerSettings, OrcaSlicerBBLSliceSettings,
+    OrcaSlicerPrusaSlicerSettings, OrcaSlicerPrusaSliceSettings,
+)
+from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
+
+project, model, directory, profiles = map(Path, sys.argv[1:5])
+release_memory = sys.argv[5] == "true"
+settings = OrcaSlicerBBLSliceSettings(
+    outputdir=directory, plate_id=2, printer="Bambu Lab P1P 0.4 nozzle",
+    process="0.20mm Standard @BBL P1P", filaments=["Generic PLA @BBL P1P"] * 4,
+    options=PrintOptions(
+        curr_bed_type="Textured PEI Plate", enable_prime_tower=True,
+        wipe_tower_x=[15], wipe_tower_y=[150], machine_start_gcode="",
+        change_filament_gcode="", raft_first_layer_expansion=0,
+        internal_solid_filament_id=0, sparse_infill_filament_id=0,
+        tree_support_wall_count=0, outer_wall_filament_id=0,
+    ),
+)
+engine = OrcaSlicer(slicer_settings=OrcaSlicerBBLSlicerSettings(
+    release_memory=release_memory,
+))
+estimate = engine.estimate(project, settings=settings)
+assert abs(estimate.material_g - 8.7623) < 0.09
+original_profiles = [str(profiles / name) for name in (
+    "printer.json", "process.json", "filament.json", "filament.json",
+)]
+original_options = json.dumps({
+    "support_filament": 2, "support_interface_filament": 2,
+    "wipe_tower_x": [190], "wipe_tower_y": [150],
+})
+original = orca.run(
+    [str(model)], original_options, original_profiles, "{}", PrintTechnology.FDM,
+    "", "", 2, release_memory, 2, [], 0, [], [], [],
+)
+assert original.estimate.material_g > 0
+settings.material_assignments = [OrcaMaterialAssignment(object_index=0, filament_slot=5)]
+try:
+    engine.estimate(project, settings=settings)
+except NativeSlicerError as error:
+    assert "material assignment" in str(error)
+else:
+    raise AssertionError("Expected invalid filament slot to fail")
+settings.material_assignments = None
+result = engine.slice(project, settings=settings)
+assert abs(result.estimate.material_g - estimate.material_g) < 0.09
+assert result.settings.filament_notes == [""] * 4
+settings = OrcaSlicerPrusaSliceSettings(
+    printer="Prusa CORE One 0.4 nozzle", process="0.20mm SPEED @CORE One 0.4",
+    filaments=["Prusament PLA @CORE One"] * 2,
+    options=PrintOptions(support_filament=2, support_interface_filament=2,
+                         wipe_tower_x=[190], wipe_tower_y=[150]),
+)
+engine = OrcaSlicer(slicer_settings=OrcaSlicerPrusaSlicerSettings(
+    threads=2, release_memory=release_memory,
+))
+assert engine.estimate(model, settings=settings).material_g > 0
+"""
+
+    # when
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            code,
+            str(project),
+            str(model),
+            str(tmp_path),
+            str(profiles),
+            str(release_memory).lower(),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+
+    # then
+    assert result.returncode == 0, result.stderr
