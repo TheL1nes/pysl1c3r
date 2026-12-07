@@ -139,6 +139,8 @@ static Model load(const std::vector<std::string>& files, int plate_id = 0,
                   DynamicPrintConfig* project_config = nullptr
 #ifdef PRUSA
                   , boost::optional<Semver>* project_version = nullptr
+#else
+                  , size_t* plate_count = nullptr
 #endif
                   )
 {
@@ -165,14 +167,17 @@ static Model load(const std::vector<std::string>& files, int plate_id = 0,
         constexpr double step_angular_deflection_rad = 0.5;
         std::vector<Preset*> project_presets;
         ScopeGuard cleanup_presets([&] { for (auto* preset : project_presets) delete preset; });
+        PlateDataPtrs project_plates;
+        ScopeGuard cleanup_plates([&] { release_PlateData_list(project_plates); });
         const auto strategy = LoadStrategy::AddDefaultInstances | LoadStrategy::LoadModel;
         Model part = boost::algorithm::iends_with(file, ".step") || boost::algorithm::iends_with(file, ".stp")
             ? Model::read_from_step(file, strategy, nullptr, nullptr, nullptr,
                 step_linear_deflection_mm, step_angular_deflection_rad, false)
             : Model::read_from_file(file, import_config ? &imported_config : nullptr,
                 import_config ? &substitutions : nullptr,
-                import_config ? strategy | LoadStrategy::LoadConfig : strategy, nullptr, &project_presets,
+                import_config ? strategy | LoadStrategy::LoadConfig : strategy, plate_count ? &project_plates : nullptr, &project_presets,
                 nullptr, nullptr, nullptr, nullptr, nullptr, plate_id);
+        if (plate_count) *plate_count = project_plates.size();
 #endif
         if (import_config && !imported_config.keys().empty()) {
             if (has_project_config && (!project_config->diff(imported_config).empty() ||
@@ -536,7 +541,9 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
             boost::optional<Semver> project_version;
             Model model = load(files, plate_id, &project_config, &project_version);
 #else
-            Model model = load(files, plate_id, &project_config);
+            size_t plate_count = 0;
+            Model model = load(files, plate_id, &project_config, plate_id ? &plate_count : nullptr);
+            if (plate_id) model.curr_plate_index = plate_id - 1;
 #endif
             DynamicPrintConfig config = load_configuration(technology, profiles, options_json
 #ifndef PRUSA
@@ -692,6 +699,46 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
             );
             BoundingBoxf box;
             if (bed) for (const auto& point : bed->values) box.merge(point);
+#ifndef PRUSA
+            if (plate_id) {
+                const auto* original_bed = project_config.option<ConfigOptionPoints>("printable_area");
+                BoundingBoxf original_box;
+                if (original_bed) for (const auto& point : original_bed->values) original_box.merge(point);
+                if (!original_box.defined) original_box = box;
+                if (!box.defined || !original_box.defined || !plate_count)
+                    throw std::invalid_argument("Plate geometry is unavailable");
+                const auto columns = static_cast<size_t>(std::ceil(std::sqrt(static_cast<double>(plate_count))));
+                const auto index = static_cast<size_t>(plate_id - 1);
+                const int old_width = original_box.size().x(), old_depth = original_box.size().y();
+                const int new_width = box.size().x(), new_depth = box.size().y();
+                const auto* old_height = project_config.option<ConfigOptionFloat>("printable_height");
+                const auto* old_exclusions = project_config.option<ConfigOptionPoints>("bed_exclude_area");
+                const auto* new_exclusions = config.option<ConfigOptionPoints>("bed_exclude_area");
+                const Pointfs no_exclusions;
+                const bool exclusions_changed = original_bed && original_bed->values.size() >= 4 &&
+                    (old_exclusions ? old_exclusions->values : no_exclusions) !=
+                    (new_exclusions ? new_exclusions->values : no_exclusions);
+                const bool reduced = old_width > new_width || old_depth > new_depth ||
+                    (old_height && int(old_height->value) > int(config.opt_float("printable_height")));
+                Vec2d center_shift = Vec2d::Zero();
+                if (!reduced && (old_width < new_width || old_depth < new_depth)) {
+                    center_shift = Vec2d((new_width - old_width) / 2., (new_depth - old_depth) / 2.);
+                    for (const auto& [key, shift] : {std::pair{"wipe_tower_x", center_shift.x()},
+                                                     std::pair{"wipe_tower_y", center_shift.y()}}) {
+                        auto* positions = config.option<ConfigOptionFloats>(key);
+                        if (positions && !positions->values.empty()) {
+                            if (positions->size() <= index) positions->values.resize(index + 1, positions->values.front());
+                            positions->values[index] += shift;
+                        }
+                    }
+                }
+                const Vec3d offset(-old_width * 1.2 * (index % columns) + center_shift.x(),
+                                   old_depth * 1.2 * (index / columns) + center_shift.y(), 0);
+                for (auto* object : model.objects) object->translate_instances(offset);
+                if (reduced || (old_width == new_width && old_depth == new_depth && exclusions_changed))
+                    recenter_plate(model, config, new_width, new_depth);
+            }
+#endif
             if (ensure_on_bed)
                 for (auto* object : model.objects) object->ensure_on_bed();
             if (arrange && !dont_arrange) {
@@ -740,7 +787,7 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
 #ifdef PRUSA
             else if (!plate_id)
 #else
-            else
+            else if (!plate_id)
 #endif
                 model.center_instances_around_point(box.defined ? box.center() : Vec2d(0, 0));
 #ifndef PRUSA
