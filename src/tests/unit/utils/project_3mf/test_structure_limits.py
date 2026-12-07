@@ -2,7 +2,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 
 __all__: list[str] = []
 
@@ -22,6 +22,6 @@ def test_model_structure_limits(tmp_path, monkeypatch, limit, value, error):
             '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
             '<metadata name="Application">example</metadata></model>',
         )
-    monkeypatch.setattr(f"slicer_engine.utils.project_3mf.xml.{limit}", value)
+    monkeypatch.setattr(f"pysl1c3r.utils.project_3mf.xml.{limit}", value)
     with pytest.raises(ValueError, match=error):
         inspect_3mf_structure(project)

@@ -7,20 +7,20 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine import PrusaSlicer, PrusaSlicerSLA
-from slicer_engine.core import (
+from pysl1c3r import PrusaSlicer, PrusaSlicerSLA
+from pysl1c3r.core import (
     PATH_TO_PRUSA_SLICER_FDM_DATADIR,
     PATH_TO_PRUSA_SLICER_SLA_DATADIR,
 )
-from slicer_engine.core.exceptions.prusa_slicer import (
+from pysl1c3r.core.exceptions.prusa_slicer import (
     PlateOperationUnsupportedError,
 )
-from slicer_engine.schemas.engines.prusa_slicer import (
+from pysl1c3r.schemas.engines.prusa_slicer import (
     PSFDMSliceSettings,
     PSSLASliceSettings,
 )
-from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
-from slicer_engine.schemas.engines.prusa_slicer.options import TransformOptions
+from pysl1c3r.schemas.engines.prusa_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.prusa_slicer.options import TransformOptions
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []

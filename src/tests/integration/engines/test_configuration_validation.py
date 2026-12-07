@@ -4,32 +4,32 @@ from pathlib import Path
 
 import pytest
 
-from slicer_engine import (
+from pysl1c3r import (
     DragonfruitSlicer,
     OrcaSlicer,
     PrusaSlicer,
     PrusaSlicerSLA,
 )
-from slicer_engine.core import BuildPlateExceededError
-from slicer_engine.engines.orca_slicer import orca
-from slicer_engine.engines.prusa_slicer import prusa
-from slicer_engine.schemas.engines.dragonfruit import (
+from pysl1c3r.core import BuildPlateExceededError
+from pysl1c3r.engines.orca_slicer import orca
+from pysl1c3r.engines.prusa_slicer import prusa
+from pysl1c3r.schemas.engines.dragonfruit import (
     DragonfruitSliceSettings,
     EstimateSettings,
 )
-from slicer_engine.schemas.engines.orca_slicer import (
+from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerBBLSliceSettings,
 )
-from slicer_engine.schemas.engines.orca_slicer.input import (
+from pysl1c3r.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaOptions,
 )
-from slicer_engine.schemas.engines.prusa_slicer import (
+from pysl1c3r.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
     PSFDMSliceSettings,
     PSSLASliceSettings,
 )
-from slicer_engine.schemas.engines.prusa_slicer.input import (
+from pysl1c3r.schemas.engines.prusa_slicer.input import (
     PrintOptions as PrusaOptions,
 )
 from tests.fixtures.meshes import box_triangles

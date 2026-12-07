@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
-from slicer_engine.utils.project_3mf.normalization.plates import (
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf.normalization.plates import (
     prusa_plate_translations,
 )
 

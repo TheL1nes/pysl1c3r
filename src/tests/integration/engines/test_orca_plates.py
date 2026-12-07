@@ -5,12 +5,12 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine import OrcaSlicer
-from slicer_engine.core import NativeSlicerError
-from slicer_engine.engines.orca_slicer.slicer import project_plate
-from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
-from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.core import NativeSlicerError
+from pysl1c3r.engines.orca_slicer.slicer import project_plate
+from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
@@ -163,7 +163,7 @@ def test_orca_rejects_invalid_plate_references(
     project = inspect_3mf_structure(project_path)
     assert project.plates is not None
     monkeypatch.setattr(
-        "slicer_engine.engines.orca_slicer.slicer.inspect_3mf_structure",
+        "pysl1c3r.engines.orca_slicer.slicer.inspect_3mf_structure",
         lambda path: project,
     )
 

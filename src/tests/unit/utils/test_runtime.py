@@ -2,14 +2,14 @@ from datetime import timedelta
 
 import pytest
 
-from slicer_engine.core.utils.strings import (
+from pysl1c3r.core.utils.strings import (
     convert_empty_string_to_none,
     convert_list_of_values_to_list_of_float,
     convert_procents_to_float,
     convert_string_time_to_timedelta,
     convert_string_to_float_tuple,
 )
-from slicer_engine.utils import (
+from pysl1c3r.utils import (
     change_slicer_line_to_toml,
     found_the_bast_match,
     get_orca_slicer_toml_slicer_infomation_from_gcode,

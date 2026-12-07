@@ -5,18 +5,18 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine import OrcaSlicer, PrusaSlicer
-from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
-from slicer_engine.schemas.engines.orca_slicer.settings.slice_settings import (
+from pysl1c3r import OrcaSlicer, PrusaSlicer
+from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.orca_slicer.settings.slice_settings import (
     OrcaSlicerBBLSliceSettings,
 )
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPaintMaterial,
     Project3MFPaintRegion,
 )
-from slicer_engine.schemas.engines.prusa_slicer import PSFDMSliceSettings
-from slicer_engine.utils.project_3mf.inspection import inspect_3mf_structure
-from slicer_engine.utils.project_3mf.paint import paint_3mf
+from pysl1c3r.schemas.engines.prusa_slicer import PSFDMSliceSettings
+from pysl1c3r.utils.project_3mf.inspection import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf.paint import paint_3mf
 
 __all__: list[str] = []
 

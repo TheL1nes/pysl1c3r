@@ -60,7 +60,7 @@ HEADER = """# Generated from native definitions. Regenerate instead of editing.
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from pydantic import AliasChoices, ConfigDict, Field, model_validator
-from slicer_engine.core import BasePrusaSlicerOptions, BaseOrcaSlicerOptions, BaseSliceSettings, BaseSlicerResult
+from pysl1c3r.core import BasePrusaSlicerOptions, BaseOrcaSlicerOptions, BaseSliceSettings, BaseSlicerResult
 
 """
 

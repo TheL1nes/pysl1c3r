@@ -4,12 +4,12 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPlateReferenceStatus,
     Project3MFSource,
     Project3MFUnit,
 )
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 
 __all__: list[str] = []
 
@@ -205,7 +205,7 @@ def test_large_xml_is_rejected(tmp_path, monkeypatch):
             '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>',
         )
         archive.writestr("Metadata/model_settings.config", "too large")
-    monkeypatch.setattr("slicer_engine.utils.project_3mf.xml.XML_SIZE_LIMIT", 1)
+    monkeypatch.setattr("pysl1c3r.utils.project_3mf.xml.XML_SIZE_LIMIT", 1)
     with pytest.raises(ValueError, match="exceeds size limit"):
         inspect_3mf_structure(project)
 
@@ -277,7 +277,7 @@ def test_large_mesh_is_inspected_without_retaining_vertices(
                 b"</vertices></mesh></object></resources>"
                 b'<build><item objectid="1"/></build></model>'
             )
-    monkeypatch.setattr("slicer_engine.utils.project_3mf.xml.XML_SIZE_LIMIT", 1)
+    monkeypatch.setattr("pysl1c3r.utils.project_3mf.xml.XML_SIZE_LIMIT", 1)
     tracemalloc.start()
     try:
         result = inspect_3mf_structure(project)

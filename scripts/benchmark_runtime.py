@@ -9,19 +9,19 @@ from typing import Literal
 from psutil import Process
 from pydantic import BaseModel
 
-from slicer_engine import (
+from pysl1c3r import (
     DragonfruitSlicer,
     OrcaSlicer,
     PrusaSlicer,
     PrusaSlicerSLA,
 )
-from slicer_engine.core import BaseSlicerError
-from slicer_engine.schemas.engines.dragonfruit import DragonfruitSlicerSettings
-from slicer_engine.schemas.engines.estimate import PrintEstimate
-from slicer_engine.schemas.engines.orca_slicer import (
+from pysl1c3r.core import BaseSlicerError
+from pysl1c3r.schemas.engines.dragonfruit import DragonfruitSlicerSettings
+from pysl1c3r.schemas.engines.estimate import PrintEstimate
+from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
 )
-from slicer_engine.schemas.engines.prusa_slicer import (
+from pysl1c3r.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
     PSSLASlicerSettings,
 )
@@ -102,7 +102,7 @@ def main() -> None:
             if sys.platform != "darwin":
                 peak *= 1024
             measurement = Measurement(
-                package_version=version("slicer-engine"),
+                package_version=version("pysl1c3r"),
                 engine=args.engine,
                 model=model.resolve(),
                 iteration=iteration,

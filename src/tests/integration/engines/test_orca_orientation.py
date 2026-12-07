@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from slicer_engine import OrcaSlicer
-from slicer_engine.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
-from slicer_engine.schemas.engines.orca_slicer.options import TransformOptions
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from pysl1c3r.schemas.engines.orca_slicer.options import TransformOptions
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
