@@ -1,0 +1,16 @@
+# Tasks
+
+## 1. Reported defects
+
+- [ ] 1.1 Reproduce issues #1–#4 and #15 on the published wheels; fix confirmed defects and run targeted geometry and support regressions, or record evidence that each is resolved.
+- [ ] 1.2 Reproduce issue #14 on published wheels in a subprocess; fix confirmed process failures and test the original sequence on Linux and macOS.
+
+## 2. Continuous operation
+
+- [ ] 2.1 Run mixed FDM and SLA jobs, errors and recovery repeatedly on Linux and macOS; record peak and retained memory, process failures and workload details, and fix reproducible defects with regressions.
+
+## 3. Backend consistency
+
+- [ ] 3.1 Reproduce Prusa SLA estimate differences in issues #6 and #9 using matching settings; fix confirmed defects and document measured variability with regression tests.
+- [ ] 3.2 Compare Orca multi-plate estimates and exports across supported platforms and upstream for issue #11; fix confirmed defects and record settings, tolerances and regressions.
+- [ ] 3.3 Verify Dragonfruit CTB timing and resin fields for issue #12 against the format and compatible readers without adding UVTools; fix confirmed defects and test the resulting archive.
