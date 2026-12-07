@@ -3,7 +3,7 @@ use crate::core_io::{compute_bbox, load_binary_stl, read_positions_bin, write_bi
 use crate::layers::{self, TriangleSweep};
 use dragonfruit_slicing_engine::geometry::{parse_triangles, Triangle};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -244,6 +244,35 @@ pub fn mesh_volume(flat: &[f32], components: &[usize]) -> Result<f64, String> {
     }
     let volume: f64 = shells.values().map(|(volume, _)| volume).sum();
     Ok(volume.abs())
+}
+
+pub fn vertex_manifold(flat: &[f32]) -> bool {
+    let mut links: HashMap<Vertex, Vec<(Vertex, Vertex)>> = HashMap::new();
+    for triangle in flat.chunks_exact(9) {
+        let [a, b, c] = [0, 3, 6].map(|i| vertex_key(&triangle[i..i + 3]));
+        for (center, left, right) in [(a, b, c), (b, c, a), (c, a, b)] {
+            links.entry(center).or_default().push((left, right));
+        }
+    }
+    links.values().all(|edges| {
+        let mut neighbors: HashMap<Vertex, Vec<Vertex>> = HashMap::new();
+        for &(a, b) in edges {
+            neighbors.entry(a).or_default().push(b);
+            neighbors.entry(b).or_default().push(a);
+        }
+        if neighbors.is_empty() || neighbors.values().any(|vertices| vertices.len() != 2) {
+            return false;
+        }
+        let start = *neighbors.keys().next().unwrap();
+        let mut visited = HashSet::new();
+        let mut pending = vec![start];
+        while let Some(vertex) = pending.pop() {
+            if visited.insert(vertex) {
+                pending.extend(&neighbors[&vertex]);
+            }
+        }
+        visited.len() == neighbors.len()
+    })
 }
 
 pub fn mesh_components(triangles: &[Triangle]) -> Vec<usize> {
