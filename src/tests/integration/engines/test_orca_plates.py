@@ -234,8 +234,10 @@ def test_orca_selects_real_bambu_plate(
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize("release_memory", [True, False])
 def test_orca_real_plate_with_filament_profiles_and_following_job(
     tmp_path: Path,
+    release_memory: bool,
 ) -> None:
     # given
     project = (
@@ -254,15 +256,16 @@ import json
 import sys
 from pathlib import Path
 from pysl1c3r import OrcaSlicer
-from pysl1c3r.core import PrintTechnology
+from pysl1c3r.core import NativeSlicerError, PrintTechnology
 from pysl1c3r.engines.orca_slicer import orca
 from pysl1c3r.schemas.engines.orca_slicer import (
-    OrcaSlicerBBLSliceSettings, OrcaSlicerPrusaSlicerSettings,
-    OrcaSlicerPrusaSliceSettings,
+    OrcaMaterialAssignment, OrcaSlicerBBLSlicerSettings, OrcaSlicerBBLSliceSettings,
+    OrcaSlicerPrusaSlicerSettings, OrcaSlicerPrusaSliceSettings,
 )
 from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
 
-project, model, directory, profiles = map(Path, sys.argv[1:])
+project, model, directory, profiles = map(Path, sys.argv[1:5])
+release_memory = sys.argv[5] == "true"
 settings = OrcaSlicerBBLSliceSettings(
     outputdir=directory, plate_id=2, printer="Bambu Lab P1P 0.4 nozzle",
     process="0.20mm Standard @BBL P1P", filaments=["Generic PLA @BBL P1P"] * 4,
@@ -274,7 +277,9 @@ settings = OrcaSlicerBBLSliceSettings(
         tree_support_wall_count=0, outer_wall_filament_id=0,
     ),
 )
-engine = OrcaSlicer()
+engine = OrcaSlicer(slicer_settings=OrcaSlicerBBLSlicerSettings(
+    release_memory=release_memory,
+))
 estimate = engine.estimate(project, settings=settings)
 assert abs(estimate.material_g - 8.7623) < 0.09
 original_profiles = [str(profiles / name) for name in (
@@ -286,9 +291,17 @@ original_options = json.dumps({
 })
 original = orca.run(
     [str(model)], original_options, original_profiles, "{}", PrintTechnology.FDM,
-    "", "", 2, True, 2, [], 0, [], [], [],
+    "", "", 2, release_memory, 2, [], 0, [], [], [],
 )
 assert original.estimate.material_g > 0
+settings.material_assignments = [OrcaMaterialAssignment(object_index=0, filament_slot=5)]
+try:
+    engine.estimate(project, settings=settings)
+except NativeSlicerError as error:
+    assert "material assignment" in str(error)
+else:
+    raise AssertionError("Expected invalid filament slot to fail")
+settings.material_assignments = None
 result = engine.slice(project, settings=settings)
 assert abs(result.estimate.material_g - estimate.material_g) < 0.09
 assert result.settings.filament_notes == [""] * 4
@@ -298,7 +311,9 @@ settings = OrcaSlicerPrusaSliceSettings(
     options=PrintOptions(support_filament=2, support_interface_filament=2,
                          wipe_tower_x=[190], wipe_tower_y=[150]),
 )
-engine = OrcaSlicer(slicer_settings=OrcaSlicerPrusaSlicerSettings(threads=2))
+engine = OrcaSlicer(slicer_settings=OrcaSlicerPrusaSlicerSettings(
+    threads=2, release_memory=release_memory,
+))
 assert engine.estimate(model, settings=settings).material_g > 0
 """
 
@@ -312,6 +327,7 @@ assert engine.estimate(model, settings=settings).material_g > 0
             str(model),
             str(tmp_path),
             str(profiles),
+            str(release_memory).lower(),
         ],
         capture_output=True,
         text=True,

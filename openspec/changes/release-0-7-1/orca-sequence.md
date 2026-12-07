@@ -16,14 +16,17 @@ of those profiles, rather than claiming that the current public wrapper accepts
 those names. The snapshots in `src/tests/test_data/profiles/orca-issue-14` were
 resolved from the Orca Prusa profiles at commit `b605d36`, including their
 inheritance. A second wrapper job uses the currently supported CORE One profile.
+The sequence runs with memory release both enabled and disabled, as in #14,
+and checks that a valid export succeeds after an invalid filament assignment.
 
 The Orca source pinned by 0.7.0 (`40c05129f566f3aef354ef4f9a6b3761fc678365`)
 already checks `tool_ordering.has_wipe_tower()` before passing the fake tower
 to the conflict checker, matching the upstream fix identified in #14. The
 original 2.5.0 crash was reported against a local test build, not a released
-artifact. Source inspection alone does not establish that the released sequence
-runs: the profile merge must first be corrected and the regression run against
-fresh Linux and macOS artifacts.
+artifact. On each published 0.7.0 wheel, the original second job succeeds in
+isolation. Source inspection alone does not establish that the released
+sequence runs: the profile merge must first be corrected and the regression
+run against fresh Linux and macOS artifacts.
 
 A macOS arm64 test binding rebuilt from the corrected `runtime.cpp` and the
 existing 0.7.0 native build passes the original native sequence, estimate and
