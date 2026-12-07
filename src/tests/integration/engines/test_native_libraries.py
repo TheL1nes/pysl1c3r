@@ -107,6 +107,35 @@ def test_dragonfruit_info_checks_vertex_manifoldness(tmp_path: Path):
     # then
     assert closed.manifold
     assert not touching.manifold
+    assert closed.number_of_parts == 1
+    assert touching.number_of_parts == 2
+
+
+@pytest.mark.parametrize("count", [1, 2, 3])
+@pytest.mark.parametrize("interleaved", [False, True])
+def test_dragonfruit_info_counts_disconnected_parts(
+    tmp_path: Path, count: int, interleaved: bool
+) -> None:
+    # given
+    boxes = [
+        box_triangles((3 * i, 0, 0), (3 * i + 1, 1, 1)) for i in range(count)
+    ]
+    if interleaved:
+        triangles = b"".join(
+            box[offset : offset + 50]
+            for offset in range(0, len(boxes[0]), 50)
+            for box in boxes
+        )
+    else:
+        triangles = b"".join(boxes)
+    model = tmp_path / "disconnected.stl"
+    model.write_bytes(bytes(80) + struct.pack("<I", 12 * count) + triangles)
+
+    # when
+    info = DragonfruitSlicer().info(model)[0]
+
+    # then
+    assert info.number_of_parts == count
 
 
 def test_dragonfruit_info_detects_a_pinched_connected_mesh(tmp_path: Path):
