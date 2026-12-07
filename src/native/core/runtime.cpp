@@ -338,7 +338,11 @@ static DynamicPrintConfig load_configuration(const std::string& technology,
                     if (const auto* source = filament_configs.front().option(key)) destination->set(source);
                 } else {
                     auto* values = static_cast<ConfigOptionVectorBase*>(destination);
-                    values->resize(filaments);
+                    const auto* definition = print_config_def.get(key);
+                    const auto* fallback = definition ? definition->default_value.get() : nullptr;
+                    const auto* fallback_vector = dynamic_cast<const ConfigOptionVectorBase*>(fallback);
+                    if (fallback_vector && fallback_vector->empty()) fallback = nullptr;
+                    values->resize(filaments, fallback);
                     for (size_t i = 0; i < filaments; ++i)
                         if (const auto* source = filament_configs[i].option(key)) values->set_at(source, i, 0);
                 }
