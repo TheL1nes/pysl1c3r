@@ -6,6 +6,70 @@
 #include <cmath>
 #endif
 namespace slicer_engine {
+#ifndef PRUSA
+void recenter_plate(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, int width, int depth)
+{
+    using namespace Slic3r;
+    BoundingBoxf3 bounds;
+    size_t instance_count = 0;
+    for (const auto* object : model.objects)
+        for (const auto* instance : object->instances) {
+            bounds.merge(object->instance_bounding_box(*instance));
+            if (instance->printable) ++instance_count;
+        }
+    if (!bounds.defined) throw std::invalid_argument("Plate geometry is unavailable");
+    const size_t index = size_t(model.curr_plate_index);
+    auto* xs = config.option<ConfigOptionFloats>("wipe_tower_x");
+    auto* ys = config.option<ConfigOptionFloats>("wipe_tower_y");
+    if (xs && ys && !xs->empty() && !ys->empty()) {
+        if (xs->size() <= index) xs->values.resize(index + 1, xs->values.front());
+        if (ys->size() <= index) ys->values.resize(index + 1, ys->values.front());
+        Print print;
+        print.set_plate_origin(Vec3d::Zero());
+        print.set_plate_index(model.curr_plate_index);
+        const auto* printer_model = config.option<ConfigOptionString>("printer_model");
+        print.is_BBL_printer() = printer_model && printer_model->value.compare(0, 9, "Bambu Lab") == 0;
+        for (auto* object : model.objects) print.auto_assign_extruders(object);
+        print.apply(model, config);
+        const auto extruders = print.extruders(true);
+        if (!print.config().belt_printer.value && instance_count &&
+            (print.config().print_sequence.value != PrintSequence::ByObject || instance_count == 1) &&
+            (extruders.size() > 1 || print.enable_timelapse_print())) {
+            const auto& tower = print.wipe_tower_data(extruders.size());
+            const double x = xs->get_at(index), y = ys->get_at(index);
+            bounds.merge(Vec3d(x - tower.brim_width, y, 0));
+            bounds.merge(Vec3d(x + tower.width + tower.brim_width, y + tower.depth, 0));
+        }
+    }
+    Vec2d center(width / 2., depth / 2.);
+    Vec2d shared_center = Vec2d::Zero();
+    const auto* areas = config.option<ConfigOptionPointsGroups>("extruder_printable_area");
+    const auto* heights = config.option<ConfigOptionFloatsNullable>("extruder_printable_height");
+    if (areas && heights && !areas->values.empty() && areas->values.size() == heights->values.size()) {
+        BoundingBox shared({0, 0}, {width, depth});
+        for (const auto& area : areas->values) {
+            BoundingBox extruder;
+            for (const auto& point : area) extruder.merge({point.x(), point.y()});
+            shared.min = shared.min.cwiseMax(extruder.min);
+            shared.max = shared.max.cwiseMin(extruder.max);
+        }
+        shared_center = shared.center().cast<double>();
+    }
+    if (const auto* excluded = config.option<ConfigOptionPoints>("bed_exclude_area"); excluded && excluded->values.size() >= 4) {
+        const Vec2d excluded_size = excluded->values[2] - excluded->values[0];
+        if (excluded_size.x() > 0 && bounds.size().x() <= width - excluded_size.x()) center.x() += excluded_size.x() / 2.;
+        if (excluded_size.y() > 0 && bounds.size().y() <= depth - excluded_size.y()) center.y() += excluded_size.y() / 2.;
+    }
+    if (shared_center.x() != 0) center.x() = shared_center.x();
+    if (shared_center.y() != 0) center.y() = shared_center.y();
+    const Vec2d shift = center - bounds.center().head<2>();
+    for (auto* object : model.objects) object->translate_instances(Vec3d(shift.x(), shift.y(), 0));
+    if (xs && ys && !xs->empty() && !ys->empty()) {
+        xs->values[index] += shift.x();
+        ys->values[index] += shift.y();
+    }
+}
+#endif
 Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std::string& output,
              ConfigurationValidation* validation)
 {
@@ -14,6 +78,12 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
     Print print;
 #ifndef PRUSA
     print.set_plate_origin(Vec3d::Zero());
+    print.set_plate_index(model.curr_plate_index);
+    for (const char* key : {"wipe_tower_x", "wipe_tower_y"}) {
+        auto* positions = config.option<ConfigOptionFloats>(key);
+        if (positions && !positions->values.empty() && positions->size() <= size_t(model.curr_plate_index))
+            positions->values.resize(size_t(model.curr_plate_index) + 1, positions->values.front());
+    }
     const auto* printer_model = config.option<ConfigOptionString>("printer_model");
     print.is_BBL_printer() = printer_model && printer_model->value.compare(0, 9, "Bambu Lab") == 0;
 #endif
