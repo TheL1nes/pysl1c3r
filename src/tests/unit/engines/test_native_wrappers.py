@@ -413,12 +413,13 @@ def test_dragonfruit_default_settings_and_sync_delegation(
     model = tmp_path / "model.stl"
     model.touch()
     assert engine.estimate(model, settings=override).material_g == 1.2
-    files, serialized, output_mesh = driver.estimate.call_args.args
+    files, serialized, output_mesh, job = driver.estimate.call_args.args
     assert files == [model.resolve()]
     assert json.loads(serialized)["exposure_time_s"] == 4
     assert json.loads(serialized)["material_density_g_ml"] == 1.3
     assert json.loads(serialized)["threads"] == 3
     assert output_mesh is None
+    assert json.loads(job)["output_format"] == ".ctb"
     result = engine.slice(
         model, settings=DragonfruitSliceSettings(output=tmp_path)
     )
