@@ -19,6 +19,7 @@ __all__ = [
     "SupportProjectionWorkerError",
     "SupportScanMissedComponentError",
     "SupportScanTooLargeError",
+    "UnsupportedCtbTimingError",
 ]
 
 
@@ -75,6 +76,10 @@ class ModelWriteError(NativeSlicerError):
 
 class SliceArchiveError(NativeSlicerError):
     """The sliced archive could not be generated."""
+
+
+class UnsupportedCtbTimingError(InvalidSlicerSettingsError):
+    """The CTB format cannot represent the requested timing."""
 
 
 class EstimateSerializationError(NativeSlicerError):

@@ -5,7 +5,8 @@ mod supports;
 #[path = "sla/layers.rs"]
 mod layers;
 
-use dragonfruit_slicing_engine::{engine::slice_with_progress_v3_to_path, SliceJobV3};
+use dragonfruit_slicing_engine::{engine::slice_with_progress_v3_to_path, SliceJobV3, SlicerV3Error};
+use dragonfruit_slicing_engine::encoders::generated_plugin_encoders::ctb_encoder::estimate_print_time;
 use pyo3::{exceptions::PyValueError, prelude::*};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -19,6 +20,7 @@ pyo3::create_exception!(bindings, SupportCollisionError, PyValueError);
 pyo3::create_exception!(bindings, NoSupportContactsError, PyValueError);
 pyo3::create_exception!(bindings, BuildPlateExceededError, PyValueError);
 pyo3::create_exception!(bindings, InvalidSlicerSettingsError, PyValueError);
+pyo3::create_exception!(bindings, UnsupportedCtbTimingError, PyValueError);
 pyo3::create_exception!(bindings, ModelReadError, PyValueError);
 pyo3::create_exception!(bindings, InvalidModelGeometryError, PyValueError);
 pyo3::create_exception!(bindings, ModelWriteError, PyValueError);
@@ -32,6 +34,7 @@ fn dragonfruit_error(error: supports::DragonfruitError) -> PyErr {
         supports::DragonfruitError::NoContacts(message) => NoSupportContactsError::new_err(message),
         supports::DragonfruitError::BuildPlateExceeded(message) => BuildPlateExceededError::new_err(message),
         supports::DragonfruitError::InvalidSettings(message) => InvalidSlicerSettingsError::new_err(message),
+        supports::DragonfruitError::UnsupportedCtbTiming(message) => UnsupportedCtbTimingError::new_err(message),
         supports::DragonfruitError::ModelRead(message) => ModelReadError::new_err(message),
         supports::DragonfruitError::InvalidGeometry(message) => InvalidModelGeometryError::new_err(message),
         supports::DragonfruitError::ModelWrite(message) => ModelWriteError::new_err(message),
@@ -41,12 +44,23 @@ fn dragonfruit_error(error: supports::DragonfruitError) -> PyErr {
 }
 
 #[pyfunction]
-#[pyo3(signature = (files, settings_json, output_mesh=None))]
-fn estimate(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, output_mesh: Option<PathBuf>) -> PyResult<String> {
+#[pyo3(signature = (files, settings_json, output_mesh=None, job_json=None))]
+fn estimate(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, output_mesh: Option<PathBuf>, job_json: Option<String>) -> PyResult<String> {
     py.detach(move || -> Result<String, supports::DragonfruitError> {
         let settings: supports::Settings = serde_json::from_str(&settings_json).map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
         if files.is_empty() { return Err(supports::DragonfruitError::ModelRead("At least one model is required".into())); }
-        let (_, result) = supports::prepare(&files, &settings, output_mesh.as_ref(), false)?;
+        let (flat, mut result) = supports::prepare(&files, &settings, None, output_mesh.is_some())?;
+        if let Some(job_json) = job_json {
+            let job: SliceJobV3 = serde_json::from_str(&job_json).map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
+            if job.output_format == ".ctb" {
+                result.estimated_print_time = estimate_print_time(&job, result.layers)
+                    .map_err(|e| supports::DragonfruitError::UnsupportedCtbTiming(e.to_string()))?;
+            }
+        }
+        if let Some(path) = output_mesh {
+            core_io::write_binary_stl(&path, &flat).map_err(supports::DragonfruitError::ModelWrite)?;
+            result.output_mesh = Some(path);
+        }
         serde_json::to_string(&result).map_err(|e| supports::DragonfruitError::Serialization(e.to_string()))
     }).map_err(dragonfruit_error)
 }
@@ -67,12 +81,29 @@ fn slice(py: Python<'_>, files: Vec<PathBuf>, settings_json: String, job_json: S
         let settings: supports::Settings = serde_json::from_str(&settings_json).map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
         let pool = rayon::ThreadPoolBuilder::new().num_threads(settings.threads as usize).build().map_err(|e| supports::DragonfruitError::ProjectionWorker(e.to_string()))?;
         pool.install(|| {
-            let (flat, estimate) = supports::prepare(&files, &settings, None, true)?;
+            let (flat, mut estimate) = supports::prepare(&files, &settings, None, true)?;
             let mut job: SliceJobV3 = serde_json::from_str(&job_json).map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
             job.triangles_xyz = flat;
             job.total_layers = estimate.layers;
             job.model_triangle_count = estimate.model_triangle_count as u32;
-            slice_with_progress_v3_to_path(&job, &output, None, None).map_err(|e| supports::DragonfruitError::ArchiveWrite(e.to_string()))?;
+            if job.output_format == ".ctb" {
+                estimate.estimated_print_time = estimate_print_time(&job, estimate.layers)
+                    .map_err(|e| supports::DragonfruitError::UnsupportedCtbTiming(e.to_string()))?;
+                let mut metadata: serde_json::Value = serde_json::from_str(&job.metadata_json)
+                    .map_err(|e| supports::DragonfruitError::InvalidSettings(e.to_string()))?;
+                let object = metadata.as_object_mut().ok_or_else(||
+                    supports::DragonfruitError::InvalidSettings("Metadata must be a JSON object".to_string()))?;
+                object.insert("slicerEngineEstimate".to_string(), serde_json::json!({
+                    "materialMl": estimate.material_ml,
+                    "materialG": estimate.material_g,
+                }));
+                job.metadata_json = serde_json::to_string(&metadata)
+                    .map_err(|e| supports::DragonfruitError::Serialization(e.to_string()))?;
+            }
+            slice_with_progress_v3_to_path(&job, &output, None, None).map_err(|e| match e {
+                SlicerV3Error::UnsupportedCtbTiming(message) => supports::DragonfruitError::UnsupportedCtbTiming(message),
+                other => supports::DragonfruitError::ArchiveWrite(other.to_string()),
+            })?;
             serde_json::to_string(&estimate).map_err(|e| supports::DragonfruitError::Serialization(e.to_string()))
         })
     }).map_err(dragonfruit_error)
@@ -140,6 +171,7 @@ fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("NoSupportContactsError", m.py().get_type::<NoSupportContactsError>())?;
     m.add("BuildPlateExceededError", m.py().get_type::<BuildPlateExceededError>())?;
     m.add("InvalidSlicerSettingsError", m.py().get_type::<InvalidSlicerSettingsError>())?;
+    m.add("UnsupportedCtbTimingError", m.py().get_type::<UnsupportedCtbTimingError>())?;
     m.add("ModelReadError", m.py().get_type::<ModelReadError>())?;
     m.add("InvalidModelGeometryError", m.py().get_type::<InvalidModelGeometryError>())?;
     m.add("ModelWriteError", m.py().get_type::<ModelWriteError>())?;
@@ -151,6 +183,6 @@ fn bindings(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(info, m)?)?;
     m.add_function(wrap_pyfunction!(export_project, m)?)?;
     m.add_function(wrap_pyfunction!(preview_layers, m)?)?;
-    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "estimate", "export_project", "fits_build_volume", "info", "preview_layers", "slice"])?;
+    m.add("__all__", vec!["AmbiguousSupportGeometryError", "BuildPlateExceededError", "EstimateSerializationError", "InvalidModelGeometryError", "InvalidSlicerSettingsError", "ModelReadError", "ModelWriteError", "NoSupportContactsError", "SliceArchiveError", "SupportCollisionError", "SupportLimitExceededError", "SupportProjectionWorkerError", "SupportScanMissedComponentError", "SupportScanTooLargeError", "UnsupportedCtbTimingError", "estimate", "export_project", "fits_build_volume", "info", "preview_layers", "slice"])?;
     Ok(())
 }
