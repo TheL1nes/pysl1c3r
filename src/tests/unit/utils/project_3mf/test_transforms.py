@@ -3,10 +3,10 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFUnit,
 )
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 
 __all__: list[str] = []
 
@@ -116,7 +116,7 @@ def test_component_placement_limit(tmp_path, monkeypatch):
             '<build><item objectid="2"/></build></model>',
         )
     monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf.placement.MODEL_PLACEMENT_LIMIT", 1
+        "pysl1c3r.utils.project_3mf.placement.MODEL_PLACEMENT_LIMIT", 1
     )
     with pytest.raises(ValueError, match="component placement limit"):
         inspect_3mf_structure(project)

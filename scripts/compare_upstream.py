@@ -12,28 +12,28 @@ from zipfile import ZipFile
 
 from pydantic import BaseModel, Field
 
-from slicer_engine import OrcaSlicer, PrusaSlicer, PrusaSlicerSLA
-from slicer_engine.engines.orca_slicer.slice_files import (
+from pysl1c3r import OrcaSlicer, PrusaSlicer, PrusaSlicerSLA
+from pysl1c3r.engines.orca_slicer.slice_files import (
     generate_orca_slicer_slice_files,
 )
-from slicer_engine.engines.prusa_slicer.fdm.slicer import PSFDMSlicer
-from slicer_engine.engines.prusa_slicer.sla.slicer import PSSLASlicer
-from slicer_engine.schemas.engines.estimate import PrintEstimate
-from slicer_engine.schemas.engines.orca_slicer import (
+from pysl1c3r.engines.prusa_slicer.fdm.slicer import PSFDMSlicer
+from pysl1c3r.engines.prusa_slicer.sla.slicer import PSSLASlicer
+from pysl1c3r.schemas.engines.estimate import PrintEstimate
+from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerBBLSlicerSettings,
     OrcaSlicerBBLSliceSettings,
 )
-from slicer_engine.schemas.engines.orca_slicer.options.process_options import (
+from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
     OrcaSlicerProcessOptions,
     SupportOptions,
 )
-from slicer_engine.schemas.engines.prusa_slicer import (
+from pysl1c3r.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
     PSFDMSliceSettings,
     PSSLASlicerSettings,
     PSSLASliceSettings,
 )
-from slicer_engine.schemas.engines.prusa_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.prusa_slicer.input import PrintOptions
 
 __all__ = ["Comparison", "ReferenceEstimate", "main"]
 

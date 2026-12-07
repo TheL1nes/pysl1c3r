@@ -4,11 +4,11 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine.schemas.engines.project_3mf import (
+from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPaintMaterial,
     Project3MFPaintRegion,
 )
-from slicer_engine.utils.project_3mf.paint import paint_3mf
+from pysl1c3r.utils.project_3mf.paint import paint_3mf
 
 __all__: list[str] = []
 

@@ -3,16 +3,16 @@ from pathlib import Path
 
 import pytest
 
-from slicer_engine import OrcaSlicer
-from slicer_engine.core import NativeSlicerError
-from slicer_engine.schemas.engines.orca_slicer import (
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.core import NativeSlicerError
+from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaMaterialAssignment,
     OrcaSlicerBBLSliceSettings,
     OrcaSlicerPrusaSlicerSettings,
     OrcaSlicerPrusaSliceSettings,
 )
-from slicer_engine.schemas.engines.orca_slicer.input import PrintOptions
-from slicer_engine.schemas.engines.orca_slicer.options.filament_options import (
+from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
+from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
     OrcaSlicerFilamentOptions,
     TemperatureOptions,
 )

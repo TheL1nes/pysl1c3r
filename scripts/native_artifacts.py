@@ -97,12 +97,12 @@ def native_revision(root: Path, backend: Backend) -> str:
 
 def is_native_file(name: str, backend: Backend) -> bool:
     folder = BINDINGS[backend].split("/")[0]
-    license_file = name.startswith(f"slicer_engine/licenses/{backend}/") or (
-        name == f"slicer_engine/licenses/{backend}-LICENSE"
+    license_file = name.startswith(f"pysl1c3r/licenses/{backend}/") or (
+        name == f"pysl1c3r/licenses/{backend}-LICENSE"
     )
     return license_file or (
         name.startswith(
-            (f"slicer_engine/engines/{folder}/", "slicer_engine/engines/lib/")
+            (f"pysl1c3r/engines/{folder}/", "pysl1c3r/engines/lib/")
         )
         and (".so" in Path(name).suffixes or name.endswith(".dylib"))
     )
@@ -117,7 +117,7 @@ def pack_native(wheel: Path, output: Path, backend: Backend) -> None:
         ]
         binding = BINDINGS[backend]
         if not any(
-            f"slicer_engine/engines/{binding}{suffix}" in names
+            f"pysl1c3r/engines/{binding}{suffix}" in names
             for suffix in EXTENSION_SUFFIXES
         ):
             raise ValueError(f"Wheel is missing native binding: {binding}")

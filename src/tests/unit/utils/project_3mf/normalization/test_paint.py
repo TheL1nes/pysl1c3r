@@ -3,7 +3,7 @@ from random import Random
 
 import pytest
 
-from slicer_engine.utils.project_3mf.normalization.paint import (
+from pysl1c3r.utils.project_3mf.normalization.paint import (
     paint_plan,
     reflect_paint,
     validate_paint,

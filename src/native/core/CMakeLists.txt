@@ -99,7 +99,7 @@ if(SLICER_ENGINE_BACKEND STREQUAL "prusa")
         endif()
         if(NOT APPLE)
             install(TARGETS OCCTWrapper RUNTIME_DEPENDENCY_SET native_dependencies
-                LIBRARY DESTINATION slicer_engine/engines/prusa_slicer COMPONENT python)
+                LIBRARY DESTINATION pysl1c3r/engines/prusa_slicer COMPONENT python)
         endif()
     else()
         message(FATAL_ERROR "Prusa core must provide OCCTWrapper for STEP import")
@@ -127,12 +127,12 @@ set_target_properties(${module} PROPERTIES INSTALL_RPATH "${native_rpath}")
 if(APPLE)
     # delocate bundles dylibs and repairs their install names in the finished wheel.
     install(TARGETS ${module}
-        LIBRARY DESTINATION slicer_engine/engines/${SLICER_ENGINE_BACKEND}_slicer COMPONENT python)
+        LIBRARY DESTINATION pysl1c3r/engines/${SLICER_ENGINE_BACKEND}_slicer COMPONENT python)
 else()
     install(TARGETS ${module} RUNTIME_DEPENDENCY_SET native_dependencies
-        LIBRARY DESTINATION slicer_engine/engines/${SLICER_ENGINE_BACKEND}_slicer COMPONENT python)
-    install(RUNTIME_DEPENDENCY_SET native_dependencies DESTINATION slicer_engine/engines/lib COMPONENT python
+        LIBRARY DESTINATION pysl1c3r/engines/${SLICER_ENGINE_BACKEND}_slicer COMPONENT python)
+    install(RUNTIME_DEPENDENCY_SET native_dependencies DESTINATION pysl1c3r/engines/lib COMPONENT python
         POST_EXCLUDE_REGEXES "/lib(c|m|pthread|dl|rt|util|resolv)\\.so\\." "/ld-linux[^/]*\\.so")
 endif()
 find_file(upstream_license NAMES LICENSE LICENSE.txt PATHS "${SLICER_ENGINE_SOURCE}" NO_DEFAULT_PATH REQUIRED)
-install(FILES "${upstream_license}" DESTINATION slicer_engine/licenses RENAME "${SLICER_ENGINE_BACKEND}-LICENSE" COMPONENT python)
+install(FILES "${upstream_license}" DESTINATION pysl1c3r/licenses RENAME "${SLICER_ENGINE_BACKEND}-LICENSE" COMPONENT python)

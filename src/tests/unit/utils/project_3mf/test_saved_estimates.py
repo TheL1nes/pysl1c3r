@@ -3,8 +3,8 @@ from zipfile import ZipFile
 
 import pytest
 
-from slicer_engine.schemas.engines.project_3mf import Project3MFSource
-from slicer_engine.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.schemas.engines.project_3mf import Project3MFSource
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 
 __all__: list[str] = []
 
@@ -89,7 +89,7 @@ def test_slice_information_size_limit(tmp_path, monkeypatch):
         archive.writestr("3D/3dmodel.model", MODEL)
         archive.writestr("Metadata/slice_info.config", "<config/>")
     monkeypatch.setattr(
-        "slicer_engine.utils.project_3mf.estimate.SLICE_INFO_SIZE_LIMIT", 1
+        "pysl1c3r.utils.project_3mf.estimate.SLICE_INFO_SIZE_LIMIT", 1
     )
     with pytest.raises(
         ValueError, match="slice information exceeds size limit"
