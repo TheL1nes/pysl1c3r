@@ -106,7 +106,7 @@ fn info(py: Python<'_>, file: PathBuf) -> PyResult<String> {
             number_of_facets: flat.len() / 9,
             volume,
             number_of_parts: components.iter().max().map(|n| n + 1).unwrap_or(0),
-            manifold: true,
+            manifold: supports::vertex_manifold(&flat),
         }).map_err(|e| e.to_string())
     }).map_err(PyValueError::new_err)
 }
