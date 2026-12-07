@@ -9,6 +9,26 @@ python -m pip uninstall slicer-engine
 python -m pip install pysl1c3r==0.7.0
 ```
 
+Update both top-level and nested imports:
+
+```python
+# Before (0.6.x)
+from slicer_engine import PrusaSlicer, PrusaSlicerSLA
+from slicer_engine.schemas.engines.prusa_slicer import PSFDMSliceSettings, PSSLASliceSettings
+```
+
+```python
+# After (0.7.0)
+from pathlib import Path
+from pysl1c3r import PrusaSlicer, PrusaSlicerSLA
+from pysl1c3r.schemas.engines.prusa_slicer import PSFDMSliceSettings, PSSLASliceSettings
+
+model = Path("model.stl")
+fdm_estimate = PrusaSlicer().estimate(model, settings=PSFDMSliceSettings(output=Path(".")))
+sla_estimate = PrusaSlicerSLA().estimate(model, settings=PSSLASliceSettings(output=Path(".")))
+print(fdm_estimate.material_g, sla_estimate.material_g)
+```
+
 ```python
 from pathlib import Path
 from pysl1c3r import PrusaSlicer
