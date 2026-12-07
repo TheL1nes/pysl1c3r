@@ -31,5 +31,11 @@ run against fresh Linux and macOS artifacts.
 A macOS arm64 test binding rebuilt from the corrected `runtime.cpp` and the
 existing 0.7.0 native build passes the original native sequence, estimate and
 export, and the current-profile wrapper job. The related plate and material
-tests also passed (10 tests). This local build is not a release artifact; Linux
-and macOS CI and final wheel verification are still required.
+tests also passed (10 tests). This local build is not a release artifact.
+
+Pipeline 4826 built and tested a macOS 27 arm64 wheel containing the fix:
+441 tests passed. The wheel SHA-256 is
+`a67baeb42eeffa2f983bcf36bda2eba03ad77c64d2a5385fc7df02e1806e160e`.
+The expanded sequence, including both memory-release settings and recovery
+after a rejected assignment, also passed against that installed wheel in two
+separate subprocess tests. Linux artifact and CI verification remain pending.
