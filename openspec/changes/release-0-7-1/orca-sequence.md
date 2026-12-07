@@ -1,0 +1,32 @@
+# Orca sequential jobs: issue #14
+
+The published 0.7.0 Linux x86_64 and macOS arm64 wheels both reject the first
+job from #14 when its four filament profiles are supplied explicitly. The
+project contains an empty `filament_notes` vector; the profile merge resizes
+it without a default and raises `ConfigOptionVector::resize(): No default
+value provided`. This prevents the published wheel from reaching the second
+job, independently of the original crash.
+
+The regression retains the original project, plate, P1P settings, four Generic
+PLA profiles, box geometry, two Prusament PLA slots, soluble process, support
+slots, tower position and `threads=2`. The released wrapper no longer exposes
+the historical CORE One MMU3 printer and soluble process profile names. The
+second job therefore calls the released native binding with resolved snapshots
+of those profiles, rather than claiming that the current public wrapper accepts
+those names. The snapshots in `src/tests/test_data/profiles/orca-issue-14` were
+resolved from the Orca Prusa profiles at commit `b605d36`, including their
+inheritance. A second wrapper job uses the currently supported CORE One profile.
+
+The Orca source pinned by 0.7.0 (`40c05129f566f3aef354ef4f9a6b3761fc678365`)
+already checks `tool_ordering.has_wipe_tower()` before passing the fake tower
+to the conflict checker, matching the upstream fix identified in #14. The
+original 2.5.0 crash was reported against a local test build, not a released
+artifact. Source inspection alone does not establish that the released sequence
+runs: the profile merge must first be corrected and the regression run against
+fresh Linux and macOS artifacts.
+
+A macOS arm64 test binding rebuilt from the corrected `runtime.cpp` and the
+existing 0.7.0 native build passes the original native sequence, estimate and
+export, and the current-profile wrapper job. The related plate and material
+tests also passed (10 tests). This local build is not a release artifact; Linux
+and macOS CI and final wheel verification are still required.
