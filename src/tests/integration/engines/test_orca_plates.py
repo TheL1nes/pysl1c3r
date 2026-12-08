@@ -11,7 +11,10 @@ import pytest
 from pysl1c3r import OrcaSlicer
 from pysl1c3r.core import NativeSlicerError
 from pysl1c3r.engines.orca_slicer.slicer import project_plate
-from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+from pysl1c3r.schemas.engines.orca_slicer import (
+    OrcaSlicerBBLSlicerSettings,
+    OrcaSlicerBBLSliceSettings,
+)
 from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
 from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 from tests.fixtures.meshes import box_triangles
@@ -303,6 +306,53 @@ def test_orca_selects_real_bambu_plate(
     )
 
 
+@pytest.mark.native_slicer
+def test_orca_plate_estimate_matches_export(tmp_path: Path) -> None:
+    # given
+    project = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        plate_id=2,
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=[
+            "Generic PLA @BBL P1P",
+            "Generic PLA @BBL P1P",
+            "Generic PLA @BBL P1P",
+            "Generic PLA @BBL P1P",
+        ],
+        options=PrintOptions(
+            curr_bed_type="Textured PEI Plate",
+            enable_prime_tower=True,
+            wipe_tower_x=[15],
+            wipe_tower_y=[150],
+            printable_area=[(0, 0), (370.85, 0), (370.85, 284), (0, 284)],
+            machine_start_gcode="",
+            change_filament_gcode="",
+            raft_first_layer_expansion=0,
+            internal_solid_filament_id=0,
+            sparse_infill_filament_id=0,
+            tree_support_wall_count=0,
+            outer_wall_filament_id=0,
+        ),
+    )
+    engine = OrcaSlicer(slicer_settings=OrcaSlicerBBLSlicerSettings(threads=1))
+
+    # when
+    estimate = engine.estimate(project, settings=settings)
+    result = engine.slice(project, settings=settings)
+
+    # then
+    # This fixture differs by 1.20 s across the tested platforms.
+    assert estimate.estimated_print_time == pytest.approx(5192.2, abs=3)
+    assert result.estimate.estimated_print_time == estimate.estimated_print_time
+    assert result.estimate.material_ml == estimate.material_ml
+    assert result.output_path.is_file()
+
+
 @pytest.fixture
 def bambu_plate_settings(tmp_path: Path) -> OrcaSlicerBBLSliceSettings:
     return OrcaSlicerBBLSliceSettings(
@@ -513,6 +563,48 @@ def test_orca_moves_model_and_tower_together_on_smaller_bed(
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize("size", [220, 256])
+def test_orca_positions_project_on_centered_bed(
+    size: int, bambu_plate_settings: OrcaSlicerBBLSliceSettings
+) -> None:
+    # given
+    project = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    assert bambu_plate_settings.options is not None
+    options = bambu_plate_settings.options
+    engine = OrcaSlicer()
+    positions = []
+
+    # when
+    for origin in (0, -size / 2):
+        options.printable_area = [
+            (origin, origin),
+            (origin + size, origin),
+            (origin + size, origin + size),
+            (origin, origin + size),
+        ]
+        options.wipe_tower_x = [15 + origin, 15 + origin]
+        options.wipe_tower_y = [150 + origin, 150 + origin]
+        result = engine.slice(project, settings=bambu_plate_settings)
+        object_code = result.output_path.read_text().split(
+            "; start printing object", 1
+        )[1]
+        line = next(
+            line for line in object_code.splitlines() if line.startswith("G1 X")
+        )
+        positions.append(tuple(float(value[1:]) for value in line.split()[1:3]))
+
+    # then
+    for axis in (0, 1):
+        assert positions[1][axis] - positions[0][axis] == pytest.approx(
+            -size / 2, abs=0.01
+        )
+        assert -size / 2 <= positions[1][axis] <= size / 2
+
+
+@pytest.mark.native_slicer
 def test_orca_centers_smaller_bed_on_shared_extruder_area(
     bambu_plate_settings: OrcaSlicerBBLSliceSettings,
 ) -> None:
@@ -539,6 +631,42 @@ def test_orca_centers_smaller_bed_on_shared_extruder_area(
 
     # then
     assert positions[1] - positions[0] == pytest.approx(10, abs=0.01)
+
+
+@pytest.mark.native_slicer
+def test_orca_centers_on_shared_extruder_area_at_zero(
+    bambu_plate_settings: OrcaSlicerBBLSliceSettings,
+) -> None:
+    # given
+    project = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    assert bambu_plate_settings.options is not None
+    options = bambu_plate_settings.options
+    options.printable_area = [
+        (-100, -100),
+        (120, -100),
+        (120, 120),
+        (-100, 120),
+    ]
+    options.extruder_printable_height = [220]
+    options.wipe_tower_x = [-85, -85]
+    options.wipe_tower_y = [50, 50]
+    engine = OrcaSlicer()
+    positions = []
+
+    # when
+    for right in (60, 40):
+        options.extruder_printable_area = [
+            [(-40, -100), (right, -100), (right, 120), (-40, 120)]
+        ]
+        result = engine.slice(project, settings=bambu_plate_settings)
+        assert result.settings.wipe_tower_x is not None
+        positions.append(result.settings.wipe_tower_x[1])
+
+    # then
+    assert positions[1] - positions[0] == pytest.approx(-10, abs=0.01)
 
 
 @pytest.mark.native_slicer

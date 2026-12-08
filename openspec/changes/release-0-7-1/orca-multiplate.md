@@ -3,6 +3,76 @@
 This investigation is incomplete. The tests below use candidate wheels, not a
 published 0.7.1 release, and do not establish physical print quality.
 
+Review of commit `4425cda2` found that a plate translated to a printer bed
+spanning -128 to 128 mm was still exported in the original positive coordinate
+space. Its first object move was at (241.374, 179.798) mm despite the emitted
+bed bounds. The corrected candidate accounts for the bed origin and accepts
+zero as a valid shared-extruder-area center. Regression tests exercise shifted
+256 mm and 220 mm beds and an extruder area centered at zero. Both shifted-bed
+cases fail on the macOS CI wheel for `4425cda2`; the extruder-area case fails
+on the intermediate local build before the zero-center correction.
+
+Pipeline 4836 built and tested commit `4425cda2` on macOS arm64 (458 tests
+passed). Its wheel
+SHA-256 is `9376b0693db7c4a7cf5969034472c58dadbe8263ffeb7000e3c34388be335aba`.
+With the diagnostic settings below, two estimates and the slice result were
+identical: 5192.199485 s and 7.066406 ml. This is a candidate wheel, not a
+published release.
+
+For an interim Linux comparison, the Orca native artifact built by job 25732
+(SHA-256 `cfe797c7f582e69daca545c36c6f989e767327fb3db263522c7d2c9ebb4307f9`)
+was overlaid on the prior Linux candidate wheel (SHA-256
+`b014646be1150876eeb985108072d59e8294ed3c227d113fc51f16805d9fd6c3`).
+On the same input and diagnostic settings, its two estimates and slice result
+all reported 5193.393927 s and 7.066405 ml. The platform times differed by
+1.194442 s; the emitted configuration blocks matched exactly, while the
+Linux and macOS exports had 39,114 and 39,058 motion lines. This is an
+assembled diagnostic environment, not the combined wheel built by Linux CI.
+Its G-code SHA-256 was
+`9bcb38cc0258e70ae9e4e2303e5e1607ff2045b350b2a50e4409370ba3e66f4c`.
+The combined Linux wheel from job 25738 (458 tests passed), SHA-256
+`b1d560d5ded93432c5f8061821b6cb83ee47eb478983e919b93ceedda2a87afa`,
+reproduced the same estimates, material and motion lines. Its emitted
+configuration block also matched the macOS wheel's block. Its G-code SHA-256
+was `9f387b2c55733699354d2fc0bf5b3dc5d5d8f8bcebae2298cc8e87d90dfc3401`.
+The 3 s test tolerance covers the observed 1.194442 s platform difference
+and rounded upstream time for this fixture; it is not a general error bound.
+
+With matching bed dimensions, height and exclusion area, the official 2.5.3
+CLI's first object travel matched the candidate at (243.374, 154.238) mm; both
+reported 1 h 26 m 32 s and rounded material totals of 2.63, 1.74, 1.08 and
+1.62 ml. The CLI used a copy of the input project and 52 emitted configuration
+entries differed, including filament identifiers and per-slot values. Tower
+commands also differed. These observations therefore do not establish full
+settings or G-code equivalence.
+
+In a further macOS control, the two project objects and plate references were
+swapped, moving the selected object from plate 2 to plate 1 while retaining its
+plate-local position. Both projects had two plates; the temporary input SHA-256
+was `370db2373481da0a5c4fff79bb1862e9ce934075122bae39e5485009b675ad32`.
+The official CLI's plate-1 export and the candidate's plate-2 export had the
+same 39,058 `G0`/`G1`/`G2`/`G3` lines beginning with a command and a space.
+The official plate-2 export had 38,925 such lines; its first difference from
+the candidate was move 331, in the tower wipe. Selected tower coordinates and
+the emitted wipe distance, speed and retraction length matched. Upstream
+`GCode.cpp` adds the plate origin when setting the end position but omits it
+when storing that tool change's wipe path. The observation is consistent with
+this omission, but swapping plates also changes project metadata, so it does
+not isolate the source line or establish full configuration equivalence.
+
+An isolated local macOS experiment used the same original project and settings
+in three scratch bindings. With plate origin zero, the candidate produced
+39,058 motion lines and estimated 5192.199485 s. Translating the model and
+plate origin together by 444 mm produced 38,925 motion lines and 5192.465691 s;
+its motion lines matched the official plate-2 export exactly. A third binding
+kept the 444 mm translation and changed only the upstream wipe-path conversion
+to add `plate_origin_2d`. It produced 39,058 motion lines and 5192.204254 s.
+Against the zero-origin candidate, 55 motion lines differed numerically, with
+maximum absolute differences of 0.001 mm in X/I and 0.00002 in E. This isolates
+the omitted origin as the cause of the observed tower-wipe difference for this
+input. The translated and patched bindings are experiments, not CI artifacts;
+the result does not explain the separate Linux/macOS differences.
+
 The Linux and macOS candidate wheels from pipelines 4829 and 4831 were run on
 plate 2 of `kuwait-multiplate.3mf` with the same explicitly selected profiles,
 four Generic PLA slots and one native thread. Linux reported 5277.679699 s and
@@ -10,6 +80,86 @@ four Generic PLA slots and one native thread. Linux reported 5277.679699 s and
 repeated estimates matched its export result. This diagnostic used modified
 machine and tool-change scripts and a 370.85 × 284 mm build area; it does not
 establish a general cross-platform error bound.
+
+A control using both platform wheels from pipeline 4835 repeated that input
+with one thread. With default wipe and arc fitting, Linux and macOS reported
+5277.679699 s and 5276.487640 s. With `wipe=[False] * 4` and
+`enable_arc_fitting="disabled"`, they reported 5313.465680 s and
+5311.592679 s; each platform's two estimates matched its slice result. The
+disabled-setting exports had identical G-code configuration blocks and zero
+wipe markers, but 53,851 and 53,682 motion lines respectively. Their first
+different movement was on the first layer, at the beginning of an outer wall:
+Linux started at (186.311, 140.298) mm and extruded to (186.374, 140.238),
+whereas macOS started directly at (186.374, 140.238). Both continued to
+(186.441, 140.311). The difference therefore persists without wipe and arc
+fitting in this control; it does not identify whether the earlier geometry,
+seam selection or another step caused it. These wheels precede the plate
+positioning change and are not release artifacts. Their SHA-256 values were
+`b014646be1150876eeb985108072d59e8294ed3c227d113fc51f16805d9fd6c3`
+(Linux) and
+`0d3a4eef25367effe57201e6200e862f56ec2f8f7552f8c8ef3895573c4023f1`
+(macOS). The corresponding disabled-setting G-code SHA-256 values were
+`549e91c5e645dc65d80a5e97335bd5bde001cb0ce2b273416b8dd33e36edd3ae`
+and `470080e3e62470b63347fecc5c9ac77cf9f481e754c4b7f8982d0f1d7102dd24`.
+
+Changing only `seam_position` from `aligned` to `nearest` in that no-wipe,
+no-arc control reduced the time difference from 1.873001 s to 1.028674 s
+(Linux 5312.815322 s, macOS 5311.786648 s). Both platforms again repeated
+their estimate exactly and matched it to their slice result. The emitted
+configuration blocks matched; the first motion difference moved from the
+first layer to the fourth, at an inner-wall start. The exports had 53,707 and
+53,643 motion lines. This shows the output depends on the seam strategy for
+this model, but does not prove that seam selection is the root cause or rule
+out differences in the input to that step.
+
+The official Linux 2.5.3 AppImage SHA-256 matched the GitHub release digest
+`9f267beb0d6264d0326c888616d2a5a81461acb847de1c44a5a3178b3049b89a`.
+The host lacked OpenGL and GTK/WebKit libraries; Ubuntu packages were
+downloaded and extracted into a temporary directory, without installation,
+and the executable was run against those libraries. The wrapper does not
+acquire these dependencies.
+
+Official Orca 2.5.3 on Linux and macOS sliced the same compatible 3MF
+(`a5e448f84213a71ad048d12f513a987a934f7b9ac11365a585db4628c873da6a`)
+and the same profile files. Their emitted configuration blocks matched exactly
+and rounded per-filament volumes were 2.63, 1.74, 1.08 and 1.62 ml on both.
+Their rounded total times were 1 h 26 m 33 s and 1 h 26 m 32 s; the exports
+contained 38,981 and 38,925 motion lines. The first difference was on the
+first layer, at an outer-wall start: Linux travelled to (243.310, 154.298) mm
+and printed an arc to (243.374, 154.238), while macOS travelled directly to
+the latter point. Both then printed to (243.441, 154.311). Linux output
+SHA-256 was `85307bde469c388842e6437fe5d863756e23b70e436efd8a7e80ae162f13a695`;
+macOS output SHA-256 was
+`d47c212831c4fe5b9f1166e1c60b4f1826f2bc2e613abf91f202c0ffbd764456`.
+This establishes a similar cross-platform toolpath difference in upstream
+for this input, independently of the wrapper; it does not identify whether
+geometry, segmentation, seam placement, or another upstream step causes it.
+
+Repeating the official-application comparison with wiping and arc fitting
+disabled produced identical emitted configuration blocks and zero wipe
+markers. The Linux and macOS exports contained 53,850 and 53,682 motion
+lines, with rounded total times of 1 h 27 m 9 s and 1 h 27 m 7 s. Their first
+difference was again the first-layer outer-wall start at (243.310, 154.298)
+versus (243.374, 154.238) mm. Thus the corresponding wrapper observation also
+occurs in upstream without wiping and arcs. For this first wall, the shared
+vertices match; the Linux endpoint lies within 0.0003 mm of a segment printed
+by macOS, and the macOS endpoint lies within 0.0002 mm of a segment printed
+by Linux. The exported G-code is rounded to 0.001 mm. This indicates different
+start and end positions on that contour, but does not establish that the
+remaining contours or the pre-G-code geometry are identical. Linux output SHA-256 was
+`c07abdac551e8cec5f4afac6a2c5edf0d5a3bf8d042ddfa0681c326b089b0f29`;
+macOS output SHA-256 was
+`2cd5e4d401b422fcadd91463f7e87bdfb66a26ba80223639ff148683ba2f0071`.
+
+Earlier diagnostic builds of the 2.5.0 backend recorded identical perimeter
+polylines before G-code generation on this model, but differing seam starts.
+They also showed that the platforms' `std::shuffle` implementations gave
+different orders to the seam-visibility mesh decimator; replacing that shuffle
+in both diagnostic builds reduced, but did not eliminate, the time difference.
+The detailed controls and their limitations are recorded in
+[issue #11](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/11). Those
+results identify contributing behavior in that version and input; they do not
+prove the entire 2.5.3 difference has the same cause.
 
 The official OrcaSlicer 2.5.3 macOS application matches the pinned backend
 revision `40c05129f566f3aef354ef4f9a6b3761fc678365`. On two single-plate STL

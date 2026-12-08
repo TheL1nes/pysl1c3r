@@ -7,9 +7,10 @@
 #endif
 namespace slicer_engine {
 #ifndef PRUSA
-void recenter_plate(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, int width, int depth)
+void recenter_plate(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const Slic3r::BoundingBoxf& bed)
 {
     using namespace Slic3r;
+    const int width = bed.size().x(), depth = bed.size().y();
     BoundingBoxf3 bounds;
     size_t instance_count = 0;
     for (const auto* object : model.objects)
@@ -41,12 +42,13 @@ void recenter_plate(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, in
             bounds.merge(Vec3d(x + tower.width + tower.brim_width, y + tower.depth, 0));
         }
     }
-    Vec2d center(width / 2., depth / 2.);
+    Vec2d center = bed.center();
     Vec2d shared_center = Vec2d::Zero();
+    bool has_shared_area = false;
     const auto* areas = config.option<ConfigOptionPointsGroups>("extruder_printable_area");
     const auto* heights = config.option<ConfigOptionFloatsNullable>("extruder_printable_height");
     if (areas && heights && !areas->values.empty() && areas->values.size() == heights->values.size()) {
-        BoundingBox shared({0, 0}, {width, depth});
+        BoundingBox shared({int(bed.min.x()), int(bed.min.y())}, {int(bed.max.x()), int(bed.max.y())});
         for (const auto& area : areas->values) {
             BoundingBox extruder;
             for (const auto& point : area) extruder.merge({point.x(), point.y()});
@@ -54,14 +56,14 @@ void recenter_plate(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, in
             shared.max = shared.max.cwiseMin(extruder.max);
         }
         shared_center = shared.center().cast<double>();
+        has_shared_area = true;
     }
     if (const auto* excluded = config.option<ConfigOptionPoints>("bed_exclude_area"); excluded && excluded->values.size() >= 4) {
         const Vec2d excluded_size = excluded->values[2] - excluded->values[0];
         if (excluded_size.x() > 0 && bounds.size().x() <= width - excluded_size.x()) center.x() += excluded_size.x() / 2.;
         if (excluded_size.y() > 0 && bounds.size().y() <= depth - excluded_size.y()) center.y() += excluded_size.y() / 2.;
     }
-    if (shared_center.x() != 0) center.x() = shared_center.x();
-    if (shared_center.y() != 0) center.y() = shared_center.y();
+    if (has_shared_area) center = shared_center;
     const Vec2d shift = center - bounds.center().head<2>();
     for (auto* object : model.objects) object->translate_instances(Vec3d(shift.x(), shift.y(), 0));
     if (xs && ys && !xs->empty() && !ys->empty()) {
