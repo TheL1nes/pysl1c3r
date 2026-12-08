@@ -120,6 +120,40 @@ def test_orca_selects_plate_and_reports_materials(
 
 
 @pytest.mark.native_slicer
+def test_orca_uses_default_bed_for_project_without_saved_bed(
+    tmp_path: Path, orca_project: tuple[Path, list[Path]]
+) -> None:
+    # given
+    project, _ = orca_project
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        plate_id=2,
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P"],
+        options=PrintOptions(
+            machine_start_gcode="",
+            change_filament_gcode="",
+            raft_first_layer_expansion=0,
+        ),
+    )
+
+    # when
+    result = OrcaSlicer().slice(project, settings=settings)
+    object_code = result.output_path.read_text().split(
+        "; start printing object", 1
+    )[1]
+    line = next(
+        line for line in object_code.splitlines() if line.startswith("G1 X")
+    )
+    position = tuple(float(value[1:]) for value in line.split()[1:3])
+
+    # then
+    # Official Orca 2.5.3 emits this position for the same project and profiles.
+    assert position == pytest.approx((202.3, 133.1), abs=0.01)
+
+
+@pytest.mark.native_slicer
 def test_orca_selects_instances_on_different_plates(
     tmp_path: Path, orca_project: tuple[Path, list[Path]]
 ) -> None:
