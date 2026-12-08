@@ -21,13 +21,23 @@ and the official slicer, with matching configuration and decoded layer images.
 These are observations for this model and settings; they do not establish a
 general tolerance or physical print quality.
 
+The Linux wheel from CI job 25882 (SHA-256
+`22be2575356f92450e4f2314c81a9f5decc3f21b25878804cbeb231e76ae7279`)
+was compared with the Flathub PrusaSlicer 2.9.7 binary (SHA-256
+`02151a62cb13b2515599e5387888a438a2303c38dd6c841c6eb3f909fbc4f158`),
+using the same model, profile and one thread. Configuration and all 1,157 PNG
+entries matched byte-for-byte; both archives report `69.531554` ml and
+`8966.450004` s. The wheel's estimate retains `69.5315538996646` ml.
+The macOS CI wheel from job 25881 also matched the official macOS export for
+one thread, and produced identical PNGs and estimates with one and two threads.
+Pipeline 4852 passed the full installed-wheel tests on both platforms.
+
 A Linux candidate with the unmodified default support tree was also tested in
 fresh processes using this model and settings. Two one-thread estimates each
 returned `8.76469790284603` ml of support and pad, whereas two two-thread
 estimates returned `8.78371233511822` and `8.783100282538042` ml. A regression
 that runs the two thread counts in a fresh process failed against that backend.
-The proposed patch serializes the shared-pillar routing step; its new build
-and cross-platform behavior still require verification.
+The proposed patch serializes the shared-pillar routing step.
 
 A macOS 27 arm64 module locally relinked with that routing change returned
 `8.77409704054694` ml for both one and two threads in separate processes.
