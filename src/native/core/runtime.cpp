@@ -704,7 +704,11 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
                 const auto* original_bed = project_config.option<ConfigOptionPoints>("printable_area");
                 BoundingBoxf original_box;
                 if (original_bed) for (const auto& point : original_bed->values) original_box.merge(point);
-                if (!original_box.defined) original_box = box;
+                if (!original_box.defined) {
+                    const auto* definition = print_config_def.get("printable_area");
+                    const auto* default_bed = definition ? dynamic_cast<const ConfigOptionPoints*>(definition->default_value.get()) : nullptr;
+                    if (default_bed) for (const auto& point : default_bed->values) original_box.merge(point);
+                }
                 if (!box.defined || !original_box.defined || !plate_count)
                     throw std::invalid_argument("Plate geometry is unavailable");
                 const auto columns = static_cast<size_t>(std::ceil(std::sqrt(static_cast<double>(plate_count))));
@@ -715,8 +719,7 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
                 const auto* old_exclusions = project_config.option<ConfigOptionPoints>("bed_exclude_area");
                 const auto* new_exclusions = config.option<ConfigOptionPoints>("bed_exclude_area");
                 const Pointfs no_exclusions;
-                const bool exclusions_changed = original_bed && original_bed->values.size() >= 4 &&
-                    (old_exclusions ? old_exclusions->values : no_exclusions) !=
+                const bool exclusions_changed = (old_exclusions ? old_exclusions->values : no_exclusions) !=
                     (new_exclusions ? new_exclusions->values : no_exclusions);
                 const bool reduced = old_width > new_width || old_depth > new_depth ||
                     (old_height && int(old_height->value) > int(config.opt_float("printable_height")));

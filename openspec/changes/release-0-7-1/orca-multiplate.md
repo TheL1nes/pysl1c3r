@@ -22,6 +22,21 @@ fully matched configuration or a guarantee for other exclusion shapes. An
 experimental change that moved the model away from this edge was removed;
 the regression preserves the observed rejection.
 
+A synthetic two-plate project exported by the wrapper contained no saved bed
+dimensions (SHA-256
+`7a881815c71e2f5f8c9e6bf1be83daaf12d8275b57c75aa817faf8b646b99a1f`).
+On plate 2, the `4425cda2` Linux wheel first moved the model to (107.1,
+105.1) mm, while official Orca 2.5.3 on Linux moved it to (202.3, 133.1) mm.
+The upstream configuration creates the default printable area when the project
+does not supply one. A macOS diagnostic binding using that default reproduced
+the official first movement; a regression covers this missing-bed case. Both
+exports rounded the estimated time to 2 m 44 s and material to 0.21 ml.
+Their emitted configuration blocks differed in 13 entries, including preset
+identifiers, flush matrix and inactive tower positions, so they are not a
+fully matched configuration. In a control copy with a 256 mm bed recorded in
+the project, both implementations first moved to (140.1, 143.1) mm. This
+isolates a relevant metadata condition, not every possible placement difference.
+
 Pipeline 4836 built and tested commit `4425cda2` on macOS arm64 (458 tests
 passed). Its wheel
 SHA-256 is `9376b0693db7c4a7cf5969034472c58dadbe8263ffeb7000e3c34388be335aba`.
