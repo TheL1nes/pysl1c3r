@@ -1,0 +1,82 @@
+# Prusa SLA comparison: issues #6 and #9
+
+These observations use the published 0.7.0 wheels: Linux x86_64 SHA-256
+`92a8f37e5110fa217d4cc2e95d89b0b440fc4b71aa766fa84ac865230dd41393` and
+macOS 27 arm64 SHA-256
+`e2a5fd4c662ffb68351214559429b0d9061e5f5b7b88c1f1b09a0c2becb494e9`.
+
+## Default supports
+
+For `cap.stl` (SHA-256
+`ac846489d96529e820d5f4e1618b8f191e68406bf763dcfad122f4a8269a33ae`),
+with supports and pad enabled, a 256 × 256 display and two threads, the macOS
+wheel estimated 69.5547598435 ml and 8966.4500043101 s. The signed official
+PrusaSlicer 2.9.7 export reported 69.554760 ml and 8966.450004 s. Its
+executable SHA-256 was
+`3cd83fba86b4e4f1293412e907f4deede8bbe01600de0dde0a165bb57327495d`.
+The exported configurations and all 1,157 decoded layer images matched.
+
+Repeating the export with one thread produced 69.540926 ml in both the wheel
+and the official slicer, with matching configuration and decoded layer images.
+These are observations for this model and settings; they do not establish a
+general tolerance or physical print quality.
+
+## Branching supports
+
+For `75mm_frances (1).stl` (SHA-256
+`b6a6553b317714bc9271d7194ae35b3a4dbd29ce387ccc8f8a9c20b94b577e14`),
+with branching supports and pad enabled, a 256 × 256 display and one thread,
+three consecutive estimates returned the following support volumes in ml:
+
+| Platform | First | Second | Third |
+| --- | ---: | ---: | ---: |
+| Linux x86_64 | 1.626963534 | 1.615827622 | 1.614785834 |
+| macOS 27 arm64 | 1.608667220 | 1.606525517 | 1.628967637 |
+
+Model volume and estimated time stayed constant on each platform. In a separate
+diagnostic, resetting the process-wide C random generator to seed 123 before
+each estimate reproduced the same volume; seed 456 produced a different volume
+on both platforms. Consuming 10,000 random values between resetting the seed
+and estimating also changed the result. Resetting global state was only a
+diagnostic and is not a concurrency-safe production fix.
+
+The pinned Prusa source calls libigl's `random_points_on_mesh` from branching
+support sampling. The earlier unmerged !218 patch applies to this source, but
+changes sampled support points. Its safety and support quality require review;
+the observations above do not establish a fix or complete task 3.1.
+
+A local macOS 27 arm64 rebuild with the candidate patch returned
+`1.6305912945063785` ml for each of three consecutive estimates and a following
+export of the same Frances model. The rebuilt Prusa module was tested with a
+0.7.1 candidate package and local native dependencies. The integration
+regression passed with this module.
+
+An earlier Linux x86_64 module from !218, which includes this patch and other
+changes, returned `1.630591314383745` ml for three estimates and a following
+export of the same model. Its binding has an older interface, so it was tested
+with its matching Python package, not the current 0.7.1 candidate. Neither
+module is a release artifact. The patch changes sampled supports relative to
+upstream and does not establish physical print quality or behavior for other
+models.
+
+The Prusa Linux native archive built by CI job 25803 (SHA-256
+`b5bca9a3de23bf13b932e565dc78f611206aa199a56503aeb4ca39f014832b09`)
+was also tested with the Python files from an earlier 0.7.1 candidate wheel.
+For Frances, three estimates and an export each returned `1.630591314383745`
+ml of supports and pad. For `CaliCat_Platform.stl` (SHA-256
+`48421dffc0db3d843b4810c211bfca7baa44abcc074857a3718e9c589bb3fc0b`),
+the corresponding four values were `1.744011409771969` ml. Both used the same
+branching settings and thread count as above. Repeating the CaliCat estimates
+with C random seeds 123 and 456 produced the same values. A CaliCat estimate
+also left the tested process-wide C random sequence unchanged. Three estimates
+and an export with two threads returned the same support volume for each of
+the two models. These checks used an assembled test environment, not the final
+wheel; the full installed-wheel CI is pending.
+
+The macOS wheel from CI job 25809 (SHA-256
+`2df01ea6b4a47b2ff2403ab4947898f0639e2209d3c880cdb5e29a216e362e7c`)
+was checked in its CI test environment with the same two models and
+single-threaded settings. Three estimates and an export each returned
+`1.6305912945063785` ml for Frances and `1.7440157195383006` ml for CaliCat.
+That job failed because the original regression referenced a fixture excluded
+from the test package; the regression now creates its own mesh.

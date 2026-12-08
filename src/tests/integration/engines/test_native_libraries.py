@@ -69,6 +69,7 @@ from pysl1c3r.schemas.engines.orca_slicer.options.transform_options import (
 )
 from pysl1c3r.schemas.engines.prusa_slicer import (
     PSFDMSliceSettings,
+    PSSLASlicerSettings,
     PSSLASliceSettings,
 )
 from pysl1c3r.schemas.engines.prusa_slicer import output as prusa_output
@@ -939,6 +940,43 @@ def test_supports_for_disconnected_resin_islands(tmp_path):
     assert sliced.model_material_g == pytest.approx(estimate.model_material_g)
     assert sliced.estimated_print_time == pytest.approx(
         estimate.estimated_print_time, rel=1e-3, abs=0.01
+    )
+
+
+def test_prusa_branching_supports_repeat_between_estimate_and_export(tmp_path):
+    # given
+    model = tmp_path / "branching-overhang.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((8, 8, 0), (12, 12, 5))
+        + box_triangles((0, 0, 5), (20, 20, 7))
+    )
+    settings = PSSLASliceSettings(
+        output=tmp_path,
+        options=PrusaOptions(
+            sla_archive_format="SL1",
+            display_pixels_x=256,
+            display_pixels_y=256,
+            supports_enable=True,
+            support_tree_type="branching",
+            pad_enable=True,
+        ),
+    )
+    slicer = PrusaSlicerSLA(slicer_settings=PSSLASlicerSettings(threads=1))
+
+    # when
+    estimates = [slicer.estimate(model, settings=settings) for _ in range(3)]
+    exported = slicer.slice(model, settings=settings).estimate
+
+    # then
+    support_volumes = [estimate.support_material_ml for estimate in estimates]
+    assert support_volumes[0] is not None and support_volumes[0] > 0
+    assert support_volumes == pytest.approx(
+        [support_volumes[0]] * 3, rel=0, abs=1e-8
+    )
+    assert exported.support_material_ml == pytest.approx(
+        support_volumes[0], rel=0, abs=1e-8
     )
 
 
