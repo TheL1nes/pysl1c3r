@@ -3,6 +3,7 @@ import sys
 import tarfile
 import urllib.error
 import urllib.request
+import urllib.response
 from email.message import Message
 from importlib.machinery import EXTENSION_SUFFIXES
 from io import BytesIO
@@ -11,6 +12,7 @@ from zipfile import ZipFile
 
 import pytest
 
+import scripts.download_native_artifacts as native_download
 import scripts.native_artifacts as native_artifacts
 from scripts.native_artifacts import (
     BACKENDS,
@@ -227,6 +229,54 @@ def test_native_archives_merge_shared_libraries_without_overwriting_conflicts(
     assert (
         destination / "pysl1c3r/engines/lib/libexample.so.1"
     ).read_bytes() == b"dependency"
+
+
+def test_resumable_download_extracts_all_backends(
+    native_wheel: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    archives: dict[str, bytes] = {}
+    for backend in BACKENDS:
+        archive = tmp_path / f"{backend}.tar.gz"
+        pack_native(native_wheel, archive, backend)
+        archives[backend] = archive.read_bytes()
+    original_urlopen = urllib.request.urlopen
+
+    def respond(request: urllib.request.Request, timeout: int):
+        if request.full_url.startswith("file:"):
+            return original_urlopen(request, timeout=timeout)
+        data = archives[request.full_url.rsplit("/", 1)[-1]]
+        headers = Message()
+        headers["ETag"] = '"v1"'
+        headers["Content-Length"] = str(len(data))
+        if request.get_method() == "HEAD":
+            return urllib.response.addinfourl(
+                BytesIO(), headers, request.full_url, 200
+            )
+        headers["Content-Range"] = f"bytes 0-{len(data) - 1}/{len(data)}"
+        return urllib.response.addinfourl(
+            BytesIO(data), headers, request.full_url, 206
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", respond)
+    monkeypatch.setattr(
+        native_download,
+        "artifact_request",
+        lambda backend: urllib.request.Request(
+            f"https://registry.test/{backend}"
+        ),
+    )
+    destination = tmp_path / "combined"
+    monkeypatch.setattr(sys, "argv", ["download", str(destination)])
+
+    # when
+    native_download.main()
+
+    # then
+    for backend in BACKENDS:
+        assert (
+            destination / BINARY_PATHS[backend]
+        ).read_bytes() == backend.encode()
 
 
 @pytest.mark.parametrize("status", [200, 404, 403])
