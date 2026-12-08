@@ -3,6 +3,8 @@ import json
 import lzma
 import math
 import struct
+import subprocess
+import sys
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -941,6 +943,42 @@ def test_supports_for_disconnected_resin_islands(tmp_path):
     assert sliced.estimated_print_time == pytest.approx(
         estimate.estimated_print_time, rel=1e-3, abs=0.01
     )
+
+
+def test_prusa_default_supports_repeat_across_thread_counts(tmp_path: Path):
+    # given
+    model = Path(__file__).parents[2] / "test_data/raw_data/fdm_stls/cap.stl"
+    result_path = tmp_path / "volumes.txt"
+    script = """
+import sys
+from pathlib import Path
+from pysl1c3r import PrusaSlicerSLA
+from pysl1c3r.schemas.engines.prusa_slicer import PSSLASlicerSettings, PSSLASliceSettings
+from pysl1c3r.schemas.engines.prusa_slicer.input import PrintOptions
+
+model, result = map(Path, sys.argv[1:])
+settings = PSSLASliceSettings(output=result.parent, options=PrintOptions(
+    sla_archive_format="SL1", display_pixels_x=256, display_pixels_y=256,
+    supports_enable=True, support_tree_type="default", pad_enable=True,
+))
+volumes = [
+    PrusaSlicerSLA(slicer_settings=PSSLASlicerSettings(threads=threads))
+    .estimate(model, settings=settings).support_material_ml
+    for threads in (2, 1)
+]
+result.write_text(" ".join(str(volume) for volume in volumes))
+"""
+
+    # when
+    subprocess.run(
+        [sys.executable, "-c", script, str(model), str(result_path)],
+        check=True,
+    )
+    volumes = [float(value) for value in result_path.read_text().split()]
+
+    # then
+    assert volumes[0] > 0
+    assert volumes[0] == pytest.approx(volumes[1], rel=0, abs=1e-8)
 
 
 def test_prusa_branching_supports_repeat_between_estimate_and_export(tmp_path):
