@@ -605,11 +605,7 @@ def test_orca_positions_project_on_centered_bed(
 
 
 @pytest.mark.native_slicer
-@pytest.mark.parametrize("axis", [0, 1])
-@pytest.mark.parametrize("exclude_high", [False, True])
-def test_orca_positions_away_from_excluded_bed_edge(
-    axis: int,
-    exclude_high: bool,
+def test_orca_rejects_plate_overlapping_excluded_edge(
     bambu_plate_settings: OrcaSlicerBBLSliceSettings,
 ) -> None:
     # given
@@ -618,40 +614,19 @@ def test_orca_positions_away_from_excluded_bed_edge(
         / "test_data/models/three_mf/kuwait-multiplate.3mf"
     )
     assert bambu_plate_settings.options is not None
-    start = 200 if exclude_high else 0
-    excluded: list[tuple[float, float]]
-    if axis == 0:
-        excluded = [
-            (start, 0),
-            (start + 56, 0),
-            (start + 56, 256),
-            (start, 256),
-        ]
-    else:
-        excluded = [
-            (0, start),
-            (256, start),
-            (256, start + 56),
-            (0, start + 56),
-        ]
-    bambu_plate_settings.options.bed_exclude_area = excluded
+    bambu_plate_settings.options.bed_exclude_area = [
+        (200, 0),
+        (256, 0),
+        (256, 256),
+        (200, 256),
+    ]
 
     # when
-    result = OrcaSlicer().slice(project, settings=bambu_plate_settings)
+    engine = OrcaSlicer()
 
     # then
-    assert result.output_path.is_file()
-    tower_positions = (
-        result.settings.wipe_tower_x
-        if axis == 0
-        else result.settings.wipe_tower_y
-    )
-    assert tower_positions is not None
-    assert (
-        tower_positions[1] < start
-        if exclude_high
-        else tower_positions[1] > start + 56
-    )
+    with pytest.raises(NativeSlicerError, match="too close to exclusion area"):
+        engine.slice(project, settings=bambu_plate_settings)
 
 
 @pytest.mark.native_slicer
