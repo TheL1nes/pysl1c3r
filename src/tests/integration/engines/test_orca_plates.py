@@ -384,6 +384,8 @@ def test_orca_plate_estimate_matches_export(tmp_path: Path) -> None:
     assert estimate.estimated_print_time == pytest.approx(5192.2, abs=3)
     assert result.estimate.estimated_print_time == estimate.estimated_print_time
     assert result.estimate.material_ml == estimate.material_ml
+    assert result.settings.wipe_tower_x is not None
+    assert result.settings.wipe_tower_x[1] == pytest.approx(126.503, abs=0.01)
     assert result.output_path.is_file()
 
 
