@@ -80,3 +80,29 @@ single-threaded settings. Three estimates and an export each returned
 `1.6305912945063785` ml for Frances and `1.7440157195383006` ml for CaliCat.
 That job failed because the original regression referenced a fixture excluded
 from the test package; the regression now creates its own mesh.
+
+For `CaliCat_Platform.stl`, the candidate produced identical PNG layers on
+repeated Linux exports with one, two and four threads. A separate macOS run
+also produced identical layers for those requested thread counts, although TBB
+reported that no worker threads were available, so this does not verify actual
+parallel execution on macOS. Comparing the decoded
+pixels between Linux and macOS found differences in 22 of 200 layers: 273
+pixels differed in total. The serialized print settings were identical; the
+support volumes were `1.744011409771969` ml and `1.7440157195383006` ml,
+respectively. The source of the cross-platform difference remains unconfirmed.
+The first ten values of the seeded random generator matched on both platforms,
+which alone does not establish that all subsequent calculations match.
+
+The integration regression now compares actual exported layers as well as
+support volume across repeated exports and thread counts. It passed on Linux
+and macOS using the candidate native modules. A separate Linux reproduction
+with the published 0.7.0 wheel produced different layer hashes and support
+volumes across four equivalent exports of the regression mesh.
+
+A follow-up isolated the difference using the same model, 256 × 256 display
+and identical settings on both platforms. With supports and pad disabled, all
+80 decoded layers matched. With branching supports and no pad, 10 of 180
+layers differed by one grayscale level in 22 pixels total. With both supports
+and pad enabled, 22 of 200 layers differed in 273 pixels, by at most six
+levels. This points to support or pad geometry or its rasterization; it does not
+establish the exact cause. Cross-platform equality remains unresolved.

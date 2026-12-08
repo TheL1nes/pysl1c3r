@@ -967,7 +967,22 @@ def test_prusa_branching_supports_repeat_between_estimate_and_export(tmp_path):
 
     # when
     estimates = [slicer.estimate(model, settings=settings) for _ in range(3)]
-    exported = slicer.slice(model, settings=settings).estimate
+    exports = []
+    layers = []
+    for threads in (1, 1, 2, 4):
+        slicer = PrusaSlicerSLA(
+            slicer_settings=PSSLASlicerSettings(threads=threads)
+        )
+        result = slicer.slice(model, settings=settings)
+        exports.append(result.estimate.support_material_ml)
+        with ZipFile(result.output_path) as archive:
+            layers.append(
+                [
+                    archive.read(name)
+                    for name in sorted(archive.namelist())
+                    if name.endswith(".png")
+                ]
+            )
 
     # then
     support_volumes = [estimate.support_material_ml for estimate in estimates]
@@ -975,9 +990,10 @@ def test_prusa_branching_supports_repeat_between_estimate_and_export(tmp_path):
     assert support_volumes == pytest.approx(
         [support_volumes[0]] * 3, rel=0, abs=1e-8
     )
-    assert exported.support_material_ml == pytest.approx(
-        support_volumes[0], rel=0, abs=1e-8
+    assert exports == pytest.approx(
+        [support_volumes[0]] * len(exports), rel=0, abs=1e-8
     )
+    assert layers[0] and all(layer == layers[0] for layer in layers[1:])
 
 
 def test_prusa_sla_support_density_changes_material(tmp_path):

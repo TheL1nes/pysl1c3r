@@ -14,6 +14,6 @@
 
 ## 3. Backend consistency
 
-- [x] 3.1 Reproduce Prusa SLA estimate differences in issues #6 and #9 using matching settings; fix confirmed defects and document measured variability with regression tests.
+- [ ] 3.1 Reproduce Prusa SLA estimate differences in issues #6 and #9 using matching settings; fix confirmed defects and document measured variability with regression tests.
 - [x] 3.2 Compare Orca multi-plate estimates and exports across supported platforms and upstream for issue #11; fix confirmed defects and record settings, tolerances and regressions.
 - [x] 3.3 Verify Dragonfruit CTB timing and resin fields for issue #12 against the format and compatible readers without adding UVTools; fix confirmed defects and test the resulting archive.
