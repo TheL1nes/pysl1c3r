@@ -154,34 +154,3 @@ index 62b52fe..06ff283 100644
      report_status(-2, "", SlicingStatus::RELOAD_SLA_PREVIEW);
  }
  
-diff --git a/src/libslic3r/SLA/DefaultSupportTree.cpp b/src/libslic3r/SLA/DefaultSupportTree.cpp
---- a/src/libslic3r/SLA/DefaultSupportTree.cpp
-+++ b/src/libslic3r/SLA/DefaultSupportTree.cpp
-@@ -8,6 +8,7 @@
- #include <libslic3r/SLA/Clustering.hpp>
- #include <libslic3r/MeshNormals.hpp>
- #include <libslic3r/Execution/ExecutionTBB.hpp>
-+#include <libslic3r/Execution/ExecutionSeq.hpp>
- #include <boost/log/trivial.hpp>
- #include <cmath>
- #include <functional>
-@@ -763,8 +764,9 @@
-     // If it can be routed there with a bridge shorter than
-     // min_bridge_distance.
- 
-+    // Routing updates shared pillars, so visit heads in a stable order.
-     execution::for_each(
--        suptree_ex_policy, m_iheads_onmodel.begin(), m_iheads_onmodel.end(),
-+        ex_seq, m_iheads_onmodel.begin(), m_iheads_onmodel.end(),
-         [this](const unsigned idx) {
-             m_thr();
- 
-@@ -786,7 +788,7 @@
- 
-             head.invalidate();
-         },
--        execution::max_concurrency(suptree_ex_policy));
-+        execution::max_concurrency(ex_seq));
- }
- 
- void DefaultSupportTree::interconnect_pillars()
