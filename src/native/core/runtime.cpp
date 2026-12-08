@@ -5,6 +5,7 @@
 #include "libslic3r/BuildVolume.hpp"
 #include "libslic3r/Preset.hpp"
 #include "libslic3r/PlaceholderParser.hpp"
+#include "libslic3r/LocalesUtils.hpp"
 #include <boost/algorithm/string/predicate.hpp>
 #ifdef PRUSA
 #include "libslic3r/FileReader.hpp"
@@ -14,7 +15,6 @@
 #include "libslic3r/Format/SLAArchiveFormatRegistry.hpp"
 #include "libslic3r/MultipleBeds.hpp"
 #include "libslic3r/Thread.hpp"
-#include "LocalesUtils.hpp"
 #include <arrange-wrapper/ArrangeSettingsView.hpp>
 #include <arrange-wrapper/ModelArrange.hpp>
 #else
@@ -25,12 +25,16 @@
 #include "libslic3r/Orient.hpp"
 #endif
 #include <tbb/task_arena.h>
+#ifndef PRUSA
+#include <tbb/task_scheduler_observer.h>
+#endif
 #include <tbb/scalable_allocator.h>
 #include <chrono>
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <cctype>
+#include <optional>
 #include <set>
 #include <mutex>
 #ifdef __GLIBC__
@@ -40,6 +44,20 @@
 namespace slicer_engine {
 using namespace Slic3r;
 static std::mutex mutex;
+
+#ifndef PRUSA
+class OrcaLocalesSetter : public tbb::task_scheduler_observer {
+public:
+    OrcaLocalesSetter() { observe(true); }
+    ~OrcaLocalesSetter() override { observe(false); }
+    void on_scheduler_entry(bool worker) override {
+        if (worker) {
+            static thread_local CNumericLocalesSetter worker_locale;
+            (void)worker_locale;
+        }
+    }
+};
+#endif
 
 #ifdef PRUSA
 std::string render_gcode_layer(const std::string& file, unsigned int layer, int width, int height)
@@ -536,9 +554,11 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
     {
         tbb::task_arena arena(threads);
         arena.execute([&] {
-#ifdef PRUSA
             CNumericLocalesSetter numeric_locale;
+#ifdef PRUSA
             TBBLocalesSetter locales_setter;
+#else
+            OrcaLocalesSetter locales_setter;
 #endif
             set_logging_level(0);
             if (!resources.empty()) set_resources_dir(resources);
