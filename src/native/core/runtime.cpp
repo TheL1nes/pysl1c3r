@@ -732,11 +732,12 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
                         }
                     }
                 }
-                const Vec3d offset(-old_width * 1.2 * (index % columns) + center_shift.x(),
-                                   old_depth * 1.2 * (index / columns) + center_shift.y(), 0);
+                const Vec2d bed_shift = box.min - original_box.min;
+                const Vec3d offset(-old_width * 1.2 * (index % columns) + center_shift.x() + bed_shift.x(),
+                                   old_depth * 1.2 * (index / columns) + center_shift.y() + bed_shift.y(), 0);
                 for (auto* object : model.objects) object->translate_instances(offset);
                 if (reduced || (old_width == new_width && old_depth == new_depth && exclusions_changed))
-                    recenter_plate(model, config, new_width, new_depth);
+                    recenter_plate(model, config, box);
             }
 #endif
             if (ensure_on_bed)
