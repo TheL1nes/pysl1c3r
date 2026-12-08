@@ -1,0 +1,12 @@
+diff --git a/src/libslic3r/Print.cpp b/src/libslic3r/Print.cpp
+--- a/src/libslic3r/Print.cpp
++++ b/src/libslic3r/Print.cpp
+@@ -3333,8 +3333,6 @@ void Print::process(long long *time_cost_with_cache, bool use_cache)
+         m_pipeline_plugin_active = s_slicing_pipeline_hook_fn && sp && !sp->values.empty();
+     }
+ 
+-    name_tbb_thread_pool_threads_set_locale();
+-
+     // IMEX firmware-managed zones: settle the emission-frame shift from the applied config
+     // before anything runs. Zero for every printer that is not IMEX + firmware-managed.
+     this->update_imex_slice_offset();

@@ -12,6 +12,7 @@
 - [x] 2.1 Run mixed FDM and SLA jobs, errors and recovery repeatedly on Linux and macOS; record peak and retained memory, process failures and workload details, and fix reproducible defects with regressions.
 - [ ] 2.2 Verify Prusa thread limits across jobs and under an existing TBB limit; fix persistent limits and initialization hangs with regressions.
 - [x] 2.3 Recover interrupted native artifact downloads in CI and verify Linux and macOS pipelines.
+- [ ] 2.4 Fix Orca hangs when fewer TBB workers are available than requested; test slicing, estimation, and locale preservation.
 
 ## 3. Backend consistency
 

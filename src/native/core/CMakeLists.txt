@@ -12,7 +12,7 @@ set(patches "${CMAKE_CURRENT_SOURCE_DIR}/${SLICER_ENGINE_BACKEND}.patch")
 if(SLICER_ENGINE_BACKEND STREQUAL "prusa")
     list(APPEND patches "${CMAKE_CURRENT_SOURCE_DIR}/prusa-step.patch" "${CMAKE_CURRENT_SOURCE_DIR}/prusa-stl.patch" "${CMAKE_CURRENT_SOURCE_DIR}/prusa-stl-validation.patch" "${CMAKE_CURRENT_SOURCE_DIR}/prusa-orca-gcode.patch" "${CMAKE_CURRENT_SOURCE_DIR}/prusa-branching-random.patch" "${CMAKE_CURRENT_SOURCE_DIR}/prusa-support-routing.patch" "${CMAKE_CURRENT_SOURCE_DIR}/prusa-thread-limit.patch")
 else()
-    list(APPEND patches "${CMAKE_CURRENT_SOURCE_DIR}/orca-headless.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-headless-copy.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-stl.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-stl-validation.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-orient.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-exclusion.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-wipe-tower.patch")
+    list(APPEND patches "${CMAKE_CURRENT_SOURCE_DIR}/orca-headless.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-headless-copy.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-stl.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-stl-validation.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-orient.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-exclusion.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-wipe-tower.patch" "${CMAKE_CURRENT_SOURCE_DIR}/orca-thread-limit.patch")
 endif()
 foreach(patch IN LISTS patches)
     execute_process(COMMAND git -c safe.directory=${SLICER_ENGINE_SOURCE} -C "${SLICER_ENGINE_SOURCE}" apply --reverse --check "${patch}"
