@@ -44,3 +44,24 @@ process, in addition to existing per-engine recovery and concurrent-estimate
 tests. Long-running measurements and forced crashes are not part of CI.
 [Pipeline 4833](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/4833)
 passed 449 tests with 100% Python coverage on each platform.
+
+## Orca with restricted CPU affinity
+
+On Linux, the published 0.7.0 wheel did not complete either an estimate or a
+slice of a generated box within 30 seconds when its process was restricted to
+one CPU and used the default two threads. Both operations completed with one
+configured thread. Orca's thread initialization waits for the configured arena
+concurrency even when TBB cannot supply that many workers.
+
+The regression runs estimate and slice in a child process restricted to one CPU;
+its timeout prevents a native deadlock from hanging the test runner. The CPU
+affinity check is Linux-specific. Locale restoration is also tested on macOS.
+As in upstream Orca, a TBB worker retains its C numeric locale between jobs.
+oneTBB may disable the observer before every worker leaves the arena, so this
+does not claim to restore another library's worker locale after each job.
+
+[Pipeline 4890](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/4890)
+tested the patched wheels: Linux passed 480 tests; macOS passed 479 and skipped
+the Linux-only affinity test. Both reported 100% Python coverage. Installed-wheel
+Pyright checks reported no errors and one missing-module-source warning; the
+source quality job reported no errors and 28 such warnings.

@@ -1513,23 +1513,65 @@ for technology, threads in zip(sys.argv[2:4], map(int, sys.argv[4:])):
     ].stderr
 
 
-def test_prusa_preserves_caller_locale(model: Path) -> None:
+@pytest.mark.parametrize("backend", ["prusa", "orca"])
+def test_native_slicer_preserves_caller_locale(
+    model: Path, backend: Literal["prusa", "orca"]
+) -> None:
     # given
     code = """
 import locale
 import sys
 from pathlib import Path
-from pysl1c3r import PrusaSlicer
+from pysl1c3r import OrcaSlicer, PrusaSlicer
 
 locale.setlocale(locale.LC_ALL, 'C.UTF-8')
+if sys.platform == 'darwin':
+    locale.setlocale(locale.LC_NUMERIC, 'pl_PL.UTF-8')
+    assert locale.localeconv()['decimal_point'] == ','
 encoding = locale.nl_langinfo(locale.CODESET)
-PrusaSlicer().estimate(Path(sys.argv[1]))
+decimal_point = locale.localeconv()['decimal_point']
+engine = PrusaSlicer() if sys.argv[2] == 'prusa' else OrcaSlicer()
+engine.estimate(Path(sys.argv[1]))
 assert locale.nl_langinfo(locale.CODESET) == encoding
+assert locale.localeconv()['decimal_point'] == decimal_point
 """
 
     # when
     result = subprocess.run(
-        [sys.executable, "-c", code, str(model)],
+        [sys.executable, "-c", code, str(model), backend],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+
+    # then
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="CPU affinity is only available on Linux."
+)
+def test_orca_runs_with_one_available_cpu(model: Path, tmp_path: Path) -> None:
+    # given
+    code = """
+import os
+import sys
+from pathlib import Path
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+
+os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})
+model, output = map(Path, sys.argv[1:])
+engine = OrcaSlicer()
+assert engine.estimate(model).material_g > 0
+result = engine.slice(model, settings=OrcaSlicerBBLSliceSettings(outputdir=output))
+assert result.output_path.stat().st_size > 100
+"""
+
+    # when
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(model), str(tmp_path)],
         capture_output=True,
         text=True,
         timeout=120,
