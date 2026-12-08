@@ -219,7 +219,7 @@ Orca plate selection requires one 3MF project with consecutive plate IDs startin
 
 Prusa FDM includes the 0.4 mm CORE One printer, Prusament PLA and 0.20 mm SPEED presets from the [pinned PrusaSlicer 2.9.7 manufacturer bundle](https://github.com/prusa3d/PrusaSlicer/blob/450d70dd81c9b8990bc6bc8e690e31f82ddceb11/resources/profiles/PrusaResearch.ini), with inheritance resolved. The manufacturer bundle identifies the printer model as CORE One and CORE One+. Select these presets with `PSFDMSlicerSettings(printer_profile="Prusa CORE One 0.4 nozzle", material_profile="Prusament PLA @COREONE", print_profile="0.20mm SPEED @COREONE 0.4")`.
 
-Orca also includes its own [CORE One profiles from the pinned upstream revision](https://github.com/OrcaSlicer/OrcaSlicer/tree/f2d10a0b5760c142e532e09f26fabd485579234c/resources/profiles/Prusa). For example:
+Orca also includes its own [CORE One profiles](https://github.com/OrcaSlicer/OrcaSlicer/tree/f2d10a0b5760c142e532e09f26fabd485579234c/resources/profiles/Prusa) from an older revision than the pinned Orca backend. The support threshold for the 0.20 mm SPEED profile matches the backend's profile; other settings still differ. For example:
 
 ```python
 from pathlib import Path
