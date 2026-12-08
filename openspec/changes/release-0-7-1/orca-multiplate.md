@@ -59,6 +59,23 @@ below matched at 5192.072841 s and 7.066406 ml. Its G-code SHA-256 was
 `4ed1abc454b2460e00cc01be71f01e2176c8a264e17fb4af265ebda415a23b16`.
 The wheel is a CI artifact, not a published release.
 
+Pipeline 4841 tested commit `725751da` on macOS arm64 (464 tests passed).
+The wheel SHA-256 is
+`9b012dca01d1ef952cbaf529755000a1c9fc456be7eb1f291d03ac1cf8c74ee3`.
+For the missing-bed project, its first object move was (202.3, 133.1) mm;
+its estimate and export both reported 164.552246 s and 0.212400 ml. On the
+four-filament control, two estimates and the export each reported 5192.199485 s
+and 7.066406 ml; the export SHA-256 was
+`596b15fa55204bde1da9ce81afa990216f6b524abf90e7684908a09f37bde48c`.
+This is a CI candidate wheel, not a published release.
+
+Pipeline 4841 also passed 464 Linux tests. Its Linux wheel SHA-256 is
+`7aa31b1375bffc82c23e43f0d62a1ed0cabfd1ad916d1a2698e01b5eb1715f94`.
+For the same four-filament project, two estimates and the export each reported
+5193.393927 s and 7.066405 ml. Both platform exports placed the tower at
+(126.503, 155.919) mm. The difference in print time between platforms was
+1.194442 s; the platform outputs are not byte-identical.
+
 With the same 370.85 × 284 mm target bed and reduced height used in the
 four-filament control, the `3b7b74df` macOS wheel set the selected tower X
 coordinate to 126.928 mm. The prior candidate and official 2.5.3 Linux CLI
@@ -66,6 +83,7 @@ export set it to 126.503 mm. Other emitted settings differ, so this control
 does not establish complete configuration equivalence. The 0.425 mm shift
 matches half the fractional bed width: the updated centering code used the
 fractional width while the previous implementation used its integer value.
+The upstream CLI converts bed width and depth to integers before centering.
 An assertion on the existing four-filament test failed against the CI wheel;
 using the integer dimensions with the bed origin made it and the other 19
 plate tests pass on a local macOS diagnostic binding.
