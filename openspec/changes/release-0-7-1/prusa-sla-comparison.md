@@ -37,6 +37,19 @@ It is a diagnostic module, not a release artifact. Its result differs from the
 Linux one-thread observation above; the cause remains unconfirmed. The new
 thread-count regression passed with this module on macOS, with a pytest marker
 warning because the isolated test directory did not include project config.
+Its one-thread export also matched the official PrusaSlicer one-thread export:
+configuration bytes, all 1,157 PNG entries, material and time were identical.
+
+A diagnostic comparison of Linux and macOS with identical configuration and
+one thread found differences in support geometry: `1.372842` versus
+`1.311788` ml with hollowing and pad disabled. When supports were also disabled,
+all 259 decoded layer images matched. With hollowing enabled and supports
+still disabled, the model estimates were `60.923273` and `60.976615` ml.
+The platforms use OpenVDB 10 and 8.2 respectively, but their contribution to
+the hollowing difference has not been isolated. Support routing depends on
+spatial index traversal order; forcing the Linux order in a macOS diagnostic
+with substituted Linux intermediate geometry brought support volumes within
+`3.2e-14` ml. This is not a release build or a general cross-platform fix.
 
 ## Branching supports
 
