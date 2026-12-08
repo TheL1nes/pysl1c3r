@@ -11,11 +11,16 @@ zero as a valid shared-extruder-area center. Regression tests exercise shifted
 256 mm and 220 mm beds and an extruder area centered at zero. Both shifted-bed
 cases fail on the macOS CI wheel for `4425cda2`; the extruder-area case fails
 on the intermediate local build before the zero-center correction.
-An additional review found that a right-edge exclusion caused the selected
-plate to be moved toward the excluded strip and rejected for a collision.
-With the placement direction corrected, tests cover exclusion strips at each
-of the four bed edges on macOS. Orca still validates the resulting placement;
-these cases do not establish automatic placement for arbitrary exclusions.
+For a 256 mm bed with a right-edge exclusion from X=200 to X=256, the
+`a9ba224c` candidate rejected plate 2 because the model was too close to the
+excluded area. Official Orca 2.5.3 on Linux also rejected a compatible copy of
+the project (`a5e448f84213a71ad048d12f513a987a934f7b9ac11365a585db4628c873da6a`)
+with that bed and exclusion. The printer profile SHA-256 was
+`6dc4e069474ff0e93a1763c2ad64e1e6cce0eaabefe5cfb128535052b0d72b73`.
+Other profile entries and the compatibility copy differ, so this is not a
+fully matched configuration or a guarantee for other exclusion shapes. An
+experimental change that moved the model away from this edge was removed;
+the regression preserves the observed rejection.
 
 Pipeline 4836 built and tested commit `4425cda2` on macOS arm64 (458 tests
 passed). Its wheel
