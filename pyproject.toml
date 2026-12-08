@@ -24,6 +24,7 @@ wheel.packages = ["src/pysl1c3r"]
 build.tool-args = ["-j1"]
 install.components = ["python"]
 sdist.exclude = ["src/tests/test_data/raw_data/*_stls/**"]
+sdist.include = ["src/tests/test_data/raw_data/fdm_stls/cap.stl"]
 
 [dependency-groups]
 dev = [

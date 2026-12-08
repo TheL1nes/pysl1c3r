@@ -21,6 +21,23 @@ and the official slicer, with matching configuration and decoded layer images.
 These are observations for this model and settings; they do not establish a
 general tolerance or physical print quality.
 
+A Linux candidate with the unmodified default support tree was also tested in
+fresh processes using this model and settings. Two one-thread estimates each
+returned `8.76469790284603` ml of support and pad, whereas two two-thread
+estimates returned `8.78371233511822` and `8.783100282538042` ml. A regression
+that runs the two thread counts in a fresh process failed against that backend.
+The proposed patch serializes the shared-pillar routing step; its new build
+and cross-platform behavior still require verification.
+
+A macOS 27 arm64 module locally relinked with that routing change returned
+`8.77409704054694` ml for both one and two threads in separate processes.
+Its SHA-256 was
+`9d7c60f3641510b2b7628f7010bb1bcaf7fca080cdb34d1b3f4bbc1c63eab3c4`.
+It is a diagnostic module, not a release artifact. Its result differs from the
+Linux one-thread observation above; the cause remains unconfirmed. The new
+thread-count regression passed with this module on macOS, with a pytest marker
+warning because the isolated test directory did not include project config.
+
 ## Branching supports
 
 For `75mm_frances (1).stl` (SHA-256
@@ -106,3 +123,23 @@ layers differed by one grayscale level in 22 pixels total. With both supports
 and pad enabled, 22 of 200 layers differed in 273 pixels, by at most six
 levels. This points to support or pad geometry or its rasterization; it does not
 establish the exact cause. Cross-platform equality remains unresolved.
+
+Repeating the isolation with Prusa's default support tree, which is not changed
+by this patch, also showed cross-platform differences: 12 pixels in nine
+layers without a pad, and 130 pixels in 20 layers with a pad. The same million
+outputs from the seeded sampler matched bit for bit on Linux and macOS. These
+checks rule out the observed differences being limited to the branching-tree
+sampling change, but do not identify their precise origin.
+
+For those four cross-platform support comparisons, none of the differing
+pixels crossed either the zero or 128 grayscale thresholds. This does not
+make the grayscale layers identical or prove the underlying geometry matches.
+On Linux, eight additional CaliCat exports with one, two, four and eight
+requested threads all had the same layer-content hash and support volume.
+
+In a fresh process initialized with eight requested threads, eight CaliCat
+exports on each platform produced identical layer hashes within that platform
+while varying requested thread counts from eight to one and back. On macOS, a
+separate locally relinked module without the persistent Prusa thread limit also
+produced identical hashes when initialized with one thread and then raised to
+eight. These observations cover this model and these runs only.
