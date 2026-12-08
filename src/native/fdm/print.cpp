@@ -42,7 +42,7 @@ void recenter_plate(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, co
             bounds.merge(Vec3d(x + tower.width + tower.brim_width, y + tower.depth, 0));
         }
     }
-    Vec2d center = bed.center();
+    Vec2d center = bed.min + Vec2d(width / 2., depth / 2.);
     Vec2d shared_center = Vec2d::Zero();
     bool has_shared_area = false;
     const auto* areas = config.option<ConfigOptionPointsGroups>("extruder_printable_area");

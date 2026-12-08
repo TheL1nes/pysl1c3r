@@ -37,6 +37,39 @@ fully matched configuration. In a control copy with a 256 mm bed recorded in
 the project, both implementations first moved to (140.1, 143.1) mm. This
 isolates a relevant metadata condition, not every possible placement difference.
 
+For the saved-bed copy (SHA-256
+`361d9a423d6130b2d9dcb70e3afc82852befa6d3e02f0cebeab638d44f0d8cf5`),
+the Linux `4425cda2` wheel was also run with explicit metadata, flush matrix,
+thumbnail and inactive tower settings selected so its emitted configuration
+matched the official CLI export. The input tower coordinates differed between
+the two runs. All 1,195 exported motion lines then matched exactly; the wheel's
+estimate was 164.220064 s and 0.212400 ml, while the CLI footer rounded these
+to 2 m 44 s and 0.21 ml. The wrapper and CLI G-code SHA-256 values were
+`6baa488258c199d42fba6dc30a30c3d6b80aaa45f3f80f14048a4ef6155bee66` and
+`905040e2f0fc86922654f32f9d92001b507d8aacb5d9dc7cae63a4fda58e8a6f`.
+Matching emitted configuration and motion for this single-filament case does
+not establish identical input settings or multi-material equivalence.
+
+Pipeline 4840 built and tested commit `3b7b74df` on macOS arm64 (464 tests
+passed). Its wheel SHA-256 is
+`8ec67c1c0258f4aed9c0322aa696ed84aa527434d9bd08e14ca003f88345ad76`.
+That wheel moved the missing-bed test object first to (202.3, 133.1) mm, as
+the official Linux CLI did. Its repeated four-filament estimates and export
+below matched at 5192.072841 s and 7.066406 ml. Its G-code SHA-256 was
+`4ed1abc454b2460e00cc01be71f01e2176c8a264e17fb4af265ebda415a23b16`.
+The wheel is a CI artifact, not a published release.
+
+With the same 370.85 × 284 mm target bed and reduced height used in the
+four-filament control, the `3b7b74df` macOS wheel set the selected tower X
+coordinate to 126.928 mm. The prior candidate and official 2.5.3 Linux CLI
+export set it to 126.503 mm. Other emitted settings differ, so this control
+does not establish complete configuration equivalence. The 0.425 mm shift
+matches half the fractional bed width: the updated centering code used the
+fractional width while the previous implementation used its integer value.
+An assertion on the existing four-filament test failed against the CI wheel;
+using the integer dimensions with the bed origin made it and the other 19
+plate tests pass on a local macOS diagnostic binding.
+
 Pipeline 4836 built and tested commit `4425cda2` on macOS arm64 (458 tests
 passed). Its wheel
 SHA-256 is `9376b0693db7c4a7cf5969034472c58dadbe8263ffeb7000e3c34388be335aba`.
