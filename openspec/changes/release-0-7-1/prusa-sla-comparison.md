@@ -1,5 +1,17 @@
 # Prusa SLA comparison: issues #6 and #9
 
+The confirmed thread-dependent default-support routing and branching-sampler
+variability were fixed with regressions. The cross-platform support and
+hollowing differences described below remain unexplained; the measurements do
+not establish a general tolerance or physical print accuracy.
+
+After the Prusa thread-limit fix, a Linux package assembled with the native
+archive from CI job 25926 again produced all 1,157 `cap.stl` layer PNGs
+identical to the one-thread official PrusaSlicer export described below. It
+reported 69.5315538996646 ml and 8966.450004310096 s. This check compares one
+model and configuration. [Pipeline 4897](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/4897)
+passed the installed-wheel suite on Linux and macOS with the regression tests.
+
 These observations use the published 0.7.0 wheels: Linux x86_64 SHA-256
 `92a8f37e5110fa217d4cc2e95d89b0b440fc4b71aa766fa84ac865230dd41393` and
 macOS 27 arm64 SHA-256
@@ -37,7 +49,7 @@ fresh processes using this model and settings. Two one-thread estimates each
 returned `8.76469790284603` ml of support and pad, whereas two two-thread
 estimates returned `8.78371233511822` and `8.783100282538042` ml. A regression
 that runs the two thread counts in a fresh process failed against that backend.
-The proposed patch serializes the shared-pillar routing step.
+The subsequent fix serializes the shared-pillar routing step.
 
 A macOS 27 arm64 module locally relinked with that routing change returned
 `8.77409704054694` ml for both one and two threads in separate processes.
@@ -81,9 +93,9 @@ and estimating also changed the result. Resetting global state was only a
 diagnostic and is not a concurrency-safe production fix.
 
 The pinned Prusa source calls libigl's `random_points_on_mesh` from branching
-support sampling. The earlier unmerged !218 patch applies to this source, but
-changes sampled support points. Its safety and support quality require review;
-the observations above do not establish a fix or complete task 3.1.
+support sampling. The earlier !218 patch applies to this source but changes
+sampled support points. Those observations alone did not establish a fix or
+physical support quality.
 
 A local macOS 27 arm64 rebuild with the candidate patch returned
 `1.6305912945063785` ml for each of three consecutive estimates and a following
@@ -111,7 +123,7 @@ with C random seeds 123 and 456 produced the same values. A CaliCat estimate
 also left the tested process-wide C random sequence unchanged. Three estimates
 and an export with two threads returned the same support volume for each of
 the two models. These checks used an assembled test environment, not the final
-wheel; the full installed-wheel CI is pending.
+wheel.
 
 The macOS wheel from CI job 25809 (SHA-256
 `2df01ea6b4a47b2ff2403ab4947898f0639e2209d3c880cdb5e29a216e362e7c`)
