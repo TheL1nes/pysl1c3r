@@ -62,5 +62,6 @@ does not claim to restore another library's worker locale after each job.
 
 [Pipeline 4890](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/4890)
 tested the patched wheels: Linux passed 480 tests; macOS passed 479 and skipped
-the Linux-only affinity test. Both reported 100% Python coverage. Pyright
-reported no errors and one existing missing-module-source warning.
+the Linux-only affinity test. Both reported 100% Python coverage. Installed-wheel
+Pyright checks reported no errors and one missing-module-source warning; the
+source quality job reported no errors and 28 such warnings.
