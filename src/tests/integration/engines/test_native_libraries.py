@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from importlib.metadata import distribution
 from pathlib import Path
 from threading import Event
+from typing import Literal
 from zipfile import ZipFile
 
 import pytest
@@ -1464,3 +1465,76 @@ def test_dragonfruit_supports_for_disconnected_islands(tmp_path):
             for facet in facets
             for i in (3, 6, 9)
         )
+
+
+@pytest.mark.parametrize(
+    "first,second",
+    [("sla", "sla"), ("fdm", "fdm"), ("sla", "fdm"), ("fdm", "sla")],
+)
+def test_prusa_thread_limit_does_not_persist_between_jobs(
+    model: Path,
+    first: Literal["fdm", "sla"],
+    second: Literal["fdm", "sla"],
+) -> None:
+    # given
+    code = """
+import sys
+from pathlib import Path
+from pysl1c3r import PrusaSlicer, PrusaSlicerSLA
+from pysl1c3r.schemas.engines.prusa_slicer import PSFDMSlicerSettings, PSSLASlicerSettings
+
+for technology, threads in zip(sys.argv[2:4], map(int, sys.argv[4:])):
+    if technology == "fdm":
+        engine = PrusaSlicer(slicer_settings=PSFDMSlicerSettings(threads=threads))
+    else:
+        engine = PrusaSlicerSLA(slicer_settings=PSSLASlicerSettings(threads=threads))
+    assert engine.estimate(Path(sys.argv[1])).material_g > 0
+"""
+
+    # when
+    runs = [
+        subprocess.run(
+            [sys.executable, "-c", code, str(model), first, second, *threads],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        for threads in (("2", "1"), ("1", "2"))
+    ]
+
+    # then
+    assert all(run.returncode == 0 for run in runs), [
+        run.stderr for run in runs
+    ]
+    warning = "number of workers is currently limited to 0"
+    assert (warning in runs[1].stderr) == (warning in runs[0].stderr), runs[
+        1
+    ].stderr
+
+
+def test_prusa_preserves_caller_locale(model: Path) -> None:
+    # given
+    code = """
+import locale
+import sys
+from pathlib import Path
+from pysl1c3r import PrusaSlicer
+
+locale.setlocale(locale.LC_ALL, 'C.UTF-8')
+encoding = locale.nl_langinfo(locale.CODESET)
+PrusaSlicer().estimate(Path(sys.argv[1]))
+assert locale.nl_langinfo(locale.CODESET) == encoding
+"""
+
+    # when
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(model)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+
+    # then
+    assert result.returncode == 0, result.stderr

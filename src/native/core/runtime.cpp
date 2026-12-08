@@ -13,6 +13,8 @@
 #include "libslic3r/Format/3mf.hpp"
 #include "libslic3r/Format/SLAArchiveFormatRegistry.hpp"
 #include "libslic3r/MultipleBeds.hpp"
+#include "libslic3r/Thread.hpp"
+#include "LocalesUtils.hpp"
 #include <arrange-wrapper/ArrangeSettingsView.hpp>
 #include <arrange-wrapper/ModelArrange.hpp>
 #else
@@ -534,6 +536,10 @@ static Result run_impl(const std::vector<std::string>& files, const std::string&
     {
         tbb::task_arena arena(threads);
         arena.execute([&] {
+#ifdef PRUSA
+            CNumericLocalesSetter numeric_locale;
+            TBBLocalesSetter locales_setter;
+#endif
             set_logging_level(0);
             if (!resources.empty()) set_resources_dir(resources);
             DynamicPrintConfig project_config;

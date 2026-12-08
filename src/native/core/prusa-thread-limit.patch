@@ -1,0 +1,22 @@
+--- a/src/libslic3r/Print.cpp
++++ b/src/libslic3r/Print.cpp
+@@ -906,8 +906,6 @@
+ // Slicing process, running at a background thread.
+ void Print::process()
+ {
+-    name_tbb_thread_pool_threads_set_locale();
+-
+     BOOST_LOG_TRIVIAL(info) << "Starting the slicing process." << log_memory_info();
+ 
+     tbb::parallel_for(tbb::blocked_range<size_t>(0, m_objects.size(), 1), [this](const tbb::blocked_range<size_t> &range) {
+--- a/src/libslic3r/SLAPrint.cpp
++++ b/src/libslic3r/SLAPrint.cpp
+@@ -779,8 +779,6 @@
+     if (m_objects.empty())
+         return;
+ 
+-    name_tbb_thread_pool_threads_set_locale();
+-
+     // Assumption: at this point the print objects should be populated only with
+     // the model objects we have to process and the instances are also filtered
+     
