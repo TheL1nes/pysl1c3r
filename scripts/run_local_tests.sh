@@ -16,7 +16,8 @@ tar -C "$project_directory/src" --exclude='tests/test_data/raw_data/*_stls' -cf 
     | tar -C "$suite_directory" -xf -
 cp -R "$project_directory/src/native" "$suite_directory/src/native"
 cp -R "$project_directory/scripts/schema_generation" "$suite_directory/scripts/schema_generation"
-cp "$project_directory/scripts/native_artifacts.py" "$suite_directory/scripts/"
+cp "$project_directory/scripts/native_artifacts.py" \
+    "$project_directory/scripts/download_native_artifacts.py" "$suite_directory/scripts/"
 cp "$project_directory/pyproject.toml" "$project_directory/README.md" "$suite_directory/"
 cd "$suite_directory"
 export PYTHONPATH="$suite_directory"
