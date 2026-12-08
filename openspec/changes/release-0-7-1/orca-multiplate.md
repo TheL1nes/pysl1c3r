@@ -11,6 +11,11 @@ zero as a valid shared-extruder-area center. Regression tests exercise shifted
 256 mm and 220 mm beds and an extruder area centered at zero. Both shifted-bed
 cases fail on the macOS CI wheel for `4425cda2`; the extruder-area case fails
 on the intermediate local build before the zero-center correction.
+An additional review found that a right-edge exclusion caused the selected
+plate to be moved toward the excluded strip and rejected for a collision.
+With the placement direction corrected, tests cover exclusion strips at each
+of the four bed edges on macOS. Orca still validates the resulting placement;
+these cases do not establish automatic placement for arbitrary exclusions.
 
 Pipeline 4836 built and tested commit `4425cda2` on macOS arm64 (458 tests
 passed). Its wheel

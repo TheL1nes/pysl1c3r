@@ -605,6 +605,56 @@ def test_orca_positions_project_on_centered_bed(
 
 
 @pytest.mark.native_slicer
+@pytest.mark.parametrize("axis", [0, 1])
+@pytest.mark.parametrize("exclude_high", [False, True])
+def test_orca_positions_away_from_excluded_bed_edge(
+    axis: int,
+    exclude_high: bool,
+    bambu_plate_settings: OrcaSlicerBBLSliceSettings,
+) -> None:
+    # given
+    project = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    assert bambu_plate_settings.options is not None
+    start = 200 if exclude_high else 0
+    excluded: list[tuple[float, float]]
+    if axis == 0:
+        excluded = [
+            (start, 0),
+            (start + 56, 0),
+            (start + 56, 256),
+            (start, 256),
+        ]
+    else:
+        excluded = [
+            (0, start),
+            (256, start),
+            (256, start + 56),
+            (0, start + 56),
+        ]
+    bambu_plate_settings.options.bed_exclude_area = excluded
+
+    # when
+    result = OrcaSlicer().slice(project, settings=bambu_plate_settings)
+
+    # then
+    assert result.output_path.is_file()
+    tower_positions = (
+        result.settings.wipe_tower_x
+        if axis == 0
+        else result.settings.wipe_tower_y
+    )
+    assert tower_positions is not None
+    assert (
+        tower_positions[1] < start
+        if exclude_high
+        else tower_positions[1] > start + 56
+    )
+
+
+@pytest.mark.native_slicer
 def test_orca_centers_smaller_bed_on_shared_extruder_area(
     bambu_plate_settings: OrcaSlicerBBLSliceSettings,
 ) -> None:
