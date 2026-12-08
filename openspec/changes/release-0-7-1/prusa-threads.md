@@ -106,3 +106,36 @@ threads while an external TBB control limited parallelism to one. The external
 control was exposed through a test-only hook; it is not part of the production
 module. This was not a clean installed-wheel build, and the isolated test
 directory again reported its unregistered marker.
+
+## CI artifact follow-up
+
+The Linux Prusa native archive published by job 25926 (SHA-256
+`576dc40872c07a97c8c74786ec91ce0eed74a051d741efa3f79761cac620bb65`)
+was assembled with an existing candidate package. With an external TBB limit
+of one, a four-thread box estimate completed and returned 1.607639846 g. In
+a separate process, the bundled TBB library reported a global limit of 16
+before and after estimates requesting one and four threads. The earlier
+published wheel hung in the external-limit case and retained a limit of one.
+The diagnostic uses a native helper and a private TBB symbol, not public API.
+
+The five new thread-order and locale regression cases passed with that Linux
+archive, but also passed with the previous Linux candidate. They therefore do
+not independently detect the Linux defect. A portable automated regression for
+the external-limit case remains outstanding.
+
+In one Linux process, 600 estimates alternated between Prusa FDM and SLA and
+requested one or four threads. After each of 200 intentionally malformed STL
+inputs, a valid estimate succeeded. RSS sampled after completed jobs was
+103.4 MiB after the first and 123.3, 124.8, 125.7, 128.6 and 130.1 MiB after
+120, 240, 360, 480 and 600 jobs; the highest sample was 131.2 MiB. The run
+took 265.07 seconds.
+
+The same workload completed on macOS 27 arm64 using the wheel from job 25932
+(SHA-256 `78add05862dc8902a839add16ca929d33a3c0a9d3ed47e8e4ac2ff6b16a1b40f`);
+the loaded Prusa module matched that wheel. RSS was 97.3 MiB after the first
+job and 191.3, 192.6, 192.8, 193.0 and 195.2 MiB after the same intervals.
+The run took 136.99 seconds. These are sampled RSS values for one small model
+and one process per platform, not peak memory or proof of indefinite stability.
+Ten alternating FDM/SLA estimates also preserved the caller's character
+encoding and decimal separator while switching between `C` and `pl_PL.UTF-8`
+on macOS, and between `C` and `en_US.UTF-8` on Linux.
