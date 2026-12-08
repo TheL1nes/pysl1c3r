@@ -59,3 +59,8 @@ affinity check is Linux-specific. Locale restoration is also tested on macOS.
 As in upstream Orca, a TBB worker retains its C numeric locale between jobs.
 oneTBB may disable the observer before every worker leaves the arena, so this
 does not claim to restore another library's worker locale after each job.
+
+[Pipeline 4890](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/4890)
+tested the patched wheels: Linux passed 480 tests; macOS passed 479 and skipped
+the Linux-only affinity test. Both reported 100% Python coverage. Pyright
+reported no errors and one existing missing-module-source warning.
