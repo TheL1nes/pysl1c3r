@@ -5,7 +5,6 @@
 #include "libslic3r/BuildVolume.hpp"
 #include "libslic3r/Preset.hpp"
 #include "libslic3r/PlaceholderParser.hpp"
-#include "libslic3r/LocalesUtils.hpp"
 #include <boost/algorithm/string/predicate.hpp>
 #ifdef PRUSA
 #include "libslic3r/FileReader.hpp"
@@ -15,9 +14,11 @@
 #include "libslic3r/Format/SLAArchiveFormatRegistry.hpp"
 #include "libslic3r/MultipleBeds.hpp"
 #include "libslic3r/Thread.hpp"
+#include "LocalesUtils.hpp"
 #include <arrange-wrapper/ArrangeSettingsView.hpp>
 #include <arrange-wrapper/ModelArrange.hpp>
 #else
+#include "libslic3r/LocalesUtils.hpp"
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/GCode/Thumbnails.hpp"
 #include "libslic3r/Format/bbs_3mf.hpp"
