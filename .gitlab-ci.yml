@@ -191,7 +191,7 @@ test-macos-arm64:
       artifacts: false
   script:
     - uv python install 3.12
-    - uv run --no-project --python 3.12 python scripts/native_artifacts.py download all build/prebuilt-native-macos-arm64
+    - uv run --no-project --python 3.12 python -m scripts.download_native_artifacts build/prebuilt-native-macos-arm64
     - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native-macos-arm64"
     - bash scripts/build_wheel.sh dist/macos
     - bash scripts/run_local_tests.sh dist/macos/*.whl -n0 --junitxml="$CI_PROJECT_DIR/build/macos-tests.xml" --cov-report=term-missing --cov-report=xml:"$CI_PROJECT_DIR/build/macos-coverage.xml"
@@ -231,7 +231,7 @@ test:
     - apt-get -o Acquire::https::CaInfo="$SSL_CERT_FILE" update
     - apt-get -o Acquire::https::CaInfo="$SSL_CERT_FILE" install -y --no-install-recommends git libatomic1
   script:
-    - python scripts/native_artifacts.py download all build/prebuilt-native
+    - python -m scripts.download_native_artifacts build/prebuilt-native
     - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native"
     - bash scripts/build_wheel.sh dist
     - bash scripts/run_local_tests.sh dist/*.whl -n0
