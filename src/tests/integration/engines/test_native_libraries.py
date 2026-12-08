@@ -369,6 +369,41 @@ def test_orca_core_one_prusament_profiles(model: Path, tmp_path: Path) -> None:
     assert result.settings.hot_plate_temp == [60]
     assert result.settings.layer_height == 0.2
     assert result.settings.sparse_infill_pattern == "crosshatch"
+    assert result.settings.support_threshold_angle == 35
+
+
+def test_orca_core_one_support_estimate() -> None:
+    # given
+    model = (
+        Path(__file__).parents[2]
+        / "test_data/raw_data/fdm_stls/75mm_frances (1).stl"
+    )
+    slicer = OrcaSlicer(
+        slicer_settings=OrcaSlicerPrusaSlicerSettings(
+            printer="Prusa CORE One 0.4 nozzle",
+            process="0.20mm SPEED @CORE One 0.4",
+            filaments=["Prusament PLA @CORE One"],
+            threads=1,
+        )
+    )
+
+    # when
+    estimate = slicer.estimate(
+        model,
+        settings=OrcaSlicerPrusaSliceSettings(
+            options=OrcaOptions(enable_support=True)
+        ),
+    )
+    old_estimate = slicer.estimate(
+        model,
+        settings=OrcaSlicerPrusaSliceSettings(
+            options=OrcaOptions(enable_support=True, support_threshold_angle=40)
+        ),
+    )
+
+    # then
+    assert estimate.support_material_g == pytest.approx(2.6626, rel=0.001)
+    assert old_estimate.support_material_g - estimate.support_material_g > 0.005
 
 
 @dataclass
