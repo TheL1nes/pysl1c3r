@@ -1,14 +1,129 @@
 {
     "type": "filament",
     "name": "PolyLite ASA @BBL A1",
-    "inherits": "PolyLite ASA @base",
-    "from": "system",
-    "setting_id": "GFSB61_07",
     "instantiation": "true",
+    "filament_id": "OFvrXuV7",
+    "setting_id": "GFSB61_07",
+    "activate_air_filtration": [
+        "1"
+    ],
+    "additional_cooling_fan_speed": [
+        "0"
+    ],
+    "close_additional_fan_first_x_layers": [
+        "3"
+    ],
+    "close_fan_the_first_x_layers": [
+        "3"
+    ],
+    "compatible_printers": [
+        "Bambu Lab A1 0.4 nozzle",
+        "Bambu Lab A1 0.6 nozzle",
+        "Bambu Lab A1 0.8 nozzle"
+    ],
+    "cool_plate_temp": [
+        "0"
+    ],
+    "cool_plate_temp_initial_layer": [
+        "0"
+    ],
+    "eng_plate_temp": [
+        "100"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "100"
+    ],
+    "fan_cooling_layer_time": [
+        "35"
+    ],
+    "fan_max_speed": [
+        "80"
+    ],
+    "fan_min_speed": [
+        "10"
+    ],
+    "filament_adhesiveness_category": [
+        "200"
+    ],
+    "filament_cost": [
+        "23.6"
+    ],
+    "filament_density": [
+        "1.02"
+    ],
+    "filament_dev_ams_drying_heat_distortion_temperature": [
+        "100"
+    ],
+    "filament_dev_ams_drying_temperature": [
+        "65",
+        "80",
+        "65",
+        "80"
+    ],
+    "filament_dev_ams_drying_time": [
+        "12",
+        "8",
+        "12",
+        "8"
+    ],
+    "filament_dev_chamber_drying_time": [
+        "12"
+    ],
+    "filament_dev_drying_cooling_temperature": [
+        "85"
+    ],
+    "filament_dev_drying_softening_temperature": [
+        "85"
+    ],
+    "filament_flow_ratio": [
+        "0.95"
+    ],
+    "filament_max_volumetric_speed": [
+        "13"
+    ],
+    "filament_retraction_length": [
+        "nil"
+    ],
+    "filament_start_gcode": [
+        "; Filament gcode\n{if activate_air_filtration[current_extruder] && support_air_filtration}\nM106 P3 S{during_print_exhaust_fan_speed_num[current_extruder]} \n{endif}"
+    ],
+    "filament_type": [
+        "ASA"
+    ],
+    "filament_vendor": [
+        "Polymaker"
+    ],
     "hot_plate_temp": [
         "100"
     ],
     "hot_plate_temp_initial_layer": [
+        "100"
+    ],
+    "nozzle_temperature": [
+        "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "260"
+    ],
+    "nozzle_temperature_range_high": [
+        "280"
+    ],
+    "nozzle_temperature_range_low": [
+        "240"
+    ],
+    "overhang_fan_speed": [
+        "80"
+    ],
+    "overhang_fan_threshold": [
+        "25%"
+    ],
+    "slow_down_layer_time": [
+        "3"
+    ],
+    "slow_down_min_speed": [
+        "20"
+    ],
+    "temperature_vitrification": [
         "100"
     ],
     "textured_plate_temp": [
@@ -17,9 +132,5 @@
     "textured_plate_temp_initial_layer": [
         "100"
     ],
-    "compatible_printers": [
-        "Bambu Lab A1 0.4 nozzle",
-        "Bambu Lab A1 0.6 nozzle",
-        "Bambu Lab A1 0.8 nozzle"
-    ]
+    "inherits": "Orca 2.5 BBL filament base"
 }

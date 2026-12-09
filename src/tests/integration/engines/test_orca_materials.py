@@ -78,7 +78,9 @@ def test_orca_assigns_materials_to_objects(tmp_path: Path) -> None:
             temperature=TemperatureOptions(nozzle_temperature=[230])
         ),
         options=PrintOptions(
-            curr_bed_type="Textured PEI Plate", enable_prime_tower=True
+            curr_bed_type="Textured PEI Plate",
+            enable_prime_tower=True,
+            wipe_tower_y=[120],
         ),
         material_assignments=[
             OrcaMaterialAssignment(object_index=0, filament_slot=1),

@@ -1,7 +1,13 @@
 {
-    "inherits": "0.20mm Standard @Elegoo C 0.4 nozzle",
-    "layer_height": "0.12",
+    "type": "process",
     "name": "0.12mm Fine @Elegoo C 0.4 nozzle",
+    "instantiation": "true",
+    "setting_id": "0S47zshoJbgOUinj",
+    "compatible_printers": [
+        "Elegoo Centauri 0.4 nozzle"
+    ],
+    "filename_format": "EC_{nozzle_diameter[0]}_{input_filename_base}_{filament_name}_{layer_height}_{print_time}.gcode",
+    "layer_height": "0.12",
     "wall_loops": "3",
-	"instantiation": "true"
+    "inherits": "Orca 2.5 Elegoo process base"
 }

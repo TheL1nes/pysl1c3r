@@ -139,3 +139,18 @@ def test_partial_profiles_use_safe_process_defaults(enabled):
             }
         else:
             assert process is None
+
+
+def test_inherited_filament_id_matches_orca_profile() -> None:
+    # given
+    settings = OrcaSlicerBBLSlicerSettings(filaments=["Generic TPU"])
+
+    # when
+    with generate_orca_slicer_slice_files(settings) as paths:
+        filament = paths[2]
+        assert filament is not None
+        profile = json.loads(filament.read_text())
+
+    # then
+    assert profile["filament_id"] == "OFgbpcy9"
+    assert profile["setting_id"] == "GFSR99"
