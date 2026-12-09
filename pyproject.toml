@@ -20,7 +20,7 @@ requires = ["scikit-build-core>=0.12", "pybind11>=3.0"]
 build-backend = "scikit_build_core.build"
 
 [tool.scikit-build]
-wheel.packages = ["src/pysl1c3r"]
+wheel.packages = { "pysl1c3r" = "src/pysl1c3r", "pysl1c3r/licenses/prusa" = "src/native/licenses/prusa", "pysl1c3r/licenses/third-party" = "src/native/licenses/third-party" }
 build.tool-args = ["-j1"]
 install.components = ["python"]
 sdist.exclude = ["src/tests/test_data/raw_data/*_stls/**"]

@@ -10,8 +10,6 @@ foreach(engine IN LISTS SLICER_ENGINE_BACKENDS)
         message(FATAL_ERROR "Unknown native backend: ${engine}")
     endif()
 endforeach()
-install(DIRECTORY src/native/licenses/prusa src/native/licenses/third-party
-    DESTINATION pysl1c3r/licenses COMPONENT python)
 if(SLICER_ENGINE_NATIVE_DIRECTORY)
     foreach(engine IN LISTS SLICER_ENGINE_BACKENDS)
         if(engine STREQUAL "dragonfruit")
