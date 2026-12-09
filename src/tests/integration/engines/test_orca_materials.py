@@ -219,6 +219,10 @@ def test_orca_preserves_project_material_assignments(tmp_path: Path) -> None:
     # when
     result = OrcaSlicer().slice(project, settings=settings)
     # then
+    assert result.settings.printer_settings_id == settings.printer
+    assert result.settings.print_settings_id == settings.process
+    assert result.settings.filament_settings_id == settings.filaments
+    assert result.settings.filament_ids == ["OFDSrzZ8"] * 4
     slots = {"T0", "T1", "T2", "T3"}
     objects: dict[str, set[str]] = {}
     current_slot = ""
