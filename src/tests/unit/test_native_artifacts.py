@@ -114,6 +114,7 @@ def native_repository(tmp_path: Path) -> Path:
         ("src/native/core/orca.patch", {"orca"}),
         ("src/native/core/orca-revision.txt", {"orca"}),
         ("src/native/core/macos-dynamic-dependencies.patch", {"prusa", "orca"}),
+        ("src/native/core/macos-dynamic-occt.patch", {"prusa", "orca"}),
         ("src/native/deps/CMakeLists.txt", {"orca"}),
         ("src/native/licenses/orca/assimp/LICENSE", {"orca"}),
         ("src/native/core/prusa-revision.txt", {"prusa", "orca"}),

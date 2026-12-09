@@ -17,3 +17,10 @@ shared library for Orca.
 
 Their license texts are included under `pysl1c3r/licenses/prusa` and
 `pysl1c3r/licenses/orca`.
+
+The source distribution also includes the Open CASCADE archives. Prusa
+uses [7.6.1](https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V7_6_1.zip)
+(`b7cf65430d6f099adc9df1749473235de7941120b5b5dd356067d12d0909b1d3`);
+Orca uses [8.0.1](https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_1.zip)
+(`7c033d917ee8f040c0512d289dcc5f02c148889d5bac17c3e25639accb44f0da`).
+The Prusa and Orca build recipes apply their respective upstream patches.

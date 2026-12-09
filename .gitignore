@@ -10,6 +10,7 @@ __pycache__/
 # Distribution / packaging
 .Python
 build/
+src/native/occt-sources/
 develop-eggs/
 dist/
 downloads/
