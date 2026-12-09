@@ -10,6 +10,10 @@ The `objc2` upstream notice in `rust/` discusses the Apple SDK origin of its gen
 
 These Ubuntu 24.04 package notices correspond to the listed libraries in the published 0.7.1 Linux wheel. The wheel files matched the package binaries by SHA-256. Other builds must be checked separately.
 
+License texts referenced by the package notices through
+`/usr/share/common-licenses` are included in [common-licenses](linux/common-licenses/),
+copied from the Ubuntu 24.04 base image with whitespace normalized.
+
 | Package | Version | Libraries | Notice |
 | --- | --- | --- | --- |
 | `libblosc1` | `1.21.5+ds-1build1` | `libblosc.so.1` | [libblosc1.copyright](linux/libblosc1.copyright) |
