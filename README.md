@@ -41,6 +41,8 @@ result = slicer.slice(model)
 project = slicer.export_project(model, output_file_path=Path("project.3mf"))
 ```
 
+See the [Python API overview](docs/api.md) for engine operations, model imports and units.
+
 Wrappers delegate to `slicer`, `model_info` and `project_exporter`. They retain the shared base classes, generic settings/result types and validation through `BaseSlicer.slice → _before_slice → _slice`. Prusa keeps separate `common`, `fdm` and `sla` components.
 
 Dragonfruit's `info()` requires a closed, consistently oriented mesh. Its `manifold` field also checks vertex connectivity; it does not check geometric self-intersections.
@@ -219,7 +221,7 @@ Orca plate selection requires one 3MF project with consecutive plate IDs startin
 
 Prusa FDM includes the 0.4 mm CORE One printer, Prusament PLA and 0.20 mm SPEED presets from the [pinned PrusaSlicer 2.9.7 manufacturer bundle](https://github.com/prusa3d/PrusaSlicer/blob/450d70dd81c9b8990bc6bc8e690e31f82ddceb11/resources/profiles/PrusaResearch.ini), with inheritance resolved. The manufacturer bundle identifies the printer model as CORE One and CORE One+. Select these presets with `PSFDMSlicerSettings(printer_profile="Prusa CORE One 0.4 nozzle", material_profile="Prusament PLA @COREONE", print_profile="0.20mm SPEED @COREONE 0.4")`.
 
-Orca also includes its own [CORE One profiles](https://github.com/OrcaSlicer/OrcaSlicer/tree/f2d10a0b5760c142e532e09f26fabd485579234c/resources/profiles/Prusa) from an older revision than the pinned Orca backend. The support threshold for the 0.20 mm SPEED profile matches the backend's profile; other settings still differ. For example:
+Orca also includes its own CORE One profiles. Accepted profiles found in the pinned Orca backend's vendor manifests use its resolved settings; accepted profiles absent from those manifests retain their existing settings. This does not establish identical results for every project or configuration. For example:
 
 ```python
 from pathlib import Path
@@ -234,7 +236,7 @@ settings = OrcaSlicerPrusaSlicerSettings(
 print(OrcaSlicer(slicer_settings=settings).estimate(Path("model.stl")))
 ```
 
-The Orca profiles are not identical to Prusa's; for example, their infill patterns differ. The Orca profile names CORE One and does not explicitly identify CORE One+. Both profile sets use a 250 × 220 × 270 mm volume, as stated by [Prusa](https://www.prusa3d.com/core-one/).
+The Orca and Prusa profiles are separate; do not assume their settings are identical. The Orca profile names CORE One and does not explicitly identify CORE One+. Both profile sets use a 250 × 220 × 270 mm volume, as stated by [Prusa](https://www.prusa3d.com/core-one/).
 
 For Dragonfruit, `get_printer_settings(printer, settings)` accepts `"photon_mono_m7_max"` or `"sonic_mega_8k_v2"` and returns a copy of the supplied settings. For the Photon and Anycubic Standard Resin, [Anycubic's resin manual](https://store.anycubic.com/pages/resin-user-manual) supplies exposure, motion and 0.05 mm layer height; its [product listing](https://store.anycubic.com/collections/11th-aniversary) supplies the 298 × 164 × 300 mm volume. Set resin density and wait before exposure yourself: the manufacturer's light-off time does not establish an equivalent Dragonfruit wait, and an exact density for grey resin has not been verified. Other fields, including support settings and wait after exposure, remain as supplied.
 
