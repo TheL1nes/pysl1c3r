@@ -74,3 +74,40 @@ for engine in (PrusaSlicer(), OrcaSlicer(), PrusaSlicerSLA(), DragonfruitSlicer(
     estimate = engine.estimate(model)
     print(type(engine).__name__, estimate.material_g, estimate.estimated_print_time)
 ```
+
+## Errors and limits
+
+Slicer exceptions are importable from `pysl1c3r.core`. `BaseSlicerError` is the
+base for native-operation errors and exposes `status_code`, `detail`,
+`slicer_steps` and `slicer_warnings`; native calls can leave `status_code` as
+`None`. A translated native exception is available through `__cause__`.
+Specific errors include `ModelReadError` for an unreadable model,
+`Export3MFError` for project export failures and `NativeSlicerError` for other
+native failures. Dragonfruit also maps specific native failures to subclasses
+such as `BuildPlateExceededError`, `SupportCollisionError`,
+`InvalidSlicerSettingsError`, `ModelWriteError` and `SliceArchiveError`.
+Do not assume every native failure has a more specific subclass.
+
+`estimate` and `slice` input checks can also raise standard exceptions: a missing model raises
+`FileNotFoundError`; an empty file list or unsupported extension raises
+`ValueError`. A model below the validator's minimum size raises
+`ModelToSmallError`. Invalid Pydantic settings raise `pydantic.ValidationError`.
+`PlateOperationUnsupportedError`, a `ValueError`, reports unsupported Prusa
+plate operations. See the [README](../README.md) for plate, format, validation
+and preview restrictions.
+
+```python
+from pathlib import Path
+from pysl1c3r import DragonfruitSlicer
+from pysl1c3r.core import ModelReadError
+
+try:
+    DragonfruitSlicer().estimate(Path("invalid.stl"))
+except ModelReadError as error:
+    print(error.detail)
+```
+
+This example requires an existing, unreadable `invalid.stl`. Missing input
+instead raises `FileNotFoundError`. Catch only errors the application can
+handle; do not treat a successful configuration check as proof of printable
+geometry or physical print success.
