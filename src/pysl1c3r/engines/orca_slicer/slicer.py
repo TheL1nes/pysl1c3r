@@ -237,7 +237,7 @@ class OrcaSlicerSlicer(
                     and not any(file.suffix.lower() == ".3mf" for file in files)
                 ):
                     compatibility = orca.check_profile_compatibility(
-                        self.options_configuration(settings),
+                        self.options_configuration(settings, profiles),
                         [str(file.resolve()) for file in profiles if file],
                         effective.printer,
                         effective.process,
@@ -247,7 +247,7 @@ class OrcaSlicerSlicer(
                     profile_errors = compatibility.errors
                 result = orca.validate_configuration(
                     [str(file.resolve()) for file in files],
-                    self.options_configuration(settings),
+                    self.options_configuration(settings, profiles),
                     [str(file.resolve()) for file in profiles if file],
                     native_transforms(effective.transform_options),
                     PrintTechnology.FDM,
@@ -290,7 +290,7 @@ class OrcaSlicerSlicer(
             with orca_errors():
                 result = orca.run(
                     [str(file.resolve()) for file in files],
-                    self.options_configuration(settings),
+                    self.options_configuration(settings, profiles),
                     [str(file.resolve()) for file in profiles if file],
                     transforms_json,
                     PrintTechnology.FDM,
@@ -323,7 +323,7 @@ class OrcaSlicerSlicer(
             with orca_errors():
                 result = orca.run(
                     [str(file.resolve()) for file in files],
-                    self.options_configuration(settings),
+                    self.options_configuration(settings, profiles),
                     [str(file.resolve()) for file in profiles if file],
                     transforms_json,
                     PrintTechnology.FDM,
@@ -393,9 +393,28 @@ class OrcaSlicerSlicer(
         return sorted(keys)
 
     def options_configuration(
-        self, settings: OrcaSlicerSliceSettingsType | None
+        self,
+        settings: OrcaSlicerSliceSettingsType | None,
+        profiles: tuple[Path | None, ...] = (),
     ) -> str:
         options = {}
+        if profiles:
+            effective = self.resolve_settings(settings)
+            priorities = self.priority_profiles(profiles, settings)
+            if 0 in priorities and effective.printer is not None:
+                options["printer_settings_id"] = effective.printer
+            if 1 in priorities and effective.process is not None:
+                options["print_settings_id"] = effective.process
+            if 2 in priorities and effective.filaments is not None:
+                options["filament_settings_id"] = effective.filaments
+                options["filament_ids"] = [
+                    TypeAdapter(str | None).validate_python(
+                        json.loads(path.read_text()).get("filament_id")
+                    )
+                    or ""
+                    for path in profiles[2:]
+                    if path is not None
+                ]
         for layer in (self.slicer_settings, settings):
             if layer is not None:
                 for group in (layer.process_options, layer.filament_options):
