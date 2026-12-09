@@ -845,6 +845,10 @@
         {
             "name": "0.55mm STRUCTURAL @MK4S HF0.8",
             "sub_path": "process/0.55mm STRUCTURAL @MK4S HF0.8.json"
+        },
+        {
+            "name": "Orca 2.5 Prusa process base",
+            "sub_path": "process/Orca 2.5 Prusa process base.json"
         }
     ],
     "filament_list": [
@@ -1479,6 +1483,10 @@
         {
             "name": "Prusa Generic PLA Silk @MK4S 0.8",
             "sub_path": "filament/Prusa Generic PLA Silk @MK4S 0.8.json"
+        },
+        {
+            "name": "Orca 2.5 Prusa filament base",
+            "sub_path": "filament/Orca 2.5 Prusa filament base.json"
         }
     ],
     "machine_list": [
@@ -1673,6 +1681,10 @@
         {
             "name": "Prusa MK4S HF0.8 nozzle",
             "sub_path": "machine/Prusa MK4S HF0.8 nozzle.json"
+        },
+        {
+            "name": "Orca 2.5 Prusa machine base",
+            "sub_path": "machine/Orca 2.5 Prusa machine base.json"
         }
     ]
 }

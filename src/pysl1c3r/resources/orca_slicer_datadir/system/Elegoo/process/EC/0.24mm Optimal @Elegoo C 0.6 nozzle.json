@@ -1,6 +1,53 @@
 {
-    "inherits": "0.30mm Standard @Elegoo C 0.6 nozzle",
-    "layer_height": "0.24",
+    "type": "process",
     "name": "0.24mm Optimal @Elegoo C 0.6 nozzle",
-	"instantiation": "true"
+    "instantiation": "true",
+    "setting_id": "2H4qamD9XBTs46M7",
+    "bottom_shell_layers": "4",
+    "bottom_shell_thickness": "0.8",
+    "bridge_speed": [
+        "30"
+    ],
+    "compatible_printers": [
+        "Elegoo Centauri 0.6 nozzle"
+    ],
+    "elefant_foot_compensation": "0.15",
+    "filename_format": "EC_{nozzle_diameter[0]}_{input_filename_base}_{filament_name}_{layer_height}_{print_time}.gcode",
+    "gap_infill_speed": [
+        "80"
+    ],
+    "initial_layer_infill_speed": [
+        "55"
+    ],
+    "initial_layer_line_width": "0.8",
+    "initial_layer_print_height": "0.3",
+    "initial_layer_speed": [
+        "35"
+    ],
+    "inner_wall_line_width": "0.62",
+    "inner_wall_speed": [
+        "150"
+    ],
+    "internal_solid_infill_line_width": "0.62",
+    "internal_solid_infill_speed": [
+        "150"
+    ],
+    "layer_height": "0.24",
+    "line_width": "0.62",
+    "outer_wall_line_width": "0.62",
+    "outer_wall_speed": [
+        "120"
+    ],
+    "overhang_3_4_speed": [
+        "25"
+    ],
+    "sparse_infill_line_width": "0.62",
+    "support_line_width": "0.62",
+    "top_shell_layers": "3",
+    "top_shell_thickness": "0.8",
+    "top_surface_line_width": "0.62",
+    "top_surface_speed": [
+        "150"
+    ],
+    "inherits": "Orca 2.5 Elegoo process base"
 }
