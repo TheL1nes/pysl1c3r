@@ -8,7 +8,7 @@
 
 ## 2. Distribution assurance
 
-- [ ] 2.1 Verify clean installation and representative backend operations using the published wheels on each claimed platform; record Python, OS, architecture and artifact hashes.
+- [x] 2.1 Verify clean installation and representative backend operations using the published wheels on each claimed platform; record Python, OS, architecture and artifact hashes.
 - [ ] 2.2 Audit wheel and source-distribution native dependencies against pinned sources and applicable license notices; fix confirmed omissions and inspect the resulting archives.
 - [ ] 2.3 Document the evidence-based support matrix and installation requirements; verify the installation commands and explicitly label untested platforms.
 
