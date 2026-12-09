@@ -381,7 +381,7 @@ def test_orca_plate_estimate_matches_export(tmp_path: Path) -> None:
 
     # then
     # This fixture differs by 1.20 s across the tested platforms.
-    assert estimate.estimated_print_time == pytest.approx(5192.2, abs=3)
+    assert estimate.estimated_print_time == pytest.approx(5165.5, abs=3)
     assert result.estimate.estimated_print_time == estimate.estimated_print_time
     assert result.estimate.material_ml == estimate.material_ml
     assert result.settings.wipe_tower_x is not None
@@ -778,7 +778,7 @@ engine = OrcaSlicer(slicer_settings=OrcaSlicerBBLSlicerSettings(
     release_memory=release_memory,
 ))
 estimate = engine.estimate(project, settings=settings)
-assert abs(estimate.material_g - 8.7623) < 0.09
+assert abs(estimate.material_g - 9.19) < 0.09
 original_profiles = [str(profiles / name) for name in (
     "printer.json", "process.json", "filament.json", "filament.json",
 )]

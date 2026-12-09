@@ -139,3 +139,45 @@ def test_partial_profiles_use_safe_process_defaults(enabled):
             }
         else:
             assert process is None
+
+
+@pytest.mark.parametrize(
+    ("settings", "filament_id", "setting_id"),
+    [
+        (
+            OrcaSlicerBBLSlicerSettings(filaments=["Generic TPU"]),
+            "OFgbpcy9",
+            "GFSR99",
+        ),
+        (
+            OrcaSlicerElegooSlicerSettings(
+                filaments=["Elegoo PLA @0.2 nozzle"]
+            ),
+            "OFvgE0Zh",
+            "g5M60iK3oBpmDv68",
+        ),
+        (
+            OrcaSlicerPrusaSlicerSettings(
+                filaments=["Prusament PLA @CORE One"]
+            ),
+            "OFnO4wnf",
+            "PuujUMjNKLZvZNAH",
+        ),
+    ],
+)
+def test_inherited_filament_id_matches_orca_profile(
+    settings: OrcaSlicerBBLSlicerSettings
+    | OrcaSlicerElegooSlicerSettings
+    | OrcaSlicerPrusaSlicerSettings,
+    filament_id: str,
+    setting_id: str,
+) -> None:
+    # when
+    with generate_orca_slicer_slice_files(settings) as paths:
+        filament = paths[2]
+        assert filament is not None
+        profile = json.loads(filament.read_text())
+
+    # then
+    assert profile["filament_id"] == filament_id
+    assert profile["setting_id"] == setting_id

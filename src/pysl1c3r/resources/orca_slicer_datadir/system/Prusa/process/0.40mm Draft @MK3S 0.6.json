@@ -1,49 +1,137 @@
 {
-  "type": "process",
-  "print_settings_id": "0.40mm Draft @MK3S 0.6",
-  "name": "0.40mm Draft @MK3S 0.6",
-  "from": "system",
-  "instantiation": "true",
-  "inherits": "process_common_mk3",
-  "bottom_shell_layers": "3",
-  "bridge_acceleration": "1000",
-  "bridge_flow": "0.95",
-  "bridge_speed": "25",
-  "gap_infill_speed": "40",
-  "inner_wall_acceleration": "800",
-  "outer_wall_speed": "35",
-  "raft_contact_distance": "0.2",
-  "sparse_infill_acceleration": "1000",
-  "sparse_infill_pattern": "crosshatch",
-  "support_base_pattern_spacing": "2",
-  "support_bottom_z_distance": "0.2",
-  "support_interface_speed": "36",
-  "support_object_xy_distance": "0.36",
-  "support_top_z_distance": "0.2",
-  "thick_bridges": "0",
-  "top_shell_layers": "4",
-  "bottom_shell_thickness": "0.6",
-  "elefant_foot_compensation": "0.2",
-  "infill_wall_overlap": "15%",
-  "initial_layer_line_width": "0.65",
-  "inner_wall_line_width": "0.68",
-  "inner_wall_speed": "45",
-  "internal_solid_infill_line_width": "0.68",
-  "internal_solid_infill_speed": "70",
-  "is_custom_defined": "0",
-  "layer_height": "0.4",
-  "line_width": "0.65",
-  "outer_wall_line_width": "0.68",
-  "small_perimeter_speed": "35",
-  "sparse_infill_line_width": "0.68",
-  "sparse_infill_speed": "70",
-  "support_line_width": "0.55",
-  "support_speed": "50",
-  "top_shell_thickness": "0.9",
-  "top_surface_line_width": "0.6",
-  "top_surface_speed": "45",
-  "wall_loops": "2",
+    "type": "process",
+    "name": "0.40mm Draft @MK3S 0.6",
+    "instantiation": "true",
+    "setting_id": "xevpfgK2B9WzOO8D",
+    "bottom_shell_thickness": "0.6",
+    "bridge_acceleration": [
+        "1000"
+    ],
+    "bridge_flow": "0.95",
+    "brim_type": "outer_only",
+    "brim_width": "0",
     "compatible_printers": [
-    "Prusa MK3S 0.6 nozzle"
-  ]
+        "Prusa MK3S 0.6 nozzle"
+    ],
+    "compatible_printers_condition": "printer_notes=~/.*PRINTER_VENDOR_PRUSA3D.*/ and printer_notes=~/.*PRINTER_MODEL_MK3.*/ and nozzle_diameter[0]==0.4",
+    "default_jerk": [
+        "0"
+    ],
+    "elefant_foot_compensation": "0.2",
+    "filename_format": "{input_filename_base}_{filament_type[initial_tool]}_{print_time}.gcode",
+    "fuzzy_skin": "none",
+    "fuzzy_skin_point_distance": "0.8",
+    "fuzzy_skin_thickness": "0.3",
+    "infill_anchor": "2.5",
+    "infill_anchor_max": "12",
+    "infill_combination": "1",
+    "infill_wall_overlap": "15%",
+    "initial_layer_acceleration": [
+        "800"
+    ],
+    "initial_layer_infill_speed": [
+        "60"
+    ],
+    "initial_layer_line_width": "0.65",
+    "inner_wall_acceleration": [
+        "800"
+    ],
+    "inner_wall_line_width": "0.68",
+    "inner_wall_speed": [
+        "45"
+    ],
+    "internal_solid_infill_acceleration": [
+        "0"
+    ],
+    "internal_solid_infill_line_width": "0.68",
+    "internal_solid_infill_speed": [
+        "70"
+    ],
+    "ironing_flow": "15%",
+    "ironing_spacing": "0.1",
+    "ironing_speed": "15",
+    "is_infill_first": "1",
+    "layer_height": "0.4",
+    "line_width": "0.65",
+    "min_skirt_length": "0",
+    "minimum_sparse_infill_area": "0",
+    "outer_wall_acceleration": [
+        "0"
+    ],
+    "outer_wall_line_width": "0.68",
+    "outer_wall_speed": [
+        "35"
+    ],
+    "overhang_1_4_speed": [
+        "25"
+    ],
+    "overhang_2_4_speed": [
+        "20"
+    ],
+    "overhang_3_4_speed": [
+        "15"
+    ],
+    "overhang_4_4_speed": [
+        "15"
+    ],
+    "post_process": [
+        ""
+    ],
+    "prime_tower_brim_width": "2",
+    "print_settings_id": "0.40mm Draft @MK3S 0.6",
+    "raft_contact_distance": "0.2",
+    "raft_first_layer_expansion": "3",
+    "reduce_infill_retraction": "0",
+    "resolution": "0",
+    "skirt_loops": "1",
+    "slowdown_for_curled_perimeters": [
+        "0"
+    ],
+    "small_perimeter_speed": [
+        "35"
+    ],
+    "sparse_infill_acceleration": [
+        "1000"
+    ],
+    "sparse_infill_line_width": "0.68",
+    "sparse_infill_speed": [
+        "70"
+    ],
+    "support_base_pattern_spacing": "2",
+    "support_interface_bottom_layers": "0",
+    "support_interface_spacing": "0.2",
+    "support_interface_speed": [
+        "36"
+    ],
+    "support_line_width": "0.55",
+    "support_object_xy_distance": "0.36",
+    "support_speed": [
+        "50"
+    ],
+    "support_style": "grid",
+    "top_shell_thickness": "0.9",
+    "top_surface_acceleration": [
+        "0"
+    ],
+    "top_surface_line_width": "0.6",
+    "top_surface_speed": [
+        "45"
+    ],
+    "travel_acceleration": [
+        "0"
+    ],
+    "travel_speed": [
+        "180"
+    ],
+    "travel_speed_z": [
+        "12"
+    ],
+    "tree_support_angle_slow": "30",
+    "tree_support_branch_angle": "40",
+    "tree_support_branch_diameter": "2",
+    "tree_support_branch_diameter_angle": "3",
+    "tree_support_tip_diameter": "0.6",
+    "wall_loops": "2",
+    "wall_sequence": "outer wall/inner wall",
+    "inherits": "Orca 2.5 Prusa process base"
 }

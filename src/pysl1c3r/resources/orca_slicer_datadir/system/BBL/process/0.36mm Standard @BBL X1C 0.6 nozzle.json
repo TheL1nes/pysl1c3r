@@ -1,18 +1,82 @@
 {
     "type": "process",
     "name": "0.36mm Standard @BBL X1C 0.6 nozzle",
-    "inherits": "fdm_process_bbl_0.36_nozzle_0.6",
-    "from": "system",
-    "setting_id": "GP030",
     "instantiation": "true",
-    "description": "Compared with the default profile of a 0.6 mm nozzle, it has a bigger layer height, and results in more apparent layer lines and lower printing quality, but shorter printing time in some printing cases.",
-    "elefant_foot_compensation": "0.15",
-    "smooth_coefficient": "150",
-    "overhang_totally_speed": "50",
+    "setting_id": "GP030",
+    "bottom_color_penetration_layers": "3",
+    "bottom_shell_layers": "3",
+    "bridge_speed": [
+        "30",
+        "30"
+    ],
     "compatible_printers": [
         "Bambu Lab X1 Carbon 0.6 nozzle",
         "Bambu Lab X1 0.6 nozzle",
         "Bambu Lab P1S 0.6 nozzle",
         "Bambu Lab X1E 0.6 nozzle"
-    ]
+    ],
+    "gap_infill_speed": [
+        "50",
+        "50"
+    ],
+    "initial_layer_infill_speed": [
+        "55",
+        "55"
+    ],
+    "initial_layer_line_width": "0.62",
+    "initial_layer_print_height": "0.3",
+    "initial_layer_speed": [
+        "35",
+        "35"
+    ],
+    "inner_wall_line_width": "0.62",
+    "inner_wall_speed": [
+        "150",
+        "150"
+    ],
+    "internal_solid_infill_line_width": "0.62",
+    "internal_solid_infill_speed": [
+        "150",
+        "150"
+    ],
+    "ironing_flow": "10%",
+    "ironing_inset": "0.31",
+    "layer_height": "0.36",
+    "line_width": "0.62",
+    "outer_wall_line_width": "0.62",
+    "outer_wall_speed": [
+        "120",
+        "120"
+    ],
+    "overhang_1_4_speed": [
+        "0",
+        "0"
+    ],
+    "overhang_2_4_speed": [
+        "50",
+        "50"
+    ],
+    "overhang_3_4_speed": [
+        "15",
+        "15"
+    ],
+    "skeleton_infill_line_width": "0.62",
+    "skin_infill_line_width": "0.62",
+    "sparse_infill_line_width": "0.62",
+    "sparse_infill_speed": [
+        "100",
+        "100"
+    ],
+    "support_bottom_z_distance": "0.2",
+    "support_line_width": "0.62",
+    "support_threshold_angle": "30",
+    "support_top_z_distance": "0.2",
+    "top_color_penetration_layers": "3",
+    "top_shell_layers": "3",
+    "top_surface_line_width": "0.62",
+    "top_surface_speed": [
+        "150",
+        "150"
+    ],
+    "inherits": "Orca 2.5 BBL process base"
 }

@@ -973,6 +973,10 @@
         {
             "name": "0.16mm Optimal @Elegoo Giga 0.4 nozzle",
             "sub_path": "process/0.16mm Optimal @Elegoo Giga 0.4 nozzle.json"
+        },
+        {
+            "name": "Orca 2.5 Elegoo process base",
+            "sub_path": "process/Orca 2.5 Elegoo process base.json"
         }
     ],
     "filament_list": [
@@ -1211,6 +1215,10 @@
         {
             "name": "Elegoo PLA Matte @Elegoo Giga",
             "sub_path": "filament/Elegoo PLA Matte @Elegoo Giga.json"
+        },
+        {
+            "name": "Orca 2.5 Elegoo filament base",
+            "sub_path": "filament/Orca 2.5 Elegoo filament base.json"
         }
     ],
     "machine_list": [
@@ -1385,6 +1393,10 @@
         {
             "name": "Elegoo OrangeStorm Giga 0.8 nozzle",
             "sub_path": "machine/Elegoo OrangeStorm Giga 0.8 nozzle.json"
+        },
+        {
+            "name": "Orca 2.5 Elegoo machine base",
+            "sub_path": "machine/Orca 2.5 Elegoo machine base.json"
         }
     ]
 }

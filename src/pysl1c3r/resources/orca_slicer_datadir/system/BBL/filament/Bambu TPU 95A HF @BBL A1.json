@@ -1,15 +1,43 @@
 {
     "type": "filament",
     "name": "Bambu TPU 95A HF @BBL A1",
-    "inherits": "Bambu TPU 95A HF @base",
-    "from": "system",
-    "setting_id": "GFSU00_06",
     "instantiation": "true",
+    "filament_id": "OFvKUnLh",
+    "setting_id": "GFSU00_06",
+    "compatible_printers": [
+        "Bambu Lab A1 0.4 nozzle",
+        "Bambu Lab A1 0.6 nozzle",
+        "Bambu Lab A1 0.8 nozzle"
+    ],
+    "filament_cost": [
+        "38.99"
+    ],
+    "filament_density": [
+        "1.22"
+    ],
+    "filament_max_volumetric_speed": [
+        "12"
+    ],
+    "filament_retraction_length": [
+        "0.8"
+    ],
+    "filament_start_gcode": [
+        "; filament start gcode\n{if  (bed_temperature[current_extruder] >35)||(bed_temperature_initial_layer[current_extruder] >35)}M106 P3 S255\n{elsif(bed_temperature[current_extruder] >30)||(bed_temperature_initial_layer[current_extruder] >30)}M106 P3 S180\n{endif}\n\n{if activate_air_filtration[current_extruder] && support_air_filtration}\nM106 P3 S{during_print_exhaust_fan_speed_num[current_extruder]} \n{endif}"
+    ],
+    "filament_vendor": [
+        "Bambu Lab"
+    ],
     "hot_plate_temp": [
         "45"
     ],
     "hot_plate_temp_initial_layer": [
         "45"
+    ],
+    "nozzle_temperature": [
+        "230"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "230"
     ],
     "textured_plate_temp": [
         "45"
@@ -17,9 +45,5 @@
     "textured_plate_temp_initial_layer": [
         "45"
     ],
-    "compatible_printers": [
-        "Bambu Lab A1 0.4 nozzle",
-        "Bambu Lab A1 0.6 nozzle",
-        "Bambu Lab A1 0.8 nozzle"
-    ]
+    "inherits": "Orca 2.5 BBL filament base"
 }
