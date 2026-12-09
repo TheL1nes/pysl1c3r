@@ -101,7 +101,7 @@ if [[ "$backend" != dragonfruit ]]; then
         if [[ "$platform" == Darwin ]]; then
             cp "$project_directory/src/native/core/boost-locale-source-group.patch" \
                 "$prusa_source/deps/+Boost/locale-source-group.patch"
-            for dependency_patch in gmp-download boost-dependency; do
+            for dependency_patch in gmp-download boost-dependency macos-dynamic-dependencies; do
                 patch_path="$project_directory/src/native/core/$dependency_patch.patch"
                 if ! git -C "$prusa_source" apply --reverse --check "$patch_path" 2>/dev/null; then
                     git -C "$prusa_source" apply "$patch_path"
@@ -115,6 +115,14 @@ if [[ "$backend" != dragonfruit ]]; then
     fi
     prusa_deps_prefix="${SLICER_ENGINE_PRUSA_DEPS_PREFIX:-$build_directory/prusa-deps/destdir/usr/local}"
     prusa_deps_prefix="$(cd "$prusa_deps_prefix" && pwd)"
+    if [[ "$platform" == Darwin ]]; then
+        for library in gmp mpfr nlopt; do
+            if [[ ! -f "$prusa_deps_prefix/lib/lib$library.dylib" || -f "$prusa_deps_prefix/lib/lib$library.a" ]]; then
+                echo "Expected dynamic-only $library in $prusa_deps_prefix; rebuild dependencies in a clean directory" >&2
+                exit 1
+            fi
+        done
+    fi
     settings+=(-C "cmake.define.CMAKE_PREFIX_PATH=$prusa_deps_prefix${prefix_path:+;$prefix_path}")
     if [[ "$backend" != prusa ]]; then
         orca_deps_prefix="${SLICER_ENGINE_ORCA_DEPS_PREFIX:-$build_directory/orca-deps}"

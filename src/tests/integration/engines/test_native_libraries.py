@@ -1,3 +1,4 @@
+import hashlib
 import inspect
 import json
 import lzma
@@ -9,6 +10,8 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from importlib.metadata import distribution
+from importlib.resources import files
+from importlib.util import find_spec
 from pathlib import Path
 from threading import Event
 from typing import Literal
@@ -259,6 +262,58 @@ def test_distribution_contains_renamed_native_bindings():
         module.__name__.startswith("pysl1c3r.")
         for module in (prusa, orca, dragonfruit_bindings)
     )
+
+
+@pytest.mark.skipif(
+    sys.platform != "darwin", reason="otool inspects macOS Mach-O libraries."
+)
+@pytest.mark.parametrize("engine", ["prusa", "orca"])
+def test_macos_native_dependencies_are_dynamic(engine: str):
+    # given
+    spec = find_spec(f"pysl1c3r.engines.{engine}_slicer.{engine}")
+    assert spec is not None and spec.origin is not None
+
+    # when
+    dependencies = subprocess.check_output(
+        ["otool", "-L", spec.origin], text=True
+    )
+    symbols = subprocess.check_output(["nm", spec.origin], text=True)
+
+    # then
+    for library in ("gmp", "mpfr", "nlopt"):
+        assert f"@loader_path/.dylibs/lib{library}." in dependencies
+    for line in symbols.splitlines():
+        parts = line.split()
+        if len(parts) >= 3:
+            assert not parts[-1].startswith(("___gmp", "_mpfr_", "_nlopt_"))
+
+
+@pytest.mark.skipif(
+    sys.platform != "darwin", reason="These sources accompany macOS libraries."
+)
+@pytest.mark.parametrize(
+    ("name", "sha256"),
+    [
+        (
+            "gmp-6.2.1.tar.bz2",
+            "eae9326beb4158c386e39a356818031bd28f3124cf915f8c5b1dc4c7a36b4d7c",
+        ),
+        (
+            "mpfr-4.2.1.tar.bz2",
+            "b9df93635b20e4089c29623b19420c4ac848a1b29df1cfd59f26cab0d2666aa0",
+        ),
+        (
+            "nlopt-2.5.0.tar.gz",
+            "c6dd7a5701fff8ad5ebb45a3dc8e757e61d52658de3918e38bab233e7fd3b4ae",
+        ),
+    ],
+)
+def test_macos_dependency_sources_are_packaged(name: str, sha256: str):
+    # given
+    source = files("pysl1c3r").joinpath("sources", "macos", name)
+
+    # when / then
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == sha256
 
 
 @pytest.mark.parametrize("supports", [False, True])

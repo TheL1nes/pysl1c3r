@@ -23,7 +23,10 @@ build-backend = "scikit_build_core.build"
 build.tool-args = ["-j1"]
 install.components = ["python"]
 sdist.exclude = ["src/tests/test_data/raw_data/*_stls/**"]
-sdist.include = ["src/tests/test_data/raw_data/fdm_stls/cap.stl"]
+sdist.include = [
+    "src/tests/test_data/raw_data/fdm_stls/cap.stl",
+    "src/native/sources/macos/*",
+]
 
 [tool.scikit-build.wheel.packages]
 "pysl1c3r" = "src/pysl1c3r"
