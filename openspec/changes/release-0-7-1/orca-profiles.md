@@ -115,12 +115,25 @@ reported identical per-filament masses to 0.01 g and rounded total times of
 1 h 26 m 2 s and 1 h 26 m 3 s. Their first-layer times both rounded to
 1 m 24 s. The configuration blocks still differed in 21 entries, including
 profile identifiers and filament metadata, and the exports contained 37,967
-and 37,905 motion lines. This comparison therefore does not prove identical
-effective settings or toolpaths. The CLI G-code SHA-256 was
+and 37,905 motion lines. The first changed block follows `WIPE_TOWER_END`:
+the wrapper emits six wipe movements where the CLI emits one. This resembles
+the plate-origin issue isolated in `orca-multiplate.md`, but the present
+comparison does not isolate its cause. This comparison therefore does not
+prove identical effective settings or toolpaths. The CLI G-code SHA-256 was
 `35e9adeb387dacd21fe534cb39c746f401a9274e9673bf25fb1e735613bb1f38`.
 With wiping disabled, both rounded to 1 h 25 m 50 s and retained the same
 per-filament masses to 0.01 g. The wrapper and 2.5.3 CLI produced 34,927 and
-34,925 motion lines respectively; the CLI G-code SHA-256 was
+34,925 motion lines respectively. The first differing movement is 0.001 mm in
+X; a later block uses different Z-hop commands. A further control selected
+Normal Lift and disabled wiping, using the current machine and filament profiles
+for both runs. The wrapper reported 5143.280 s and 9.189991 g; the 2.5.3 CLI
+reported 5143.310 s and 9.19 g. The exports had 35,137 and 35,129 motion
+commands. Some travel and Z movements were combined in one export and emitted
+separately in the other. Their emitted configuration blocks matched for Z-hop,
+wiping and printable area, but differed in 20 fields, including filament
+metadata and pellet flow coefficient. The remaining movement differences are
+not attributed to a specific cause.
+The CLI G-code SHA-256 for the preceding wiping-disabled run was
 `15571966300a0a7ccdec946a768b50ab20718db257972f54100f37e634b96e96`.
 
 In the bundled manifests, none of the accepted profile names absent from the
@@ -184,3 +197,13 @@ existing names absent from the pinned manifests. On macOS the resolver was
 configured and compiled through this CMake target; linking reused native
 libraries from the runner's existing build. A clean native tool build remains
 to be verified.
+
+With the updated Bambu P1P machine, 0.20 mm Standard process and Generic PLA
+filament profiles supplied to both the wrapper and official Orca 2.5.3 on
+macOS, a separate CaliCat STL estimate returned 688.193877 s and 2.134203 g.
+The CLI export statistics reported 688.194 s and 2.1342 g. This is a
+single-model, single-filament check; the multi-plate differences above remain.
+Both G-code exports contained 4,839 motion commands in the same order. Their
+numeric parameters differed only in Y: 2,748 values were 0.001 mm greater
+in the wrapper output, and 1,225 matched. This comparison does not establish
+parity for the multi-plate case.
