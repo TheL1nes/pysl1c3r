@@ -13,7 +13,7 @@ version-specific fallbacks for crates that omit their own notice. A dependency
 tree alone does not establish what code was retained in the final binding.
 
 A local wheel built from the published Linux native binaries and the source
-distribution both contained all 401 added notice files, checked byte for byte
+distribution both contained all added notice files, checked byte for byte
 against the repository. This verifies packaging, not the completeness of the
 notices or the provenance of a future release build.
 
@@ -24,6 +24,7 @@ question about Apple SDK-derived bindings. On the published macOS 0.7.1 wheel,
 `nm` shows defined GMP, MPFR and NLopt symbols in both Prusa and Orca bindings;
 `otool -L` lists none of those libraries as dynamic dependencies. An earlier
 macOS investigation did not establish sufficient source or relinking
-arrangements. Orca and Prusa static dependencies, source
+arrangements. The published 0.7.1 sdist contains no `.o` or `.a` files and no
+`gmp.h`, `mpfr.h` or `nlopt.h` files. Orca and Prusa static dependencies, source
 availability and redistribution terms still require review. Do not treat the
 presence of notice files as a complete legal or source-distribution audit.
