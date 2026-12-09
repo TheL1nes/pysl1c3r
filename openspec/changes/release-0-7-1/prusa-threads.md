@@ -130,6 +130,9 @@ estimate. Both estimates completed with the patched Linux native archive; the
 published 0.7.0 Linux wheel timed out separately in both cases. The regression
 is skipped on macOS, where the wheel links TBB statically. The macOS diagnostic
 above remains evidence for that platform, not an installed-wheel regression.
+Pipeline 4906 subsequently passed the installed-wheel suite on both systems,
+including the Linux external-limit regression and the macOS thread-order
+regression. It still did not test an external limit on the macOS wheel.
 
 In one Linux process, 600 estimates alternated between Prusa FDM and SLA and
 requested one or four threads. After each of 200 intentionally malformed STL
