@@ -293,7 +293,7 @@ Building requires Python 3.12, CMake 3.25 or newer, Ninja, a C++17 compiler, Rus
 
 The backends use PrusaSlicer 2.9.7, OrcaSlicer 2.5.3 and Dragonfruit 0.2.3. The Prusa and Orca revisions are pinned in `src/native/core/`; Dragonfruit provenance is in `src/native/dragonfruit/core/SOURCES.json`. Prusa's SLA estimate calculates material and time statistics without rasterizing layers.
 
-Each backend's upstream license is AGPL-3.0; Dragonfruit specifies AGPL-3.0-or-later for its core and separate licenses for its plugins. The wheel includes these licenses and Orca dependency notices.
+Each backend's upstream license is AGPL-3.0; Dragonfruit specifies AGPL-3.0-or-later for its core and separate licenses for its plugins. Prusa and Orca use Open CASCADE Technology for STEP support. The wheel includes native license notices under `pysl1c3r/licenses`.
 
 ```bash
 bash scripts/build_wheel.sh dist
