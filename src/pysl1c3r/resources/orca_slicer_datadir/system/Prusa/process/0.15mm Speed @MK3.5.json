@@ -1,35 +1,132 @@
 {
-  "type": "process",
-  "setting_id": "GP004",
-  "name": "0.15mm Speed @MK3.5",
-  "from": "system",
-  "instantiation": "true",
-  "inherits": "process_speed_MK3.5",
-  "line_width": "0.45",
-  "inner_wall_line_width": "0.45",
-  "outer_wall_line_width": "0.45",
-  "top_surface_line_width": "0.42",
-  "sparse_infill_line_width": "0.45",
-  "initial_layer_line_width": "0.5",
-  "internal_solid_infill_line_width": "0.45",
-  "support_line_width": "0.36",
-  "layer_height": "0.15",
-  "initial_layer_print_height": "0.20",
-  "top_shell_thickness": "0.7",
-  "top_shell_layers": "5",
-  "bottom_shell_thickness": "0.5",
-  "bottom_shell_layers": "4",
-  "bridge_speed": "25",
-  "default_acceleration": "2000",
-  "initial_layer_acceleration": "500",
-  "top_surface_acceleration": "1000",
-  "travel_acceleration": "4000",
-  "sparse_infill_acceleration": "4000",
-  "internal_solid_infill_acceleration": "3000",
-  "inner_wall_acceleration": "2000",
-  "outer_wall_acceleration": "1500",
-  "bridge_acceleration": "1500",
-  "compatible_printers": [
-    "Prusa MK3.5 0.4 nozzle"
-  ]
+    "type": "process",
+    "name": "0.15mm Speed @MK3.5",
+    "instantiation": "true",
+    "setting_id": "E7ZB4Ae12XzEYkAd",
+    "bottom_shell_layers": "4",
+    "bottom_shell_thickness": "0.5",
+    "bridge_acceleration": [
+        "1500"
+    ],
+    "compatible_printers": [
+        "Prusa MK3.5 0.4 nozzle"
+    ],
+    "default_acceleration": [
+        "2000"
+    ],
+    "elefant_foot_compensation": "0.2",
+    "enable_arc_fitting": "enabled",
+    "exclude_object": "1",
+    "gap_infill_speed": [
+        "120"
+    ],
+    "infill_anchor": "2",
+    "infill_anchor_max": "12",
+    "infill_jerk": [
+        "8"
+    ],
+    "infill_wall_overlap": "10%",
+    "initial_layer_acceleration": [
+        "500"
+    ],
+    "initial_layer_infill_speed": [
+        "100"
+    ],
+    "initial_layer_jerk": [
+        "7"
+    ],
+    "initial_layer_line_width": "0.5",
+    "initial_layer_speed": [
+        "30"
+    ],
+    "inner_wall_acceleration": [
+        "2000"
+    ],
+    "inner_wall_jerk": [
+        "8"
+    ],
+    "inner_wall_line_width": "0.45",
+    "inner_wall_speed": [
+        "150"
+    ],
+    "internal_bridge_speed": [
+        "50"
+    ],
+    "internal_solid_infill_acceleration": [
+        "3000"
+    ],
+    "internal_solid_infill_line_width": "0.45",
+    "internal_solid_infill_speed": [
+        "200"
+    ],
+    "layer_height": "0.15",
+    "line_width": "0.45",
+    "outer_wall_acceleration": [
+        "1500"
+    ],
+    "outer_wall_jerk": [
+        "7"
+    ],
+    "outer_wall_line_width": "0.45",
+    "outer_wall_speed": [
+        "150"
+    ],
+    "overhang_1_4_speed": [
+        "60"
+    ],
+    "overhang_2_4_speed": [
+        "25"
+    ],
+    "overhang_3_4_speed": [
+        "20"
+    ],
+    "overhang_4_4_speed": [
+        "15"
+    ],
+    "overhang_reverse": "1",
+    "print_settings_id": "",
+    "raft_contact_distance": "0.15",
+    "raft_first_layer_expansion": "3",
+    "small_perimeter_speed": [
+        "150"
+    ],
+    "sparse_infill_acceleration": [
+        "4000"
+    ],
+    "sparse_infill_line_width": "0.45",
+    "sparse_infill_speed": [
+        "200"
+    ],
+    "support_base_pattern": "rectilinear",
+    "support_base_pattern_spacing": "2",
+    "support_bottom_interface_spacing": "0.17",
+    "support_interface_bottom_layers": "0",
+    "support_interface_spacing": "0.2",
+    "support_interface_top_layers": "3",
+    "support_line_width": "0.36",
+    "support_speed": [
+        "100"
+    ],
+    "support_style": "snug",
+    "support_threshold_angle": "40",
+    "support_top_z_distance": "0.17",
+    "top_shell_layers": "5",
+    "top_shell_thickness": "0.7",
+    "top_surface_jerk": [
+        "7"
+    ],
+    "top_surface_line_width": "0.42",
+    "top_surface_speed": [
+        "100"
+    ],
+    "travel_acceleration": [
+        "4000"
+    ],
+    "travel_jerk": [
+        "8"
+    ],
+    "travel_speed": [
+        "300"
+    ],
+    "inherits": "Orca 2.5 Prusa process base"
 }

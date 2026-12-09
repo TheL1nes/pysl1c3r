@@ -598,6 +598,10 @@
         {
             "name": "0.20mm Strength @BBL A1M",
             "sub_path": "process/0.20mm Strength @BBL A1M.json"
+        },
+        {
+            "name": "Orca 2.5 BBL process base",
+            "sub_path": "process/Orca 2.5 BBL process base.json"
         }
     ],
     "filament_list": [
@@ -3300,6 +3304,10 @@
         {
             "name": "AliZ PLA @P1-X1",
             "sub_path": "filament/AliZ/AliZ PLA @P1-X1.json"
+        },
+        {
+            "name": "Orca 2.5 BBL filament base",
+            "sub_path": "filament/Orca 2.5 BBL filament base.json"
         }
     ],
     "machine_list": [
@@ -3422,6 +3430,10 @@
         {
             "name": "Bambu Lab A1 0.8 nozzle",
             "sub_path": "machine/Bambu Lab A1 0.8 nozzle.json"
+        },
+        {
+            "name": "Orca 2.5 BBL machine base",
+            "sub_path": "machine/Orca 2.5 BBL machine base.json"
         }
     ]
 }

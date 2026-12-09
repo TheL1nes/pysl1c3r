@@ -1,6 +1,78 @@
 {
-    "inherits": "0.40mm Standard @Elegoo Giga 0.8 nozzle",
-    "layer_height": "0.24",
+    "type": "process",
     "name": "0.24mm Fine @Elegoo Giga 0.8 nozzle",
-    "instantiation": "true"
+    "instantiation": "true",
+    "setting_id": "v4n8azbYxr3XfTC1",
+    "bottom_shell_layers": "4",
+    "bottom_shell_thickness": "0.8",
+    "bridge_speed": [
+        "25"
+    ],
+    "compatible_printers": [
+        "Elegoo OrangeStorm Giga 0.8 nozzle"
+    ],
+    "default_acceleration": [
+        "3000"
+    ],
+    "elefant_foot_compensation": "0.15",
+    "enable_prime_tower": "0",
+    "filename_format": "EOGiga1_{nozzle_diameter[0]}_{input_filename_base}_{filament_name}_{layer_height}_{print_time}.gcode",
+    "gap_infill_speed": [
+        "50"
+    ],
+    "initial_layer_acceleration": [
+        "1000"
+    ],
+    "initial_layer_infill_speed": [
+        "60"
+    ],
+    "initial_layer_line_width": "0.82",
+    "initial_layer_print_height": "0.4",
+    "initial_layer_speed": [
+        "45"
+    ],
+    "inner_wall_line_width": "0.82",
+    "inner_wall_speed": [
+        "150"
+    ],
+    "internal_solid_infill_line_width": "0.82",
+    "internal_solid_infill_speed": [
+        "150"
+    ],
+    "layer_height": "0.24",
+    "line_width": "0.82",
+    "make_overhang_printable_angle": "90",
+    "min_width_top_surface": "300%",
+    "outer_wall_acceleration": [
+        "2000"
+    ],
+    "outer_wall_line_width": "0.82",
+    "outer_wall_speed": [
+        "100"
+    ],
+    "overhang_2_4_speed": [
+        "40"
+    ],
+    "overhang_3_4_speed": [
+        "20"
+    ],
+    "print_flow_ratio": "1",
+    "resolution": "0.05",
+    "sparse_infill_line_width": "0.82",
+    "sparse_infill_pattern": "cubic",
+    "sparse_infill_speed": [
+        "150"
+    ],
+    "support_line_width": "0.82",
+    "thick_internal_bridges": "0",
+    "top_shell_layers": "4",
+    "top_shell_thickness": "0.8",
+    "top_surface_line_width": "0.82",
+    "top_surface_speed": [
+        "150"
+    ],
+    "travel_speed": [
+        "300"
+    ],
+    "inherits": "Orca 2.5 Elegoo process base"
 }

@@ -1,16 +1,80 @@
 {
     "type": "filament",
     "name": "Elegoo PETG PRO @EC",
-    "inherits": "Elegoo PETG PRO @base",
-    "from": "system",
-    "setting_id": "EPETGPROEC",
     "instantiation": "true",
-    "pressure_advance": [
-        "0.024"
-    ],
+    "filament_id": "OFOsHDnB",
+    "setting_id": "ADLcWU2wDYdXUM0F",
     "compatible_printers": [
+        "Elegoo Centauri 0.2 nozzle",
         "Elegoo Centauri 0.4 nozzle",
         "Elegoo Centauri 0.6 nozzle",
         "Elegoo Centauri 0.8 nozzle"
-    ]
+    ],
+    "eng_plate_temp": [
+        "70"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "70"
+    ],
+    "fan_cooling_layer_time": [
+        "30"
+    ],
+    "fan_max_speed": [
+        "40"
+    ],
+    "filament_cost": [
+        "30"
+    ],
+    "filament_density": [
+        "1.25"
+    ],
+    "filament_max_volumetric_speed": [
+        "8"
+    ],
+    "filament_type": [
+        "PETG"
+    ],
+    "hot_plate_temp": [
+        "70"
+    ],
+    "hot_plate_temp_initial_layer": [
+        "70"
+    ],
+    "nozzle_temperature": [
+        "240"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "240"
+    ],
+    "nozzle_temperature_range_high": [
+        "270"
+    ],
+    "nozzle_temperature_range_low": [
+        "230"
+    ],
+    "overhang_fan_speed": [
+        "90"
+    ],
+    "overhang_fan_threshold": [
+        "50%"
+    ],
+    "pressure_advance": [
+        "0.024"
+    ],
+    "slow_down_layer_time": [
+        "12"
+    ],
+    "slow_down_min_speed": [
+        "10"
+    ],
+    "temperature_vitrification": [
+        "70"
+    ],
+    "textured_plate_temp": [
+        "70"
+    ],
+    "textured_plate_temp_initial_layer": [
+        "70"
+    ],
+    "inherits": "Orca 2.5 Elegoo filament base"
 }

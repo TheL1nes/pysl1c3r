@@ -1,19 +1,145 @@
 {
     "type": "filament",
     "name": "Bambu PET-CF @BBL A1",
-    "inherits": "Bambu PET-CF @base",
-    "from": "system",
-    "setting_id": "GFST01_01",
     "instantiation": "true",
-    "reduce_fan_stop_start_freq": [
+    "filament_id": "OFHa48An",
+    "setting_id": "GFST01_01",
+    "additional_cooling_fan_speed": [
         "0"
     ],
-    "slow_down_min_speed": [
-        "20"
+    "close_additional_fan_first_x_layers": [
+        "3"
+    ],
+    "close_fan_the_first_x_layers": [
+        "3"
     ],
     "compatible_printers": [
         "Bambu Lab A1 0.4 nozzle",
         "Bambu Lab A1 0.8 nozzle",
         "Bambu Lab A1 0.6 nozzle"
-    ]
+    ],
+    "cool_plate_temp": [
+        "0"
+    ],
+    "cool_plate_temp_initial_layer": [
+        "0"
+    ],
+    "eng_plate_temp": [
+        "80"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "80"
+    ],
+    "fan_cooling_layer_time": [
+        "80"
+    ],
+    "fan_max_speed": [
+        "80"
+    ],
+    "fan_min_speed": [
+        "1"
+    ],
+    "filament_adhesiveness_category": [
+        "800"
+    ],
+    "filament_cost": [
+        "81.99"
+    ],
+    "filament_density": [
+        "1.29"
+    ],
+    "filament_dev_ams_drying_heat_distortion_temperature": [
+        "165"
+    ],
+    "filament_dev_ams_drying_temperature": [
+        "65",
+        "80",
+        "65",
+        "80"
+    ],
+    "filament_dev_ams_drying_time": [
+        "12",
+        "12",
+        "12",
+        "12"
+    ],
+    "filament_dev_chamber_drying_time": [
+        "12"
+    ],
+    "filament_dev_drying_cooling_temperature": [
+        "150"
+    ],
+    "filament_dev_drying_softening_temperature": [
+        "150"
+    ],
+    "filament_flow_ratio": [
+        "0.9555"
+    ],
+    "filament_max_volumetric_speed": [
+        "5"
+    ],
+    "filament_retraction_length": [
+        "nil"
+    ],
+    "filament_start_gcode": [
+        "; filament start gcode\n{if (bed_temperature[current_extruder] >80)||(bed_temperature_initial_layer[current_extruder] >80)}M106 P3 S255\n{elsif (bed_temperature[current_extruder] >60)||(bed_temperature_initial_layer[current_extruder] >60)}M106 P3 S180\n{endif}\n\n{if activate_air_filtration[current_extruder] && support_air_filtration}\nM106 P3 S{during_print_exhaust_fan_speed_num[current_extruder]} \n{endif}"
+    ],
+    "filament_type": [
+        "PET-CF"
+    ],
+    "filament_vendor": [
+        "Bambu Lab"
+    ],
+    "hot_plate_temp": [
+        "100"
+    ],
+    "hot_plate_temp_initial_layer": [
+        "100"
+    ],
+    "nozzle_temperature": [
+        "270"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "270"
+    ],
+    "nozzle_temperature_range_high": [
+        "290"
+    ],
+    "nozzle_temperature_range_low": [
+        "260"
+    ],
+    "overhang_fan_speed": [
+        "75"
+    ],
+    "overhang_fan_threshold": [
+        "0%"
+    ],
+    "reduce_fan_stop_start_freq": [
+        "0"
+    ],
+    "required_nozzle_HRC": [
+        "40"
+    ],
+    "slow_down_layer_time": [
+        "1"
+    ],
+    "slow_down_min_speed": [
+        "35"
+    ],
+    "supertack_plate_temp": [
+        "80"
+    ],
+    "supertack_plate_temp_initial_layer": [
+        "80"
+    ],
+    "temperature_vitrification": [
+        "185"
+    ],
+    "textured_plate_temp": [
+        "100"
+    ],
+    "textured_plate_temp_initial_layer": [
+        "100"
+    ],
+    "inherits": "Orca 2.5 BBL filament base"
 }
