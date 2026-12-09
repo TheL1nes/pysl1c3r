@@ -4,6 +4,9 @@ These notices supplement the backend licenses. This inventory covers specific ex
 
 The macOS notes in `macos/` were copied from Homebrew packages corresponding to versions observed in the 0.7.1 wheel. The executable code sections matched the packages inspected on the runner; this does not prove full build provenance.
 
+The OpenSSL SEED notice is extracted from `crypto/seed/seed.c` in the upstream
+3.5.10 source archive. The examined macOS `libcrypto` exports SEED functions.
+
 The `objc2` upstream notice in `rust/` discusses the Apple SDK origin of its generated bindings and leaves associated distribution terms unresolved.
 
 # Linux shared-library notices
