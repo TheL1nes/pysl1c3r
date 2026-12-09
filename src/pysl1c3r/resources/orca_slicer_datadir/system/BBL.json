@@ -3262,6 +3262,26 @@
             "sub_path": "filament/PolyLite ASA @BBL X1E 0.2 nozzle.json"
         },
         {
+            "name": "AliZ PA-CF @base",
+            "sub_path": "filament/AliZ/AliZ PA-CF @base.json"
+        },
+        {
+            "name": "AliZ PETG @base",
+            "sub_path": "filament/AliZ/AliZ PETG @base.json"
+        },
+        {
+            "name": "AliZ PETG-CF @base",
+            "sub_path": "filament/AliZ/AliZ PETG-CF @base.json"
+        },
+        {
+            "name": "AliZ PETG-Metal @base",
+            "sub_path": "filament/AliZ/AliZ PETG-Metal @base.json"
+        },
+        {
+            "name": "AliZ PLA @base",
+            "sub_path": "filament/AliZ/AliZ PLA @base.json"
+        },
+        {
             "name": "AliZ PA-CF @P1-X1",
             "sub_path": "filament/AliZ/AliZ PA-CF @P1-X1.json"
         },
