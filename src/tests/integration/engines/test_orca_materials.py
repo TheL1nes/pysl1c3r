@@ -1,10 +1,12 @@
 import struct
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
 from pysl1c3r import OrcaSlicer
 from pysl1c3r.core import NativeSlicerError
+from pysl1c3r.core.types.orca_slicer.bbl import OrcaSlcierBBLFilamentProfileType
 from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaMaterialAssignment,
     OrcaSlicerBBLSliceSettings,
@@ -19,6 +21,41 @@ from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    ("filament", "bed"),
+    [
+        ("AliZ PA-CF @P1-X1", "Engineering Plate"),
+        ("AliZ PETG @P1-X1", "Textured PEI Plate"),
+        ("AliZ PETG-CF @P1-X1", "Textured PEI Plate"),
+        ("AliZ PETG-Metal @P1-X1", "Textured PEI Plate"),
+        ("AliZ PLA @P1-X1", "Textured PEI Plate"),
+    ],
+)
+def test_orca_estimates_aliz_filaments(
+    tmp_path: Path,
+    filament: OrcaSlcierBBLFilamentProfileType,
+    bed: Literal["Engineering Plate", "Textured PEI Plate"],
+) -> None:
+    # given
+    model = tmp_path / "box.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 12)
+        + box_triangles((0, 0, 0), (10, 10, 5))
+    )
+    settings = OrcaSlicerBBLSliceSettings(
+        filaments=[filament], options=PrintOptions(curr_bed_type=bed)
+    )
+
+    # when
+    estimate = OrcaSlicer().estimate(model, settings=settings)
+
+    # then
+    assert estimate.material_g > 0
+    assert estimate.estimated_print_time > 0
 
 
 @pytest.mark.native_slicer
