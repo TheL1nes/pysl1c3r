@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from pysl1c3r import OrcaSlicer
 from pysl1c3r.core import ORCA_SLICER_SAFE_PROCESS_DEFAULTS
 from pysl1c3r.engines.orca_slicer.slice_files import (
     apply_filament_overrides,
@@ -16,6 +17,7 @@ from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerElegooSlicerSettings,
     OrcaSlicerPrusaSlicerSettings,
 )
+from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
 from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
     CoolingFanOptions,
     FilamentRetractionOptions,
@@ -30,6 +32,46 @@ from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
 )
 
 __all__: list[str] = []
+
+
+def test_profile_metadata_respects_explicit_options() -> None:
+    # given
+    engine = OrcaSlicer()
+    with generate_orca_slicer_slice_files(engine.slicer_settings) as paths:
+        defaults = json.loads(engine.slicer.options_configuration(None, paths))
+    assert "filament_ids" not in defaults
+    assert "filament_settings_id" not in defaults
+    settings = OrcaSlicerBBLSliceSettings(
+        filaments=["Generic PLA @BBL P1P", "Generic PETG @BBL P1P"],
+        options=PrintOptions(filament_ids=["custom", "custom"]),
+    )
+    with generate_orca_slicer_slice_files(
+        engine.slicer.resolve_settings(settings)
+    ) as paths:
+        # when
+        options = json.loads(
+            engine.slicer.options_configuration(settings, paths)
+        )
+
+    # then
+    assert options["filament_settings_id"] == settings.filaments
+    assert options["filament_ids"] == ["custom", "custom"]
+    assert "printer_settings_id" not in options
+    assert "print_settings_id" not in options
+
+    settings.options = None
+    with generate_orca_slicer_slice_files(
+        engine.slicer.resolve_settings(settings)
+    ) as paths:
+        filament = paths[2]
+        assert filament is not None
+        data = json.loads(filament.read_text())
+        data.pop("filament_id", None)
+        filament.write_text(json.dumps(data))
+        options = json.loads(
+            engine.slicer.options_configuration(settings, paths)
+        )
+    assert options["filament_ids"] == ["", "OFYPdQJh"]
 
 
 @pytest.fixture
