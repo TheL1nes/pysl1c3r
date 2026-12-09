@@ -6,6 +6,7 @@ import urllib.request
 import urllib.response
 from email.message import Message
 from importlib.machinery import EXTENSION_SUFFIXES
+from importlib.metadata import distribution
 from importlib.resources import files
 from io import BytesIO
 from pathlib import Path
@@ -50,6 +51,24 @@ def test_distribution_contains_native_notices(directory: str) -> None:
     for notice in notices:
         packaged = installed.joinpath(*notice.relative_to(source).parts)
         assert packaged.read_bytes() == notice.read_bytes()
+
+
+def test_distribution_contains_jpeg_notice() -> None:
+    # given
+    license_path = files("pysl1c3r").joinpath(
+        "licenses", "third-party", "macos", "jpeg-turbo", "README.ijg"
+    )
+
+    # when
+    metadata = distribution("pysl1c3r").read_text("METADATA")
+
+    # then
+    assert license_path.is_file()
+    assert metadata is not None
+    assert (
+        "This software is based in part on the work of the Independent JPEG Group."
+        in metadata
+    )
 
 
 @pytest.fixture
