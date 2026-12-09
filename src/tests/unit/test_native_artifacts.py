@@ -6,6 +6,7 @@ import urllib.request
 import urllib.response
 from email.message import Message
 from importlib.machinery import EXTENSION_SUFFIXES
+from importlib.resources import files
 from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
@@ -35,6 +36,20 @@ LICENSE_PATHS: dict[Backend, str] = {
     "orca": "pysl1c3r/licenses/orca-LICENSE",
     "dragonfruit": "pysl1c3r/licenses/dragonfruit/LICENSE",
 }
+
+
+@pytest.mark.parametrize("directory", ["prusa", "third-party"])
+def test_distribution_contains_native_notices(directory: str) -> None:
+    # given
+    source = Path("src/native/licenses") / directory
+    installed = files("pysl1c3r").joinpath("licenses", directory)
+
+    # when / then
+    notices = [notice for notice in source.rglob("*") if notice.is_file()]
+    assert notices
+    for notice in notices:
+        packaged = installed.joinpath(*notice.relative_to(source).parts)
+        assert packaged.read_bytes() == notice.read_bytes()
 
 
 @pytest.fixture
