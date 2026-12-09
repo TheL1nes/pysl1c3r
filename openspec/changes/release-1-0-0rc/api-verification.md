@@ -14,3 +14,12 @@ for Linux and
 for macOS. The macOS wheel was transferred to the test host and its hash
 verified there. These examples do not exercise every API operation or prove
 identical estimates across platforms.
+
+For the exception documentation, each published 0.7.1 wheel was exercised on
+its platform with an invalid STL and a missing STL. All four engines raised
+`ModelReadError` with a native cause and `FileNotFoundError`, respectively.
+Dragonfruit rejected zero layer height with Pydantic `ValidationError` and an
+oversized CaliCat with `BuildPlateExceededError`. Existing integration tests
+also cover recovery after invalid input, support collisions, output failures,
+invalid archives and plate errors. These checks cover selected failure paths,
+not every possible native exception.
