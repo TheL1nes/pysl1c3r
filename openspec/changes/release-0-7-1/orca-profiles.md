@@ -1,5 +1,16 @@
 # Orca CORE One profiles: issue #10
 
+After the profile update, a four-filament 3MF sliced with explicitly selected
+Generic PLA profiles still returned the project's Bambu PLA profile names and
+`GFA00` identifiers. The selected profiles contain `OFDSrzZ8`. The same stale
+metadata appeared in the exported G-code. Explicit printer and process names
+were also empty. The wrapper now applies the selected profile metadata when
+those profiles take priority; explicit settings still override it, and an
+unknown filament identifier is represented by an empty string. A regression
+covers the project assignments and four selected filament slots. On macOS,
+the same multi-plate estimate with explicit metadata retained its previous
+result of 5162.937 s and 9.189991 g; this check covers one project only.
+
 The published 0.7.0 wheel uses a 40° support threshold for the CORE One 0.4
 mm / 0.20 mm SPEED profile. The profile in pinned Orca revision
 `40c05129f566f3aef354ef4f9a6b3761fc678365` specifies 35°. With supports
