@@ -295,6 +295,8 @@ The backends use PrusaSlicer 2.9.7, OrcaSlicer 2.5.3 and Dragonfruit 0.2.3. The 
 
 Each backend's upstream license is AGPL-3.0; Dragonfruit specifies AGPL-3.0-or-later for its core and separate licenses for its plugins. Prusa and Orca use Open CASCADE Technology for STEP support. The wheel includes native license notices under `pysl1c3r/licenses`.
 
+This software is based in part on the work of the Independent JPEG Group.
+
 ```bash
 bash scripts/build_wheel.sh dist
 bash scripts/run_local_tests.sh dist/*.whl
