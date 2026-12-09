@@ -31,3 +31,17 @@ contains no `.o` or `.a` files and no
 `gmp.h`, `mpfr.h` or `nlopt.h` files. Orca and Prusa static dependencies, source
 availability and redistribution terms still require review. Do not treat the
 presence of notice files as a complete legal or source-distribution audit.
+
+A macOS candidate builds GMP 6.2.1, MPFR 4.2.1 and NLopt 2.5.0 as dynamic
+libraries. The Prusa and Orca wheels contain all three; `otool` and `nm`
+confirmed both bindings reference them dynamically without defined symbols
+from those libraries. Prusa FDM, Prusa SLA and Orca STEP tests passed after
+replacing all three with separate builds of the same sources using different
+optimization flags. The replacement MPFR library's GMP path was adjusted for
+the wheel layout. This
+does not establish that every compatible modification can be substituted or
+resolve other licensing questions. The candidate macOS wheel and sdist include
+the matching upstream source archives; their contents and SHA-256 values were
+checked. A combined candidate wheel passed the macOS suite (498 passed, three
+skipped, 100% coverage) and Pyright (no errors, one binding-source warning).
+Release CI and published artifacts still require verification.
