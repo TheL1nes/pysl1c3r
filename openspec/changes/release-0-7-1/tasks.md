@@ -21,3 +21,4 @@
 - [x] 3.3 Verify Dragonfruit CTB timing and resin fields for issue #12 against the format and compatible readers without adding UVTools; fix confirmed defects and test the resulting archive.
 - [x] 3.4 Match the Orca CORE One 0.4 mm / 0.20 mm SPEED support threshold to the pinned backend and cover its effect on estimates with a regression.
 - [ ] 3.5 Resolve the remaining Orca CORE One and vendor-profile differences from issue #10, including inherited and included settings; preserve existing supported names and compare effective settings and output against upstream.
+- [x] 3.6 Restore the five accepted Bambu AliZ filament profiles whose inherited base profiles are missing; verify each with a real estimate.
