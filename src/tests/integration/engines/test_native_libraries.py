@@ -1548,6 +1548,64 @@ for technology, threads in zip(sys.argv[2:4], map(int, sys.argv[4:])):
     ].stderr
 
 
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="The macOS wheel links TBB statically."
+)
+@pytest.mark.parametrize("technology", ["fdm", "sla"])
+def test_prusa_runs_under_external_tbb_limit(
+    model: Path, tmp_path: Path, technology: Literal["fdm", "sla"]
+) -> None:
+    # given
+    helper = tmp_path / "tbb_control.so"
+    tbb = distribution("pysl1c3r").locate_file(
+        "pysl1c3r/engines/lib/libtbb.so.12"
+    )
+    subprocess.run(
+        [
+            "g++",
+            "-shared",
+            "-fPIC",
+            str(Path(__file__).with_name("tbb_control.cpp")),
+            str(tbb),
+            "-o",
+            str(helper),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    code = """
+import ctypes
+import sys
+from pathlib import Path
+from pysl1c3r import PrusaSlicer, PrusaSlicerSLA
+from pysl1c3r.schemas.engines.prusa_slicer import PSFDMSlicerSettings, PSSLASlicerSettings
+
+helper = ctypes.CDLL(sys.argv[1])
+helper.active_workers.restype = ctypes.c_size_t
+helper.limit_workers()
+assert helper.active_workers() == 1
+if sys.argv[3] == 'fdm':
+    engine = PrusaSlicer(slicer_settings=PSFDMSlicerSettings(threads=4))
+else:
+    engine = PrusaSlicerSLA(slicer_settings=PSSLASlicerSettings(threads=4))
+assert engine.estimate(Path(sys.argv[2])).material_g > 0
+assert helper.active_workers() == 1
+"""
+
+    # when
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(helper), str(model), technology],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+
+    # then
+    assert result.returncode == 0, result.stderr
+
+
 @pytest.mark.parametrize("backend", ["prusa", "orca"])
 def test_native_slicer_preserves_caller_locale(
     model: Path, backend: Literal["prusa", "orca"]

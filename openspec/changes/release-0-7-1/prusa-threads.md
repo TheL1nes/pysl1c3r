@@ -123,6 +123,14 @@ archive, but also passed with the previous Linux candidate. They therefore do
 not independently detect the Linux defect. A portable automated regression for
 the external-limit case remains outstanding.
 
+A Linux regression now builds a small helper against the wheel's bundled TBB
+library and sets a public `global_control` limit of one before requesting four
+threads from both Prusa FDM and SLA. It verifies the limit before and after each
+estimate. Both estimates completed with the patched Linux native archive; the
+published 0.7.0 Linux wheel timed out separately in both cases. The regression
+is skipped on macOS, where the wheel links TBB statically. The macOS diagnostic
+above remains evidence for that platform, not an installed-wheel regression.
+
 In one Linux process, 600 estimates alternated between Prusa FDM and SLA and
 requested one or four threads. After each of 200 intentionally malformed STL
 inputs, a valid estimate succeeded. RSS sampled after completed jobs was
