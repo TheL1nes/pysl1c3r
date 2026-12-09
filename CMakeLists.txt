@@ -1,5 +1,20 @@
 cmake_minimum_required(VERSION 3.25)
 project(pysl1c3r LANGUAGES NONE)
+if(SKBUILD_STATE STREQUAL "sdist")
+    set(occt_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/native/occt-sources")
+    file(MAKE_DIRECTORY "${occt_sources}")
+    file(DOWNLOAD
+        https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V7_6_1.zip
+        "${occt_sources}/V7_6_1.zip"
+        EXPECTED_HASH SHA256=b7cf65430d6f099adc9df1749473235de7941120b5b5dd356067d12d0909b1d3
+        TLS_VERIFY ON)
+    file(DOWNLOAD
+        https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_1.zip
+        "${occt_sources}/V8_0_1.zip"
+        EXPECTED_HASH SHA256=7c033d917ee8f040c0512d289dcc5f02c148889d5bac17c3e25639accb44f0da
+        TLS_VERIFY ON)
+    return()
+endif()
 if(NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$")
     message(FATAL_ERROR "pysl1c3r currently supports Linux and macOS")
 endif()

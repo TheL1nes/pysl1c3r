@@ -149,10 +149,12 @@ native-build-macos-arm64:
     - export SLICER_ENGINE_BUILD_DIRECTORY="$CI_PROJECT_DIR/build/native-macos-arm64/$SLICER_ENGINE_BACKEND"
     - |
       if [ "$SLICER_ENGINE_BACKEND" != dragonfruit ]; then
-        export SLICER_ENGINE_BUILD_DIRECTORY="$SLICER_ENGINE_BUILD_DIRECTORY-$(cat src/native/core/prusa-revision.txt)"
+        dependency_revision=$(shasum -a 256 src/native/core/{boost-locale-source-group,gmp-download,boost-dependency,macos-dynamic-dependencies,macos-dynamic-occt}.patch | shasum -a 256 | cut -c 1-12)
+        export SLICER_ENGINE_BUILD_DIRECTORY="$SLICER_ENGINE_BUILD_DIRECTORY-$(cat src/native/core/prusa-revision.txt)-$dependency_revision"
       fi
       if [ "$SLICER_ENGINE_BACKEND" = orca ]; then
-        export SLICER_ENGINE_BUILD_DIRECTORY="$SLICER_ENGINE_BUILD_DIRECTORY-$(cat src/native/core/orca-revision.txt)"
+        dependency_revision=$(shasum -a 256 src/native/deps/CMakeLists.txt | cut -c 1-12)
+        export SLICER_ENGINE_BUILD_DIRECTORY="$SLICER_ENGINE_BUILD_DIRECTORY-$(cat src/native/core/orca-revision.txt)-$dependency_revision"
       fi
     - |
       if ! bash scripts/build_wheel.sh dist/macos-native > "$CI_PROJECT_DIR/build/macos-native-build.log" 2>&1; then
@@ -194,6 +196,7 @@ test-macos-arm64:
     - uv run --no-project --python 3.12 python -m scripts.download_native_artifacts build/prebuilt-native-macos-arm64
     - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native-macos-arm64"
     - bash scripts/build_wheel.sh dist/macos
+    - for archive in V7_6_1 V8_0_1; do tar -tzf dist/macos/*.tar.gz | grep -F "/src/native/occt-sources/$archive.zip" || exit 1; done
     - bash scripts/run_local_tests.sh dist/macos/*.whl -n0 --junitxml="$CI_PROJECT_DIR/build/macos-tests.xml" --cov-report=term-missing --cov-report=xml:"$CI_PROJECT_DIR/build/macos-coverage.xml"
   artifacts:
     when: always
@@ -234,6 +237,7 @@ test:
     - python -m scripts.download_native_artifacts build/prebuilt-native
     - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native"
     - bash scripts/build_wheel.sh dist
+    - for archive in V7_6_1 V8_0_1; do tar -tzf dist/*.tar.gz | grep -F "/src/native/occt-sources/$archive.zip" || exit 1; done
     - bash scripts/run_local_tests.sh dist/*.whl -n0
   artifacts:
     paths:

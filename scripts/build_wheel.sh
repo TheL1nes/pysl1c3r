@@ -101,7 +101,7 @@ if [[ "$backend" != dragonfruit ]]; then
         if [[ "$platform" == Darwin ]]; then
             cp "$project_directory/src/native/core/boost-locale-source-group.patch" \
                 "$prusa_source/deps/+Boost/locale-source-group.patch"
-            for dependency_patch in gmp-download boost-dependency macos-dynamic-dependencies; do
+            for dependency_patch in gmp-download boost-dependency macos-dynamic-dependencies macos-dynamic-occt; do
                 patch_path="$project_directory/src/native/core/$dependency_patch.patch"
                 if ! git -C "$prusa_source" apply --reverse --check "$patch_path" 2>/dev/null; then
                     git -C "$prusa_source" apply "$patch_path"
@@ -122,6 +122,10 @@ if [[ "$backend" != dragonfruit ]]; then
                 exit 1
             fi
         done
+        if [[ ! -f "$prusa_deps_prefix/lib/libTKernel.dylib" || -f "$prusa_deps_prefix/lib/libTKernel.a" ]]; then
+            echo "Expected dynamic-only Open CASCADE in $prusa_deps_prefix; rebuild dependencies in a clean directory" >&2
+            exit 1
+        fi
     fi
     settings+=(-C "cmake.define.CMAKE_PREFIX_PATH=$prusa_deps_prefix${prefix_path:+;$prefix_path}")
     if [[ "$backend" != prusa ]]; then
@@ -143,6 +147,10 @@ if [[ "$backend" != dragonfruit ]]; then
         orca_deps_prefix="$(cd "$orca_deps_prefix" && pwd)"
         if [[ "$platform" == Darwin && ( ! -f "$orca_deps_prefix/lib/libnoise.dylib" || -f "$orca_deps_prefix/lib/liblibnoise_static.a" ) ]]; then
             echo "Expected dynamic-only libnoise in $orca_deps_prefix; rebuild dependencies in a clean directory" >&2
+            exit 1
+        fi
+        if [[ "$platform" == Darwin && ( ! -f "$orca_deps_prefix/lib/occt/libTKernel.dylib" || -f "$orca_deps_prefix/lib/occt/libTKernel.a" ) ]]; then
+            echo "Expected dynamic-only Open CASCADE in $orca_deps_prefix; rebuild dependencies in a clean directory" >&2
             exit 1
         fi
         settings+=(-C "cmake.define.SLICER_ENGINE_ORCA_DEPS_PREFIX=$orca_deps_prefix")

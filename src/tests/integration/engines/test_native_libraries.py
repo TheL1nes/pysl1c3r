@@ -282,6 +282,9 @@ def test_macos_native_dependencies_are_dynamic(engine: str):
     # then
     for library in ("gmp", "mpfr", "nlopt"):
         assert f"@loader_path/.dylibs/lib{library}." in dependencies
+    assert "@loader_path/.dylibs/libTKernel." in dependencies
+    step_library = "TKSTEP" if engine == "prusa" else "TKDESTEP"
+    assert f"@loader_path/.dylibs/lib{step_library}." in dependencies
     if engine == "orca":
         assert "@loader_path/.dylibs/libnoise." in dependencies
     for line in symbols.splitlines():

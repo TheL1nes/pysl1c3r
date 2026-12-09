@@ -22,10 +22,12 @@ build-backend = "scikit_build_core.build"
 [tool.scikit-build]
 build.tool-args = ["-j1"]
 install.components = ["python"]
+sdist.cmake = true
 sdist.exclude = ["src/tests/test_data/raw_data/*_stls/**"]
 sdist.include = [
     "src/tests/test_data/raw_data/fdm_stls/cap.stl",
     "src/native/sources/macos/*",
+    "src/native/occt-sources/*.zip",
 ]
 
 [tool.scikit-build.wheel.packages]
