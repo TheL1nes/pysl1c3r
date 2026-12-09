@@ -54,6 +54,10 @@ if(cpp_engines)
             list(APPEND engine_dependencies
                 "-DEXPAT_INCLUDE_DIR:PATH=${SLICER_ENGINE_ORCA_DEPS_PREFIX}/include"
                 "-DEXPAT_LIBRARY:FILEPATH=${SLICER_ENGINE_ORCA_DEPS_PREFIX}/lib/libexpat.a")
+            if(APPLE)
+                list(APPEND engine_dependencies
+                    "-DLIBNOISE_LIBRARY_RELEASE:FILEPATH=${SLICER_ENGINE_ORCA_DEPS_PREFIX}/lib/libnoise.dylib")
+            endif()
         endif()
         string(REPLACE ";" "|" dependency_prefix "${engine_prefix}")
         ExternalProject_Add(${engine}

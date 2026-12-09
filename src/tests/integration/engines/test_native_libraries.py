@@ -282,10 +282,20 @@ def test_macos_native_dependencies_are_dynamic(engine: str):
     # then
     for library in ("gmp", "mpfr", "nlopt"):
         assert f"@loader_path/.dylibs/lib{library}." in dependencies
+    if engine == "orca":
+        assert "@loader_path/.dylibs/libnoise." in dependencies
     for line in symbols.splitlines():
         parts = line.split()
         if len(parts) >= 3:
-            assert not parts[-1].startswith(("___gmp", "_mpfr_", "_nlopt_"))
+            assert not parts[-1].startswith(
+                (
+                    "___gmp",
+                    "_mpfr_",
+                    "_nlopt_",
+                    "__ZN5noise15GradientNoise3D",
+                    "__ZN5noise6module11RidgedMulti",
+                )
+            )
 
 
 @pytest.mark.skipif(
@@ -305,6 +315,10 @@ def test_macos_native_dependencies_are_dynamic(engine: str):
         (
             "nlopt-2.5.0.tar.gz",
             "c6dd7a5701fff8ad5ebb45a3dc8e757e61d52658de3918e38bab233e7fd3b4ae",
+        ),
+        (
+            "libnoise-1.0.zip",
+            "96ffd6cc47898dd8147aab53d7d1b1911b507d9dbaecd5613ca2649468afd8b6",
         ),
     ],
 )
@@ -425,6 +439,25 @@ def test_orca_core_one_prusament_profiles(model: Path, tmp_path: Path) -> None:
     assert result.settings.layer_height == 0.2
     assert result.settings.sparse_infill_pattern == "crosshatch"
     assert result.settings.support_threshold_angle == 35
+
+
+def test_orca_slices_with_perlin_fuzzy_skin(
+    model: Path, tmp_path: Path
+) -> None:
+    # given
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        options=OrcaOptions(
+            fuzzy_skin="external", fuzzy_skin_noise_type="perlin"
+        ),
+    )
+
+    # when
+    result = OrcaSlicer().slice(model, settings=settings)
+
+    # then
+    assert result.settings.fuzzy_skin_noise_type == "perlin"
+    assert "G1 " in result.output_path.read_text()
 
 
 def test_orca_core_one_support_estimate() -> None:

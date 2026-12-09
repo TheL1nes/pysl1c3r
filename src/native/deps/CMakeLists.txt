@@ -19,7 +19,16 @@ set(DEP_CMAKE_OPTS
 
 # Reuse Orca's pinned definitions with Prusa's builder, which respects DEP_MAX_THREADS.
 function(orcaslicer_add_cmake_project)
-    add_cmake_project(${ARGV})
+    if(APPLE AND ARGV0 STREQUAL "libnoise")
+        add_cmake_project(${ARGV}
+            PATCH_COMMAND sed -i.bak
+                -e "s/add_library(libnoise_static STATIC/add_library(libnoise_static SHARED/"
+                -e "s/OUTPUT_NAME libnoise_static/OUTPUT_NAME noise/"
+                -e "s/ARCHIVE DESTINATION/LIBRARY DESTINATION/" CMakeLists.txt
+            CMAKE_ARGS "-DCMAKE_INSTALL_NAME_DIR:PATH=${SLICER_ENGINE_DEPS_PREFIX}/lib")
+    else()
+        add_cmake_project(${ARGV})
+    endif()
 endfunction()
 add_custom_target(dep_Boost)
 add_custom_target(dep_GMP)

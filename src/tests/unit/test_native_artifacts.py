@@ -39,7 +39,7 @@ LICENSE_PATHS: dict[Backend, str] = {
 }
 
 
-@pytest.mark.parametrize("directory", ["prusa", "third-party"])
+@pytest.mark.parametrize("directory", ["prusa", "orca", "third-party"])
 def test_distribution_contains_native_notices(directory: str) -> None:
     # given
     source = Path("src/native/licenses") / directory
@@ -114,6 +114,7 @@ def native_repository(tmp_path: Path) -> Path:
         ("src/native/core/orca.patch", {"orca"}),
         ("src/native/core/orca-revision.txt", {"orca"}),
         ("src/native/core/macos-dynamic-dependencies.patch", {"prusa", "orca"}),
+        ("src/native/deps/CMakeLists.txt", {"orca"}),
         ("src/native/licenses/orca/assimp/LICENSE", {"orca"}),
         ("src/native/core/prusa-revision.txt", {"prusa", "orca"}),
         ("src/native/api.hpp", {"prusa", "orca"}),

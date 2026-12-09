@@ -141,6 +141,10 @@ if [[ "$backend" != dragonfruit ]]; then
             cmake --build "$build_directory/orca-extra-deps" --target "${orca_dependency_targets[@]}" --parallel 1
         fi
         orca_deps_prefix="$(cd "$orca_deps_prefix" && pwd)"
+        if [[ "$platform" == Darwin && ( ! -f "$orca_deps_prefix/lib/libnoise.dylib" || -f "$orca_deps_prefix/lib/liblibnoise_static.a" ) ]]; then
+            echo "Expected dynamic-only libnoise in $orca_deps_prefix; rebuild dependencies in a clean directory" >&2
+            exit 1
+        fi
         settings+=(-C "cmake.define.SLICER_ENGINE_ORCA_DEPS_PREFIX=$orca_deps_prefix")
     fi
     if [[ "$backend" != orca ]]; then
