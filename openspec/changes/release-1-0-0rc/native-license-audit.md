@@ -20,8 +20,10 @@ notices or the provenance of a future release build.
 Prusa notices from an earlier source and build investigation are included as
 supplementary information. They do not prove which dependencies are present in
 these release artifacts. The upstream `objc2` explanation raises an unresolved
-question about Apple SDK-derived bindings. An earlier macOS investigation also
-found statically linked LGPL libraries; it did not establish sufficient source
-or relinking arrangements. Orca and Prusa static dependencies, source
+question about Apple SDK-derived bindings. On the published macOS 0.7.1 wheel,
+`nm` shows defined GMP, MPFR and NLopt symbols in both Prusa and Orca bindings;
+`otool -L` lists none of those libraries as dynamic dependencies. An earlier
+macOS investigation did not establish sufficient source or relinking
+arrangements. Orca and Prusa static dependencies, source
 availability and redistribution terms still require review. Do not treat the
 presence of notice files as a complete legal or source-distribution audit.
