@@ -10,6 +10,10 @@ unknown filament identifier is represented by an empty string. A regression
 covers the project assignments and four selected filament slots. On macOS,
 the same multi-plate estimate with explicit metadata retained its previous
 result of 5162.937 s and 9.189991 g; this check covers one project only.
+All 37,967 movement commands matched the export without the metadata
+overrides. Pipeline 4906 passed the metadata regression on Linux and macOS;
+the multi-plate comparison with upstream remains subject to the configuration
+and movement differences recorded below.
 
 The published 0.7.0 wheel uses a 40° support threshold for the CORE One 0.4
 mm / 0.20 mm SPEED profile. The profile in pinned Orca revision
