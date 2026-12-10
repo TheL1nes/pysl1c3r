@@ -13,6 +13,25 @@ if(SKBUILD_STATE STREQUAL "sdist")
         "${occt_sources}/V8_0_1.zip"
         EXPECTED_HASH SHA256=7c033d917ee8f040c0512d289dcc5f02c148889d5bac17c3e25639accb44f0da
         TLS_VERIFY ON)
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/src/native/core/prusa-revision.txt" prusa_revision)
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/src/native/core/orca-revision.txt" orca_revision)
+    string(STRIP "${prusa_revision}" prusa_revision)
+    string(STRIP "${orca_revision}" orca_revision)
+    file(DOWNLOAD
+        "https://raw.githubusercontent.com/prusa3d/PrusaSlicer/${prusa_revision}/deps/+OCCT/occt_toolkit.cmake"
+        "${occt_sources}/prusa-occt-toolkit.cmake"
+        EXPECTED_HASH SHA256=f0bc9c5e099925ab0f34f4c37f667d9a981ef592a9491fc092c4ddcb3b6c82e0
+        TLS_VERIFY ON)
+    file(DOWNLOAD
+        "https://raw.githubusercontent.com/SoftFever/OrcaSlicer/${orca_revision}/deps/OCCT/0001-BRepMesh-seam-pcurve-selection.patch"
+        "${occt_sources}/orca-0001.patch"
+        EXPECTED_HASH SHA256=652d13689016f44bdde8012d73c885fda4e803a5ee4a6ea2cf0d570d5982cf72
+        TLS_VERIFY ON)
+    file(DOWNLOAD
+        "https://raw.githubusercontent.com/SoftFever/OrcaSlicer/${orca_revision}/deps/OCCT/0002-BRepGraph-MSVC-ARM64-ICE-workaround.patch"
+        "${occt_sources}/orca-0002.patch"
+        EXPECTED_HASH SHA256=2bac4bf5c6935b569b7f9b2bd853ee40525626cd5c9bb85df8937fb96f8a13a7
+        TLS_VERIFY ON)
     return()
 endif()
 if(NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$")

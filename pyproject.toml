@@ -27,7 +27,11 @@ sdist.exclude = ["src/tests/test_data/raw_data/*_stls/**"]
 sdist.include = [
     "src/tests/test_data/raw_data/fdm_stls/cap.stl",
     "src/native/sources/macos/*",
-    "src/native/occt-sources/*.zip",
+    "src/native/occt-sources/V7_6_1.zip",
+    "src/native/occt-sources/V8_0_1.zip",
+    "src/native/occt-sources/prusa-occt-toolkit.cmake",
+    "src/native/occt-sources/orca-0001.patch",
+    "src/native/occt-sources/orca-0002.patch",
 ]
 
 [tool.scikit-build.wheel.packages]

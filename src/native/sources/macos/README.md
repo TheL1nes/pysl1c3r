@@ -24,3 +24,57 @@ uses [7.6.1](https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V7_6_1.z
 Orca uses [8.0.1](https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_1.zip)
 (`7c033d917ee8f040c0512d289dcc5f02c148889d5bac17c3e25639accb44f0da`).
 The Prusa and Orca build recipes apply their respective upstream patches.
+The source distribution includes those patches as `prusa-occt-toolkit.cmake`,
+`orca-0001.patch` and `orca-0002.patch` alongside the archives.
+
+For example, the following rebuilds an Open CASCADE library from the extracted
+source distribution and replaces it in a test environment. Choose `prusa` or
+`orca` and the toolkit to rebuild. Use a clean directory for each backend.
+On macOS 27 arm64, `TKernel` and `TKMath` were checked for both backends.
+Other toolkits have not been verified.
+
+```bash
+set -euo pipefail
+backend=orca
+toolkit=TKernel
+case "$backend" in
+    prusa) version=7.6.1; archive=7_6_1; compiler=Ninja ;;
+    orca) version=8.0.1; archive=8_0_1; compiler=clang ;;
+    *) echo "Unknown backend: $backend" >&2; exit 1 ;;
+esac
+unzip "src/native/occt-sources/V$archive.zip"
+source_dir="OCCT-$archive"
+if [ "$backend" = prusa ]; then
+    cp src/native/occt-sources/prusa-occt-toolkit.cmake "$source_dir/adm/cmake/occt_toolkit.cmake"
+else
+    git -C "$source_dir" apply "$PWD/src/native/occt-sources/orca-0001.patch" \
+        "$PWD/src/native/occt-sources/orca-0002.patch"
+fi
+# Modify the extracted source here if needed.
+cmake -S "$source_dir" -B build-occt -G Ninja \
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_CXX_FLAGS_RELEASE='-O1 -DNDEBUG' \
+    -DCMAKE_CXX_FLAGS=-fvisibility-inlines-hidden -DCMAKE_CXX_STANDARD=17 \
+    -DCMAKE_OSX_ARCHITECTURES=arm64 \
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$(sw_vers -productVersion | cut -d. -f1).0" \
+    -DBUILD_LIBRARY_TYPE=Shared -DINSTALL_DIR_LAYOUT=Unix \
+    -DUSE_TK=OFF -DUSE_TBB=OFF -DUSE_FREETYPE=OFF -DUSE_FFMPEG=OFF -DUSE_VTK=OFF \
+    -DBUILD_MODULE_ApplicationFramework=OFF -DBUILD_MODULE_Draw=OFF \
+    -DBUILD_MODULE_FoundationClasses=OFF -DBUILD_MODULE_ModelingAlgorithms=OFF \
+    -DBUILD_MODULE_ModelingData=OFF -DBUILD_MODULE_Visualization=OFF
+cmake --build build-occt --target "$toolkit" --parallel 1
+libdir=$(python -c 'import sys; from importlib.metadata import distribution; print(distribution("pysl1c3r").locate_file("pysl1c3r/engines/" + sys.argv[1] + "_slicer/.dylibs"))' "$backend")
+original="$libdir/lib$toolkit.$version.dylib"
+rebuilt="build-occt/mac64/$compiler/lib/lib$toolkit.$version.dylib"
+install_name_tool -id "$(otool -D "$original" | tail -1)" "$rebuilt"
+otool -L "$rebuilt" | tail -n +3 | awk '{print $1}' | while read -r dependency; do
+    case "$dependency" in
+        */libTK*.dylib)
+            name="${dependency##*/}"
+            install_name_tool -change "$dependency" "@loader_path/${name%%.*}.$version.dylib" "$rebuilt"
+            ;;
+    esac
+done
+[ -e "$original.original" ] || cp -p "$original" "$original.original"
+cp "$rebuilt" "$original"
+```

@@ -132,6 +132,56 @@ A fresh macOS download and an offline rebuild from the resulting sdist passed.
 An invalid cached archive caused the build to fail when the network was
 unavailable. The source archives are not in the experimental wheel. CI and
 the actual published distributions still need verification.
+Another local sdist also includes the pinned Prusa toolkit file and the two
+Orca patches, verified byte for byte against their upstream SHA-256 values.
+Its SHA-256 is `da79916d2b73a704e555eb2a92c6b8fd9f08930338b92c6e50cbe052bf3a0a54`.
+An offline rebuild of that sdist retained all five files, and the Orca patches
+matched the previously rebuilt source.
+A subsequent sdist was built offline with those five files, the native build
+patch and the documented example included. Its SHA-256 was
+`8a771f94baee30ab2c181108c605211a31cfd32e3e4c6f2851b4617687119a11`.
+A wheel built from the extracted sdist with prebuilt native files did not
+contain those Open CASCADE source files; its SHA-256 was
+`dfacd14cdda5147da5094332bd018ad87c8ef5d1e73db6a5eea841a765001323`.
+The upstream dependency recipes still fetch Open CASCADE separately; the
+normal native build does not use the copies in the source distribution.
+Pipeline 4928's Linux test job passed 500 tests with 100% coverage but could
+not upload its wheel and sdist: GitLab rejected the artifact archive above
+the inherited 100 MB limit. The project limit was raised to 300 MB; retry
+26276 passed the tests and uploaded a 220,892,139-byte artifact archive.
+The sdist retrieved from that job contains both OCCT archives, and their
+SHA-256 values match the pinned values. That job ran before the additional
+toolkit and patch files were added.
+The macOS Orca build in pipeline 4928 succeeded. The Prusa build was canceled
+with about 1.7 GiB of disk space remaining while its OCCT build still had
+thousands of steps; macOS tests consequently did not run in this pipeline.
+As a focused check, Open CASCADE 8's `TKernel` was built at `-O1` from the
+local sdist with the patches, after applying Orca's two pinned patches.
+It replaced the library in the double-hidden candidate; the dynamic loader
+confirmed the replacement was loaded, and three STEP import/slice cases plus
+the Orca fuzzy-skin case passed. The replacement library's SHA-256 after its
+install name was adjusted is
+`e390e5a6cfa91fd6d109c168b30c85b5ffe90e8f68e62703ef2306f1a962b8ca`.
+This verifies one library and workload, not the full rebuild procedure or
+all compatible modifications.
+The original Orca `TKernel` example was also run as written from the new sdist
+against an isolated installation of the double-hidden wheel. The example was
+then extended to Prusa: its build and replacement steps were tested separately
+after correcting the CMake compatibility flag, output directory and backup
+handling. The loader used both replacement libraries, and the same four STEP
+and fuzzy-skin cases passed with both installed. Orca `TKMath` was then rebuilt
+from the same extracted OCCT 8 source at `-O1`; its `TKernel` dependency was
+rewritten to the wheel's loader-relative path. The loader used that replacement
+and the same four tests passed both normally and after preloading unmodified
+OCCT 7 and 8 `TKMath` globally in each order. The modified `TKMath` SHA-256
+after adjusting its install names was
+`999c09af205baca32f8bb8b7aa7234fa1f6a7cc78af41dce3be4d6b0b3f92829`.
+Prusa `TKMath` was rebuilt from OCCT 7 and replaced in the same way. The
+loader confirmed the replacement, and all four tests again passed after
+preloading both unmodified OCCT versions in either order. The modified Prusa
+`TKMath` SHA-256 after adjusting its install names was
+`8414868dfb148353292fc86696dfe372cba3e1cb8c410cec25e3ee94216b1bb4`.
+The other Open CASCADE toolkits do not yet have a tested rebuild procedure.
 The complete source and rebuild arrangements and other license requirements
 remain unresolved.
 
@@ -142,9 +192,160 @@ merely switching the archive to a shared library would not establish that all
 of its code can be replaced. The archive also references libslic3r symbols,
 including `Slic3r::projection_onto` and `Slic3r::union_ex`. The source and
 rebuild arrangements for this dependency still need review.
+The upstream CMake targets link to each other; a minimal CMake experiment
+confirmed that changing only `libnest2d` to `SHARED` makes configuration fail,
+because CMake allows target dependency cycles only between static libraries.
+A small macOS CMake experiment broke that cycle by linking the core against
+a temporary dylib, then linking the final dylib against the core. Replacing
+the final dylib changed the observed result from 11 to 111. Two such pairs
+using identical `@rpath` install names interfered even with local loads:
+their results were 11 and 11 instead of 11 and 21. Distinct install names
+gave the expected values with local and global loads in both orders. These
+experiments did not build Orca and do not establish isolation when two copies
+share an install name.
+A subsequent manual macOS link applied the bootstrap approach to the actual
+Orca objects and a selectively linked core. The binding loaded and all 16
+arrangement integration cases passed. Replacing only the final libnest dylib
+with the modified `packItems` probe made the Orca case report its distinctive
+exception; the original dylib was then restored. Forcing the entire core
+archive into the link instead pulled in unused code with an unresolved symbol.
+This remains a manually assembled prototype, not a CMake or wheel build.
+
+A local macOS experiment linked the existing archive into a dylib with
+unresolved symbols allowed. Loading it failed because `Slic3r::Polygon`'s
+vtable was unavailable; the current Orca binding does not export the required
+`Slic3r::projection_onto` symbol. The experimental dylib also has unresolved
+TBB references, while the tested wheel links TBB statically. Its binding
+contains 1,229 defined
+symbols whose names contain `libnest2d`; 919 of those names do not appear in
+the static archive. Some are Boost or standard-library instantiations with a
+`libnest2d` type argument, so the names alone do not establish code origin.
+Restricting the comparison to mangled names beginning with the `libnest2d`
+namespace leaves 52 names defined in the binding and absent from the archive,
+including `libnest2d::selections::_FirstFitSelection::packItems` instantiations.
+That template is defined in `selections/firstfit.hpp` and exceeds ten lines.
+This experiment does not
+demonstrate a replaceable shared library; solving the dependency cycle and
+the template instantiations requires further work. The Orca binding's link
+command restricts its exports to an explicit symbol list, so allowing the
+shared library to resolve Orca internals would also change that boundary.
+Building TBB as a separate shared library and linking the experimental
+`libnest2d` dylib against it and NLopt did not resolve the cycle: loading it
+still failed on the missing `Slic3r::Polygon` vtable.
+A small macOS loader experiment tested the proposed circular lookup separately
+from the slicers. With two parent libraries exporting the same function and
+each dependency resolving it by `dynamic_lookup`, loading the first parent
+locally failed. Loading both globally returned the first parent's value for
+both dependencies (11 and 11 instead of 11 and 22). This rules out relying on
+that simple flat-namespace lookup for isolated backends; it does not rule out
+other designs.
+A small Ubuntu 24.04 ELF experiment also built two separate pairs of
+cyclically linked shared libraries. Loading both pairs locally returned their
+expected distinct values (11 and 22); loading them globally returned 11 for
+both. `-Bgroup` did not change that result. Assigning distinct symbol versions
+to each pair worked in those two cases, and a Python extension using one pair
+loaded a modified dependency and returned its changed result. However,
+preloading an unversioned foreign library globally made that Python extension
+return the foreign result instead. Versioned exports alone therefore do not
+establish isolation from arbitrary host libraries. `RTLD_DEEPBIND` avoided
+the collision in the small two-pair example, but has not been validated with
+Python, the slicers or other native extensions.
+An experimental two-level link separated an Orca core dylib, a `libnest2d`
+dylib and a shared TBB. The actual Python binding loaded and 20 arrangement,
+STEP and slicing cases passed. The first core used non-hidden OCCT 8 libraries
+and crashed when OCCT 7 and 8 were globally preloaded. Redirecting it to the
+hidden OCCT 8 candidate passed those same 20 cases with both preload orders.
+Recompiling `libnest2d` at `-O1`, replacing that dylib and confirming its
+loading also passed the same tests in both orders. This is a manually linked
+prototype with absolute local paths, not a distributable wheel. Moreover, 59
+defined symbols directly named in the `libnest2d` namespace remain in the
+core but not the replacement dylib. Replacing the dylib alone therefore does
+not demonstrate that changes to all library code are replaceable; template
+instantiations and a repeatable, isolated build remain unresolved.
+
+A second prototype moved Orca's `Arrange.cpp` and `MinAreaBoundingBox.cpp`
+objects into the dylib. The 59 previously identified symbols are no longer
+unique to the core, and 20 arrangement, STEP and slicing cases passed with
+both OCCT preload orders. Three `libnest2d`-namespace definitions still appear
+in the core as well as the dylib; one originates in `TreeSupport.cpp`. Moving
+two objects therefore does not establish that the dependency is replaceable.
+The prototype still requires manual linking and is not a distributable build.
+Moving `TreeSupport.cpp` as well left no definitions with mangled names in
+the `libnest2d` namespace in the inspected core. With this third prototype,
+21 arrangement, support, STEP and slicing cases passed in both OCCT preload
+orders. Replacing the dylib with a version containing a differently compiled
+`libnest2d` object also passed those 21 cases. The three Orca objects and TBB
+are needed for this link, which still has a circular core dependency and a
+manually assembled export list. Symbol names and these tests alone do not
+prove that every inlined template can be replaced, or that the build and its
+licensing are ready for distribution.
+An additional estimate with automatic tree supports on `75mm_frances (1).stl`
+returned the same support mass (4.6844966 g), total mass (6.5661641 g) and
+print time (3072.1127 s) with the original binding and this prototype.
+The Ninja dependency list also shows `IMEXArrange.cpp` and SLA
+`SupportTree.cpp` including libnest2d headers; they were not moved in this
+experiment. Their presence in the build prevents inferring full template
+replaceability from the exported symbol comparison alone.
+A broader focused run produced 44 passes, one skip and one failure: the
+existing macOS dependency test expects GMP, MPFR and NLopt directly on the
+binding, whereas the prototype moves those dependencies to the core dylib.
+The scratch libraries also use absolute paths and have not been packaged.
+Another prototype also moved the `IMEXArrange.cpp` and SLA `SupportTree.cpp`
+objects: all five Orca objects whose Ninja dependency records contain
+libnest2d headers are then in the shared library. With the direct-dependency
+test excluded, 44 focused cases passed and one was skipped. This remains a
+manual experiment; transitive dependencies, template replacement and the
+other platform have not been verified for distribution.
+Inspecting local as well as exported symbols with `nm | c++filt` found no
+names containing `libnest2d::` in the core or Python binding, and 1,527 in
+the experimental libnest dylib. This does not account for inlined code.
+A further macOS probe inserted a distinctive exception into libnest2d's
+`_FirstFitSelection::packItems` template and rebuilt Orca's `Arrange.cpp`
+object into the separate dylib. The arrangement integration case passed with
+the unmodified dylib and reported that exception with the replacement. The
+core and binding were copied and relinked only to change their library paths.
+The same results held when the two OCCT `TKernel` libraries were preloaded
+globally in either order.
+This verifies replacement of that template in this case, not every code path
+or the reproducibility and license compliance of the experimental build.
+
+A simpler macOS experiment put Orca's libslic3r and libnest2d in one shared
+library, with the Python binding linked to it. This avoided a circular link
+and required no separate TBB dylib. The resulting manually assembled library
+had no flat-namespace imports; 44 focused cases passed and one was skipped
+when the direct-dependency layout test was excluded. Replacing it with a
+library built with an `-O1` libnest2d object passed 21 cases with both OCCT
+preload orders. This is not a packaged or repeatable production build. It
+also retains a manually assembled export list, and whether rebuilding the
+combined library provides the required replacement mechanism and complete
+corresponding source still needs review.
+Another macOS experiment put the Python binding and Orca in the same shared
+library and used a small re-exporting module as the import entry point. It
+avoided the manually assembled symbol list and passed 21 focused cases in
+both OCCT preload orders. Replacing the combined library with a version
+containing a libnest2d object built at `-O1` passed the same 21 cases. This
+is still a combined library containing
+libnest2d, not a separately replaceable libnest2d library; its suitability
+for the license requirements, packaging and Linux remain unverified. A
+minimal Linux loader experiment could not be compiled because the host
+reported its disk quota exhausted. As a limited loader check, looking up
+`getpid` through the installed `libpython3.12` handle resolved it from its
+libc dependency. A separate Ubuntu 24.04 CI pod compiled a small Python
+extension whose entry point was provided by a `DT_NEEDED` library. Importing
+it returned 42; after rebuilding and replacing that library, it returned 84.
+This verifies the loader mechanism for that example, not Orca on Linux.
 
 The locally assembled candidate source distribution contains the pinned
 Prusa and Orca revision files and libnest2d notices, but not the bundled
 libnest2d source itself. The build script fetches the upstream repositories;
 whether that arrangement provides all required source and rebuild material
 must be established before release.
+The Linux Orca native artifact from pipeline 4928, SHA-256
+`1d7c2c363a46d040b6c348e7e72267f3e65e500d33eff245efd923a7f29156ff`,
+also has no `libnest2d` entry in its ELF `NEEDED` list. Its symbol table
+contains 109 defined names in the `libnest2d` namespace. The macOS
+experiments therefore do not resolve the Linux artifact's link either.
+For scale, locally archiving the complete pinned Prusa and Orca source trees
+with `git archive` and gzip level 1 produced 88,956,912 and 144,414,374 bytes,
+respectively. This excludes fetched build dependencies and is not a verified
+complete corresponding-source bundle.

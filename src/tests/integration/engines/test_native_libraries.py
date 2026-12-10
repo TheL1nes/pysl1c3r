@@ -258,6 +258,7 @@ def test_distribution_contains_renamed_native_bindings():
     # then
     assert files is not None
     assert all(path.parts[0] != "slicer_engine" for path in files)
+    assert all(path.name not in {"V7_6_1.zip", "V8_0_1.zip"} for path in files)
     assert all(
         module.__name__.startswith("pysl1c3r.")
         for module in (prusa, orca, dragonfruit_bindings)
