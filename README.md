@@ -298,6 +298,33 @@ Each backend's upstream license is AGPL-3.0; Dragonfruit specifies AGPL-3.0-or-l
 The source distribution includes selected pinned PrusaSlicer and OrcaSlicer source and dependency directories in `src/native/upstream-sources`, including their `libnest2d` sources. It also includes the Open CASCADE sources used by the macOS builds and the Ubuntu 24.04 libraries, including Ubuntu's packaging patches. Native builds still fetch their upstream dependencies.
 
 When building from the source distribution, CMake uses these bundled slicer sources unless explicit source paths are supplied. Native build dependencies must still be installed and their prefixes configured; the bundled archives alone are not sufficient for a build.
+Prusa's bundled libigl source excludes `ply.h`; its PLY reader and extension
+guessing functions cannot be rebuilt from this archive. Prusa's diagnostic
+mesh output uses OBJ instead.
+
+For example, on macOS, build both C++ backends from an extracted source
+distribution using prepared dependency prefixes for the host version:
+
+```bash
+export CMAKE_PREFIX_PATH="/path/to/prusa-deps;/other/dependency/prefixes"
+export ORCA_DEPS=/path/to/orca-deps
+export CMAKE_POLICY_VERSION_MINIMUM=3.5
+export MACOSX_DEPLOYMENT_TARGET="$(sw_vers -productVersion | cut -d. -f1).0"
+uv run --no-project --python 3.12 --with pybind11 bash -c '
+  cmake -S . -B build/from-sdist -G Ninja \
+    -DSLICER_ENGINE_BACKENDS="prusa;orca" \
+    -DSLICER_ENGINE_ORCA_DEPS_PREFIX="$ORCA_DEPS" \
+    -DCMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH" \
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
+    -DPython_EXECUTABLE="$(command -v python)" &&
+  cmake --build build/from-sdist --target prusa orca
+'
+```
+
+The compiled backends are installed under `build/from-sdist/stage`; this
+command does not produce a wheel. The prefixes must contain dependencies built
+for the target platform. To rebuild with changes, edit the extracted sources
+under `build/from-sdist/sources` and run the command again.
 
 `libnest2d` is built as a separate library for each backend. To rebuild it, run
 `bash scripts/build_wheel.sh`, edit the relevant files in

@@ -292,6 +292,7 @@ source-distribution:
     - uv build --sdist --out-dir dist
     - |
       archive_contents=$(tar -tzf dist/*.tar.gz)
+      printf '%s\n' "$archive_contents" | grep -F '/src/native/core/prusa-obj-diagnostics.patch' || exit 1
       for source in V7_6_1.zip V8_0_1.zip prusa-occt-toolkit.cmake orca-0001.patch orca-0002.patch \
         opencascade_7.6.3+dfsg1.orig.tar.xz opencascade_7.6.3+dfsg1-7.1build1.debian.tar.xz opencascade_7.6.3+dfsg1-7.1build1.dsc; do
         printf '%s\n' "$archive_contents" | grep -F "/src/native/occt-sources/$source" || exit 1
@@ -305,6 +306,7 @@ source-distribution:
         printf '%s\n' "$source_contents" | grep -F '/version.inc' || exit 1
         printf '%s\n' "$source_contents" | grep -F '/cmake/modules/FindOpenVDB.cmake' || exit 1
         if [ "$source" = prusa ]; then
+          if printf '%s\n' "$source_contents" | grep -F '/bundled_deps/libigl/igl/ply.h'; then exit 1; fi
           printf '%s\n' "$source_contents" | grep -F '/src/PrusaSlicer.cpp' || exit 1
           printf '%s\n' "$source_contents" | grep -F '/src/PrusaSlicer.hpp' || exit 1
           printf '%s\n' "$source_contents" | grep -F '/src/CLI/Run.cpp' || exit 1

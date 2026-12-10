@@ -65,6 +65,9 @@ if(SKBUILD_STATE STREQUAL "sdist")
                 "${upstream_root}/CMakeLists.txt" "${upstream_root}/src/CMakeLists.txt"
                 "${upstream_root}/${upstream_entry}.*" "${upstream_root}/version.inc"
                 "${upstream_root}/LICENSE*")
+        if(engine STREQUAL "prusa")
+            file(REMOVE "${extracted}/${upstream_root}/bundled_deps/libigl/igl/ply.h")
+        endif()
         execute_process(COMMAND "${CMAKE_COMMAND}" -E tar czf "${upstream_sources}/${engine}.tar.gz" "${upstream_root}"
             WORKING_DIRECTORY "${extracted}" COMMAND_ERROR_IS_FATAL ANY)
     endforeach()
