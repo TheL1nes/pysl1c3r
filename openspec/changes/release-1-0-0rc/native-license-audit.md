@@ -31,6 +31,10 @@ available memory measurements. The `system` feature required for those APIs
 enables `objc2-io-kit`, so disabling only the crate's default features would
 not remove this dependency. This observation does not determine the binding's
 distribution terms.
+In the linked upstream discussion, the maintainer says generated inline
+framework bindings generally leave framework references rather than their
+declarations in compiled binaries. That comment does not resolve the Apple
+SDK terms or establish exactly what this binding contains.
 Section 2.4 of the [Xcode and Apple SDKs Agreement](https://www.apple.com/legal/sla/docs/xcode.pdf)
 permits distribution of macOS libraries subject to that agreement. It does not
 by itself resolve the upstream question about bindings derived from SDK files.
@@ -433,6 +437,8 @@ no supplied source checkout configured the outer project but failed during
 Prusa configuration with `Prepare upstream sources using scripts/build_wheel.sh`.
 The build script fetches pinned upstream Git checkouts; this test did not run
 that script or establish an offline rebuild from the packaged source archives.
+This is the separate source-build issue described in GitLab issue #16; its
+UVTools portion no longer applies because that integration was removed.
 On macOS 27.2.1, configuring Prusa and Orca against filtered pinned source
 trees initially exposed missing CMake modules, version metadata and other
 configuration inputs. After including them, both configurations succeeded
@@ -573,3 +579,85 @@ seven platform-specific skips and 100% measured coverage. Pyright reported no
 errors and one warning about the source of a native binding. The test suite
 used the sdist plus its omitted `75mm_frances (1).stl` fixture from the CI
 checkout. This is a local candidate, not an RC or a clean dependency build.
+
+Pipeline 4950, commit `e6df6c9c`, passed on Linux (507 passed, six skipped)
+and macOS (506 passed, seven skipped), both with 100% measured coverage.
+The MR pipeline 4954 also passed. Artifact SHA-256 values:
+
+- Linux wheel: `4ec07caa07d8fb4d1b2607f81f30211758faadc6a8f7866993d568fb3f64e04b`
+- macOS wheel: `367cdf777df74c8a67834df825e08ef514a936d350888f081266c800f6bfc3dd`
+- sdist: `c69cc851f774bd1a0c0298c236ff7ba9176172c62edcdd6532ef49ba01907922`
+
+Both wheels and the sdist contain all 474 repository notice files with matching
+hashes. The wheels each contain 491 license files. The Orca benchmark notice
+and both libnest2d licenses also match the repository. The sdist's pinned OCCT
+archives, Prusa toolkit and Orca patches match their expected hashes.
+
+`readelf` and `otool` show separate libnest2d dependencies for each backend;
+the macOS Orca core exports no global libnest2d symbols. They show GMP and MPFR
+dependencies for both cores, and NLopt for both on macOS and Prusa on Linux.
+On macOS, the code sections of GMP, GMP C++, MPFR, NLopt, oneTBB, TBB allocator
+and Orca's libnoise match their CI dependency builds. Ten selected GMP, MPFR,
+NLopt and oneTBB notices match their sources: seven byte-for-byte, three ignoring
+whitespace. The libnoise notice matches its source header. The wheel and sdist
+contain identical GMP, MPFR, NLopt and libnoise source archives, whose hashes
+match their pinned recipes.
+
+On macOS 27.2.1, rebuilding libnoise from the wheel's source archive at `-O1`,
+replacing it and verifying its loader path passed Orca's fuzzy-skin test. All
+26 Prusa OCCT 7.6.1 and 23 Orca OCCT 8.0.1 libraries were separately rebuilt
+from the sdist, replaced in the wheel and confirmed loaded. STEP estimates,
+slicing and project export passed for Prusa FDM, Prusa SLA and Orca; fuzzy skin
+also passed. The STEP estimates matched with either rebuilt TKMath preloaded
+globally. These tests cover one STEP fixture, not arbitrary modifications.
+
+Both backends also built from the sdist with existing CI dependency prefixes;
+the documented combined build targeting macOS 27.0 passed the same four
+integration cases. Editing
+Prusa's extracted `MeshBoolean.cpp` and rerunning the documented command
+recompiled that file. This was not an offline dependency build.
+
+The macOS Prusa compiler dependency log includes libigl's `ply.h`, whose notice
+restricts sale. No matching PLY reader, writer or `guess_extension` symbols
+were found in the rebuilt `MeshBoolean.cpp` object or the wheel's exported
+symbols; this does not exclude inlined code. A diagnostic lambda calls
+`writePLY` and is itself called only under `#ifndef NDEBUG`; the build used
+`-DNDEBUG` and `-O3`.
+[Stanford's ZipPack page](https://www.graphics.stanford.edu/software/zippack/)
+offers PLY 1.1 under its BSD-based license for downloads since 2007. Its archive
+(SHA-256 `d6ce7a4541d52ee60fde93ffe199ffdb40cf884e40101ab2e6de07a20d5a9583`)
+contains the same Stanford notice as Prusa's header, which also includes a 2005
+University College London notice. The page does not establish terms for that
+contribution or Prusa's derivative.
+In a macOS-only experiment, replacing that diagnostic PLY writer with the
+existing OBJ writer allowed the Prusa backend to compile without `ply.h`;
+its debug object compiled and five STEP and support tests passed. This changes
+the internal diagnostic file format and has not been tested on Linux or
+integrated into the distributed source archive.
+The user approved OBJ. The candidate now applies this patch to Prusa builds and
+omits `ply.h` from its source archive. On macOS 27.2.1 the patched Prusa backend
+rebuilt without the header and five STEP and support tests passed using the
+rebuilt library. The remaining libigl PLY reader and extension-guessing source
+still references that omitted header; those functions are not rebuildable from
+this archive. A locally built macOS source distribution contains the patch and
+omits the header; its SHA-256 is
+`0a2024f80dde6411c48cb61eafb0570c6f15cd0eef81db3fc61a418e8944a7a6`.
+The patch extracted from that archive applied cleanly to its bundled Prusa
+sources and changed the diagnostic call to `writeOBJ`.
+On Linux x86_64, GCC 15 syntax checks passed for the patched `MeshBoolean.cpp`
+without `ply.h`, with and without `NDEBUG`. A full object compilation failed
+because the temporary filesystem filled while writing assembly. Retrying with
+`-pipe -O1` produced an x86-64 ELF object, SHA-256
+`3849eecda76d84ec14d7b764c90973f5b54eb47bfb46cf6d53f88ae6037b9aa8`.
+This does not test the complete Linux build or runtime. The change has not run
+in a release pipeline.
+The Orca source archive also contains MCUT 1.2.0. Its included license offers
+GPL and commercial alternatives; both that notice and the GPL text are in
+the wheel. The GPL text matches the source byte-for-byte; the other notice
+matches ignoring whitespace. The macOS rebuild compiled MCUT's `kernel.cpp`,
+and its link command force-loads the archive. A separate link map marked all
+symbols from that object as dead; this does not establish what survives from
+other MCUT objects or in the independently built CI wheel.
+
+These are CI artifacts and focused tests, not published RC verification or a
+complete assessment of source distribution and license obligations.
