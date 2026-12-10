@@ -6,6 +6,8 @@ import urllib.request
 import urllib.response
 from email.message import Message
 from importlib.machinery import EXTENSION_SUFFIXES
+from importlib.metadata import distribution
+from importlib.resources import files
 from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
@@ -37,6 +39,38 @@ LICENSE_PATHS: dict[Backend, str] = {
 }
 
 
+@pytest.mark.parametrize("directory", ["prusa", "orca", "third-party"])
+def test_distribution_contains_native_notices(directory: str) -> None:
+    # given
+    source = Path("src/native/licenses") / directory
+    installed = files("pysl1c3r").joinpath("licenses", directory)
+
+    # when / then
+    notices = [notice for notice in source.rglob("*") if notice.is_file()]
+    assert notices
+    for notice in notices:
+        packaged = installed.joinpath(*notice.relative_to(source).parts)
+        assert packaged.read_bytes() == notice.read_bytes()
+
+
+def test_distribution_contains_jpeg_notice() -> None:
+    # given
+    license_path = files("pysl1c3r").joinpath(
+        "licenses", "third-party", "macos", "jpeg-turbo", "README.ijg"
+    )
+
+    # when
+    metadata = distribution("pysl1c3r").read_text("METADATA")
+
+    # then
+    assert license_path.is_file()
+    assert metadata is not None
+    assert (
+        "This software is based in part on the work of the Independent JPEG Group."
+        in metadata
+    )
+
+
 @pytest.fixture
 def native_wheel(tmp_path: Path) -> Path:
     wheel = tmp_path / "pysl1c3r.whl"
@@ -44,6 +78,13 @@ def native_wheel(tmp_path: Path) -> Path:
         for backend in BACKENDS:
             archive.writestr(BINARY_PATHS[backend], backend.encode())
             archive.writestr(LICENSE_PATHS[backend], b"license")
+            if backend != "dragonfruit":
+                for suffix in ("", "_nest"):
+                    library = f"libpysl1c3r_{backend}{suffix}.dylib"
+                    archive.writestr(
+                        str(Path(BINARY_PATHS[backend]).parent / library),
+                        backend.encode(),
+                    )
             archive.writestr(
                 str(
                     Path(BINARY_PATHS[backend]).parent
@@ -79,6 +120,11 @@ def native_repository(tmp_path: Path) -> Path:
         ("src/native/core/prusa.patch", {"prusa"}),
         ("src/native/core/orca.patch", {"orca"}),
         ("src/native/core/orca-revision.txt", {"orca"}),
+        ("src/native/core/macos-dynamic-dependencies.patch", {"prusa", "orca"}),
+        ("src/native/core/macos-dynamic-occt.patch", {"prusa", "orca"}),
+        ("src/native/core/macos-dynamic-tbb.patch", {"prusa", "orca"}),
+        ("src/native/core/isolate-occt.sh", {"prusa", "orca"}),
+        ("src/native/deps/CMakeLists.txt", {"orca"}),
         ("src/native/licenses/orca/assimp/LICENSE", {"orca"}),
         ("src/native/core/prusa-revision.txt", {"prusa", "orca"}),
         ("src/native/api.hpp", {"prusa", "orca"}),
@@ -166,6 +212,12 @@ def test_native_archive_contains_only_selected_backend(
         ): backend.encode(),
         "pysl1c3r/engines/lib/libexample.so.1": b"dependency",
     }
+    if backend != "dragonfruit":
+        for suffix in ("", "_nest"):
+            library = f"libpysl1c3r_{backend}{suffix}.dylib"
+            expected[str(Path(BINARY_PATHS[backend]).parent / library)] = (
+                backend.encode()
+            )
     if backend == "orca":
         expected["pysl1c3r/licenses/orca/assimp/LICENSE"] = b"assimp license"
     with tarfile.open(output) as archive:
@@ -206,6 +258,11 @@ def test_native_archives_merge_shared_libraries_without_overwriting_conflicts(
     assert (destination / BINARY_PATHS["prusa"]).read_bytes() == b"prusa"
     assert (destination / BINARY_PATHS["orca"]).read_bytes() == b"orca"
     for backend in ("prusa", "orca"):
+        for suffix in ("", "_nest"):
+            library = f"libpysl1c3r_{backend}{suffix}.dylib"
+            assert (
+                destination / Path(BINARY_PATHS[backend]).parent / library
+            ).read_bytes() == backend.encode()
         assert (
             destination
             / Path(BINARY_PATHS[backend]).parent

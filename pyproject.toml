@@ -20,11 +20,29 @@ requires = ["scikit-build-core>=0.12", "pybind11>=3.0"]
 build-backend = "scikit_build_core.build"
 
 [tool.scikit-build]
-wheel.packages = ["src/pysl1c3r"]
 build.tool-args = ["-j1"]
+cmake.version = ">=3.27"
 install.components = ["python"]
+sdist.cmake = true
 sdist.exclude = ["src/tests/test_data/raw_data/*_stls/**"]
-sdist.include = ["src/tests/test_data/raw_data/fdm_stls/cap.stl"]
+sdist.include = [
+    "src/native/upstream-sources/*.tar.gz",
+    "src/tests/test_data/raw_data/fdm_stls/cap.stl",
+    "src/native/sources/macos/*",
+    "src/native/occt-sources/V7_6_1.zip",
+    "src/native/occt-sources/V8_0_1.zip",
+    "src/native/occt-sources/opencascade_7.6.3+dfsg1.orig.tar.xz",
+    "src/native/occt-sources/opencascade_7.6.3+dfsg1-7.1build1.debian.tar.xz",
+    "src/native/occt-sources/opencascade_7.6.3+dfsg1-7.1build1.dsc",
+    "src/native/occt-sources/prusa-occt-toolkit.cmake",
+    "src/native/occt-sources/orca-0001.patch",
+    "src/native/occt-sources/orca-0002.patch",
+]
+
+[tool.scikit-build.wheel.packages]
+"pysl1c3r" = "src/pysl1c3r"
+"pysl1c3r/licenses/prusa" = "src/native/licenses/prusa"
+"pysl1c3r/licenses/third-party" = "src/native/licenses/third-party"
 
 [dependency-groups]
 dev = [
