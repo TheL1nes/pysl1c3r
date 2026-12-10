@@ -59,6 +59,7 @@ release:
 
 native-build:
   stage: native
+  timeout: 3h
   parallel:
     matrix:
       - SLICER_ENGINE_BACKEND: [prusa]
