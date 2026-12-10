@@ -6,6 +6,11 @@ the corresponding package notices and versions are listed in the additional
 native notices. The published macOS arm64 wheel contains four additional
 Homebrew libraries; their versions and code sections matched packages on the
 runner. Those observations cover the two examined wheels, not future builds.
+Both published wheels declare `AGPL-3.0-or-later` in their package metadata
+and contain the project license in `.dist-info/licenses/`. Their metadata
+does not list `License-File` fields. The Linux wheel from pipeline 4933 has
+the same metadata and license-file arrangement; this does not establish that
+its third-party notices are complete.
 
 The Rust normal dependency trees for both targets include 120 external crate
 versions. Notices from the matching crates.io sources are included, with
@@ -15,6 +20,17 @@ The published macOS 0.7.1 Dragonfruit binding contains an `objc2_io_kit`
 symbol and imports IOKit functions. Its SHA-256 is
 `f87e99e78a8e8dbadfdfc2b4d12323279e9ce9c39cea73871484af7ac96ab981`;
 its presence does not resolve the upstream SDK licensing question.
+In that published binding, `nm` lists IOKit imports including
+`IOServiceMatching`, `IOServiceGetMatchingServices`,
+`IORegistryEntryCreateCFProperty` and `IOObjectRelease`. The recorded
+`sysinfo` source uses these APIs in multiple system-inspection paths; the
+imports alone do not prove which paths execute for a slicing job.
+The macOS Cargo dependency tree traces `objc2-io-kit` through `sysinfo` to
+`dragonfruit-slicing-engine`. Dragonfruit uses `sysinfo` for process and
+available memory measurements. The `system` feature required for those APIs
+enables `objc2-io-kit`, so disabling only the crate's default features would
+not remove this dependency. This observation does not determine the binding's
+distribution terms.
 Section 2.4 of the [Xcode and Apple SDKs Agreement](https://www.apple.com/legal/sla/docs/xcode.pdf)
 permits distribution of macOS libraries subject to that agreement. It does not
 by itself resolve the upstream question about bindings derived from SDK files.
@@ -26,8 +42,8 @@ notices or the provenance of a future release build.
 
 Prusa notices from an earlier source and build investigation are included as
 supplementary information. They do not prove which dependencies are present in
-these release artifacts. The upstream `objc2` explanation raises an unresolved
-question about Apple SDK-derived bindings. On the published macOS 0.7.1 wheel,
+these release artifacts. The [upstream `objc2` discussion](https://github.com/madsmtm/objc2/issues/895)
+leaves the Apple SDK terms for generated bindings unresolved. On the published macOS 0.7.1 wheel,
 `nm` shows defined GMP, MPFR and NLopt symbols in both Prusa and Orca bindings;
 `otool -L` lists none of those libraries as dynamic dependencies. Both
 bindings also contain Open CASCADE symbols, including `STEPControl_Reader`,
@@ -405,11 +421,18 @@ A later comparison with the macOS compiler's recorded dependencies found 247
 missing Prusa files and 98 missing Orca files in that CI sdist. An expanded
 local sdist contains all 790 Prusa and 836 Orca upstream files recorded by
 that build. Applying the project's patches to an archive filtered with the
-same paths produced byte-for-byte matches for those files. The local sdist is
+same paths produced byte-for-byte matches for those files. The patch check
+covered all eight Prusa and nine Orca patches listed in the native build's
+`CMakeLists.txt`. The local sdist is
 197,313,007 bytes with SHA-256
 `2ac101879996a0663d5b86c1981a141a1a66ea6ca23f9a2eb4b378bd1dc6163b`.
 This check excludes external toolchain dependencies and does not establish
 complete corresponding-source compliance or an offline rebuild.
+For the published 0.7.1 sdist, a Linux CMake build with the Prusa backend and
+no supplied source checkout configured the outer project but failed during
+Prusa configuration with `Prepare upstream sources using scripts/build_wheel.sh`.
+The build script fetches pinned upstream Git checkouts; this test did not run
+that script or establish an offline rebuild from the packaged source archives.
 Another local macOS sdist passed the exact archive-presence checks configured
 for the source-distribution CI job. Its SHA-256 is
 `9ceb78c896ccbb938a6b86cec8a6cf477a84fcb1c14f0b92f8fec45d7dafeca5`;
@@ -432,3 +455,9 @@ checkout is expected to rebuild all three backends; CI remains to be checked.
 A temporary checkout containing all native inputs produced identical keys with
 the old and new key algorithms. After deleting `api.hpp`, the new algorithm
 rejected Prusa and Orca inputs while Dragonfruit remained calculable.
+
+In the pipeline 4933 Linux wheel, `readelf` shows that Orca's main library
+needs `libpysl1c3r_orca_nest.so`; its dynamic symbol table defines no
+`libnest2d` namespace symbols. The packaged Orca notice was clarified to
+distinguish this candidate from the earlier inspected static build. This does
+not establish the terms of other dependencies or validate a later wheel.
