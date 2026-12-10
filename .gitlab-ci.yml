@@ -194,8 +194,29 @@ test-macos-arm64:
       artifacts: false
     - job: native-build-macos-arm64
       artifacts: false
+    - job: source-distribution
+      artifacts: true
   script:
     - uv python install 3.12
+    - |
+      export check_dir="$(mktemp -d)"
+      trap 'rm -rf "$check_dir"' EXIT
+      mkdir "$check_dir/source"
+      tar -xzf dist/*.tar.gz -C "$check_dir/source" --strip-components=1
+      uv run --no-project --python 3.12 --with pybind11 bash -c '
+        set -eu
+        cmake -S "$check_dir/source" -B "$check_dir/build" -DSLICER_ENGINE_BACKENDS="prusa;orca" -DPython_EXECUTABLE="$(command -v python)"
+        for engine in prusa orca; do
+          grep -Fq -- "-DSLICER_ENGINE_SOURCE=$check_dir/build/sources/" "$check_dir/build/$engine-prefix/tmp/$engine-cfgcmd.txt"
+        done
+        for source in "$check_dir"/build/sources/*; do
+          printf "\n# Source modification test\n" >> "$source/CMakeLists.txt"
+        done
+        cmake -S "$check_dir/source" -B "$check_dir/build"
+        for source in "$check_dir"/build/sources/*; do
+          grep -Fxq "# Source modification test" "$source/CMakeLists.txt"
+        done
+      '
     - uv run --no-project --python 3.12 python -m scripts.download_native_artifacts build/prebuilt-native-macos-arm64
     - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native-macos-arm64"
     - uv build --wheel --out-dir dist/macos -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY"
