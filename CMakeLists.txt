@@ -47,20 +47,23 @@ if(SKBUILD_STATE STREQUAL "sdist")
     foreach(engine IN ITEMS prusa orca)
         if(engine STREQUAL "prusa")
             set(upstream_root "PrusaSlicer-${prusa_revision}")
-            set(upstream_paths src/clipper bundled_deps build-utils src/libseqarrange
-                src/occt_wrapper src/sla-time-estimates src/slic3r-arrange
+            set(upstream_entry "src/PrusaSlicer")
+            set(upstream_paths src/clipper bundled_deps build-utils src/CLI src/libseqarrange
+                src/occt_wrapper src/platform src/sla-time-estimates src/slic3r-arrange
                 src/slic3r-arrange-wrapper)
         else()
             set(upstream_root "OrcaSlicer-${orca_revision}")
+            set(upstream_entry "src/OrcaSlicer")
             set(upstream_paths deps_src src/dev-utils src/slic3r/Utils)
         endif()
-        list(APPEND upstream_paths src/libslic3r deps)
+        list(APPEND upstream_paths src/libslic3r deps cmake)
         list(TRANSFORM upstream_paths PREPEND "${upstream_root}/")
         list(TRANSFORM upstream_paths APPEND "/*")
         set(extracted "${CMAKE_CURRENT_BINARY_DIR}/${engine}-sources")
         file(ARCHIVE_EXTRACT INPUT "${CMAKE_CURRENT_BINARY_DIR}/${engine}.tar.gz" DESTINATION "${extracted}"
             PATTERNS ${upstream_paths}
                 "${upstream_root}/CMakeLists.txt" "${upstream_root}/src/CMakeLists.txt"
+                "${upstream_root}/${upstream_entry}.*" "${upstream_root}/version.inc"
                 "${upstream_root}/LICENSE*")
         execute_process(COMMAND "${CMAKE_COMMAND}" -E tar czf "${upstream_sources}/${engine}.tar.gz" "${upstream_root}"
             WORKING_DIRECTORY "${extracted}" COMMAND_ERROR_IS_FATAL ANY)

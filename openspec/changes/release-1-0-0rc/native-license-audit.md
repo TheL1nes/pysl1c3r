@@ -433,6 +433,37 @@ no supplied source checkout configured the outer project but failed during
 Prusa configuration with `Prepare upstream sources using scripts/build_wheel.sh`.
 The build script fetches pinned upstream Git checkouts; this test did not run
 that script or establish an offline rebuild from the packaged source archives.
+On macOS 27.2.1, configuring Prusa and Orca against filtered pinned source
+trees initially exposed missing CMake modules, version metadata and other
+configuration inputs. After including them, both configurations succeeded
+using dependencies from the earlier CI builds. A separate CMake archive
+extraction check confirmed the newly required files match the selection
+patterns. Both native entry targets then compiled successfully from filtered
+trees with the same selection and CI dependency installations. This did not
+build from the complete sdist or establish an offline build of dependencies.
+In a second macOS build, the resulting Prusa and Orca modules and shared
+libraries replaced those in an isolated installation of pipeline 4933's wheel.
+The loader reported the rebuilt core libraries, and estimates for `cap.stl`
+matched the unmodified wheel for Prusa FDM, Prusa SLA and Orca. This check
+used the existing CI dependencies and covers one model and default settings.
+A subsequent local sdist built on macOS from a reduced project checkout had
+SHA-256 `23d6c2f38aa23a859d41824dea1ad63cbe1dd71b1d8717a55a59c02f170164d4`.
+Its nested source archives contained all nine selected Prusa and nine Orca
+configuration and source files checked, including the newly added files.
+The reduced checkout and selected-file check are not a CI artifact or a
+complete distribution verification.
+The complete Git tree at commit `81091720` also produced a macOS sdist with
+SHA-256 `2b591d3d870bb74c439a098adfcd80b37a876ffca9ccef60a7c77cdd1be72901`.
+The exact source-distribution archive-check script from that tree passed
+locally. This is not a CI artifact or a published release.
+A further macOS sdist from commit `72beeb53` had SHA-256
+`d8bf143a66769c70b2891fb0dd13eed9f116a473c9e0742dba53ab21a207758a`.
+Prusa and Orca native entry targets compiled directly from its extracted
+upstream archives using existing CI dependencies. In an isolated installation
+of pipeline 4933's wheel, the loader confirmed both rebuilt libraries were
+used; estimates for `cap.stl` matched the original Prusa FDM, Prusa SLA and
+Orca results. This does not verify a clean dependency build, an entire wheel
+built from sdist, other models or the eventual release artifacts.
 Another local macOS sdist passed the exact archive-presence checks configured
 for the source-distribution CI job. Its SHA-256 is
 `9ceb78c896ccbb938a6b86cec8a6cf477a84fcb1c14f0b92f8fec45d7dafeca5`;
@@ -461,3 +492,11 @@ needs `libpysl1c3r_orca_nest.so`; its dynamic symbol table defines no
 `libnest2d` namespace symbols. The packaged Orca notice was clarified to
 distinguish this candidate from the earlier inspected static build. This does
 not establish the terms of other dependencies or validate a later wheel.
+
+A local macOS wheel assembled from pipeline 4933's native files and the
+updated Orca notice had SHA-256
+`2c1b044d8f6fee3b52021f7fdd994e2580c9ad7747211f2e94e8033d8284e63c`.
+All 30 native-artifact unit tests passed against its isolated installation,
+including the four packaged-notice checks. The notice was updated in the
+prebuilt files for this local check; the test did not rebuild the native
+artifacts or measure coverage.
