@@ -386,3 +386,17 @@ OCCT 8 build without hidden inline symbols crashed on exit when loaded with
 Prusa's OCCT 7. The successful stage used the hidden-inline build required by
 the updated dependency recipe. These stages are not clean wheels; final
 artifacts and CI remain to be verified on both platforms.
+
+Pipeline 4933 built and tested commit `09466ea0`. The Linux wheel SHA-256 is
+`45be5e08be9080ba7ea876f54f4943d3da24cee3067ce3e03799396becc263a8`;
+506 tests passed and six were skipped. The macOS arm64 wheel SHA-256 is
+`84019a5d25a82e42e566260a9e28dae590324737d796d9717f149e45f3bc81d5`;
+505 tests passed and seven were skipped. Both jobs reached 100% coverage and
+reported no type-checking errors. The downloaded wheels contain separate
+Prusa and Orca libnest2d libraries; ELF dependency entries in the Linux wheel
+reference those libraries. The source distribution SHA-256 is
+`baedba851512df8c72d146d2d51a78bb6ecca65f7720330c107a332571b6b1fb`.
+It includes the selected pinned slicer sources and contains no native binaries.
+These are CI artifacts, not published release artifacts. The Apple SDK-derived
+bindings question and complete source and rebuild arrangements remain open;
+the passing pipeline does not establish license compliance.
