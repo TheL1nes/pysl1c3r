@@ -279,6 +279,14 @@ source-distribution:
         source_contents=$(tar -xOzf dist/*.tar.gz "$source_archive" | tar -tzf -)
         printf '%s\n' "$source_contents" | grep -F '/libnest2d/LICENSE.txt' || exit 1
         printf '%s\n' "$source_contents" | grep -F '/src/libslic3r/MinAreaBoundingBox.cpp' || exit 1
+        printf '%s\n' "$source_contents" | grep -F '/src/CMakeLists.txt' || exit 1
+        if [ "$source" = prusa ]; then
+          printf '%s\n' "$source_contents" | grep -F '/bundled_deps/admesh/admesh/stlinit.cpp' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/src/occt_wrapper/' || exit 1
+        else
+          printf '%s\n' "$source_contents" | grep -F '/deps_src/clipper2/Clipper2Lib/src/clipper.engine.cpp' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/deps_src/mcut/source/mcut.cpp' || exit 1
+        fi
       done
   artifacts:
     paths:

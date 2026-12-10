@@ -400,3 +400,32 @@ It includes the selected pinned slicer sources and contains no native binaries.
 These are CI artifacts, not published release artifacts. The Apple SDK-derived
 bindings question and complete source and rebuild arrangements remain open;
 the passing pipeline does not establish license compliance.
+
+A later comparison with the macOS compiler's recorded dependencies found 247
+missing Prusa files and 98 missing Orca files in that CI sdist. An expanded
+local sdist contains all 790 Prusa and 836 Orca upstream files recorded by
+that build. Applying the project's patches to an archive filtered with the
+same paths produced byte-for-byte matches for those files. The local sdist is
+197,313,007 bytes with SHA-256
+`2ac101879996a0663d5b86c1981a141a1a66ea6ca23f9a2eb4b378bd1dc6163b`.
+This check excludes external toolchain dependencies and does not establish
+complete corresponding-source compliance or an offline rebuild.
+Another local macOS sdist passed the exact archive-presence checks configured
+for the source-distribution CI job. Its SHA-256 is
+`9ceb78c896ccbb938a6b86cec8a6cf477a84fcb1c14f0b92f8fec45d7dafeca5`;
+this local check is not a CI pipeline result.
+
+Linux native-build logs from pipeline 4933 identify 272 distinct Prusa and
+287 distinct Orca upstream C and C++ source paths in object build messages.
+All exist in the pinned upstream trees and fall within the expanded sdist's
+selected directories. This comparison does not enumerate included headers,
+generated sources, separately built dependencies or unlogged inputs.
+
+The source-filter change modifies the root `CMakeLists.txt`, which is part of
+every native artifact key. The local worktree's sparse checkout omitted four
+native files, which the key script silently skipped. Recomputing with those
+files from Git produced the exact base keys used by pipeline 4939. All three
+recomputed keys change with this patch, and GitLab's package API returned no
+Linux artifacts for the new keys on 10 December 2026. A full checkout is
+therefore expected to rebuild all three backends; the new CI pipeline remains
+to be checked. Sparse checkouts must not be used to calculate release keys.
