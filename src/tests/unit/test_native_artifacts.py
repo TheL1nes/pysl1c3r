@@ -152,6 +152,23 @@ def test_native_revision_tracks_only_affected_backends(
     } == affected
 
 
+def test_native_revision_rejects_missing_tracked_inputs(
+    native_repository: Path,
+) -> None:
+    # given
+    source = native_repository / "src/native/api.hpp"
+    source.parent.mkdir(parents=True)
+    source.write_text("source")
+    subprocess.run(
+        ["git", "add", "src/native/api.hpp"], cwd=native_repository, check=True
+    )
+    source.unlink()
+
+    # when / then
+    with pytest.raises(FileNotFoundError, match=r"src/native/api\.hpp"):
+        native_revision(native_repository, "prusa")
+
+
 def test_python_release_reuses_bindings_but_build_requirements_invalidate_them(
     native_repository: Path,
 ):

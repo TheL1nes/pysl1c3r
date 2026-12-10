@@ -83,8 +83,6 @@ def native_revision(root: Path, backend: Backend) -> str:
     )
     digest = hashlib.sha256()
     for name in sorted(set(files) - {""}):
-        if not (root / name).is_file():
-            continue
         digest.update(name.encode() + b"\0")
         digest.update(hashlib.sha256((root / name).read_bytes()).digest())
     metadata = tomllib.loads((root / "pyproject.toml").read_text())

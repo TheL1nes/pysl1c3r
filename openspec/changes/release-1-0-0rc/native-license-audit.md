@@ -423,9 +423,12 @@ generated sources, separately built dependencies or unlogged inputs.
 
 The source-filter change modifies the root `CMakeLists.txt`, which is part of
 every native artifact key. The local worktree's sparse checkout omitted four
-native files, which the key script silently skipped. Recomputing with those
-files from Git produced the exact base keys used by pipeline 4939. All three
-recomputed keys change with this patch, and GitLab's package API returned no
-Linux artifacts for the new keys on 10 December 2026. A full checkout is
-therefore expected to rebuild all three backends; the new CI pipeline remains
-to be checked. Sparse checkouts must not be used to calculate release keys.
+native files, which the earlier key script silently skipped. Recomputing with
+those files from Git produced the exact base keys used by pipeline 4939. The
+key script now rejects missing inputs. All three keys changed with the source
+filter alone, and GitLab's package API returned no matching Linux artifacts on
+10 December 2026. The key script change also invalidates the keys. A full
+checkout is expected to rebuild all three backends; CI remains to be checked.
+A temporary checkout containing all native inputs produced identical keys with
+the old and new key algorithms. After deleting `api.hpp`, the new algorithm
+rejected Prusa and Orca inputs while Dragonfruit remained calculable.
