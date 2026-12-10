@@ -5,8 +5,7 @@ Synchronous Python wrappers for Prusa FDM/SLA and Orca FDM through pybind11, and
 Version 0.7.0 renames the distribution and import package from `slicer-engine` / `slicer_engine` to `pysl1c3r`. Replace the dependency and import paths when upgrading. The old import name is not provided; applications that cannot migrate can continue using 0.6.x. Pickled objects referring to the old package must be loaded with 0.6.x and their data migrated before upgrading.
 
 ```bash
-python -m pip uninstall slicer-engine
-python -m pip install pysl1c3r==0.7.0
+python -m pip install --only-binary=:all: --index-url https://nexus.3dcra.net/repository/pypi-group/simple pysl1c3r==0.7.1
 ```
 
 Update both top-level and nested imports:
@@ -283,6 +282,38 @@ estimate = DragonfruitSlicer().estimate(prepared.output_path)
 
 Operations run in the specified order when `save()` is called. `center()` places the model at XY zero and on the build plane. The result includes its bounds and a 4×4 transformation matrix. Preparation accepts a single-object STL or STEP and creates a new STL without overwriting existing files.
 
+## Tested platforms
+
+The following checks use the published 0.7.1 wheels and Python 3.12. They cover
+installation, estimates and representative exports; they do not establish
+physical print quality or compatibility with every system configuration.
+
+| System | Architecture | Tested version |
+| --- | --- | --- |
+| Ubuntu | x86_64 | 24.04, glibc 2.39; 26.04, glibc 2.43 |
+| macOS | arm64 | 27.2.1 |
+
+The Linux wheel has a `linux_x86_64` tag, which does not encode a minimum glibc
+version. The published macOS wheel has a `macosx_27_0_arm64` tag. macOS 26,
+Intel macOS, Linux arm64, Windows and other Python versions are unverified.
+Direct installation from Nexus was tested on both systems. Nexus access may
+require credentials in `.netrc` and a trusted server certificate. On the
+tested Mac, pip's system certificate validation rejected the Nexus certificate;
+installation succeeded with `PIP_CERT` set to the trusted CA bundle and pip's
+`--use-deprecated=legacy-certs` option. TLS verification remained enabled; this
+deprecated option may be removed by pip and does not fix the certificate. The
+observed Nexus certificate lacks the `serverAuth` extended key usage required
+by [Apple's TLS certificate requirements](https://support.apple.com/en-us/103769),
+consistent with the rejection in a controlled macOS certificate test.
+The 1.0.0rc artifacts require separate verification.
+
+If the tested certificate error occurs on macOS, set `PIP_CERT` to the trusted
+CA bundle and run:
+
+```bash
+python -m pip install --use-deprecated=legacy-certs --only-binary=:all: --index-url https://nexus.3dcra.net/repository/pypi-group/simple pysl1c3r==0.7.1
+```
+
 ## Structure
 
 Python code and binding `.so`/`.pyi` files live in `src/pysl1c3r`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `pysl1c3r` distribution.
@@ -379,7 +410,7 @@ Select a local build with `SLICER_ENGINE_BACKEND=prusa bash scripts/build_wheel.
 
 Backend-specific builds produce a wheel; the default all-backend build also produces the source distribution.
 
-The tested Linux wheel targets x86_64, Python 3.12 and glibc 2.39 or newer. The macOS build targets the host architecture (Apple Silicon or Intel) and uses the host macOS major version as its default deployment target; override `MACOSX_DEPLOYMENT_TARGET` to request an older compatible version. It builds pinned native dependencies and uses delocate to bundle external dylibs. Wheels include native libraries and licenses; runtime installation needs no compiler or Homebrew. CI tests macOS arm64; Intel macOS remains unverified. Windows is currently outside the supported build scope.
+The macOS build targets the host architecture (Apple Silicon or Intel) and uses the host macOS major version as its default deployment target; override `MACOSX_DEPLOYMENT_TARGET` to request an older version for testing. It builds pinned native dependencies and uses delocate to bundle external dylibs. Wheels include native libraries and licenses; runtime installation needs no compiler or Homebrew. Windows is currently outside the supported build scope.
 
 The `native-build-macos-arm64` matrix publishes three backend archives; `test-macos-arm64` assembles and tests a wheel from Registry. The required Linux and macOS tests must pass before release publishes both wheels. Wrapper release acceptance covers API behavior, agreement with the native backends and package installation; physical-print calibration is outside that scope.
 
