@@ -470,6 +470,14 @@ The Linux Prusa and Dragonfruit native builds passed, but the Orca build hit
 the one-hour job timeout after configuring the native project. Linux tests
 did not run in that pipeline. The native-build timeout was raised to three
 hours for uncached builds; a subsequent pipeline must verify the change.
+Pipeline 4945 built Orca in 53 minutes and reused the Linux Prusa and
+Dragonfruit artifacts. Its Linux test job passed 507 tests with six skips and
+100% measured coverage. The resulting wheel has SHA-256
+`69ee8e57895c8b58a809c0c9740fe00838d33c967364cc5d846d408600966773`.
+It contains separate Prusa and Orca libnest2d libraries, and `readelf -d`
+shows each core requires its matching library. The Orca notice in the wheel
+matches the repository file by SHA-256. These checks do not establish complete
+license compliance or verify the final release artifact.
 A further macOS sdist from commit `72beeb53` had SHA-256
 `d8bf143a66769c70b2891fb0dd13eed9f116a473c9e0742dba53ab21a207758a`.
 Prusa and Orca native entry targets compiled directly from its extracted
