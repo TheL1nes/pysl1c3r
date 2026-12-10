@@ -1,0 +1,28 @@
+diff --git a/deps/+GMP/GMP.cmake b/deps/+GMP/GMP.cmake
+index bea8c8959..52c6fb01c 100644
+--- a/deps/+GMP/GMP.cmake
++++ b/deps/+GMP/GMP.cmake
+@@ -68,2 +68,2 @@ else ()
+-        CONFIGURE_COMMAND  env "CFLAGS=${_gmp_ccflags}" "CXXFLAGS=${_gmp_ccflags}" ./configure ${_cross_compile_arg} --enable-shared=no --enable-cxx=yes --enable-static=yes "--prefix=${${PROJECT_NAME}_DEP_INSTALL_PREFIX}" ${_gmp_build_tgt}
++        CONFIGURE_COMMAND  env "CFLAGS=${_gmp_ccflags}" "CXXFLAGS=${_gmp_ccflags}" ./configure ${_cross_compile_arg} --enable-shared=yes --enable-cxx=yes --enable-static=no "--prefix=${${PROJECT_NAME}_DEP_INSTALL_PREFIX}" ${_gmp_build_tgt}
+         BUILD_COMMAND     make -j
+diff --git a/deps/+MPFR/MPFR.cmake b/deps/+MPFR/MPFR.cmake
+index 81d827687..4112175e9 100644
+--- a/deps/+MPFR/MPFR.cmake
++++ b/deps/+MPFR/MPFR.cmake
+@@ -39,4 +39,4 @@ else ()
+                              --prefix='${${PROJECT_NAME}_DEP_INSTALL_PREFIX}' \
+-                             --enable-shared=no \
+-                             --enable-static=yes \
++                             --enable-shared=yes \
++                             --enable-static=no \
+                              --with-gmp='${${PROJECT_NAME}_DEP_INSTALL_PREFIX}' \
+diff --git a/deps/+NLopt/NLopt.cmake b/deps/+NLopt/NLopt.cmake
+index aed1c19da..e27a6d94c 100644
+--- a/deps/+NLopt/NLopt.cmake
++++ b/deps/+NLopt/NLopt.cmake
+@@ -4,2 +4,4 @@ add_cmake_project(NLopt
+   CMAKE_ARGS
++    -DBUILD_SHARED_LIBS:BOOL=ON
++    -DCMAKE_INSTALL_NAME_DIR:PATH=${${PROJECT_NAME}_DEP_INSTALL_PREFIX}/lib
+     -DNLOPT_PYTHON:BOOL=OFF
