@@ -522,3 +522,54 @@ All 30 native-artifact unit tests passed against its isolated installation,
 including the four packaged-notice checks. The notice was updated in the
 prebuilt files for this local check; the test did not rebuild the native
 artifacts or measure coverage.
+
+Pipeline 4945's source distribution has SHA-256
+`6cee129340f93064f0c200bc24a977e17f84109530c8b41c183145a0a12ad392`.
+Its five OCCT archives and metadata, toolkit file and two Orca patches match
+the hashes pinned in CMake. The included Prusa and Orca source archives
+contain respectively 2,395 and 2,702 files, including libslic3r and CMake
+inputs. This confirms archive contents, not a clean build or complete license
+compliance.
+
+On macOS 27.2.1 arm64, installing that pipeline 4945 sdist with `uv pip
+install --no-deps` into a fresh Python 3.12.16 environment failed during
+Prusa configuration: `SLICER_ENGINE_SOURCE` was empty and CMake requested
+`scripts/build_wheel.sh`. The included archives are not selected automatically
+by the standard build. This failure occurred before dependency discovery and
+does not show whether a manually configured build would succeed.
+
+With a candidate CMake change, a macOS configuration using an explicit Prusa
+source path passed that path to the native build and did not extract the
+bundled archive. This is a configuration check, not a build of that path.
+
+A separate macOS configure test modified an extracted Prusa source file and
+reconfigured the candidate build. The modification remained intact; CMake
+did not replace the source tree on reconfiguration.
+
+The macOS CI configuration now includes an sdist configure check for both
+backends. The same check passed locally using pipeline 4945's extracted sdist
+with the candidate CMake file substituted; this is not yet a CI result.
+
+A macOS CMake configuration with placeholder prebuilt bindings did not
+extract the bundled sources. GitLab CI lint accepted the candidate pipeline
+configuration. Neither check exercises a prebuilt wheel or a CI pipeline.
+
+The local macOS sdist configure check also passed after modifying files in
+both extracted source trees and reconfiguring; both modifications remained.
+The CI check now covers this behavior as well.
+
+On macOS 27.2.1 arm64, a wheel was built from the extracted pipeline 4945
+sdist after substituting the candidate source-selection CMake file. The build
+used previously installed CI dependencies; it was not an independent clean
+dependency build. The raw wheel SHA-256 is
+`b8e66d75a0590384ac4edf1f77bd0b81837578af3374b5b161c375641192a19a`.
+After `delocate-wheel`, its SHA-256 is
+`5a1db310405c1660bb23c6709e1cb21191ec156757a37228c3ffa77f7269849b`.
+The later change preserving extracted files on reconfiguration was checked
+separately, not in this build.
+
+The delocated candidate wheel passed the macOS test suite with 506 passed,
+seven platform-specific skips and 100% measured coverage. Pyright reported no
+errors and one warning about the source of a native binding. The test suite
+used the sdist plus its omitted `75mm_frances (1).stl` fixture from the CI
+checkout. This is a local candidate, not an RC or a clean dependency build.

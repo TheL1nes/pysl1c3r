@@ -297,6 +297,8 @@ Each backend's upstream license is AGPL-3.0; Dragonfruit specifies AGPL-3.0-or-l
 
 The source distribution includes selected pinned PrusaSlicer and OrcaSlicer source and dependency directories in `src/native/upstream-sources`, including their `libnest2d` sources. It also includes the Open CASCADE sources used by the macOS builds and the Ubuntu 24.04 libraries, including Ubuntu's packaging patches. Native builds still fetch their upstream dependencies.
 
+When building from the source distribution, CMake uses these bundled slicer sources unless explicit source paths are supplied. Native build dependencies must still be installed and their prefixes configured; the bundled archives alone are not sufficient for a build.
+
 `libnest2d` is built as a separate library for each backend. To rebuild it, run
 `bash scripts/build_wheel.sh`, edit the relevant files in
 `build/native/prusa-source` or `build/native/orca-source`, and run the same
