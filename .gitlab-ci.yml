@@ -280,10 +280,19 @@ source-distribution:
         printf '%s\n' "$source_contents" | grep -F '/libnest2d/LICENSE.txt' || exit 1
         printf '%s\n' "$source_contents" | grep -F '/src/libslic3r/MinAreaBoundingBox.cpp' || exit 1
         printf '%s\n' "$source_contents" | grep -F '/src/CMakeLists.txt' || exit 1
+        printf '%s\n' "$source_contents" | grep -F '/version.inc' || exit 1
+        printf '%s\n' "$source_contents" | grep -F '/cmake/modules/FindOpenVDB.cmake' || exit 1
         if [ "$source" = prusa ]; then
+          printf '%s\n' "$source_contents" | grep -F '/src/PrusaSlicer.cpp' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/src/PrusaSlicer.hpp' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/src/CLI/Run.cpp' || exit 1
           printf '%s\n' "$source_contents" | grep -F '/bundled_deps/admesh/admesh/stlinit.cpp' || exit 1
           printf '%s\n' "$source_contents" | grep -F '/src/occt_wrapper/' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/src/platform/osx/Info.plist.in' || exit 1
         else
+          printf '%s\n' "$source_contents" | grep -F '/src/OrcaSlicer.cpp' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/src/OrcaSlicer.hpp' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/cmake/modules/ClangClShowIncludes.cmake' || exit 1
           printf '%s\n' "$source_contents" | grep -F '/deps_src/clipper2/Clipper2Lib/src/clipper.engine.cpp' || exit 1
           printf '%s\n' "$source_contents" | grep -F '/deps_src/mcut/source/mcut.cpp' || exit 1
         fi
