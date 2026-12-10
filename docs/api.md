@@ -4,6 +4,29 @@ This page describes the 0.7.1 interface. The compatibility policy for 1.0 is
 being established separately; inclusion here does not yet promise stability.
 Engine operations are synchronous; file inputs use `pathlib.Path`.
 
+## Proposed compatibility policy for 1.0
+
+Starting with 1.0.0, the supported interface comprises the imports and
+operations documented here and in the README, including their documented
+settings, result fields, defaults, units, validation and exceptions. Internal
+modules, native bindings and undocumented attributes are not covered. The
+1.0 release candidate is for testing and does not yet provide this guarantee.
+
+Within a major version, minor and patch releases preserve the supported
+interface. New optional settings, fields and operations may be added; callers
+should allow additional result fields and enum values. Bug fixes can change
+incorrect results or errors, and backend updates can change estimates and
+generated files. Exact numeric results and binary-identical output are not
+guaranteed across versions.
+
+An intentional incompatible change requires a new major version. When a
+supported feature is deprecated, its documentation and release notes identify
+the replacement and earliest removal version. Where practical, calling it
+also emits a `DeprecationWarning`. Removal occurs no earlier than the next
+major version and after at least one minor release containing the deprecation.
+Security and data-loss fixes may require an earlier change; release notes will
+identify the break and migration steps.
+
 ## Engines and models
 
 | Import from `pysl1c3r` | Instance settings | Per-call settings | Estimate result | Slice result |
