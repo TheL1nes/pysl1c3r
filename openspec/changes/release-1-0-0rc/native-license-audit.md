@@ -456,6 +456,20 @@ The complete Git tree at commit `81091720` also produced a macOS sdist with
 SHA-256 `2b591d3d870bb74c439a098adfcd80b37a876ffca9ccef60a7c77cdd1be72901`.
 The exact source-distribution archive-check script from that tree passed
 locally. This is not a CI artifact or a published release.
+Pipeline 4943's source-distribution job produced an sdist with SHA-256
+`17c61b8b3614fd2e0bcd0d326f0233ae64fbe16e8f01ccecaa4d601903d735da`.
+Its nested archives contain all 790 Prusa and 836 Orca upstream inputs
+previously recorded by the macOS compiler. This is a CI artifact, not a
+published release or proof that other build inputs are complete.
+The macOS wheel from the same pipeline has SHA-256
+`2ab9c6dc92d08c5b87ac1d00fd820421d6f8f4bef1ea4b052f9565e843ed3709`.
+Its Orca notice matches the source file byte for byte, and `otool -L` shows
+separate libnest2d dependencies for both Prusa and Orca. The macOS job passed
+506 tests, with seven skipped and 100% measured coverage.
+The Linux Prusa and Dragonfruit native builds passed, but the Orca build hit
+the one-hour job timeout after configuring the native project. Linux tests
+did not run in that pipeline. The native-build timeout was raised to three
+hours for uncached builds; a subsequent pipeline must verify the change.
 A further macOS sdist from commit `72beeb53` had SHA-256
 `d8bf143a66769c70b2891fb0dd13eed9f116a473c9e0742dba53ab21a207758a`.
 Prusa and Orca native entry targets compiled directly from its extracted
