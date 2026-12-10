@@ -11,6 +11,13 @@ The Rust normal dependency trees for both targets include 120 external crate
 versions. Notices from the matching crates.io sources are included, with
 version-specific fallbacks for crates that omit their own notice. A dependency
 tree alone does not establish what code was retained in the final binding.
+The published macOS 0.7.1 Dragonfruit binding contains an `objc2_io_kit`
+symbol and imports IOKit functions. Its SHA-256 is
+`f87e99e78a8e8dbadfdfc2b4d12323279e9ce9c39cea73871484af7ac96ab981`;
+its presence does not resolve the upstream SDK licensing question.
+Section 2.4 of the [Xcode and Apple SDKs Agreement](https://www.apple.com/legal/sla/docs/xcode.pdf)
+permits distribution of macOS libraries subject to that agreement. It does not
+by itself resolve the upstream question about bindings derived from SDK files.
 
 A local wheel built from the published Linux native binaries and the source
 distribution both contained all added notice files, checked byte for byte
@@ -349,3 +356,33 @@ For scale, locally archiving the complete pinned Prusa and Orca source trees
 with `git archive` and gzip level 1 produced 88,956,912 and 144,414,374 bytes,
 respectively. This excludes fetched build dependencies and is not a verified
 complete corresponding-source bundle.
+
+## Unreleased dynamic-linking investigation
+
+Prusa and Orca use separate libnest2d shared libraries on Linux and macOS.
+Both are rebuilt from pinned upstream sources in the source distribution.
+The Linux wheel prefixes Orca's OCCT 8 symbols to avoid collisions with
+Prusa's OCCT 7 and other globally loaded OCCT 7 libraries. The source
+archive includes OCCT 7.6.1 and 8.0.1 and Ubuntu 24.04's OCCT
+7.6.3+dfsg1-7.1build1 source and packaging patches.
+
+A clean source snapshot produced a 181 MiB sdist with selected pinned slicer
+sources and dependencies and the OCCT sources. The downloaded upstream archive
+checksums matched the pinned values. All files used in the independently
+rebuilt libnest2d libraries matched the corresponding sdist files byte for
+byte. This is not a released artifact or a complete offline build.
+
+A locally assembled Linux wheel passed 29 packaging checks, seven STEP and
+dynamic dependency checks with the AddressSanitizer runtime preloaded, and
+25 arrangement and material cases after replacing both libnest2d libraries
+with independently rebuilt versions. The native libraries were not
+ASan-instrumented. An assembled stage passed 96 native integration cases with
+six skips and nine unregistered-marker warnings. Separate Prusa and Orca CMake
+installs contained matching files for every shared library with the same name.
+
+On macOS, both backend targets relinked and a manually assembled stage passed
+25 arrangement and material cases and exited successfully. An older Orca
+OCCT 8 build without hidden inline symbols crashed on exit when loaded with
+Prusa's OCCT 7. The successful stage used the hidden-inline build required by
+the updated dependency recipe. These stages are not clean wheels; final
+artifacts and CI remain to be verified on both platforms.

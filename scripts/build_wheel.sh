@@ -15,7 +15,9 @@ backend_settings=(-C "cmake.define.SLICER_ENGINE_BACKENDS=$backend_selection")
 if [[ -n "${SLICER_ENGINE_NATIVE_DIRECTORY:-}" ]]; then
     uv build --wheel --out-dir "${1:-dist}" \
         -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY" "${backend_settings[@]}"
-    uv build --sdist --out-dir "${1:-dist}"
+    if [[ "$backend" == all ]]; then
+        uv build --sdist --out-dir "${1:-dist}"
+    fi
     exit 0
 fi
 build_directory="${SLICER_ENGINE_BUILD_DIRECTORY:-$project_directory/build/native}"
@@ -101,7 +103,7 @@ if [[ "$backend" != dragonfruit ]]; then
         if [[ "$platform" == Darwin ]]; then
             cp "$project_directory/src/native/core/boost-locale-source-group.patch" \
                 "$prusa_source/deps/+Boost/locale-source-group.patch"
-            for dependency_patch in gmp-download boost-dependency macos-dynamic-dependencies macos-dynamic-occt; do
+            for dependency_patch in gmp-download boost-dependency macos-dynamic-dependencies macos-dynamic-occt macos-dynamic-tbb; do
                 patch_path="$project_directory/src/native/core/$dependency_patch.patch"
                 if ! git -C "$prusa_source" apply --reverse --check "$patch_path" 2>/dev/null; then
                     git -C "$prusa_source" apply "$patch_path"
@@ -153,6 +155,10 @@ if [[ "$backend" != dragonfruit ]]; then
             echo "Expected dynamic-only Open CASCADE in $orca_deps_prefix; rebuild dependencies in a clean directory" >&2
             exit 1
         fi
+        if [[ "$platform" == Linux && ! -f "$orca_deps_prefix/lib/occt/libTKernel.so" ]]; then
+            echo "Expected shared Open CASCADE in $orca_deps_prefix; rebuild dependencies" >&2
+            exit 1
+        fi
         settings+=(-C "cmake.define.SLICER_ENGINE_ORCA_DEPS_PREFIX=$orca_deps_prefix")
     fi
     if [[ "$backend" != orca ]]; then
@@ -180,4 +186,6 @@ if [[ "$platform" == Darwin ]]; then
 else
     uv build --wheel --out-dir "$output_directory" "${settings[@]}"
 fi
-uv build --sdist --out-dir "$output_directory"
+if [[ "$backend" == all ]]; then
+    uv build --sdist --out-dir "$output_directory"
+fi

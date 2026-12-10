@@ -11,6 +11,7 @@ __pycache__/
 .Python
 build/
 src/native/occt-sources/
+src/native/upstream-sources/
 develop-eggs/
 dist/
 downloads/
