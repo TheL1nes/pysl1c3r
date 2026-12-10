@@ -1,0 +1,8 @@
+diff --git a/deps/+TBB/TBB.cmake b/deps/+TBB/TBB.cmake
+--- a/deps/+TBB/TBB.cmake
++++ b/deps/+TBB/TBB.cmake
+@@ -6,2 +6,3 @@
+-        -DTBB_BUILD_SHARED=${BUILD_SHARED_LIBS}
++        -DTBB_BUILD_SHARED=ON
++        -DBUILD_SHARED_LIBS=ON
+         -DTBB_TEST=OFF

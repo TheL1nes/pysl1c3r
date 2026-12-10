@@ -26,12 +26,16 @@ function(orcaslicer_add_cmake_project)
                 -e "s/OUTPUT_NAME libnoise_static/OUTPUT_NAME noise/"
                 -e "s/ARCHIVE DESTINATION/LIBRARY DESTINATION/" CMakeLists.txt
             CMAKE_ARGS "-DCMAKE_INSTALL_NAME_DIR:PATH=${SLICER_ENGINE_DEPS_PREFIX}/lib")
-    elseif(APPLE AND ARGV0 STREQUAL "OCCT")
+    elseif(ARGV0 STREQUAL "OCCT")
+        set(occt_install_name)
+        if(APPLE)
+            set(occt_install_name "-DINSTALL_NAME_DIR=${SLICER_ENGINE_DEPS_PREFIX}/lib/occt")
+        endif()
         add_cmake_project(${ARGV}
             CMAKE_ARGS
                 "-DBUILD_LIBRARY_TYPE=Shared"
                 "-DCMAKE_CXX_FLAGS=-fvisibility-inlines-hidden"
-                "-DINSTALL_NAME_DIR=${SLICER_ENGINE_DEPS_PREFIX}/lib/occt")
+                ${occt_install_name})
     else()
         add_cmake_project(${ARGV})
     endif()

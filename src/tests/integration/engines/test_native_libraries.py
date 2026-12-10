@@ -266,6 +266,30 @@ def test_distribution_contains_renamed_native_bindings():
 
 
 @pytest.mark.skipif(
+    sys.platform != "linux", reason="readelf inspects Linux ELF libraries."
+)
+@pytest.mark.parametrize("engine", ["prusa", "orca"])
+def test_linux_native_dependencies_are_dynamic(engine: str):
+    # given
+    spec = find_spec(f"pysl1c3r.engines.{engine}_slicer.{engine}")
+    assert spec is not None and spec.origin is not None
+    binding = Path(spec.origin)
+    core = binding.parent / f"libpysl1c3r_{engine}.so"
+
+    # when
+    dependencies = subprocess.check_output(
+        ["readelf", "-d", str(core)], text=True
+    )
+
+    # then
+    assert f"libpysl1c3r_{engine}_nest.so" in dependencies
+    assert (binding.parent / f"libpysl1c3r_{engine}_nest.so").is_file()
+    if engine == "orca":
+        assert "libTKernel.so" in dependencies
+        assert "libTKDESTEP.so" in dependencies
+
+
+@pytest.mark.skipif(
     sys.platform != "darwin", reason="otool inspects macOS Mach-O libraries."
 )
 @pytest.mark.parametrize("engine", ["prusa", "orca"])
@@ -273,21 +297,43 @@ def test_macos_native_dependencies_are_dynamic(engine: str):
     # given
     spec = find_spec(f"pysl1c3r.engines.{engine}_slicer.{engine}")
     assert spec is not None and spec.origin is not None
+    binding = Path(spec.origin)
+    native_library = binding.parent / f"libpysl1c3r_{engine}.dylib"
 
     # when
     dependencies = subprocess.check_output(
-        ["otool", "-L", spec.origin], text=True
+        ["otool", "-L", str(native_library)], text=True
     )
-    symbols = subprocess.check_output(["nm", spec.origin], text=True)
+    symbols = subprocess.check_output(["nm", str(native_library)], text=True)
 
     # then
-    for library in ("gmp", "mpfr", "nlopt"):
-        assert f"@loader_path/.dylibs/lib{library}." in dependencies
-    assert "@loader_path/.dylibs/libTKernel." in dependencies
     step_library = "TKSTEP" if engine == "prusa" else "TKDESTEP"
-    assert f"@loader_path/.dylibs/lib{step_library}." in dependencies
+    libraries = (
+        "gmp",
+        "mpfr",
+        "nlopt",
+        "TKernel",
+        "tbb",
+        "tbbmalloc",
+        step_library,
+    )
     if engine == "orca":
-        assert "@loader_path/.dylibs/libnoise." in dependencies
+        libraries += ("noise",)
+    nest_name = f"libpysl1c3r_{engine}_nest.dylib"
+    assert f"@loader_path/{nest_name}" in dependencies
+    nest_dependencies = subprocess.check_output(
+        ["otool", "-L", str(binding.parent / nest_name)], text=True
+    )
+    for library in ("tbb", "tbbmalloc"):
+        assert any(
+            "@loader_path/" in line and f"/lib{library}." in line
+            for line in nest_dependencies.splitlines()
+        )
+    for library in libraries:
+        assert any(
+            "@loader_path/" in line and f"/lib{library}." in line
+            for line in dependencies.splitlines()
+        )
     for line in symbols.splitlines():
         parts = line.split()
         if len(parts) >= 3:
@@ -300,6 +346,7 @@ def test_macos_native_dependencies_are_dynamic(engine: str):
                     "__ZN5noise6module11RidgedMulti",
                 )
             )
+            assert "libnest2d" not in parts[-1]
 
 
 @pytest.mark.skipif(
@@ -960,6 +1007,46 @@ def test_step_with_unicode_path(case, tmp_path, monkeypatch):
         model, output_file_path=tmp_path / "część żółć.3mf"
     )
     assert slicer.info(project)[0].volume == pytest.approx(24)
+
+
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="This exercises the Linux OCCT wrapper."
+)
+@pytest.mark.parametrize("preload_prusa", [False, True])
+def test_linux_step_backends_share_process(preload_prusa: bool):
+    # given
+    spec = find_spec("pysl1c3r.engines.prusa_slicer.prusa")
+    assert spec is not None and spec.origin is not None
+    wrapper = Path(spec.origin).parent / "OCCTWrapper.so"
+    model = Path(__file__).parents[2] / "test_data" / "models" / "box.step"
+    code = """
+import ctypes
+import sys
+from pathlib import Path
+
+if sys.argv[3] == '1':
+    prusa_wrapper = ctypes.CDLL(sys.argv[2], mode=ctypes.RTLD_GLOBAL)
+from pysl1c3r import OrcaSlicer, PrusaSlicer
+
+for engine in (PrusaSlicer(), OrcaSlicer(), PrusaSlicer()):
+    assert abs(engine.info(Path(sys.argv[1]))[0].volume - 24) < 1e-6
+"""
+
+    # when / then
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            code,
+            str(model),
+            str(wrapper),
+            str(int(preload_prusa)),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
 
 
 @pytest.mark.parametrize("case", ["prusa-fdm", "orca-fdm"], indirect=True)
@@ -1641,7 +1728,8 @@ for technology, threads in zip(sys.argv[2:4], map(int, sys.argv[4:])):
 
 
 @pytest.mark.skipif(
-    sys.platform != "linux", reason="The macOS wheel links TBB statically."
+    sys.platform != "linux",
+    reason="The helper uses Linux shared library paths.",
 )
 @pytest.mark.parametrize("technology", ["fdm", "sla"])
 def test_prusa_runs_under_external_tbb_limit(

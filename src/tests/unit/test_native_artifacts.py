@@ -78,6 +78,13 @@ def native_wheel(tmp_path: Path) -> Path:
         for backend in BACKENDS:
             archive.writestr(BINARY_PATHS[backend], backend.encode())
             archive.writestr(LICENSE_PATHS[backend], b"license")
+            if backend != "dragonfruit":
+                for suffix in ("", "_nest"):
+                    library = f"libpysl1c3r_{backend}{suffix}.dylib"
+                    archive.writestr(
+                        str(Path(BINARY_PATHS[backend]).parent / library),
+                        backend.encode(),
+                    )
             archive.writestr(
                 str(
                     Path(BINARY_PATHS[backend]).parent
@@ -115,6 +122,8 @@ def native_repository(tmp_path: Path) -> Path:
         ("src/native/core/orca-revision.txt", {"orca"}),
         ("src/native/core/macos-dynamic-dependencies.patch", {"prusa", "orca"}),
         ("src/native/core/macos-dynamic-occt.patch", {"prusa", "orca"}),
+        ("src/native/core/macos-dynamic-tbb.patch", {"prusa", "orca"}),
+        ("src/native/core/isolate-occt.sh", {"prusa", "orca"}),
         ("src/native/deps/CMakeLists.txt", {"orca"}),
         ("src/native/licenses/orca/assimp/LICENSE", {"orca"}),
         ("src/native/core/prusa-revision.txt", {"prusa", "orca"}),
@@ -203,6 +212,12 @@ def test_native_archive_contains_only_selected_backend(
         ): backend.encode(),
         "pysl1c3r/engines/lib/libexample.so.1": b"dependency",
     }
+    if backend != "dragonfruit":
+        for suffix in ("", "_nest"):
+            library = f"libpysl1c3r_{backend}{suffix}.dylib"
+            expected[str(Path(BINARY_PATHS[backend]).parent / library)] = (
+                backend.encode()
+            )
     if backend == "orca":
         expected["pysl1c3r/licenses/orca/assimp/LICENSE"] = b"assimp license"
     with tarfile.open(output) as archive:
@@ -243,6 +258,11 @@ def test_native_archives_merge_shared_libraries_without_overwriting_conflicts(
     assert (destination / BINARY_PATHS["prusa"]).read_bytes() == b"prusa"
     assert (destination / BINARY_PATHS["orca"]).read_bytes() == b"orca"
     for backend in ("prusa", "orca"):
+        for suffix in ("", "_nest"):
+            library = f"libpysl1c3r_{backend}{suffix}.dylib"
+            assert (
+                destination / Path(BINARY_PATHS[backend]).parent / library
+            ).read_bytes() == backend.encode()
         assert (
             destination
             / Path(BINARY_PATHS[backend]).parent

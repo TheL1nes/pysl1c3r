@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.25)
+cmake_minimum_required(VERSION 3.27)
 project(pysl1c3r LANGUAGES NONE)
 if(SKBUILD_STATE STREQUAL "sdist")
     set(occt_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/native/occt-sources")
@@ -13,10 +13,57 @@ if(SKBUILD_STATE STREQUAL "sdist")
         "${occt_sources}/V8_0_1.zip"
         EXPECTED_HASH SHA256=7c033d917ee8f040c0512d289dcc5f02c148889d5bac17c3e25639accb44f0da
         TLS_VERIFY ON)
+    file(DOWNLOAD
+        https://archive.ubuntu.com/ubuntu/pool/universe/o/opencascade/opencascade_7.6.3+dfsg1.orig.tar.xz
+        "${occt_sources}/opencascade_7.6.3+dfsg1.orig.tar.xz"
+        EXPECTED_HASH SHA256=03967cfbcbc4b2439b0c7605599f2ae0770b539d937ef0c0c0d3c0006d51d50e
+        TLS_VERIFY ON)
+    file(DOWNLOAD
+        https://archive.ubuntu.com/ubuntu/pool/universe/o/opencascade/opencascade_7.6.3+dfsg1-7.1build1.debian.tar.xz
+        "${occt_sources}/opencascade_7.6.3+dfsg1-7.1build1.debian.tar.xz"
+        EXPECTED_HASH SHA256=0396f819c08d801d54e2db7fe460aac588fc948b879f234f98ec1d3886118019
+        TLS_VERIFY ON)
+    file(DOWNLOAD
+        https://archive.ubuntu.com/ubuntu/pool/universe/o/opencascade/opencascade_7.6.3+dfsg1-7.1build1.dsc
+        "${occt_sources}/opencascade_7.6.3+dfsg1-7.1build1.dsc"
+        EXPECTED_HASH SHA256=7876f07846a9375eb6efee0123538566ed22c23be5b6927395fa0e27e4775d8a
+        TLS_VERIFY ON)
     file(READ "${CMAKE_CURRENT_SOURCE_DIR}/src/native/core/prusa-revision.txt" prusa_revision)
     file(READ "${CMAKE_CURRENT_SOURCE_DIR}/src/native/core/orca-revision.txt" orca_revision)
     string(STRIP "${prusa_revision}" prusa_revision)
     string(STRIP "${orca_revision}" orca_revision)
+    set(upstream_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/native/upstream-sources")
+    file(MAKE_DIRECTORY "${upstream_sources}")
+    file(DOWNLOAD
+        "https://codeload.github.com/prusa3d/PrusaSlicer/tar.gz/${prusa_revision}"
+        "${CMAKE_CURRENT_BINARY_DIR}/prusa.tar.gz"
+        EXPECTED_HASH SHA256=7b3973ff702a14821b58a6a07e64bc001965b19693634680aeb2902b1df73298
+        TLS_VERIFY ON)
+    file(DOWNLOAD
+        "https://codeload.github.com/SoftFever/OrcaSlicer/tar.gz/${orca_revision}"
+        "${CMAKE_CURRENT_BINARY_DIR}/orca.tar.gz"
+        EXPECTED_HASH SHA256=e4e0d4701ef2cdbeca1a03140bb5b58fcc3c2b5161eb4304a6cea123f60b64c3
+        TLS_VERIFY ON)
+    foreach(engine IN ITEMS prusa orca)
+        if(engine STREQUAL "prusa")
+            set(upstream_root "PrusaSlicer-${prusa_revision}")
+            set(upstream_paths src/clipper bundled_deps/libnest2d bundled_deps/int128
+                bundled_deps/semver bundled_deps/localesutils)
+        else()
+            set(upstream_root "OrcaSlicer-${orca_revision}")
+            set(upstream_paths deps_src/libnest2d deps_src/libigl deps_src/admesh
+                deps_src/semver deps_src/nlohmann)
+        endif()
+        list(APPEND upstream_paths src/libslic3r deps)
+        list(TRANSFORM upstream_paths PREPEND "${upstream_root}/")
+        list(TRANSFORM upstream_paths APPEND "/*")
+        set(extracted "${CMAKE_CURRENT_BINARY_DIR}/${engine}-sources")
+        file(ARCHIVE_EXTRACT INPUT "${CMAKE_CURRENT_BINARY_DIR}/${engine}.tar.gz" DESTINATION "${extracted}"
+            PATTERNS ${upstream_paths}
+                "${upstream_root}/CMakeLists.txt" "${upstream_root}/LICENSE*")
+        execute_process(COMMAND "${CMAKE_COMMAND}" -E tar czf "${upstream_sources}/${engine}.tar.gz" "${upstream_root}"
+            WORKING_DIRECTORY "${extracted}" COMMAND_ERROR_IS_FATAL ANY)
+    endforeach()
     file(DOWNLOAD
         "https://raw.githubusercontent.com/prusa3d/PrusaSlicer/${prusa_revision}/deps/+OCCT/occt_toolkit.cmake"
         "${occt_sources}/prusa-occt-toolkit.cmake"
@@ -112,7 +159,7 @@ if(cpp_engines)
                 -DCMAKE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT}
                 -DCMAKE_BUILD_TYPE=Release
                 -DCMAKE_INSTALL_PREFIX=${CMAKE_CURRENT_BINARY_DIR}/stage
-            BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target ${engine} --parallel ${build_jobs}
+            BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target ${engine}_entry --parallel ${build_jobs}
             INSTALL_COMMAND ${CMAKE_COMMAND} --install <BINARY_DIR> --component python
             BUILD_ALWAYS TRUE
         )

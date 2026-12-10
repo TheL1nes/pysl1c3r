@@ -16,6 +16,7 @@ These notices cover dependencies added by the OrcaSlicer integrations:
 Additional notices for the pinned 2.5.0 source and the inspected Linux build:
 
 - libnest2d: `libnest2d/LICENSE` from the bundled source and `libnest2d/GPL-3` for the GPL text incorporated by the LGPL. The inspected Linux link uses the static `liblibnest2d.a`.
+- libnest2d benchmark header: `libnest2d/BENCHMARK-NOTICE` is copied from the bundled header, which refers to GPL version 2 or later; `admesh/COPYING` contains the GPL version 2 text. The header appears in an inspected macOS compile dependency, but that does not establish whether its code survives linking.
 - miniz: `miniz/LICENSE` from the bundled source.
 - NanoSVG, nlohmann/json, Hedley, GLU tessellation and QOI: notices extracted from their bundled source headers or implementation files.
 - The bundled nlohmann/json also contains third-party code; `nlohmann-json/THIRD-PARTY` records its attributions and the associated Apache 2.0 text.

@@ -289,11 +289,49 @@ Python code and binding `.so`/`.pyi` files live in `src/pysl1c3r`, C++ and Rust 
 
 ## Build and test
 
-Building requires Python 3.12, CMake 3.25 or newer, Ninja, a C++17 compiler, Rust 1.97.0 or newer, and uv. Native development dependencies are installed with `scripts/install_build_dependencies.sh` (Homebrew on macOS, apt as root on Ubuntu 24.04). On macOS, install Xcode Command Line Tools first with `xcode-select --install`. The build script prepares pinned upstream checkouts and dependencies, then invokes CMake to compile the bindings. Builds disable GUI and localization targets while preserving STEP support. Orca uses OpenCV for textured model processing. Build, tests and runtime do not require Docker.
+Building requires Python 3.12, CMake 3.27 or newer, Ninja, a C++17 compiler, Rust 1.97.0 or newer, and uv. Native development dependencies are installed with `scripts/install_build_dependencies.sh` (Homebrew on macOS, apt as root on Ubuntu 24.04). On macOS, install Xcode Command Line Tools first with `xcode-select --install`. The build script prepares pinned upstream checkouts and dependencies, then invokes CMake to compile the bindings. Builds disable GUI and localization targets while preserving STEP support. Orca uses OpenCV for textured model processing. Build, tests and runtime do not require Docker.
 
 The backends use PrusaSlicer 2.9.7, OrcaSlicer 2.5.3 and Dragonfruit 0.2.3. The Prusa and Orca revisions are pinned in `src/native/core/`; Dragonfruit provenance is in `src/native/dragonfruit/core/SOURCES.json`. Prusa's SLA estimate calculates material and time statistics without rasterizing layers.
 
 Each backend's upstream license is AGPL-3.0; Dragonfruit specifies AGPL-3.0-or-later for its core and separate licenses for its plugins. Prusa and Orca use Open CASCADE Technology for STEP support. The wheel includes native license notices under `pysl1c3r/licenses`.
+
+The source distribution includes selected pinned PrusaSlicer and OrcaSlicer source and dependency directories in `src/native/upstream-sources`, including their `libnest2d` sources. It also includes the Open CASCADE sources used by the macOS builds and the Ubuntu 24.04 libraries, including Ubuntu's packaging patches. Native builds still fetch their upstream dependencies.
+
+`libnest2d` is built as a separate library for each backend. To rebuild it, run
+`bash scripts/build_wheel.sh`, edit the relevant files in
+`build/native/prusa-source` or `build/native/orca-source`, and run the same
+command again. The resulting wheel contains the rebuilt libraries alongside the
+bindings. Use the same platform, dependencies and build settings as the
+installed wheel when replacing a library; incompatible binaries cannot be
+interchanged.
+
+For example, rebuild Ubuntu's `TKernel` from the extracted source distribution after installing the native build dependencies:
+
+```bash
+mkdir -p build
+dpkg-source -x src/native/occt-sources/opencascade_7.6.3+dfsg1-7.1build1.dsc build/occt-source
+cmake -S build/occt-source -B build/occt -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_LIBRARY_TYPE=Shared -DUSE_TBB=ON -DUSE_TK=OFF \
+  -DUSE_FREETYPE=OFF -DBUILD_MODULE_Draw=OFF
+cmake --build build/occt --target TKernel
+```
+
+The rebuilt library is `build/occt/lin64/gcc/lib/libTKernel.so.7.6.3`.
+
+On Linux, Orca's shared Open CASCADE 8 symbols have a private prefix so they
+do not collide with Prusa's Open CASCADE 7. To replace a rebuilt Orca toolkit,
+reconstruct the symbol map from the installed wheel and apply it to the rebuilt
+library before replacing the corresponding file:
+
+```bash
+libdir=$(python -c 'from importlib.metadata import distribution; print(distribution("pysl1c3r").locate_file("pysl1c3r/engines/lib"))')
+nm -D --defined-only -P "$libdir"/libTK*.so.* | \
+  awk '$1 ~ /^pysl1c3r_occt8_/ {name=$1; sub(/^pysl1c3r_occt8_/, "", name); print name, $1}' | \
+  LC_ALL=C sort -u > occt8-symbols.map
+patchelf --rename-dynamic-symbols occt8-symbols.map path/to/rebuilt/libTKDESTEP.so.8.0
+```
+
+The replacement must be ABI-compatible with the bundled toolkit and its dependencies.
 
 This software is based in part on the work of the Independent JPEG Group.
 
@@ -309,6 +347,8 @@ Regular CI downloads three native archives from GitLab Package Registry and pack
 If an artifact is missing, run its `native-build` matrix job, then retry `test`. Native archives remain available independently of expiring job artifacts. Shared dependency files must have identical contents across archives; combining conflicting libraries fails instead of overwriting them.
 
 Select a local build with `SLICER_ENGINE_BACKEND=prusa bash scripts/build_wheel.sh dist` (or `orca` / `dragonfruit`; the default builds all three). `python scripts/native_artifacts.py pack prusa path/to/built.whl prusa.tar.gz` extracts one backend's libraries and licenses. `python scripts/native_artifacts.py key all` prints the three artifact versions. In CI, `download all path/to/native` assembles the matching archives; set `SLICER_ENGINE_NATIVE_DIRECTORY` to that directory before building the final wheel. Python modules and type stubs always come from the current checkout.
+
+Backend-specific builds produce a wheel; the default all-backend build also produces the source distribution.
 
 The tested Linux wheel targets x86_64, Python 3.12 and glibc 2.39 or newer. The macOS build targets the host architecture (Apple Silicon or Intel) and uses the host macOS major version as its default deployment target; override `MACOSX_DEPLOYMENT_TARGET` to request an older compatible version. It builds pinned native dependencies and uses delocate to bundle external dylibs. Wheels include native libraries and licenses; runtime installation needs no compiler or Homebrew. CI tests macOS arm64; Intel macOS remains unverified. Windows is currently outside the supported build scope.
 
