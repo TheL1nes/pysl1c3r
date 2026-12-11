@@ -14,5 +14,5 @@
 
 ## 3. Release candidate
 
-- [ ] 3.1 Prepare the RC version and release notes; validate OpenSpec, required checks and version consistency.
+- [x] 3.1 Prepare the RC version and release notes; validate OpenSpec, required checks and version consistency.
 - [ ] 3.2 Publish the RC only after required CI passes; install and exercise the actual published artifacts on every claimed platform and record the results.
