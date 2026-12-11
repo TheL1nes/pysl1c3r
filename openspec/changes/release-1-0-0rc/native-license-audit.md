@@ -6,6 +6,11 @@ the corresponding package notices and versions are listed in the additional
 native notices. The published macOS arm64 wheel contains four additional
 Homebrew libraries; their versions and code sections matched packages on the
 runner. Those observations cover the two examined wheels, not future builds.
+Both published wheels declare `AGPL-3.0-or-later` in their package metadata
+and contain the project license in `.dist-info/licenses/`. Their metadata
+does not list `License-File` fields. The Linux wheel from pipeline 4933 has
+the same metadata and license-file arrangement; this does not establish that
+its third-party notices are complete.
 
 The Rust normal dependency trees for both targets include 120 external crate
 versions. Notices from the matching crates.io sources are included, with
@@ -15,6 +20,21 @@ The published macOS 0.7.1 Dragonfruit binding contains an `objc2_io_kit`
 symbol and imports IOKit functions. Its SHA-256 is
 `f87e99e78a8e8dbadfdfc2b4d12323279e9ce9c39cea73871484af7ac96ab981`;
 its presence does not resolve the upstream SDK licensing question.
+In that published binding, `nm` lists IOKit imports including
+`IOServiceMatching`, `IOServiceGetMatchingServices`,
+`IORegistryEntryCreateCFProperty` and `IOObjectRelease`. The recorded
+`sysinfo` source uses these APIs in multiple system-inspection paths; the
+imports alone do not prove which paths execute for a slicing job.
+The macOS Cargo dependency tree traces `objc2-io-kit` through `sysinfo` to
+`dragonfruit-slicing-engine`. Dragonfruit uses `sysinfo` for process and
+available memory measurements. The `system` feature required for those APIs
+enables `objc2-io-kit`, so disabling only the crate's default features would
+not remove this dependency. This observation does not determine the binding's
+distribution terms.
+In the linked upstream discussion, the maintainer says generated inline
+framework bindings generally leave framework references rather than their
+declarations in compiled binaries. That comment does not resolve the Apple
+SDK terms or establish exactly what this binding contains.
 Section 2.4 of the [Xcode and Apple SDKs Agreement](https://www.apple.com/legal/sla/docs/xcode.pdf)
 permits distribution of macOS libraries subject to that agreement. It does not
 by itself resolve the upstream question about bindings derived from SDK files.
@@ -26,8 +46,8 @@ notices or the provenance of a future release build.
 
 Prusa notices from an earlier source and build investigation are included as
 supplementary information. They do not prove which dependencies are present in
-these release artifacts. The upstream `objc2` explanation raises an unresolved
-question about Apple SDK-derived bindings. On the published macOS 0.7.1 wheel,
+these release artifacts. The [upstream `objc2` discussion](https://github.com/madsmtm/objc2/issues/895)
+leaves the Apple SDK terms for generated bindings unresolved. On the published macOS 0.7.1 wheel,
 `nm` shows defined GMP, MPFR and NLopt symbols in both Prusa and Orca bindings;
 `otool -L` lists none of those libraries as dynamic dependencies. Both
 bindings also contain Open CASCADE symbols, including `STEPControl_Reader`,
@@ -400,3 +420,264 @@ It includes the selected pinned slicer sources and contains no native binaries.
 These are CI artifacts, not published release artifacts. The Apple SDK-derived
 bindings question and complete source and rebuild arrangements remain open;
 the passing pipeline does not establish license compliance.
+
+A later comparison with the macOS compiler's recorded dependencies found 247
+missing Prusa files and 98 missing Orca files in that CI sdist. An expanded
+local sdist contains all 790 Prusa and 836 Orca upstream files recorded by
+that build. Applying the project's patches to an archive filtered with the
+same paths produced byte-for-byte matches for those files. The patch check
+covered all eight Prusa and nine Orca patches listed in the native build's
+`CMakeLists.txt`. The local sdist is
+197,313,007 bytes with SHA-256
+`2ac101879996a0663d5b86c1981a141a1a66ea6ca23f9a2eb4b378bd1dc6163b`.
+This check excludes external toolchain dependencies and does not establish
+complete corresponding-source compliance or an offline rebuild.
+For the published 0.7.1 sdist, a Linux CMake build with the Prusa backend and
+no supplied source checkout configured the outer project but failed during
+Prusa configuration with `Prepare upstream sources using scripts/build_wheel.sh`.
+The build script fetches pinned upstream Git checkouts; this test did not run
+that script or establish an offline rebuild from the packaged source archives.
+This is the separate source-build issue described in GitLab issue #16; its
+UVTools portion no longer applies because that integration was removed.
+On macOS 27.2.1, configuring Prusa and Orca against filtered pinned source
+trees initially exposed missing CMake modules, version metadata and other
+configuration inputs. After including them, both configurations succeeded
+using dependencies from the earlier CI builds. A separate CMake archive
+extraction check confirmed the newly required files match the selection
+patterns. Both native entry targets then compiled successfully from filtered
+trees with the same selection and CI dependency installations. This did not
+build from the complete sdist or establish an offline build of dependencies.
+In a second macOS build, the resulting Prusa and Orca modules and shared
+libraries replaced those in an isolated installation of pipeline 4933's wheel.
+The loader reported the rebuilt core libraries, and estimates for `cap.stl`
+matched the unmodified wheel for Prusa FDM, Prusa SLA and Orca. This check
+used the existing CI dependencies and covers one model and default settings.
+A subsequent local sdist built on macOS from a reduced project checkout had
+SHA-256 `23d6c2f38aa23a859d41824dea1ad63cbe1dd71b1d8717a55a59c02f170164d4`.
+Its nested source archives contained all nine selected Prusa and nine Orca
+configuration and source files checked, including the newly added files.
+The reduced checkout and selected-file check are not a CI artifact or a
+complete distribution verification.
+The complete Git tree at commit `81091720` also produced a macOS sdist with
+SHA-256 `2b591d3d870bb74c439a098adfcd80b37a876ffca9ccef60a7c77cdd1be72901`.
+The exact source-distribution archive-check script from that tree passed
+locally. This is not a CI artifact or a published release.
+Pipeline 4943's source-distribution job produced an sdist with SHA-256
+`17c61b8b3614fd2e0bcd0d326f0233ae64fbe16e8f01ccecaa4d601903d735da`.
+Its nested archives contain all 790 Prusa and 836 Orca upstream inputs
+previously recorded by the macOS compiler. This is a CI artifact, not a
+published release or proof that other build inputs are complete.
+The macOS wheel from the same pipeline has SHA-256
+`2ab9c6dc92d08c5b87ac1d00fd820421d6f8f4bef1ea4b052f9565e843ed3709`.
+Its Orca notice matches the source file byte for byte, and `otool -L` shows
+separate libnest2d dependencies for both Prusa and Orca. The macOS job passed
+506 tests, with seven skipped and 100% measured coverage.
+The Linux Prusa and Dragonfruit native builds passed, but the Orca build hit
+the one-hour job timeout after configuring the native project. Linux tests
+did not run in that pipeline. The native-build timeout was raised to three
+hours for uncached builds; a subsequent pipeline must verify the change.
+Pipeline 4945 built Orca in 53 minutes and reused the Linux Prusa and
+Dragonfruit artifacts. Its Linux test job passed 507 tests with six skips and
+100% measured coverage. The resulting wheel has SHA-256
+`69ee8e57895c8b58a809c0c9740fe00838d33c967364cc5d846d408600966773`.
+It contains separate Prusa and Orca libnest2d libraries, and `readelf -d`
+shows each core requires its matching library. The Orca notice in the wheel
+matches the repository file by SHA-256. These checks do not establish complete
+license compliance or verify the final release artifact.
+A further macOS sdist from commit `72beeb53` had SHA-256
+`d8bf143a66769c70b2891fb0dd13eed9f116a473c9e0742dba53ab21a207758a`.
+Prusa and Orca native entry targets compiled directly from its extracted
+upstream archives using existing CI dependencies. In an isolated installation
+of pipeline 4933's wheel, the loader confirmed both rebuilt libraries were
+used; estimates for `cap.stl` matched the original Prusa FDM, Prusa SLA and
+Orca results. This does not verify a clean dependency build, an entire wheel
+built from sdist, other models or the eventual release artifacts.
+Another local macOS sdist passed the exact archive-presence checks configured
+for the source-distribution CI job. Its SHA-256 is
+`9ceb78c896ccbb938a6b86cec8a6cf477a84fcb1c14f0b92f8fec45d7dafeca5`;
+this local check is not a CI pipeline result.
+
+Linux native-build logs from pipeline 4933 identify 272 distinct Prusa and
+287 distinct Orca upstream C and C++ source paths in object build messages.
+All exist in the pinned upstream trees and fall within the expanded sdist's
+selected directories. This comparison does not enumerate included headers,
+generated sources, separately built dependencies or unlogged inputs.
+
+The source-filter change modifies the root `CMakeLists.txt`, which is part of
+every native artifact key. The local worktree's sparse checkout omitted four
+native files, which the earlier key script silently skipped. Recomputing with
+those files from Git produced the exact base keys used by pipeline 4939. The
+key script now rejects missing inputs. All three keys changed with the source
+filter alone, and GitLab's package API returned no matching Linux artifacts on
+10 December 2026. The key script change also invalidates the keys. A full
+checkout is expected to rebuild all three backends; CI remains to be checked.
+A temporary checkout containing all native inputs produced identical keys with
+the old and new key algorithms. After deleting `api.hpp`, the new algorithm
+rejected Prusa and Orca inputs while Dragonfruit remained calculable.
+
+In the pipeline 4933 Linux wheel, `readelf` shows that Orca's main library
+needs `libpysl1c3r_orca_nest.so`; its dynamic symbol table defines no
+`libnest2d` namespace symbols. The packaged Orca notice was clarified to
+distinguish this candidate from the earlier inspected static build. This does
+not establish the terms of other dependencies or validate a later wheel.
+
+A local macOS wheel assembled from pipeline 4933's native files and the
+updated Orca notice had SHA-256
+`2c1b044d8f6fee3b52021f7fdd994e2580c9ad7747211f2e94e8033d8284e63c`.
+All 30 native-artifact unit tests passed against its isolated installation,
+including the four packaged-notice checks. The notice was updated in the
+prebuilt files for this local check; the test did not rebuild the native
+artifacts or measure coverage.
+
+Pipeline 4945's source distribution has SHA-256
+`6cee129340f93064f0c200bc24a977e17f84109530c8b41c183145a0a12ad392`.
+Its five OCCT archives and metadata, toolkit file and two Orca patches match
+the hashes pinned in CMake. The included Prusa and Orca source archives
+contain respectively 2,395 and 2,702 files, including libslic3r and CMake
+inputs. This confirms archive contents, not a clean build or complete license
+compliance.
+
+On macOS 27.2.1 arm64, installing that pipeline 4945 sdist with `uv pip
+install --no-deps` into a fresh Python 3.12.16 environment failed during
+Prusa configuration: `SLICER_ENGINE_SOURCE` was empty and CMake requested
+`scripts/build_wheel.sh`. The included archives are not selected automatically
+by the standard build. This failure occurred before dependency discovery and
+does not show whether a manually configured build would succeed.
+
+With a candidate CMake change, a macOS configuration using an explicit Prusa
+source path passed that path to the native build and did not extract the
+bundled archive. This is a configuration check, not a build of that path.
+
+A separate macOS configure test modified an extracted Prusa source file and
+reconfigured the candidate build. The modification remained intact; CMake
+did not replace the source tree on reconfiguration.
+
+The macOS CI configuration now includes an sdist configure check for both
+backends. The same check passed locally using pipeline 4945's extracted sdist
+with the candidate CMake file substituted; this is not yet a CI result.
+
+A macOS CMake configuration with placeholder prebuilt bindings did not
+extract the bundled sources. GitLab CI lint accepted the candidate pipeline
+configuration. Neither check exercises a prebuilt wheel or a CI pipeline.
+
+The local macOS sdist configure check also passed after modifying files in
+both extracted source trees and reconfiguring; both modifications remained.
+The CI check now covers this behavior as well.
+
+On macOS 27.2.1 arm64, a wheel was built from the extracted pipeline 4945
+sdist after substituting the candidate source-selection CMake file. The build
+used previously installed CI dependencies; it was not an independent clean
+dependency build. The raw wheel SHA-256 is
+`b8e66d75a0590384ac4edf1f77bd0b81837578af3374b5b161c375641192a19a`.
+After `delocate-wheel`, its SHA-256 is
+`5a1db310405c1660bb23c6709e1cb21191ec156757a37228c3ffa77f7269849b`.
+The later change preserving extracted files on reconfiguration was checked
+separately, not in this build.
+
+The delocated candidate wheel passed the macOS test suite with 506 passed,
+seven platform-specific skips and 100% measured coverage. Pyright reported no
+errors and one warning about the source of a native binding. The test suite
+used the sdist plus its omitted `75mm_frances (1).stl` fixture from the CI
+checkout. This is a local candidate, not an RC or a clean dependency build.
+
+Pipeline 4950, commit `e6df6c9c`, passed on Linux (507 passed, six skipped)
+and macOS (506 passed, seven skipped), both with 100% measured coverage.
+The MR pipeline 4954 also passed. Artifact SHA-256 values:
+
+- Linux wheel: `4ec07caa07d8fb4d1b2607f81f30211758faadc6a8f7866993d568fb3f64e04b`
+- macOS wheel: `367cdf777df74c8a67834df825e08ef514a936d350888f081266c800f6bfc3dd`
+- sdist: `c69cc851f774bd1a0c0298c236ff7ba9176172c62edcdd6532ef49ba01907922`
+
+Both wheels and the sdist contain all 474 repository notice files with matching
+hashes. The wheels each contain 491 license files. The Orca benchmark notice
+and both libnest2d licenses also match the repository. The sdist's pinned OCCT
+archives, Prusa toolkit and Orca patches match their expected hashes.
+
+`readelf` and `otool` show separate libnest2d dependencies for each backend;
+the macOS Orca core exports no global libnest2d symbols. They show GMP and MPFR
+dependencies for both cores, and NLopt for both on macOS and Prusa on Linux.
+On macOS, the code sections of GMP, GMP C++, MPFR, NLopt, oneTBB, TBB allocator
+and Orca's libnoise match their CI dependency builds. Ten selected GMP, MPFR,
+NLopt and oneTBB notices match their sources: seven byte-for-byte, three ignoring
+whitespace. The libnoise notice matches its source header. The wheel and sdist
+contain identical GMP, MPFR, NLopt and libnoise source archives, whose hashes
+match their pinned recipes.
+
+On macOS 27.2.1, rebuilding libnoise from the wheel's source archive at `-O1`,
+replacing it and verifying its loader path passed Orca's fuzzy-skin test. All
+26 Prusa OCCT 7.6.1 and 23 Orca OCCT 8.0.1 libraries were separately rebuilt
+from the sdist, replaced in the wheel and confirmed loaded. STEP estimates,
+slicing and project export passed for Prusa FDM, Prusa SLA and Orca; fuzzy skin
+also passed. The STEP estimates matched with either rebuilt TKMath preloaded
+globally. These tests cover one STEP fixture, not arbitrary modifications.
+
+Both backends also built from the sdist with existing CI dependency prefixes;
+the documented combined build targeting macOS 27.0 passed the same four
+integration cases. Editing
+Prusa's extracted `MeshBoolean.cpp` and rerunning the documented command
+recompiled that file. This was not an offline dependency build.
+
+The macOS Prusa compiler dependency log includes libigl's `ply.h`, whose notice
+restricts sale. No matching PLY reader, writer or `guess_extension` symbols
+were found in the rebuilt `MeshBoolean.cpp` object or the wheel's exported
+symbols; this does not exclude inlined code. A diagnostic lambda calls
+`writePLY` and is itself called only under `#ifndef NDEBUG`; the build used
+`-DNDEBUG` and `-O3`.
+[Stanford's ZipPack page](https://www.graphics.stanford.edu/software/zippack/)
+offers PLY 1.1 under its BSD-based license for downloads since 2007. Its archive
+(SHA-256 `d6ce7a4541d52ee60fde93ffe199ffdb40cf884e40101ab2e6de07a20d5a9583`)
+contains the same Stanford notice as Prusa's header, which also includes a 2005
+University College London notice. The page does not establish terms for that
+contribution or Prusa's derivative.
+In a macOS-only experiment, replacing that diagnostic PLY writer with the
+existing OBJ writer allowed the Prusa backend to compile without `ply.h`;
+its debug object compiled and five STEP and support tests passed. At that
+point, the diagnostic format change had not been tested on Linux or included
+in the distributed source archive.
+The user approved OBJ. The candidate now applies this patch to Prusa builds and
+omits `ply.h` from its source archive. On macOS 27.2.1 the patched Prusa backend
+rebuilt without the header and five STEP and support tests passed using the
+rebuilt library. The remaining libigl PLY reader and extension-guessing source
+still references that omitted header; those functions are not rebuildable from
+this archive. A locally built macOS source distribution contains the patch and
+omits the header; its SHA-256 is
+`0a2024f80dde6411c48cb61eafb0570c6f15cd0eef81db3fc61a418e8944a7a6`.
+The patch extracted from that archive applied cleanly to its bundled Prusa
+sources and changed the diagnostic call to `writeOBJ`.
+The source artifact from pipeline 4964 also omits `ply.h`, and its bundled
+patch applies cleanly. Its SHA-256 is
+`86789fdad0fa77a950a335c2bf0851db493204e0b90b5d523092b4f5bbdcda0a`.
+The tested macOS wheel from the same pipeline passed archive integrity checks,
+contains 491 license entries and the Prusa binding and shared libraries, and
+has SHA-256 `95fd397ac8e85df422db3c89e31cf931df89889f62349229a2315a014d263b50`.
+All 474 notice files from the tested commit match the wheel contents by
+SHA-256. This checks packaging, not the completeness of the notices.
+The Linux test job's wheel also passed an archive integrity check and its 474
+repository notices match the same commit by SHA-256. Its SHA-256 is
+`20756499a25d719be81f408704a50f7b69ce495ebb1fab0a345c33b667016aab`.
+The wheel downloaded from the completed job has the same hash. Pipeline 4964
+passed its Linux suite with 507 passed, six skipped and 100% measured coverage;
+its macOS suite passed with 506 passed, seven skipped and 100% coverage.
+`readelf` on that wheel shows each Linux backend needs its own libnest2d
+library, as well as shared GMP and MPFR; Prusa also needs shared NLopt.
+All 118 shared-library files under `engines/lib` match pipeline 4950's wheel
+byte for byte; the backend-specific libraries outside that directory were not
+part of this comparison. Of seven Prusa and Orca backend-specific shared
+libraries, five match and both main backend libraries differ.
+On Linux x86_64, GCC 15 syntax checks passed for the patched `MeshBoolean.cpp`
+without `ply.h`, with and without `NDEBUG`. A full object compilation failed
+because the temporary filesystem filled while writing assembly. Retrying with
+`-pipe -O1` produced an x86-64 ELF object, SHA-256
+`3849eecda76d84ec14d7b764c90973f5b54eb47bfb46cf6d53f88ae6037b9aa8`.
+This does not test the complete Linux build or runtime. The change has not run
+in a release pipeline.
+The Orca source archive also contains MCUT 1.2.0. Its included license offers
+GPL and commercial alternatives; both that notice and the GPL text are in
+the wheel. The GPL text matches the source byte-for-byte; the other notice
+matches ignoring whitespace. The macOS rebuild compiled MCUT's `kernel.cpp`,
+and its link command force-loads the archive. A separate link map marked all
+symbols from that object as dead; this does not establish what survives from
+other MCUT objects or in the independently built CI wheel.
+
+These are CI artifacts and focused tests, not published RC verification or a
+complete assessment of source distribution and license obligations.
