@@ -631,9 +631,9 @@ University College London notice. The page does not establish terms for that
 contribution or Prusa's derivative.
 In a macOS-only experiment, replacing that diagnostic PLY writer with the
 existing OBJ writer allowed the Prusa backend to compile without `ply.h`;
-its debug object compiled and five STEP and support tests passed. This changes
-the internal diagnostic file format and has not been tested on Linux or
-integrated into the distributed source archive.
+its debug object compiled and five STEP and support tests passed. At that
+point, the diagnostic format change had not been tested on Linux or included
+in the distributed source archive.
 The user approved OBJ. The candidate now applies this patch to Prusa builds and
 omits `ply.h` from its source archive. On macOS 27.2.1 the patched Prusa backend
 rebuilt without the header and five STEP and support tests passed using the
@@ -644,6 +644,26 @@ omits the header; its SHA-256 is
 `0a2024f80dde6411c48cb61eafb0570c6f15cd0eef81db3fc61a418e8944a7a6`.
 The patch extracted from that archive applied cleanly to its bundled Prusa
 sources and changed the diagnostic call to `writeOBJ`.
+The source artifact from pipeline 4964 also omits `ply.h`, and its bundled
+patch applies cleanly. Its SHA-256 is
+`86789fdad0fa77a950a335c2bf0851db493204e0b90b5d523092b4f5bbdcda0a`.
+The tested macOS wheel from the same pipeline passed archive integrity checks,
+contains 491 license entries and the Prusa binding and shared libraries, and
+has SHA-256 `95fd397ac8e85df422db3c89e31cf931df89889f62349229a2315a014d263b50`.
+All 474 notice files from the tested commit match the wheel contents by
+SHA-256. This checks packaging, not the completeness of the notices.
+The Linux test job's wheel also passed an archive integrity check and its 474
+repository notices match the same commit by SHA-256. Its SHA-256 is
+`20756499a25d719be81f408704a50f7b69ce495ebb1fab0a345c33b667016aab`.
+The wheel downloaded from the completed job has the same hash. Pipeline 4964
+passed its Linux suite with 507 passed, six skipped and 100% measured coverage;
+its macOS suite passed with 506 passed, seven skipped and 100% coverage.
+`readelf` on that wheel shows each Linux backend needs its own libnest2d
+library, as well as shared GMP and MPFR; Prusa also needs shared NLopt.
+All 118 shared-library files under `engines/lib` match pipeline 4950's wheel
+byte for byte; the backend-specific libraries outside that directory were not
+part of this comparison. Of seven Prusa and Orca backend-specific shared
+libraries, five match and both main backend libraries differ.
 On Linux x86_64, GCC 15 syntax checks passed for the patched `MeshBoolean.cpp`
 without `ply.h`, with and without `NDEBUG`. A full object compilation failed
 because the temporary filesystem filled while writing assembly. Retrying with
