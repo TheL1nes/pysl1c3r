@@ -390,3 +390,15 @@ the retraction in the wipe region. The wheel's estimate was 5164.286237 s and
 `6fdfc8a6c6142a557deff1db88ca1c1d70f1eebd43af08ecc3c12586c00e69da`.
 Matching emitted fields does not prove that the two execution paths used
 identical internal state or explain the remaining path difference.
+
+A plate-placement control moved both project objects by 307.2 mm in opposite
+X directions and swapped their plate references, placing the selected object
+on plate 1 at the same local coordinates. The modified project SHA-256 was
+`74cd60949825563a4cb30e05f1be28391ffa1e1c982c03f57aadedb5c8f0e2e8`.
+With the same CLI profiles and overrides, the plate-1 export's configuration
+block matched the wheel's, and all 41,414 commands matched after excluding
+comments and progress commands. Its G-code SHA-256 was
+`b9b308fec8edb4fa0864ee1766306c42dd925a7879b750438dcf19b6692fad0c`.
+This supports the earlier plate-origin finding for this case. Swapping the
+objects also changes project metadata, so this control alone does not isolate
+the underlying implementation difference.
