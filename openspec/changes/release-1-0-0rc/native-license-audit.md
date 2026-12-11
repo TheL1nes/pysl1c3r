@@ -707,5 +707,19 @@ their respective `libnest2d`, GMP, MPFR and NLopt libraries; Orca also links
 All 126 shared-library files under `pysl1c3r/engines` in the Linux wheel match
 pipeline 4964's wheel, and all 74 in the macOS wheel match pipeline 4968's
 wheel, byte for byte.
+In a separate Orca arrangement test, changing the `libnest2d` first-fit
+template in the extracted source, rebuilding, and replacing only Orca's
+`libnest2d` dylib made the test report the injected diagnostic. The original
+source and library were restored, and the same arrangement then succeeded.
+This verifies replacement for that code path, not every possible modification.
+Repeating the unmodified Prusa build and install on macOS emitted five
+`install_name_tool` RPATH errors while returning exit status zero. Setting
+`BUILD_WITH_INSTALL_RPATH` on the three binding targets removed those errors in
+a local experiment but made the build-tree modules fail to load. Adding the
+build-tree relative search path to the entry module's install RPATH preserved
+both layouts in a second experiment. Repeated installs of both backends then
+completed without stderr; build-tree modules loaded, and STEP estimates and
+arrangement passed with the installed libraries. The installed entry module
+also searches its parent directory for native libraries.
 The rebuild check covers two models and does not rebuild the native dependencies,
 establish complete corresponding source, or resolve licensing.
