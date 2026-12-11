@@ -372,3 +372,21 @@ observed difference was a retraction in a wipe region. In annotated object
 blocks, the first observed difference was an X coordinate of 131.743 versus
 131.744 mm. These inputs and configurations are not identical, and this one
 control does not establish a general tolerance or the cause of the differences.
+
+A further Linux wheel run used the same compatibility-copy input as the CLI
+and explicitly aligned those 16 emitted configuration entries. In addition to
+the settings above, the four mixed-filament flags and gradients were disabled,
+their component and gradient strings were empty, and pellet flow coefficients
+were `0.4157`. Drying limitations were `["1", "0"] * 4`, temperatures were
+`[45] * 16` and times were `[12] * 16`. Compatible printers contained P1P;
+the compatibility and inheritance expression lists were empty strings, and
+the different-settings list contained `enable_prime_tower` and empty strings.
+The exported configuration blocks were then byte-identical
+(SHA-256 `7b1f0803ec10cb0d87e01f38ad8469975072ecfb36db91392e2d4aab51d075dc`,
+without a trailing newline). The wheel still emitted 41,414 non-comment,
+non-progress commands versus the CLI's 41,366; the first difference remained
+the retraction in the wipe region. The wheel's estimate was 5164.286237 s and
+7.411283388 ml, and its G-code SHA-256 was
+`6fdfc8a6c6142a557deff1db88ca1c1d70f1eebd43af08ecc3c12586c00e69da`.
+Matching emitted fields does not prove that the two execution paths used
+identical internal state or explain the remaining path difference.
