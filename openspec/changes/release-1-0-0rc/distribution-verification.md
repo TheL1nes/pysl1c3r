@@ -62,6 +62,11 @@ the package registry and their SHA-256 values matched the index:
 | macOS 27 arm64 wheel | `c1f8a61ee8d477e44b84afd89187ba7cd599f50c9676ba36be9386f78ac0cc16` |
 | Source distribution | `287e53a87a36262b8d91543da59e4e490e8961cc22b55fb3fcee1d580a964341` |
 
+Each of the 474 files under `src/native/licenses` matches the corresponding
+file in both published wheels byte for byte. This confirms inclusion of the
+repository notices, not that every licensing obligation has been resolved;
+the remaining questions are recorded in [the native audit](native-license-audit.md).
+
 The published wheels were installed in clean environments with dependencies
 from PyPI. The macOS wheel was fetched from the registry on Linux and
 transferred to the Mac, where its hash was verified again. The Linux wheel
