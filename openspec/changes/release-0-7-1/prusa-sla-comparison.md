@@ -5,6 +5,40 @@ variability were fixed with regressions. The cross-platform support and
 hollowing differences described below remain unexplained; the measurements do
 not establish a general tolerance or physical print accuracy.
 
+## Published 0.7.1 wheel control
+
+The published Linux x86_64 and macOS 27 arm64 wheels (SHA-256
+`5d34e847be6145ecbb3df1a7f0568bc29876e202f168c9df4dfa1c1ef8b86a98` and
+`4a917a5f03c12b7a180b4ac5bc2fbde93be651923c1248ba105877c8ec9d1f26`)
+were tested on `cap.stl` with one thread, the default support tree, pad and
+hollowing, and a 256 × 256 display. An independent estimate matched the slice
+result on each platform:
+Linux returned 69.531553900 ml, macOS 69.540925735 ml, and both returned
+8966.450004310 s. Linux's export and the official Flathub PrusaSlicer 2.9.7
+export described below contained 1,157 byte-identical corresponding PNGs;
+macOS's export and a new export from the official macOS 2.9.7 executable did
+too. Each pair's `config.ini` differed only in creation timestamp, job
+directory and version suffix. The macOS official archive SHA-256 was
+`3230defed0c7ef47409832bf2f2138922754d0100cf2fda45326f17d81f1b1d3`.
+
+Across the two published-wheel exports, `prusaslicer.ini` matched byte for
+byte, but 890 of 1,157 decoded layers differed in 46,693 pixels. The maximum
+grayscale difference was 255; 19,125 pixels crossed zero and 2,238 crossed
+128. These measurements do not establish physical print effects.
+
+With 0.2 mm layers including the initial layer, and supports, pad and hollowing
+disabled, all 259 PNGs matched across platforms. Enabling only hollowing
+changed 40 of 259 decoded layers, affecting 1,442 pixels; 439 crossed zero and
+530 crossed 128.
+`prusaslicer.ini` matched in both controls. Hollow model volumes were
+60.923272895 ml on Linux and 60.976615399 ml on macOS. The official macOS
+Prusa export of this hollow-only case matched the wheel's 259 PNGs and
+settings. Its SHA-256 was
+`64adbefd9a326b67f7ce5bd3a346f55abd9f63addf5754dadd12bbfe960856cd`.
+This isolates an effect of hollowing for this case, not its underlying cause.
+The Linux wheel links OpenVDB 10.0; the macOS binding contains OpenVDB 8.2
+type symbols. The effect of that version difference has not been established.
+
 After the Prusa thread-limit fix, a Linux package assembled with the native
 archive from CI job 25926 again produced all 1,157 `cap.stl` layer PNGs
 identical to the one-thread official PrusaSlicer export described below. It
@@ -12,7 +46,7 @@ reported 69.5315538996646 ml and 8966.450004310096 s. This check compares one
 model and configuration. [Pipeline 4897](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/4897)
 passed the installed-wheel suite on Linux and macOS with the regression tests.
 
-These observations use the published 0.7.0 wheels: Linux x86_64 SHA-256
+The following observations use the published 0.7.0 wheels: Linux x86_64 SHA-256
 `92a8f37e5110fa217d4cc2e95d89b0b440fc4b71aa766fa84ac865230dd41393` and
 macOS 27 arm64 SHA-256
 `e2a5fd4c662ffb68351214559429b0d9061e5f5b7b88c1f1b09a0c2becb494e9`.
