@@ -49,6 +49,8 @@ release:
       artifacts: true
     - job: test-macos-arm64
       artifacts: true
+    - job: source-distribution
+      artifacts: true
   script:
     - cat /etc/ssl/certs/ca-certificates.crt "$THREE_DCRA_CA" > /tmp/slicer-engine-ca-bundle.crt
     - export SSL_CERT_FILE=/tmp/slicer-engine-ca-bundle.crt
@@ -57,6 +59,7 @@ release:
 
 native-build:
   stage: native
+  timeout: 3h
   parallel:
     matrix:
       - SLICER_ENGINE_BACKEND: [prusa]
@@ -149,15 +152,27 @@ native-build-macos-arm64:
     - export SLICER_ENGINE_BUILD_DIRECTORY="$CI_PROJECT_DIR/build/native-macos-arm64/$SLICER_ENGINE_BACKEND"
     - |
       if [ "$SLICER_ENGINE_BACKEND" != dragonfruit ]; then
-        export SLICER_ENGINE_BUILD_DIRECTORY="$SLICER_ENGINE_BUILD_DIRECTORY-$(cat src/native/core/prusa-revision.txt)"
+        dependency_revision=$(shasum -a 256 src/native/core/{boost-locale-source-group,gmp-download,boost-dependency,macos-dynamic-dependencies,macos-dynamic-occt,macos-dynamic-tbb}.patch | shasum -a 256 | cut -c 1-12)
+        export SLICER_ENGINE_BUILD_DIRECTORY="$SLICER_ENGINE_BUILD_DIRECTORY-$(cat src/native/core/prusa-revision.txt)-$dependency_revision"
       fi
       if [ "$SLICER_ENGINE_BACKEND" = orca ]; then
-        export SLICER_ENGINE_BUILD_DIRECTORY="$SLICER_ENGINE_BUILD_DIRECTORY-$(cat src/native/core/orca-revision.txt)"
+        dependency_revision=$(shasum -a 256 src/native/deps/CMakeLists.txt | cut -c 1-12)
+        export SLICER_ENGINE_BUILD_DIRECTORY="$SLICER_ENGINE_BUILD_DIRECTORY-$(cat src/native/core/orca-revision.txt)-$dependency_revision"
       fi
     - |
       if ! bash scripts/build_wheel.sh dist/macos-native > "$CI_PROJECT_DIR/build/macos-native-build.log" 2>&1; then
         tail -n 100 "$CI_PROJECT_DIR/build/macos-native-build.log"
         exit 1
+      fi
+    - |
+      if [ "$SLICER_ENGINE_BACKEND" != dragonfruit ]; then
+        reinstall_errors="$CI_PROJECT_DIR/build/macos-reinstall.err"
+        if ! cmake --install "$SLICER_ENGINE_BUILD_DIRECTORY/package/$SLICER_ENGINE_BACKEND" \
+          --component python >> "$CI_PROJECT_DIR/build/macos-native-build.log" 2> "$reinstall_errors" ||
+          [ -s "$reinstall_errors" ]; then
+          cat "$reinstall_errors" >&2
+          exit 1
+        fi
       fi
     - |
       if [ "$SLICER_ENGINE_BACKEND" = orca ]; then
@@ -189,17 +204,37 @@ test-macos-arm64:
       artifacts: false
     - job: native-build-macos-arm64
       artifacts: false
+    - job: source-distribution
+      artifacts: true
   script:
     - uv python install 3.12
+    - |
+      export check_dir="$(mktemp -d)"
+      trap 'rm -rf "$check_dir"' EXIT
+      mkdir "$check_dir/source"
+      tar -xzf dist/*.tar.gz -C "$check_dir/source" --strip-components=1
+      uv run --no-project --python 3.12 --with pybind11 bash -c '
+        set -eu
+        cmake -S "$check_dir/source" -B "$check_dir/build" -DSLICER_ENGINE_BACKENDS="prusa;orca" -DPython_EXECUTABLE="$(command -v python)"
+        for engine in prusa orca; do
+          grep -Fq -- "-DSLICER_ENGINE_SOURCE=$check_dir/build/sources/" "$check_dir/build/$engine-prefix/tmp/$engine-cfgcmd.txt"
+        done
+        for source in "$check_dir"/build/sources/*; do
+          printf "\n# Source modification test\n" >> "$source/CMakeLists.txt"
+        done
+        cmake -S "$check_dir/source" -B "$check_dir/build"
+        for source in "$check_dir"/build/sources/*; do
+          grep -Fxq "# Source modification test" "$source/CMakeLists.txt"
+        done
+      '
     - uv run --no-project --python 3.12 python -m scripts.download_native_artifacts build/prebuilt-native-macos-arm64
     - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native-macos-arm64"
-    - bash scripts/build_wheel.sh dist/macos
+    - uv build --wheel --out-dir dist/macos -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY"
     - bash scripts/run_local_tests.sh dist/macos/*.whl -n0 --junitxml="$CI_PROJECT_DIR/build/macos-tests.xml" --cov-report=term-missing --cov-report=xml:"$CI_PROJECT_DIR/build/macos-coverage.xml"
   artifacts:
     when: always
     paths:
       - dist/macos/*.whl
-      - dist/macos/*.tar.gz
     reports:
       junit: build/macos-tests.xml
       coverage_report:
@@ -233,11 +268,71 @@ test:
   script:
     - python -m scripts.download_native_artifacts build/prebuilt-native
     - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native"
-    - bash scripts/build_wheel.sh dist
+    - uv build --wheel --out-dir dist -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY"
     - bash scripts/run_local_tests.sh dist/*.whl -n0
   artifacts:
     paths:
       - dist/*.whl
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+source-distribution:
+  stage: test
+  needs:
+    - job: python-quality
+      artifacts: false
+  image:
+    name: harbor.3dcra.net/github-proxy/astral-sh/uv:python3.12-trixie-slim
+  variables:
+    KUBERNETES_CPU_REQUEST: "250m"
+    KUBERNETES_CPU_LIMIT: "1"
+    KUBERNETES_MEMORY_REQUEST: "512Mi"
+    KUBERNETES_MEMORY_LIMIT: "2Gi"
+    KUBERNETES_HELPER_CPU_REQUEST: "100m"
+    KUBERNETES_HELPER_CPU_LIMIT: "500m"
+    KUBERNETES_HELPER_MEMORY_REQUEST: "256Mi"
+    KUBERNETES_HELPER_MEMORY_LIMIT: "1Gi"
+  before_script:
+    - cat /etc/ssl/certs/ca-certificates.crt "$THREE_DCRA_CA" > /tmp/slicer-engine-ca-bundle.crt
+    - export SSL_CERT_FILE=/tmp/slicer-engine-ca-bundle.crt UV_NATIVE_TLS=true
+  script:
+    - uv build --sdist --out-dir dist
+    - |
+      archive_contents=$(tar -tzf dist/*.tar.gz)
+      printf '%s\n' "$archive_contents" | grep -F '/src/native/core/prusa-obj-diagnostics.patch' || exit 1
+      for source in V7_6_1.zip V8_0_1.zip prusa-occt-toolkit.cmake orca-0001.patch orca-0002.patch \
+        opencascade_7.6.3+dfsg1.orig.tar.xz opencascade_7.6.3+dfsg1-7.1build1.debian.tar.xz opencascade_7.6.3+dfsg1-7.1build1.dsc; do
+        printf '%s\n' "$archive_contents" | grep -F "/src/native/occt-sources/$source" || exit 1
+      done
+      for source in prusa orca; do
+        source_archive=$(printf '%s\n' "$archive_contents" | grep -F "/src/native/upstream-sources/$source.tar.gz")
+        source_contents=$(tar -xOzf dist/*.tar.gz "$source_archive" | tar -tzf -)
+        printf '%s\n' "$source_contents" | grep -F '/libnest2d/LICENSE.txt' || exit 1
+        printf '%s\n' "$source_contents" | grep -F '/src/libslic3r/MinAreaBoundingBox.cpp' || exit 1
+        printf '%s\n' "$source_contents" | grep -F '/src/CMakeLists.txt' || exit 1
+        printf '%s\n' "$source_contents" | grep -F '/version.inc' || exit 1
+        printf '%s\n' "$source_contents" | grep -F '/cmake/modules/FindOpenVDB.cmake' || exit 1
+        if [ "$source" = prusa ]; then
+          if printf '%s\n' "$source_contents" | grep -F '/bundled_deps/libigl/igl/ply.h'; then exit 1; fi
+          printf '%s\n' "$source_contents" | grep -F '/src/PrusaSlicer.cpp' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/src/PrusaSlicer.hpp' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/src/CLI/Run.cpp' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/bundled_deps/admesh/admesh/stlinit.cpp' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/src/occt_wrapper/' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/src/platform/osx/Info.plist.in' || exit 1
+        else
+          printf '%s\n' "$source_contents" | grep -F '/src/OrcaSlicer.cpp' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/src/OrcaSlicer.hpp' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/cmake/modules/ClangClShowIncludes.cmake' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/deps_src/clipper2/Clipper2Lib/src/clipper.engine.cpp' || exit 1
+          printf '%s\n' "$source_contents" | grep -F '/deps_src/mcut/source/mcut.cpp' || exit 1
+        fi
+      done
+  artifacts:
+    paths:
       - dist/*.tar.gz
     expire_in: 1 week
   rules:

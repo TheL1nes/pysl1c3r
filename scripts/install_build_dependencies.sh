@@ -27,6 +27,9 @@ case "$(uname -s)" in
                 nlohmann-json3-dev libocct-data-exchange-dev \
                 libocct-visualization-dev libocct-ocaf-dev libnoise-dev
         fi
+        if [[ "$backend" != prusa && "$backend" != dragonfruit ]]; then
+            apt-get install -y --no-install-recommends patchelf
+        fi
         ;;
     *) echo "Supported build hosts: Linux and macOS" >&2; exit 1 ;;
 esac

@@ -1,0 +1,28 @@
+--- a/bundled_deps/libigl/igl/copyleft/cgal/propagate_winding_numbers.cpp
++++ b/bundled_deps/libigl/igl/copyleft/cgal/propagate_winding_numbers.cpp
+@@ -13,7 +13,6 @@
+ #include "../../unique_edge_map.h"
+ #include "../../piecewise_constant_winding_number.h"
+ #include "../../writeOBJ.h"
+-#include "../../writePLY.h"
+ #include "../../get_seconds.h"
+ #include "../../LinSpaced.h"
+ #include "order_facets_around_edge.h"
+@@ -151,7 +150,7 @@
+     }
+     Eigen::MatrixXd vertices;
+     assign(V,vertices);
+-    writePLY(filename, vertices, cell_faces);
++    writeOBJ(filename, vertices, cell_faces);
+   };
+ 
+ #ifndef NDEBUG
+@@ -198,7 +197,7 @@
+                 {
+                   std::cout << cell_id << " ";
+                   std::stringstream filename;
+-                  filename << "cell_" << cell_id << ".ply";
++                  filename << "cell_" << cell_id << ".obj";
+                   save_cell(filename.str(), cell_id);
+                 }
+                 std::cout << std::endl;

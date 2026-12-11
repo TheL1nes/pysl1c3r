@@ -9,12 +9,14 @@ These notices cover dependencies added by the OrcaSlicer integrations:
 - Assimp 5.4.3: `assimp/LICENSE` from the pinned Assimp release.
 - OpenCV 4.14.0: `opencv/LICENSE` from the pinned OpenCV release.
 - OpenCascade 8.0.1: `occt/LICENSE_LGPL_21.txt` and `occt/OCCT_LGPL_EXCEPTION.txt` from the pinned source.
+- libnoise 1.0: `libnoise/NOTICE` and `occt/LICENSE_LGPL_21.txt` for the pinned macOS source.
 - Clipper2 2.0.1: `clipper2/LICENSE` and `clipper2/NOTICE`, based on the license and copyright notices in the bundled source files.
 - MCUT 1.2.0: Copyright (c) 2021–2022 Floyd M. Chitalu. `mcut/LICENSE.txt`, `mcut/LICENSE.GPL.txt` and the bundled CDT license are copied from the OrcaSlicer source.
 
 Additional notices for the pinned 2.5.0 source and the inspected Linux build:
 
-- libnest2d: `libnest2d/LICENSE` from the bundled source and `libnest2d/GPL-3` for the GPL text incorporated by the LGPL. The inspected Linux link uses the static `liblibnest2d.a`.
+- libnest2d: `libnest2d/LICENSE` from the bundled source and `libnest2d/GPL-3` for the GPL text incorporated by the LGPL. An earlier inspected Linux build linked `liblibnest2d.a` statically; the 1.0.0rc candidate in pipeline 4933 links a separate shared library.
+- libnest2d benchmark header: `libnest2d/BENCHMARK-NOTICE` is copied from the bundled header, which refers to GPL version 2 or later; `admesh/COPYING` contains the GPL version 2 text. The header appears in an inspected macOS compile dependency, but that does not establish whether its code survives linking.
 - miniz: `miniz/LICENSE` from the bundled source.
 - NanoSVG, nlohmann/json, Hedley, GLU tessellation and QOI: notices extracted from their bundled source headers or implementation files.
 - The bundled nlohmann/json also contains third-party code; `nlohmann-json/THIRD-PARTY` records its attributions and the associated Apache 2.0 text.
