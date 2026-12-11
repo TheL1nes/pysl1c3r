@@ -1,7 +1,7 @@
 # Orca multi-plate comparison: issue #11
 
-This investigation is incomplete. The tests below use candidate wheels, not a
-published 0.7.1 release, and do not establish physical print quality.
+This investigation is incomplete. The initial tests below use candidate wheels;
+the later published-wheel control does not establish physical print quality.
 
 Review of commit `4425cda2` found that a plate translated to a printer bed
 spanning -128 to 128 mm was still exported in the original positive coordinate
@@ -328,3 +328,47 @@ invalid placement; the positive real-project test provides a valid tower
 position for both plates. These observations do not establish that the CLI
 always rejects invalid saved positions: its GUI-backed placement code contains
 additional conditional relocation logic.
+
+## Published 0.7.1 wheel control
+
+The published Linux x86_64 and macOS 27 arm64 wheels were installed in clean
+Python 3.12 environments. Their SHA-256 values were
+`5d34e847be6145ecbb3df1a7f0568bc29876e202f168c9df4dfa1c1ef8b86a98`
+and `4a917a5f03c12b7a180b4ac5bc2fbde93be651923c1248ba105877c8ec9d1f26`.
+Both ran two estimates and one export of plate 2 of the original
+`kuwait-multiplate.3mf` (SHA-256
+`09e1ae5f4c9fb0e90a3393821bb7312eeb4ab10d1c1fbf439ef863c7c6ebabbb`).
+The test used one native thread, a 256 × 256 × 256 mm bed without excluded
+areas, P1P 0.4 mm, 0.20 mm Standard, four Generic PLA slots, textured PEI and
+an enabled prime tower at (15, 150) mm. Machine-start and tool-change G-code
+were empty. `raft_first_layer_expansion`, `internal_solid_filament_id`,
+`sparse_infill_filament_id`, `outer_wall_filament_id` and
+`tree_support_wall_count` were set to zero.
+
+Each platform's two estimates matched its export result. Linux returned
+5164.286237 s and 7.411283388 ml; macOS returned 5162.937115 s and
+7.411282955 ml. Their G-code configuration blocks were byte-identical;
+the G-code SHA-256 values were
+`19760ac7014adbb79842e631dc586ee620eb60d15404b213e9469e49d8b82b35`
+and `9c0524936921a89859f76b8cb98c3df4a3117339065b4f97cf3ded3366c9bc51`.
+
+Official Linux OrcaSlicer 2.5.3 (AppImage SHA-256
+`9f267beb0d6264d0326c888616d2a5a81461acb847de1c44a5a3178b3049b89a`)
+used a copy of the project changing only `raft_first_layer_expansion` from
+`-1` to `0`, with the same resolved profile inputs and explicit overrides.
+The CLI also substituted `ensure_vertical_shell_thickness=enabled` with
+`ensure_all` and reported no bed relocation. The copy's SHA-256 was
+`ce2abedd827b4c1335e3492a2117f70d49fd002ad002faaf5fd138192ac03577`.
+The official export reported 1 h 26 m 4 s and per-filament volumes
+2.90, 1.76, 1.09 and 1.66 ml, matching the Linux wheel's rounded footer.
+The first annotated object's extruding endpoints had bounds X 131.134–132.047
+and Y 147.814–149.620 mm in all three exports. The official G-code SHA-256 was
+`0943f4eccb6ae199a5fb9e63758551b7bcb3c3763adcde9c9a5c0aa701d708a8`.
+
+The Linux wheel and CLI configuration blocks differed in 16 entries, including
+filament vector fields and preset metadata. Excluding comments and progress
+commands, their exports contained 41,414 and 41,366 commands; the first
+observed difference was a retraction in a wipe region. In annotated object
+blocks, the first observed difference was an X coordinate of 131.743 versus
+131.744 mm. These inputs and configurations are not identical, and this one
+control does not establish a general tolerance or the cause of the differences.
