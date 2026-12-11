@@ -5,8 +5,7 @@ Synchronous Python wrappers for Prusa FDM/SLA and Orca FDM through pybind11, and
 Version 0.7.0 renames the distribution and import package from `slicer-engine` / `slicer_engine` to `pysl1c3r`. Replace the dependency and import paths when upgrading. The old import name is not provided; applications that cannot migrate can continue using 0.6.x. Pickled objects referring to the old package must be loaded with 0.6.x and their data migrated before upgrading.
 
 ```bash
-python -m pip uninstall slicer-engine
-python -m pip install pysl1c3r==0.7.0
+python -m pip install --only-binary=:all: --index-url https://nexus.3dcra.net/repository/pypi-group/simple pysl1c3r==0.7.1
 ```
 
 Update both top-level and nested imports:
@@ -40,6 +39,8 @@ estimate = slicer.estimate(model)
 result = slicer.slice(model)
 project = slicer.export_project(model, output_file_path=Path("project.3mf"))
 ```
+
+See the [Python API overview](docs/api.md) for engine operations, model imports and units.
 
 Wrappers delegate to `slicer`, `model_info` and `project_exporter`. They retain the shared base classes, generic settings/result types and validation through `BaseSlicer.slice → _before_slice → _slice`. Prusa keeps separate `common`, `fdm` and `sla` components.
 
@@ -219,7 +220,7 @@ Orca plate selection requires one 3MF project with consecutive plate IDs startin
 
 Prusa FDM includes the 0.4 mm CORE One printer, Prusament PLA and 0.20 mm SPEED presets from the [pinned PrusaSlicer 2.9.7 manufacturer bundle](https://github.com/prusa3d/PrusaSlicer/blob/450d70dd81c9b8990bc6bc8e690e31f82ddceb11/resources/profiles/PrusaResearch.ini), with inheritance resolved. The manufacturer bundle identifies the printer model as CORE One and CORE One+. Select these presets with `PSFDMSlicerSettings(printer_profile="Prusa CORE One 0.4 nozzle", material_profile="Prusament PLA @COREONE", print_profile="0.20mm SPEED @COREONE 0.4")`.
 
-Orca also includes its own [CORE One profiles](https://github.com/OrcaSlicer/OrcaSlicer/tree/f2d10a0b5760c142e532e09f26fabd485579234c/resources/profiles/Prusa) from an older revision than the pinned Orca backend. The support threshold for the 0.20 mm SPEED profile matches the backend's profile; other settings still differ. For example:
+Orca also includes its own CORE One profiles. Accepted profiles found in the pinned Orca backend's vendor manifests use its resolved settings; accepted profiles absent from those manifests retain their existing settings. This does not establish identical results for every project or configuration. For example:
 
 ```python
 from pathlib import Path
@@ -234,7 +235,7 @@ settings = OrcaSlicerPrusaSlicerSettings(
 print(OrcaSlicer(slicer_settings=settings).estimate(Path("model.stl")))
 ```
 
-The Orca profiles are not identical to Prusa's; for example, their infill patterns differ. The Orca profile names CORE One and does not explicitly identify CORE One+. Both profile sets use a 250 × 220 × 270 mm volume, as stated by [Prusa](https://www.prusa3d.com/core-one/).
+The Orca and Prusa profiles are separate; do not assume their settings are identical. The Orca profile names CORE One and does not explicitly identify CORE One+. Both profile sets use a 250 × 220 × 270 mm volume, as stated by [Prusa](https://www.prusa3d.com/core-one/).
 
 For Dragonfruit, `get_printer_settings(printer, settings)` accepts `"photon_mono_m7_max"` or `"sonic_mega_8k_v2"` and returns a copy of the supplied settings. For the Photon and Anycubic Standard Resin, [Anycubic's resin manual](https://store.anycubic.com/pages/resin-user-manual) supplies exposure, motion and 0.05 mm layer height; its [product listing](https://store.anycubic.com/collections/11th-aniversary) supplies the 298 × 164 × 300 mm volume. Set resin density and wait before exposure yourself: the manufacturer's light-off time does not establish an equivalent Dragonfruit wait, and an exact density for grey resin has not been verified. Other fields, including support settings and wait after exposure, remain as supplied.
 
@@ -281,17 +282,118 @@ estimate = DragonfruitSlicer().estimate(prepared.output_path)
 
 Operations run in the specified order when `save()` is called. `center()` places the model at XY zero and on the build plane. The result includes its bounds and a 4×4 transformation matrix. Preparation accepts a single-object STL or STEP and creates a new STL without overwriting existing files.
 
+## Tested platforms
+
+The following checks use the published 0.7.1 wheels and Python 3.12. They cover
+installation, estimates and representative exports; they do not establish
+physical print quality or compatibility with every system configuration.
+
+| System | Architecture | Tested version |
+| --- | --- | --- |
+| Ubuntu | x86_64 | 24.04, glibc 2.39; 26.04, glibc 2.43 |
+| macOS | arm64 | 27.2.1 |
+
+The Linux wheel has a `linux_x86_64` tag, which does not encode a minimum glibc
+version. The published macOS wheel has a `macosx_27_0_arm64` tag. macOS 26,
+Intel macOS, Linux arm64, Windows and other Python versions are unverified.
+Direct installation from Nexus was tested on both systems. Nexus access may
+require credentials in `.netrc` and a trusted server certificate. On the
+tested Mac, pip's system certificate validation rejected the Nexus certificate;
+installation succeeded with `PIP_CERT` set to the trusted CA bundle and pip's
+`--use-deprecated=legacy-certs` option. TLS verification remained enabled; this
+deprecated option may be removed by pip and does not fix the certificate. The
+observed Nexus certificate lacks the `serverAuth` extended key usage required
+by [Apple's TLS certificate requirements](https://support.apple.com/en-us/103769),
+consistent with the rejection in a controlled macOS certificate test.
+The 1.0.0rc artifacts require separate verification.
+
+If the tested certificate error occurs on macOS, set `PIP_CERT` to the trusted
+CA bundle and run:
+
+```bash
+python -m pip install --use-deprecated=legacy-certs --only-binary=:all: --index-url https://nexus.3dcra.net/repository/pypi-group/simple pysl1c3r==0.7.1
+```
+
 ## Structure
 
 Python code and binding `.so`/`.pyi` files live in `src/pysl1c3r`, C++ and Rust in `src/native`, and tests in `src/tests`. Build and test scripts live in `scripts`. The project remains one `pysl1c3r` distribution.
 
 ## Build and test
 
-Building requires Python 3.12, CMake 3.25 or newer, Ninja, a C++17 compiler, Rust 1.97.0 or newer, and uv. Native development dependencies are installed with `scripts/install_build_dependencies.sh` (Homebrew on macOS, apt as root on Ubuntu 24.04). On macOS, install Xcode Command Line Tools first with `xcode-select --install`. The build script prepares pinned upstream checkouts and dependencies, then invokes CMake to compile the bindings. Builds disable GUI and localization targets while preserving STEP support. Orca uses OpenCV for textured model processing. Build, tests and runtime do not require Docker.
+Building requires Python 3.12, CMake 3.27 or newer, Ninja, a C++17 compiler, Rust 1.97.0 or newer, and uv. Native development dependencies are installed with `scripts/install_build_dependencies.sh` (Homebrew on macOS, apt as root on Ubuntu 24.04). On macOS, install Xcode Command Line Tools first with `xcode-select --install`. The build script prepares pinned upstream checkouts and dependencies, then invokes CMake to compile the bindings. Builds disable GUI and localization targets while preserving STEP support. Orca uses OpenCV for textured model processing. Build, tests and runtime do not require Docker.
 
 The backends use PrusaSlicer 2.9.7, OrcaSlicer 2.5.3 and Dragonfruit 0.2.3. The Prusa and Orca revisions are pinned in `src/native/core/`; Dragonfruit provenance is in `src/native/dragonfruit/core/SOURCES.json`. Prusa's SLA estimate calculates material and time statistics without rasterizing layers.
 
-Each backend's upstream license is AGPL-3.0; Dragonfruit specifies AGPL-3.0-or-later for its core and separate licenses for its plugins. The wheel includes these licenses and Orca dependency notices.
+Each backend's upstream license is AGPL-3.0; Dragonfruit specifies AGPL-3.0-or-later for its core and separate licenses for its plugins. Prusa and Orca use Open CASCADE Technology for STEP support. The wheel includes native license notices under `pysl1c3r/licenses`.
+
+The source distribution includes selected pinned PrusaSlicer and OrcaSlicer source and dependency directories in `src/native/upstream-sources`, including their `libnest2d` sources. It also includes the Open CASCADE sources used by the macOS builds and the Ubuntu 24.04 libraries, including Ubuntu's packaging patches. Native builds still fetch their upstream dependencies.
+
+When building from the source distribution, CMake uses these bundled slicer sources unless explicit source paths are supplied. Native build dependencies must still be installed and their prefixes configured; the bundled archives alone are not sufficient for a build.
+Prusa's bundled libigl source excludes `ply.h`; its PLY reader and extension
+guessing functions cannot be rebuilt from this archive. Prusa's diagnostic
+mesh output uses OBJ instead.
+
+For example, on macOS, build both C++ backends from an extracted source
+distribution using prepared dependency prefixes for the host version:
+
+```bash
+export CMAKE_PREFIX_PATH="/path/to/prusa-deps;/other/dependency/prefixes"
+export ORCA_DEPS=/path/to/orca-deps
+export CMAKE_POLICY_VERSION_MINIMUM=3.5
+export MACOSX_DEPLOYMENT_TARGET="$(sw_vers -productVersion | cut -d. -f1).0"
+uv run --no-project --python 3.12 --with pybind11 bash -c '
+  cmake -S . -B build/from-sdist -G Ninja \
+    -DSLICER_ENGINE_BACKENDS="prusa;orca" \
+    -DSLICER_ENGINE_ORCA_DEPS_PREFIX="$ORCA_DEPS" \
+    -DCMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH" \
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
+    -DPython_EXECUTABLE="$(command -v python)" &&
+  cmake --build build/from-sdist --target prusa orca
+'
+```
+
+The compiled backends are installed under `build/from-sdist/stage`; this
+command does not produce a wheel. The prefixes must contain dependencies built
+for the target platform. To rebuild with changes, edit the extracted sources
+under `build/from-sdist/sources` and run the command again.
+
+`libnest2d` is built as a separate library for each backend. To rebuild it, run
+`bash scripts/build_wheel.sh`, edit the relevant files in
+`build/native/prusa-source` or `build/native/orca-source`, and run the same
+command again. The resulting wheel contains the rebuilt libraries alongside the
+bindings. Use the same platform, dependencies and build settings as the
+installed wheel when replacing a library; incompatible binaries cannot be
+interchanged.
+
+For example, rebuild Ubuntu's `TKernel` from the extracted source distribution after installing the native build dependencies:
+
+```bash
+mkdir -p build
+dpkg-source -x src/native/occt-sources/opencascade_7.6.3+dfsg1-7.1build1.dsc build/occt-source
+cmake -S build/occt-source -B build/occt -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_LIBRARY_TYPE=Shared -DUSE_TBB=ON -DUSE_TK=OFF \
+  -DUSE_FREETYPE=OFF -DBUILD_MODULE_Draw=OFF
+cmake --build build/occt --target TKernel
+```
+
+The rebuilt library is `build/occt/lin64/gcc/lib/libTKernel.so.7.6.3`.
+
+On Linux, Orca's shared Open CASCADE 8 symbols have a private prefix so they
+do not collide with Prusa's Open CASCADE 7. To replace a rebuilt Orca toolkit,
+reconstruct the symbol map from the installed wheel and apply it to the rebuilt
+library before replacing the corresponding file:
+
+```bash
+libdir=$(python -c 'from importlib.metadata import distribution; print(distribution("pysl1c3r").locate_file("pysl1c3r/engines/lib"))')
+nm -D --defined-only -P "$libdir"/libTK*.so.* | \
+  awk '$1 ~ /^pysl1c3r_occt8_/ {name=$1; sub(/^pysl1c3r_occt8_/, "", name); print name, $1}' | \
+  LC_ALL=C sort -u > occt8-symbols.map
+patchelf --rename-dynamic-symbols occt8-symbols.map path/to/rebuilt/libTKDESTEP.so.8.0
+```
+
+The replacement must be ABI-compatible with the bundled toolkit and its dependencies.
+
+This software is based in part on the work of the Independent JPEG Group.
 
 ```bash
 bash scripts/build_wheel.sh dist
@@ -306,7 +408,9 @@ If an artifact is missing, run its `native-build` matrix job, then retry `test`.
 
 Select a local build with `SLICER_ENGINE_BACKEND=prusa bash scripts/build_wheel.sh dist` (or `orca` / `dragonfruit`; the default builds all three). `python scripts/native_artifacts.py pack prusa path/to/built.whl prusa.tar.gz` extracts one backend's libraries and licenses. `python scripts/native_artifacts.py key all` prints the three artifact versions. In CI, `download all path/to/native` assembles the matching archives; set `SLICER_ENGINE_NATIVE_DIRECTORY` to that directory before building the final wheel. Python modules and type stubs always come from the current checkout.
 
-The tested Linux wheel targets x86_64, Python 3.12 and glibc 2.39 or newer. The macOS build targets the host architecture (Apple Silicon or Intel) and uses the host macOS major version as its default deployment target; override `MACOSX_DEPLOYMENT_TARGET` to request an older compatible version. It builds pinned native dependencies and uses delocate to bundle external dylibs. Wheels include native libraries and licenses; runtime installation needs no compiler or Homebrew. CI tests macOS arm64; Intel macOS remains unverified. Windows is currently outside the supported build scope.
+Backend-specific builds produce a wheel; the default all-backend build also produces the source distribution.
+
+The macOS build targets the host architecture (Apple Silicon or Intel) and uses the host macOS major version as its default deployment target; override `MACOSX_DEPLOYMENT_TARGET` to request an older version for testing. It builds pinned native dependencies and uses delocate to bundle external dylibs. Wheels include native libraries and licenses; runtime installation needs no compiler or Homebrew. Windows is currently outside the supported build scope.
 
 The `native-build-macos-arm64` matrix publishes three backend archives; `test-macos-arm64` assembles and tests a wheel from Registry. The required Linux and macOS tests must pass before release publishes both wheels. Wrapper release acceptance covers API behavior, agreement with the native backends and package installation; physical-print calibration is outside that scope.
 
