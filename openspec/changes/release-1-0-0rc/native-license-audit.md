@@ -687,20 +687,25 @@ Pipeline 4975's `1.0.0rc1` sdist has SHA-256
 Its eight Open CASCADE source and patch files match the hashes pinned in CMake.
 Its GMP, MPFR, NLopt and libnoise archives match the hashes in their README;
 those archives and the README also match the copies in the macOS wheel.
+The bundled Prusa and Orca source archives contain the same 2,394 and 2,702
+files, respectively, as pipeline 4964's sdist, with matching file contents.
 On macOS 27.2.1 arm64, both Prusa and Orca targets built from that extracted
 sdist using previously prepared native dependencies. Their six rebuilt binding
 and backend libraries replaced those in an isolated installation of the
 pipeline's macOS wheel, SHA-256
 `c4dfed36f1536e83f5fed11c9dac391b0e30ece1b9f2996c31cc1354868a7784`.
 The loader confirmed the replacements were loaded. Prusa FDM, Prusa SLA and
-Orca returned identical estimates to the original wheel for `cap.stl` with
-default settings. All 474 repository native notice files matched both that
-wheel and the pipeline's Linux wheel byte for byte; the Linux wheel passed
+Orca returned identical estimates to the original wheel for `cap.stl` and
+`box.step` with default settings. All 474 repository native notice files matched
+both that wheel and the pipeline's Linux wheel byte for byte; the Linux wheel passed
 archive integrity checks and has SHA-256
 `c4c0b74c6881d498c654a5242c6db2811d360633d03989b7ddfb354c4f429341`.
 ELF dependency entries show separate `libnest2d`, GMP and MPFR libraries for
 both Linux backends and NLopt for Prusa. The macOS backends dynamically link
 their respective `libnest2d`, GMP, MPFR and NLopt libraries; Orca also links
 `libnoise` dynamically.
-The rebuild check covers one model and does not rebuild the native dependencies,
+All 126 shared-library files under `pysl1c3r/engines` in the Linux wheel match
+pipeline 4964's wheel, and all 74 in the macOS wheel match pipeline 4968's
+wheel, byte for byte.
+The rebuild check covers two models and does not rebuild the native dependencies,
 establish complete corresponding source, or resolve licensing.
