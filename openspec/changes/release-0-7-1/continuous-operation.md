@@ -65,3 +65,22 @@ tested the patched wheels: Linux passed 480 tests; macOS passed 479 and skipped
 the Linux-only affinity test. Both reported 100% Python coverage. Installed-wheel
 Pyright checks reported no errors and one missing-module-source warning; the
 source quality job reported no errors and 28 such warnings.
+
+## Published 0.7.1 wheels
+
+The same 100-cycle alternating-model workload was repeated with the published
+0.7.1 wheels. Their SHA-256 values were
+`5d34e847be6145ecbb3df1a7f0568bc29876e202f168c9df4dfa1c1ef8b86a98`
+on Linux and
+`4a917a5f03c12b7a180b4ac5bc2fbde93be651923c1248ba105877c8ec9d1f26`
+on macOS. Each run completed 400 estimates after 400 malformed inputs and 50
+expected Dragonfruit Frances rejections.
+
+| Platform | Initial RSS, KiB | Final RSS, KiB | Peak RSS, KiB |
+| --- | ---: | ---: | ---: |
+| Linux x86-64 | 94,940 | 221,972 | 356,768 |
+| macOS 27 arm64 | 82,224 | 423,280 | 517,360 |
+
+The separate forced native fault and subsequent estimate also behaved as
+described above on both 0.7.1 wheels. The test supplied process isolation;
+the library itself did not recover from the fault.
