@@ -47,3 +47,43 @@ certificate.
 On 10 December 2026 the Nexus index listed only the Linux
 x86_64 and macOS 27 arm64 wheels for 0.7.1. The Linux wheel tag does not
 declare a minimum glibc version.
+
+## Published 1.0.0rc1 verification
+
+Pipeline [5006](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/5006)
+passed its required checks. The release job initially failed during TLS upload;
+its retry [27182](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/jobs/27182)
+published both wheels and the source distribution. All three were fetched from
+the package registry and their SHA-256 values matched the index:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Linux x86_64 wheel | `9db651a1c8396132f653a37f850b2df79e148af3cd9c51bd300d00c13b2aec70` |
+| macOS 27 arm64 wheel | `c1f8a61ee8d477e44b84afd89187ba7cd599f50c9676ba36be9386f78ac0cc16` |
+| Source distribution | `287e53a87a36262b8d91543da59e4e490e8961cc22b55fb3fcee1d580a964341` |
+
+Each of the 474 files under `src/native/licenses` matches the corresponding
+file in both published wheels byte for byte. This confirms inclusion of the
+repository notices, not that every licensing obligation has been resolved;
+the remaining questions are recorded in [the native audit](native-license-audit.md).
+
+The published wheels were installed in clean environments with dependencies
+from PyPI. The macOS wheel was fetched from the registry on Linux and
+transferred to the Mac, where its hash was verified again. The Linux wheel
+was fetched separately for each container. The following environments passed:
+
+| Environment | Python | Execution |
+| --- | --- | --- |
+| Ubuntu 24.04.5 x86_64, glibc 2.39 | 3.12.14 | Container on Linux |
+| Ubuntu 26.04 x86_64, glibc 2.43 | 3.12.16 | Container on Linux |
+| Debian 13 x86_64, glibc 2.41 | 3.12.16 | Container on Linux |
+| macOS 27.2.1 arm64 | 3.12.16 | Native host |
+
+On each environment, all four engines estimated and sliced CaliCat STL
+(`48421dffc0db3d843b4810c211bfca7baa44abcc074857a3718e9c589bb3fc0b`).
+FDM outputs contained G-code moves, Prusa SLA's SL1 contained PNG layers, and
+Dragonfruit's CTB first-layer preview was a PNG. The smoke configuration used
+0.25 mm layers, 128 × 128 SLA pixels, and disabled SLA supports. These checks
+do not establish physical print quality or independently rebuild the source
+distribution. The Linux wheel does not encode its glibc minimum in its tag;
+importing it on Debian 12 with glibc 2.36 failed as expected.
