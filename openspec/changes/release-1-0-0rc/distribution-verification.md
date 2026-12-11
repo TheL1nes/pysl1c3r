@@ -25,3 +25,25 @@ The 0.7.1 source distribution was also downloaded from Nexus; its SHA-256 was
 `aba1337ef20a5541c9d5fc425fa64d130bdc8139eba598522cb8fca125f93a3d`.
 This check does not establish that it builds independently. The 1.0.0rc
 artifacts must be verified separately after publication.
+
+In a separate Ubuntu 24.04 x86_64 container with glibc 2.39 and Python 3.12.14,
+the published Linux wheel was installed into a clean virtual environment with
+its dependencies and passed the same estimates and exports. The documented
+`pip install` command was subsequently run in another clean environment using
+Nexus PyPI Group and `.netrc`; all four estimates and the G-code, SL1 and CTB
+export checks passed in that environment. On macOS 27.2.1, the Mac's existing
+`.netrc` received HTTP 401 after supplying a trusted CA bundle. A clean
+environment using working Nexus credentials then rejected the server
+certificate through pip's system certificate validation. With `PIP_CERT`
+set to that CA bundle and `--use-deprecated=legacy-certs`, installation from
+Nexus and the same estimates and exports passed with TLS verification enabled.
+The Nexus certificate observed on 10 December 2026 has no extended key usage;
+[Apple's requirements](https://support.apple.com/en-us/103769) require
+`serverAuth`. A controlled test on the Mac with the same CA and otherwise
+identical local server certificates rejected the certificate without EKU with
+the same error and accepted the certificate with `serverAuth`. This supports
+the diagnosis; retest Nexus without the legacy option after correcting its
+certificate.
+On 10 December 2026 the Nexus index listed only the Linux
+x86_64 and macOS 27 arm64 wheels for 0.7.1. The Linux wheel tag does not
+declare a minimum glibc version.
