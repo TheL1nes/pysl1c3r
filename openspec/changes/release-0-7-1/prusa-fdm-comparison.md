@@ -18,3 +18,9 @@ The macOS wheel's configuration block and all 6,032 commands excluding
 comments and M73 progress matched that official export; its only line-level
 difference was the creation timestamp. These observations cover one model and
 configuration, not general equivalence or physical print quality.
+
+A separate run with the bundled start and end G-code retained also had matching
+commands after excluding comments and M73, and matching rounded footer values.
+The official processor logged invalid toolchanges `T1000` and `T255` from
+custom G-code; this comparison does not establish whether its time estimate
+accounts for their printer-specific effects.
