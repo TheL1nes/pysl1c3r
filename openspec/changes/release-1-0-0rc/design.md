@@ -16,6 +16,7 @@ The package currently exports five engine names and includes native Prusa, Orca 
 - Treat API policy and any change to existing behavior as design decisions requiring user review; document uncertainties instead of promising unverified guarantees.
 - Validate actual published artifacts on each claimed platform, with source and CI evidence. A successful build alone does not demonstrate installability or runtime behavior.
 - Audit included dependencies and notices against their pinned sources and packaged contents. Preserve the existing package and build layout.
+- Keep the distribution under AGPL-3.0-or-later; bundled dependencies retain their own license terms.
 
 ## Risks / Trade-offs
 
