@@ -4,9 +4,10 @@ This release candidate documents the public Python API, result units,
 exceptions, backend limitations, and proposed compatibility policy. See the
 [API overview and policy](../../../docs/api.md).
 
-The installation matrix records the Linux x86_64 and macOS arm64 environments
-verified with version 0.7.1. The release candidate's own published artifacts
-still require verification on each claimed platform.
+The published candidate wheels passed installation and backend smoke tests on
+the claimed Linux x86_64 and macOS arm64 environments. See
+[distribution-verification.md](distribution-verification.md) for artifact
+hashes, tested versions and remaining limits.
 
 Native dependency notices and source archives have been expanded and audited;
 see [native-license-audit.md](native-license-audit.md) for the evidence and
