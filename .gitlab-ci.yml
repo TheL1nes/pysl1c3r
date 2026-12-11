@@ -165,6 +165,16 @@ native-build-macos-arm64:
         exit 1
       fi
     - |
+      if [ "$SLICER_ENGINE_BACKEND" != dragonfruit ]; then
+        reinstall_errors="$CI_PROJECT_DIR/build/macos-reinstall.err"
+        if ! cmake --install "$SLICER_ENGINE_BUILD_DIRECTORY/package/$SLICER_ENGINE_BACKEND" \
+          --component python >> "$CI_PROJECT_DIR/build/macos-native-build.log" 2> "$reinstall_errors" ||
+          [ -s "$reinstall_errors" ]; then
+          cat "$reinstall_errors" >&2
+          exit 1
+        fi
+      fi
+    - |
       if [ "$SLICER_ENGINE_BACKEND" = orca ]; then
         grep -n 'png_create_info_struct' "$SLICER_ENGINE_BUILD_DIRECTORY/prusa-deps/destdir/usr/local/include/pnglibconf.h" >> "$CI_PROJECT_DIR/build/macos-native-build.log" || true
         ninja -C "$SLICER_ENGINE_BUILD_DIRECTORY/package/orca" -t commands \

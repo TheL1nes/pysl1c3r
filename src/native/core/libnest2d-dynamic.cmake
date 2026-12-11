@@ -106,7 +106,9 @@ if(TARGET OCCTWrapper AND module STREQUAL "prusa")
 endif()
 if(APPLE)
     set(entry_build_rpath "@loader_path/..")
-    set(entry_install_rpath "@loader_path")
+    set(entry_install_rpath "@loader_path;@loader_path/..")
+    set_target_properties(${module}_entry ${module}_core ${module}_nest
+        PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE)
     install(TARGETS ${module}_entry ${module}_core ${module}_nest
         LIBRARY DESTINATION pysl1c3r/engines/${module}_slicer COMPONENT python)
 else()
