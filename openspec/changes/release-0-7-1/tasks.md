@@ -7,6 +7,7 @@
 - [x] 1.3 Fix Dragonfruit `info().number_of_parts` for disconnected meshes; test the count with multiple component layouts on Linux and macOS.
 - [x] 1.4 Verify the published macOS arm64 wheel and STEP operations for issue #5; record the tested platform and remaining limits.
 - [x] 1.5 Verify whether the UVTools failures in issues #7 and #13 apply to the published wheels and record the evidence and remaining limits.
+- [x] 1.6 Verify the missing-checkout failure in issue #16 against the 0.7.0 release source distribution and record the later fix and its limits.
 
 ## 2. Continuous operation
 
