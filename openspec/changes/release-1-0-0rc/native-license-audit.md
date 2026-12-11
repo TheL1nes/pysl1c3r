@@ -681,3 +681,26 @@ other MCUT objects or in the independently built CI wheel.
 
 These are CI artifacts and focused tests, not published RC verification or a
 complete assessment of source distribution and license obligations.
+
+Pipeline 4975's `1.0.0rc1` sdist has SHA-256
+`e4be94f957771e073df8974109dfa06ac163e699ecc04f1d6fec183f524afa9e`.
+Its eight Open CASCADE source and patch files match the hashes pinned in CMake.
+Its GMP, MPFR, NLopt and libnoise archives match the hashes in their README;
+those archives and the README also match the copies in the macOS wheel.
+On macOS 27.2.1 arm64, both Prusa and Orca targets built from that extracted
+sdist using previously prepared native dependencies. Their six rebuilt binding
+and backend libraries replaced those in an isolated installation of the
+pipeline's macOS wheel, SHA-256
+`c4dfed36f1536e83f5fed11c9dac391b0e30ece1b9f2996c31cc1354868a7784`.
+The loader confirmed the replacements were loaded. Prusa FDM, Prusa SLA and
+Orca returned identical estimates to the original wheel for `cap.stl` with
+default settings. All 474 repository native notice files matched both that
+wheel and the pipeline's Linux wheel byte for byte; the Linux wheel passed
+archive integrity checks and has SHA-256
+`c4c0b74c6881d498c654a5242c6db2811d360633d03989b7ddfb354c4f429341`.
+ELF dependency entries show separate `libnest2d`, GMP and MPFR libraries for
+both Linux backends and NLopt for Prusa. The macOS backends dynamically link
+their respective `libnest2d`, GMP, MPFR and NLopt libraries; Orca also links
+`libnoise` dynamically.
+The rebuild check covers one model and does not rebuild the native dependencies,
+establish complete corresponding source, or resolve licensing.
