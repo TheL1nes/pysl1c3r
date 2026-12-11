@@ -4,8 +4,11 @@ Synchronous Python wrappers for Prusa FDM/SLA and Orca FDM through pybind11, and
 
 Version 0.7.0 renames the distribution and import package from `slicer-engine` / `slicer_engine` to `pysl1c3r`. Replace the dependency and import paths when upgrading. The old import name is not provided; applications that cannot migrate can continue using 0.6.x. Pickled objects referring to the old package must be loaded with 0.6.x and their data migrated before upgrading.
 
+Download the wheel artifact for your platform from a successful GitHub Actions
+run into `dist/`, then install it:
+
 ```bash
-python -m pip install --only-binary=:all: --index-url https://nexus.3dcra.net/repository/pypi-group/simple pysl1c3r==0.7.1
+python -m pip install dist/*.whl
 ```
 
 Update both top-level and nested imports:
@@ -296,23 +299,8 @@ physical print quality or compatibility with every system configuration.
 The Linux wheel has a `linux_x86_64` tag, which does not encode a minimum glibc
 version. The published macOS wheel has a `macosx_27_0_arm64` tag. macOS 26,
 Intel macOS, Linux arm64, Windows and other Python versions are unverified.
-Direct installation from Nexus was tested on both systems. Nexus access may
-require credentials in `.netrc` and a trusted server certificate. On the
-tested Mac, pip's system certificate validation rejected the Nexus certificate;
-installation succeeded with `PIP_CERT` set to the trusted CA bundle and pip's
-`--use-deprecated=legacy-certs` option. TLS verification remained enabled; this
-deprecated option may be removed by pip and does not fix the certificate. The
-observed Nexus certificate lacks the `serverAuth` extended key usage required
-by [Apple's TLS certificate requirements](https://support.apple.com/en-us/103769),
-consistent with the rejection in a controlled macOS certificate test.
-The 1.0.0rc artifacts require separate verification.
-
-If the tested certificate error occurs on macOS, set `PIP_CERT` to the trusted
-CA bundle and run:
-
-```bash
-python -m pip install --use-deprecated=legacy-certs --only-binary=:all: --index-url https://nexus.3dcra.net/repository/pypi-group/simple pysl1c3r==0.7.1
-```
+The 1.0.0rc1 artifact verification is recorded in
+[distribution verification](openspec/changes/release-1-0-0rc/distribution-verification.md).
 
 ## Structure
 
@@ -402,17 +390,15 @@ bash scripts/run_local_tests.sh dist/*.whl
 
 `CMAKE_BUILD_PARALLEL_LEVEL` defaults to one compiler job. Existing source checkouts and Prusa dependency installations can be selected with `SLICER_ENGINE_PRUSA_SOURCE`, `SLICER_ENGINE_ORCA_SOURCE` and `SLICER_ENGINE_PRUSA_DEPS_PREFIX`.
 
-Regular CI downloads three native archives from GitLab Package Registry and packages them with the current Python sources. The Linux tests require a C++ compiler and oneTBB headers to build a test helper; neither is needed at runtime. The manual `native-build` matrix has independent Prusa, Orca and Dragonfruit jobs. Prusa builds FDM and SLA together; Dragonfruit skips C++ slicer checkouts and SDK dependencies. Each artifact key tracks its backend's sources, patches, build inputs and Python/platform ABI. Common C++ interface changes invalidate Prusa and Orca; an Orca patch changes only Orca's key. Orca also tracks Prusa's dependency-recipe revision because its SDK bootstrap reuses those recipes. Python-only edits reuse all three archives.
+GitHub Actions runs quality checks, builds Prusa, Orca and Dragonfruit separately on Linux and macOS, then assembles and tests a wheel for each platform. Native archives are cached per backend and platform; a cache miss builds the affected backend again. Shared dependency files must have identical contents across archives, so combining conflicting libraries fails. The Linux tests require a C++ compiler and oneTBB headers for a test helper; neither is needed at runtime.
 
-If an artifact is missing, run its `native-build` matrix job, then retry `test`. Native archives remain available independently of expiring job artifacts. Shared dependency files must have identical contents across archives; combining conflicting libraries fails instead of overwriting them.
-
-Select a local build with `SLICER_ENGINE_BACKEND=prusa bash scripts/build_wheel.sh dist` (or `orca` / `dragonfruit`; the default builds all three). `python scripts/native_artifacts.py pack prusa path/to/built.whl prusa.tar.gz` extracts one backend's libraries and licenses. `python scripts/native_artifacts.py key all` prints the three artifact versions. In CI, `download all path/to/native` assembles the matching archives; set `SLICER_ENGINE_NATIVE_DIRECTORY` to that directory before building the final wheel. Python modules and type stubs always come from the current checkout.
+Select a local build with `SLICER_ENGINE_BACKEND=prusa bash scripts/build_wheel.sh dist` (or `orca` / `dragonfruit`; the default builds all three). `python scripts/native_artifacts.py pack prusa path/to/built.whl prusa.tar.gz` extracts one backend's libraries and licenses. `python scripts/native_artifacts.py key all` prints the three artifact versions. Python modules and type stubs always come from the current checkout.
 
 Backend-specific builds produce a wheel; the default all-backend build also produces the source distribution.
 
 The macOS build targets the host architecture (Apple Silicon or Intel) and uses the host macOS major version as its default deployment target; override `MACOSX_DEPLOYMENT_TARGET` to request an older version for testing. It builds pinned native dependencies and uses delocate to bundle external dylibs. Wheels include native libraries and licenses; runtime installation needs no compiler or Homebrew. Windows is currently outside the supported build scope.
 
-The `native-build-macos-arm64` matrix publishes three backend archives; `test-macos-arm64` assembles and tests a wheel from Registry. The required Linux and macOS tests must pass before release publishes both wheels. Wrapper release acceptance covers API behavior, agreement with the native backends and package installation; physical-print calibration is outside that scope.
+GitHub Actions retains the tested wheel and source-distribution artifacts for one day. Wrapper release acceptance covers API behavior, agreement with the native backends and package installation; physical-print calibration is outside that scope.
 
 Tests run against the installed wheel in an isolated environment and cover native slicing and estimation, profiles, supports, Unicode STEP paths, 3MF export and recovery after failed jobs. Python coverage must reach 100%, excluding abstract declarations.
 

@@ -44,27 +44,25 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: '3.12'
+      - id: native-key
+        run: echo "key=$(uv run --no-project --python 3.12 python scripts/native_artifacts.py key "$SLICER_ENGINE_BACKEND" | cut -d ' ' -f2)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
-        id: native-cache
         with:
           path: native.tar.gz
-          key: native-${{ matrix.os }}-${{ runner.arch }}-${{ matrix.backend }}-${{ hashFiles('CMakeLists.txt', 'src/native/**', 'scripts/build_wheel.sh', 'scripts/install_build_dependencies.sh', 'scripts/native_artifacts.py', 'pyproject.toml', 'rust-toolchain.toml') }}
-      - if: steps.native-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
+          key: native-${{ matrix.backend }}-${{ steps.native-key.outputs.key }}
+          restore-keys: native-${{ matrix.os }}-${{ runner.arch }}-${{ matrix.backend }}-${{ hashFiles('CMakeLists.txt', 'src/native/**', 'scripts/build_wheel.sh', 'scripts/install_build_dependencies.sh', 'scripts/native_artifacts.py', 'pyproject.toml', 'rust-toolchain.toml') }}
+      - id: native-archive
+        run: if [ -f native.tar.gz ]; then echo 'present=true' >> "$GITHUB_OUTPUT"; fi
+      - if: steps.native-archive.outputs.present != 'true' && runner.os == 'Linux'
         run: sudo bash scripts/install_build_dependencies.sh "$SLICER_ENGINE_BACKEND"
-      - if: steps.native-cache.outputs.cache-hit != 'true' && runner.os == 'macOS'
+      - if: steps.native-archive.outputs.present != 'true' && runner.os == 'macOS'
         run: bash scripts/install_build_dependencies.sh "$SLICER_ENGINE_BACKEND"
-      - if: steps.native-cache.outputs.cache-hit != 'true'
+      - if: steps.native-archive.outputs.present != 'true'
         run: |
           bash scripts/build_wheel.sh dist
           uv run --no-project --python 3.12 python scripts/native_artifacts.py pack "$SLICER_ENGINE_BACKEND" dist/*.whl native.tar.gz
-      - if: steps.native-cache.outputs.cache-hit != 'true' && matrix.os == 'macos-26' && matrix.backend == 'dragonfruit'
+      - if: steps.native-archive.outputs.present != 'true' && matrix.os == 'macos-26' && matrix.backend == 'dragonfruit'
         run: PYO3_PYTHON="$(uv python find 3.12)" cargo test --manifest-path src/native/dragonfruit/Cargo.toml --locked --lib --jobs 1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: native-${{ matrix.os }}-${{ matrix.backend }}
-          path: native.tar.gz
-          if-no-files-found: error
-
   test:
     needs: [native, source-distribution]
     strategy:
@@ -78,10 +76,29 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: '3.12'
-      - uses: actions/download-artifact@v4
+      - id: native-keys
+        run: |
+          for backend in prusa orca dragonfruit; do
+            echo "$backend=$(uv run --no-project --python 3.12 python scripts/native_artifacts.py key "$backend" | cut -d ' ' -f2)" >> "$GITHUB_OUTPUT"
+          done
+      - uses: actions/cache/restore@v4
         with:
-          pattern: native-${{ matrix.os }}-*
-          path: build/artifacts
+          path: native.tar.gz
+          key: native-prusa-${{ steps.native-keys.outputs.prusa }}
+          fail-on-cache-miss: true
+      - run: mkdir -p build/artifacts/native-${{ matrix.os }}-prusa && mv native.tar.gz build/artifacts/native-${{ matrix.os }}-prusa/
+      - uses: actions/cache/restore@v4
+        with:
+          path: native.tar.gz
+          key: native-orca-${{ steps.native-keys.outputs.orca }}
+          fail-on-cache-miss: true
+      - run: mkdir -p build/artifacts/native-${{ matrix.os }}-orca && mv native.tar.gz build/artifacts/native-${{ matrix.os }}-orca/
+      - uses: actions/cache/restore@v4
+        with:
+          path: native.tar.gz
+          key: native-dragonfruit-${{ steps.native-keys.outputs.dragonfruit }}
+          fail-on-cache-miss: true
+      - run: mkdir -p build/artifacts/native-${{ matrix.os }}-dragonfruit && mv native.tar.gz build/artifacts/native-${{ matrix.os }}-dragonfruit/
       - if: runner.os == 'macOS'
         uses: actions/download-artifact@v4
         with:
@@ -122,6 +139,7 @@ jobs:
           name: wheel-${{ matrix.os }}
           path: dist/*.whl
           if-no-files-found: error
+          retention-days: 1
 
   source-distribution:
     needs: quality
@@ -161,3 +179,4 @@ jobs:
           name: source-distribution
           path: dist/*.tar.gz
           if-no-files-found: error
+          retention-days: 1
