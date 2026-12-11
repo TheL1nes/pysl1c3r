@@ -1,0 +1,163 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['*']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - run: uv sync --frozen --no-install-project
+      - run: uv run --no-sync lint-imports --verbose
+      - run: uv run --no-sync pyright --pythonpath .venv/bin/python src/pysl1c3r src/tests scripts
+      - run: uv run --no-sync ruff check src/pysl1c3r src/tests scripts
+
+  native:
+    needs: quality
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+        backend: [prusa, orca, dragonfruit]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    env:
+      SLICER_ENGINE_BACKEND: ${{ matrix.backend }}
+      CMAKE_BUILD_PARALLEL_LEVEL: ${{ matrix.os == 'macos-26' && '1' || '2' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        id: native-cache
+        with:
+          path: native.tar.gz
+          key: native-${{ matrix.os }}-${{ runner.arch }}-${{ matrix.backend }}-${{ hashFiles('CMakeLists.txt', 'src/native/**', 'scripts/build_wheel.sh', 'scripts/install_build_dependencies.sh', 'scripts/native_artifacts.py', 'pyproject.toml', 'rust-toolchain.toml') }}
+      - if: steps.native-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
+        run: sudo bash scripts/install_build_dependencies.sh "$SLICER_ENGINE_BACKEND"
+      - if: steps.native-cache.outputs.cache-hit != 'true' && runner.os == 'macOS'
+        run: bash scripts/install_build_dependencies.sh "$SLICER_ENGINE_BACKEND"
+      - if: steps.native-cache.outputs.cache-hit != 'true'
+        run: |
+          bash scripts/build_wheel.sh dist
+          uv run --no-project --python 3.12 python scripts/native_artifacts.py pack "$SLICER_ENGINE_BACKEND" dist/*.whl native.tar.gz
+      - if: steps.native-cache.outputs.cache-hit != 'true' && matrix.os == 'macos-26' && matrix.backend == 'dragonfruit'
+        run: PYO3_PYTHON="$(uv python find 3.12)" cargo test --manifest-path src/native/dragonfruit/Cargo.toml --locked --lib --jobs 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.os }}-${{ matrix.backend }}
+          path: native.tar.gz
+          if-no-files-found: error
+
+  test:
+    needs: [native, source-distribution]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-${{ matrix.os }}-*
+          path: build/artifacts
+      - if: runner.os == 'macOS'
+        uses: actions/download-artifact@v4
+        with:
+          name: source-distribution
+          path: dist
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libatomic1 g++ libtbb-dev
+      - if: runner.os == 'macOS'
+        run: |
+          check_dir="$(mktemp -d)"
+          trap 'rm -rf "$check_dir"' EXIT
+          mkdir "$check_dir/source"
+          tar -xzf dist/*.tar.gz -C "$check_dir/source" --strip-components=1
+          export check_dir
+          uv run --no-project --python 3.12 --with pybind11 bash -c '
+            set -eu
+            cmake -S "$check_dir/source" -B "$check_dir/build" -DSLICER_ENGINE_BACKENDS="prusa;orca" -DPython_EXECUTABLE="$(command -v python)"
+            for engine in prusa orca; do
+              grep -Fq -- "-DSLICER_ENGINE_SOURCE=$check_dir/build/sources/" "$check_dir/build/$engine-prefix/tmp/$engine-cfgcmd.txt"
+            done
+            for source in "$check_dir"/build/sources/*; do
+              printf "\n# Source modification test\n" >> "$source/CMakeLists.txt"
+            done
+            cmake -S "$check_dir/source" -B "$check_dir/build"
+            for source in "$check_dir"/build/sources/*; do
+              grep -Fxq "# Source modification test" "$source/CMakeLists.txt"
+            done
+          '
+      - run: |
+          mkdir -p build/prebuilt-native
+          for backend in prusa orca dragonfruit; do
+            uv run --no-project --python 3.12 python -c 'import pathlib, sys, urllib.request; from scripts.native_artifacts import download_native; download_native(urllib.request.Request(pathlib.Path(sys.argv[1]).resolve().as_uri()), pathlib.Path("build/prebuilt-native"), sys.argv[2])' "build/artifacts/native-${{ matrix.os }}-$backend/native.tar.gz" "$backend"
+          done
+          uv build --wheel --out-dir dist -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$PWD/build/prebuilt-native"
+          bash scripts/run_local_tests.sh dist/*.whl -n0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.os }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  source-distribution:
+    needs: quality
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - run: uv build --sdist --out-dir dist
+      - name: Check included sources
+        run: |
+          archive_contents=$(tar -tzf dist/*.tar.gz)
+          grep -Fq '/src/native/core/prusa-obj-diagnostics.patch' <<< "$archive_contents"
+          for source in V7_6_1.zip V8_0_1.zip prusa-occt-toolkit.cmake orca-0001.patch orca-0002.patch \
+            opencascade_7.6.3+dfsg1.orig.tar.xz opencascade_7.6.3+dfsg1-7.1build1.debian.tar.xz opencascade_7.6.3+dfsg1-7.1build1.dsc; do
+            grep -Fq "/src/native/occt-sources/$source" <<< "$archive_contents"
+          done
+          for source in prusa orca; do
+            source_archive=$(grep -F "/src/native/upstream-sources/$source.tar.gz" <<< "$archive_contents")
+            source_contents=$(tar -xOzf dist/*.tar.gz "$source_archive" | tar -tzf -)
+            for required in /libnest2d/LICENSE.txt /src/libslic3r/MinAreaBoundingBox.cpp /src/CMakeLists.txt /version.inc /cmake/modules/FindOpenVDB.cmake; do
+              grep -Fq "$required" <<< "$source_contents"
+            done
+            if [ "$source" = prusa ]; then
+              if grep -Fq '/bundled_deps/libigl/igl/ply.h' <<< "$source_contents"; then exit 1; fi
+              required_files=(/src/PrusaSlicer.cpp /src/PrusaSlicer.hpp /src/CLI/Run.cpp /bundled_deps/admesh/admesh/stlinit.cpp /src/occt_wrapper/ /src/platform/osx/Info.plist.in)
+            else
+              required_files=(/src/OrcaSlicer.cpp /src/OrcaSlicer.hpp /cmake/modules/ClangClShowIncludes.cmake /deps_src/clipper2/Clipper2Lib/src/clipper.engine.cpp /deps_src/mcut/source/mcut.cpp)
+            fi
+            for required in "${required_files[@]}"; do
+              grep -Fq "$required" <<< "$source_contents"
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-distribution
+          path: dist/*.tar.gz
+          if-no-files-found: error
