@@ -723,3 +723,49 @@ arrangement passed with the installed libraries. The installed entry module
 also searches its parent directory for native libraries.
 The rebuild check covers two models and does not rebuild the native dependencies,
 establish complete corresponding source, or resolve licensing.
+
+Pipeline 4983's Linux and macOS wheels passed archive integrity checks; the
+492 entries whose paths contain `license` or `notice` match the previous
+candidate wheels byte for byte. Their SHA-256 values are
+`72bdfd6e954380bc2d54afec7d14283e099dd569f14026d01ea5efacf243b379`
+and `c2d9104f01de73c048bffe202977934170473c5a7d03539bc771df044023528b`.
+Its sdist's nested Prusa and Orca sources match pipeline 4975's file contents.
+On macOS, the new wheel ran Prusa FDM, Prusa SLA and Orca estimates for STL
+and STEP, and Dragonfruit's STL estimate matched the previous wheel apart from
+calculation time. These are CI artifacts, not published release artifacts.
+
+In a separate Prusa experiment, a temporary core build enabled arrangement
+rotation, which the wrapper does not enable by default. After rebuilding and
+replacing only its `libnest2d` library with a diagnostic change to `fitIntoBoxRotation`,
+the loader used the replacement and the diagnostic executed. Both the baseline
+and modified runs rejected the tested model as outside the build volume. The
+original sources and wheel libraries were restored. This checks one altered
+code path with an experimental core, not the complete release or all changes.
+
+A clean macOS 27 arm64 build from pipeline 4983's sdist completed with newly
+built native dependencies. The build script fetched pinned upstream checkouts
+and dependencies over the network and used Homebrew; it was not offline. Its
+wheel, SHA-256 `4b3612b227423445f07f037b797e2e7f7db7c0a7788b3c4c0aabbfb1172e7f0e`,
+installed in a new Python 3.12 environment. Prusa FDM, Prusa SLA and Orca STL
+and STEP estimates matched the pipeline 4983 wheel for the tested models;
+Dragonfruit's STL estimate also matched apart from calculation time. This does
+not establish complete corresponding source or resolve license questions.
+The clean build's compiler dependency records list 787 files from the Prusa
+checkout and 836 from the Orca checkout. All match the previously extracted,
+patched sdist sources byte for byte. This comparison covers recorded checkout
+files, not external dependencies, toolchains or unrecorded inputs.
+On the same Mac, `cargo vendor --locked --versioned-dirs` obtained 162
+dependency versions from the Dragonfruit lockfile. A fresh-target
+`cargo check --offline --locked --workspace` succeeded using those vendored
+sources. This checks source availability and compilation for the host, not
+an offline rebuild of the entire distribution or license compliance.
+For the macOS normal dependency tree, the clean wheel has notices for all 119
+external crate versions. The 219 packaged notice files with names also present
+in the vendored crate sources match after whitespace normalization. Two crates
+without their own notice files use the existing Dragonfruit plugin notices; the
+`objc2` framework crates use their existing fallback notices. This does not
+resolve the Apple SDK-derived bindings question described above.
+The pipeline 4983 Linux wheel has notices for all 116 external versions in
+its normal Rust dependency tree. All 218 notices with matching filenames in
+vendored sources match after whitespace normalization; the same two Dragonfruit
+plugin fallbacks cover the remaining crates without their own notice files.
