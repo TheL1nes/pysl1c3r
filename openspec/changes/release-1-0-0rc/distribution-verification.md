@@ -87,3 +87,10 @@ Dragonfruit's CTB first-layer preview was a PNG. The smoke configuration used
 do not establish physical print quality or independently rebuild the source
 distribution. The Linux wheel does not encode its glibc minimum in its tag;
 importing it on Debian 12 with glibc 2.36 failed as expected.
+
+On 11 December 2026 the Nexus certificate was renewed with the server
+authentication usage. On macOS 27.2.1, an authenticated HTTPS request using
+the internal CA downloaded the published macOS 1.0.0rc1 wheel directly from
+Nexus and matched its SHA-256 above. This checks verified TLS and download;
+the installation and smoke tests described above used the transferred wheel.
+Clients must still trust the internal CA and authenticate to the private index.
