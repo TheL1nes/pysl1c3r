@@ -91,6 +91,16 @@ importing it on Debian 12 with glibc 2.36 failed as expected.
 On 11 December 2026 the Nexus certificate was renewed with the server
 authentication usage. On macOS 27.2.1, an authenticated HTTPS request using
 the internal CA downloaded the published macOS 1.0.0rc1 wheel directly from
-Nexus and matched its SHA-256 above. This checks verified TLS and download;
-the installation and smoke tests described above used the transferred wheel.
-Clients must still trust the internal CA and authenticate to the private index.
+Nexus and matched its SHA-256 above. A clean Python 3.12 environment then
+installed the wheel directly from Nexus with pip and the internal CA; its
+Python dependencies came from PyPI. All four engines returned positive material
+and print time for the CaliCat model. The export tests above used the
+transferred wheel. Clients must still trust the internal CA and authenticate
+to the private index.
+
+The published Linux wheel, macOS wheel and source distribution match the
+release pipeline's test and source-distribution job artifacts byte for byte,
+respectively, by SHA-256. All 126 Linux and 74 macOS native libraries under
+`pysl1c3r/engines` in those published wheels also match the audited pipeline
+4983 wheels byte for byte. This connects the earlier dependency audit to the
+published binaries; it does not resolve its remaining licensing questions.
