@@ -104,3 +104,34 @@ respectively, by SHA-256. All 126 Linux and 74 macOS native libraries under
 `pysl1c3r/engines` in those published wheels also match the audited pipeline
 4983 wheels byte for byte. This connects the earlier dependency audit to the
 published binaries; it does not resolve its remaining licensing questions.
+
+## Published 1.0.0rc2 verification
+
+The tag pipeline [5067](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/5067)
+passed and published to Nexus. The Linux tests passed 517 cases with six
+skips, and the macOS tests passed 516 cases with seven skips; both reported
+100% Python coverage. All three artifacts fetched from Nexus matched the
+corresponding pipeline artifacts by SHA-256:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Linux x86_64 wheel | `b916abf520b4065d0d29292716dd284580cea57c8b6a35d4bfb03f2caedad99f` |
+| macOS 27 arm64 wheel | `959f04a85eded99388cd0271a385c43c0eb65eb16c6fc1492e324fb87fcd30df` |
+| Source distribution | `e7a7a6361edb8f30936f4745d0af20d605c0206c9e95bf50b4e4dba2e841199e` |
+
+On macOS 27.2.1 arm64, the published wheel was installed in a new Python
+3.12.16 environment with its dependencies. On Ubuntu 24.04 x86_64, Python
+3.12.14 loaded the complete published wheel extracted in a container with
+existing Python dependencies. Both passed the four-engine CaliCat estimate and
+export checks described above. The Orca four-colour absolute-extrusion case
+from [issue 18](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/18)
+reported 14.23384 g on Linux and 14.23358 g on macOS, instead of about
+1121 g on the affected Linux 0.7.1 wheel.
+
+For [issue 17](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/issues/17),
+24 estimates of the same four-colour project on macOS all returned
+1956.5924844291208 seconds. This finite sample supports the regression fix but
+does not prove general determinism or resolve cross-platform differences.
+
+These checks do not independently rebuild the source distribution or resolve
+the remaining native licensing questions in the audit.
