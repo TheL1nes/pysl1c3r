@@ -1,3 +1,5 @@
+from typing import Protocol
+
 __all__ = [
     "ConfigurationValidation",
     "Estimate",
@@ -7,7 +9,8 @@ __all__ = [
     "STLRepairStats",
 ]
 
-class STLRepairStats:
+
+class STLRepairStats(Protocol):
     @property
     def edges_fixed(self) -> int | None: ...
     @property
@@ -19,13 +22,15 @@ class STLRepairStats:
     @property
     def backwards_edges(self) -> int | None: ...
 
-class ProfileCompatibility:
+
+class ProfileCompatibility(Protocol):
     @property
     def checked(self) -> bool: ...
     @property
     def errors(self) -> list[str]: ...
 
-class ConfigurationValidation:
+
+class ConfigurationValidation(Protocol):
     @property
     def fits(self) -> bool: ...
     @property
@@ -35,7 +40,8 @@ class ConfigurationValidation:
     @property
     def error(self) -> str: ...
 
-class Estimate:
+
+class Estimate(Protocol):
     @property
     def material_g(self) -> float: ...
     @property
@@ -51,7 +57,8 @@ class Estimate:
     @property
     def support_material_ml(self) -> float: ...
 
-class Result:
+
+class Result(Protocol):
     @property
     def estimate(self) -> Estimate: ...
     @property
@@ -61,7 +68,8 @@ class Result:
     @property
     def calculation_time(self) -> float: ...
 
-class ModelInfo:
+
+class ModelInfo(Protocol):
     @property
     def min_x(self) -> float: ...
     @property
