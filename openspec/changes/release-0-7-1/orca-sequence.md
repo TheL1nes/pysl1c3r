@@ -47,3 +47,18 @@ its macOS arm64 wheel has SHA-256
 `861c29787efee7b38325205d554e7e1ada83434aac119666621a7b2de808a272`.
 Both memory-release cases were also run against the extracted Linux wheel.
 These are CI candidate artifacts, not published 0.7.1 wheels.
+
+## Published 0.7.1 wheels
+
+The sequence was repeated in subprocesses against the published Python 3.12
+wheels: Linux x86_64 SHA-256
+`5d34e847be6145ecbb3df1a7f0568bc29876e202f168c9df4dfa1c1ef8b86a98`
+and macOS 27 arm64 SHA-256
+`4a917a5f03c12b7a180b4ac5bc2fbde93be651923c1248ba105877c8ec9d1f26`.
+Both memory-release settings completed the multi-plate estimate, original
+profile-snapshot job, rejection of an invalid material assignment, subsequent
+valid export and current-profile estimate on each platform.
+
+The multi-plate estimate returned 9.1899887 g on Linux and 9.1899874 g on
+macOS. These runs cover the recorded sequence and recovery; they do not prove
+that all combinations of projects and profiles are free of native failures.
