@@ -28,5 +28,5 @@ cd "$suite_directory"
 export PYTHONPATH="$suite_directory"
 export PATH="$test_environment/bin:$PATH"
 python -m pytest tests scripts/schema_generation "$@"
-python -m pyright --pythonpath "$test_environment/bin/python" \
+python -m pyright --warnings --pythonpath "$test_environment/bin/python" \
     "$test_environment/lib/python3.12/site-packages/pysl1c3r" tests scripts/schema_generation

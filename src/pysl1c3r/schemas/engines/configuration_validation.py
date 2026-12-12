@@ -1,14 +1,11 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import TYPE_CHECKING
 
 from pysl1c3r.core import BaseSlicerResult
-
-if TYPE_CHECKING:
-    from pysl1c3r.schemas.engines.bindings import (
-        ConfigurationValidation as NativeConfigurationValidation,
-    )
+from pysl1c3r.schemas.engines.bindings import (
+    ConfigurationValidation as NativeConfigurationValidation,
+)
 
 __all__ = ["ConfigurationCheck", "ConfigurationValidation"]
 
