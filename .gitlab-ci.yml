@@ -55,7 +55,7 @@ windows-toolchain:
     WINEPREFIX: /tmp/slicer-wine
   script:
     - apt-get update -qq
-    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl unzip wine64 wine g++-mingw-w64-x86-64-posix > /tmp/apt-wine.log 2>&1 || { tail -n 40 /tmp/apt-wine.log; exit 1; }
+    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential ca-certificates cmake curl ninja-build python3-venv unzip wine64 wine g++-mingw-w64-x86-64-posix > /tmp/apt-wine.log 2>&1 || { tail -n 40 /tmp/apt-wine.log; exit 1; }
     - if [ -f "${THREE_DCRA_CA:-}" ]; then cp "$THREE_DCRA_CA" /usr/local/share/ca-certificates/3dcra-net-ca.crt; update-ca-certificates; fi
     - curl -fsSL --retry 3 https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip -o /tmp/python-windows.zip
     - echo '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3  /tmp/python-windows.zip' | sha256sum -c -
@@ -77,6 +77,16 @@ windows-toolchain:
     - rustc --version && rustup target list --installed
     - printf 'fn main() { println!("Rust Windows executable OK"); }\n' > /tmp/windows-check.rs
     - rustc --target x86_64-pc-windows-gnu /tmp/windows-check.rs -o /tmp/rust-windows-check.exe && wine /tmp/rust-windows-check.exe
+    - python3 -m venv /tmp/host-python
+    - /tmp/host-python/bin/pip install build scikit-build-core pybind11
+    - _PYTHON_HOST_PLATFORM=win-amd64 /tmp/host-python/bin/python -m build --wheel --no-isolation -Ccmake.define.SLICER_ENGINE_BACKENDS=dragonfruit -Ccmake.define.CMAKE_TOOLCHAIN_FILE="$CI_PROJECT_DIR/src/native/windows/toolchain.cmake"
+    - |
+      /tmp/host-python/bin/pip download --only-binary=:all: --no-deps pip -d /tmp/pip-wheel
+    - mkdir -p /tmp/python-windows/Lib/site-packages && unzip -q /tmp/pip-wheel/pip-*.whl -d /tmp/python-windows/Lib/site-packages
+    - printf '\nLib/site-packages\nimport site\n' >> /tmp/python-windows/python312._pth
+    - wine /tmp/python-windows/python.exe -m pip install --no-deps "$(winepath -w dist/*.whl)"
+    - printf '%s\n' "$(winepath -w "$CI_PROJECT_DIR/src")" 'Lib/site-packages/pysl1c3r/engines/dragonfruit' >> /tmp/python-windows/python312._pth
+    - wine /tmp/python-windows/python.exe "$(winepath -w "$CI_PROJECT_DIR/scripts/windows/test_dragonfruit.py")"
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       when: manual
