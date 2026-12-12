@@ -3,7 +3,7 @@
 ## 1. Windows build environment
 
 - [x] 1.1 Configure a Linux GitLab job with Wine, Windows Python 3.12 and Windows-targeting C++ and Rust toolchains; verify their versions in CI.
-- [ ] 1.2 Prepare pinned Windows dependencies for Prusa, Orca and STEP; build them for Windows on the Linux runner and document the reproducible commands.
+- [x] 1.2 Prepare pinned Windows dependencies for Prusa, Orca and STEP; build them for Windows on the Linux runner and document the reproducible commands.
 
 ## 2. Native backends and package
 
