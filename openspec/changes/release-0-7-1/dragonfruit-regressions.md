@@ -15,3 +15,21 @@ The touching-cubes case also reported 13 parts rather than two on both published
 On macOS 27 arm64, three separate processes read the 498,018-triangle Sappho model using `info()`. The published wheel took 0.124–0.126 s per call with a 230.6–230.9 MiB peak process RSS; the optimized local binding took 0.346–0.347 s with 278.9–279.0 MiB peak RSS. These are observations on one machine, not performance guarantees.
 
 [Pipeline 4822](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/pipelines/4822) built and tested the fix on Linux x86-64 and macOS 27 arm64. The macOS Rust library suite also passed 23 tests locally.
+
+## Published 0.7.1 wheels
+
+The published Python 3.12 wheels were checked on Linux x86-64 and macOS 27
+arm64. Their SHA-256 values were
+`5d34e847be6145ecbb3df1a7f0568bc29876e202f168c9df4dfa1c1ef8b86a98`
+and `4a917a5f03c12b7a180b4ac5bc2fbde93be651923c1248ba105877c8ec9d1f26`.
+Both rejected the inconsistently oriented shells (#1), supported both sides
+of the connected arch (#2), and supported the narrow component (#4). The
+nearby boxes (#3) received two supports and returned 0.00915879 ml of support
+material on both platforms; the raster comparison above remains approximate.
+
+For #15, both wheels reported two vertex-touching boxes as two parts and
+non-manifold. One, two and three separated boxes returned the corresponding
+part counts; grouped and interleaved triangle orders both returned two parts
+for the two-box case. The connected pinched mesh returned one part and was
+non-manifold on both platforms. These controls do not establish support
+quality for every model or detect geometric self-intersections.
