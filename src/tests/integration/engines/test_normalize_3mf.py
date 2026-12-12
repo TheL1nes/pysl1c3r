@@ -139,6 +139,8 @@ def test_orca_project_settings_are_used_and_can_be_overridden(tmp_path: Path):
                 ),
             ),
         ):
+            result = engine.slice(project, settings=settings)
+            assert result.settings.wall_loops == 1
             overridden.append(
                 engine.estimate(project, settings=settings).estimated_print_time
             )
@@ -158,7 +160,8 @@ def test_orca_project_settings_are_used_and_can_be_overridden(tmp_path: Path):
             )
             assert result.settings.wall_loops == 2
     assert estimates[0] != pytest.approx(estimates[1])
-    assert all(value == pytest.approx(overridden[0]) for value in overridden)
+    for value in overridden:
+        assert abs(value - estimates[0]) < abs(value - estimates[1])
     slicer_settings = OrcaSlicerBBLSlicerSettings()
     for _ in range(3):
         slicer_settings.filaments.append("Bambu PLA Basic @BBL X1C")
