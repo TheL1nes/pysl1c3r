@@ -1,0 +1,65 @@
+--- a/src/libslic3r/GCode.cpp
++++ b/src/libslic3r/GCode.cpp
+@@ -839,6 +839,20 @@
+         return temp_set_by_gcode;
+     }
+ 
++    static void restore_extrusion_mode(std::string &gcode, GCodeWriter &writer, bool expected_relative)
++    {
++        bool relative_e = expected_relative;
++        GCodeReader reader;
++        reader.parse_buffer(gcode, [&relative_e](GCodeReader &, const GCodeReader::GCodeLine &line) {
++            if (ascii_iequals(line.cmd(), "M83")) relative_e = true;
++            else if (ascii_iequals(line.cmd(), "M82")) relative_e = false;
++        });
++        if (relative_e != expected_relative) {
++            gcode += expected_relative ? "M83\n" : "M82\n";
++            gcode += writer.reset_e(true);
++        }
++    }
++
+     struct CustomGCodeMotionStateChanges
+     {
+         bool acceleration = false;
+@@ -1206,6 +1220,7 @@
+             }
+         }
+ 
++        restore_extrusion_mode(end_filament_gcode_str, gcodegen.writer(), gcodegen.config().use_relative_e_distances.value);
+         std::string toolchange_gcode_str;
+ 
+         ZHopType z_hope_type = ZHopType(gcodegen.config().z_hop_types.get_at(gcodegen.get_filament_config_index((int)gcodegen.writer().filament()->id())));
+@@ -1510,6 +1525,8 @@
+             // We have informed the m_writer about the current extruder_id, we can ignore the generated G-code.
+         }
+ 
++        restore_extrusion_mode(toolchange_gcode_str, gcodegen.writer(), gcodegen.config().use_relative_e_distances.value);
++
+         // The change G-code may move the carriage even when the incoming
+         // filament uses the same physical nozzle (the common AMS case).
+         // Synchronize before planning the tower-entry travel so exclusion
+@@ -1626,6 +1643,7 @@
+             check_add_eol(start_filament_gcode_str);
+         }
+ 
++        restore_extrusion_mode(start_filament_gcode_str, gcodegen.writer(), gcodegen.config().use_relative_e_distances.value);
+         start_filament_gcode_str = start_filament_gcode_str + wipe_next_start_point_str + toolchange_unretract_str;
+ 
+         // Orca: the custom change_filament_gcode lifts to the object layer height and the unretract
+@@ -11153,6 +11172,8 @@
+     }
+ 
+ 
++    restore_extrusion_mode(gcode, m_writer, m_config.use_relative_e_distances.value);
++
+     // If ooze prevention is enabled, park current extruder in the nearest
+     // standby point and set it to the standby temperature.
+     //
+@@ -11519,6 +11540,7 @@
+         }
+         check_add_eol(gcode);
+     }
++    restore_extrusion_mode(gcode, m_writer, m_config.use_relative_e_distances.value);
+     // Set the new extruder to the operating temperature. With defer_temp_wait the target was
+     // already raised before the tool change and the blocking wait belongs to the wipe tower
+     // generator, so there is nothing left to restore here.
