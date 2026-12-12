@@ -135,3 +135,27 @@ does not prove general determinism or resolve cross-platform differences.
 
 These checks do not independently rebuild the source distribution or resolve
 the remaining native licensing questions in the audit.
+
+## Source build verification for issue 16
+
+The published 1.0.0rc2 source distribution identified above was extracted on
+macOS 27.2.1 arm64. With prepared third-party development dependencies and no
+prebuilt slicer bindings, CMake built all three backends from the bundled
+sources. The resulting wheel was repaired with `delocate` and installed into a
+new Python 3.12 environment. Prusa FDM, Prusa SLA, Orca and Dragonfruit all
+estimated CaliCat; Prusa FDM and Orca also exported G-code and 3MF projects.
+The repaired wheel SHA-256 was
+`e2c5539b88403915f09577fc992cb3120d41b608e233e50bcbe5e51c296763c1`.
+This verifies one macOS host with prepared dependencies, not an offline build.
+
+On Ubuntu 24.04 x86_64, [job 27811](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/jobs/27811)
+extracted the same published source distribution and ran its build script
+without prebuilt slicer bindings. The script downloaded the pinned upstream
+checkouts and built the native dependencies. Its wheel was installed in a new
+Python 3.12 environment; all four engines estimated CaliCat, and Prusa FDM and
+Orca exported G-code and 3MF. The wheel SHA-256 was
+`0ba67c83228f4c70b7128f7a233cce566c41d6b0f33b7a34de87b1d355153650`.
+The job log reached GitLab's output limit, so these checks were also executed
+and recorded directly in the running container. The Linux check used the build
+script's downloaded slicer sources; it did not test a direct or offline build
+using only the slicer sources bundled in the source distribution.
