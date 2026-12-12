@@ -23,6 +23,38 @@ from tests.fixtures.meshes import box_triangles
 __all__: list[str] = []
 
 
+def assert_extrusion_mode(gcode: str, relative: bool, tower: bool) -> None:
+    mode = ""
+    printing = False
+    printing_tower = False
+    checked = 0
+    checked_tower = 0
+    for line in gcode.splitlines():
+        command = line.partition(";")[0].strip().split()
+        if command and command[0] in {"M82", "M83"}:
+            mode = command[0]
+        if line.startswith("; printing object "):
+            printing = True
+        elif line.startswith("; stop printing object "):
+            printing = False
+        if line.startswith("; CP_TOOLCHANGE_WIPE"):
+            printing_tower = True
+        elif line.startswith("; WIPE_TOWER_END"):
+            printing_tower = False
+        if (
+            (printing or printing_tower)
+            and command
+            and command[0] in {"G1", "G2", "G3"}
+        ):
+            if any(part.startswith("E") for part in command[1:]):
+                assert mode == ("M83" if relative else "M82")
+                checked += 1
+                checked_tower += printing_tower
+    assert checked > 0
+    if tower:
+        assert checked_tower > 0
+
+
 @pytest.mark.native_slicer
 @pytest.mark.parametrize(
     ("filament", "bed"),
@@ -117,6 +149,76 @@ def test_orca_assigns_materials_to_objects(tmp_path: Path) -> None:
     settings.material_assignments[1].filament_slot = 3
     with pytest.raises(NativeSlicerError, match="material assignment"):
         engine.estimate(*files, settings=settings)
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    ("relative", "macro", "tower", "phase"),
+    [
+        (False, None, False, "change"),
+        (False, "M83\nT[next_extruder]\nM82\nG92 E0\n", False, "change"),
+        (True, "M82\nT[next_extruder]\n", False, "change"),
+        (True, "M82\nT[next_extruder]\nM83\n", False, "change"),
+        (True, "M82\nT[next_extruder]\n", True, "change"),
+        (True, "M82\nT[next_extruder]\nM83\n", True, "change"),
+        (False, "M83\n", False, "start"),
+        (True, "M82\n", True, "start"),
+        (False, "M83\n", False, "end"),
+        (True, "M82\n", True, "end"),
+    ],
+)
+def test_orca_restores_extrusion_mode_after_filament_change(
+    tmp_path: Path,
+    relative: bool,
+    macro: str | None,
+    tower: bool,
+    phase: Literal["change", "start", "end"],
+) -> None:
+    # given
+    files = []
+    for index in range(2):
+        path = tmp_path / f"part-{index}.stl"
+        path.write_bytes(
+            bytes(80)
+            + struct.pack("<I", 12)
+            + box_triangles((index * 20, 0, 0), (index * 20 + 10, 10, 5))
+        )
+        files.append(path)
+    options = PrintOptions(
+        use_relative_e_distances=relative,
+        machine_start_gcode="",
+        layer_change_gcode="G92 E0" if relative else "",
+        enable_prime_tower=tower,
+    )
+    if macro is not None and phase == "change":
+        options.change_filament_gcode = macro
+    elif macro is not None:
+        options.change_filament_gcode = "T[next_extruder]\n"
+        if phase == "start":
+            options.filament_start_gcode = [macro, macro]
+        else:
+            options.filament_end_gcode = [macro, macro]
+    settings = OrcaSlicerBBLSliceSettings(
+        outputdir=tmp_path,
+        printer="Bambu Lab P1P 0.4 nozzle",
+        process="0.20mm Standard @BBL P1P",
+        filaments=["Generic PLA @BBL P1P", "Generic PLA @BBL P1P"],
+        options=options,
+        material_assignments=[
+            OrcaMaterialAssignment(object_index=0, filament_slot=1),
+            OrcaMaterialAssignment(object_index=1, filament_slot=2),
+        ],
+    )
+    engine = OrcaSlicer()
+
+    # when
+    result = engine.slice(*files, settings=settings)
+    estimate = engine.estimate(*files, settings=settings)
+
+    # then
+    assert_extrusion_mode(result.output_path.read_text(), relative, tower)
+    assert result.estimate.material_g < 10
+    assert estimate.material_g == pytest.approx(result.estimate.material_g)
 
 
 @pytest.mark.native_slicer

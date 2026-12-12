@@ -171,6 +171,8 @@ print(result.output_path)
 
 The purge volume matrix must be square and cover every used filament slot. The default has four slots; provide `flush_volumes_matrix` for more.
 
+During filament changes, Orca restores the configured extrusion mode if a custom filament start, end or change macro leaves it switched by `M82` or `M83`. When returning to absolute extrusion, it also resets the extruder position to keep generated moves synchronized.
+
 PrusaSlicer FDM and SLA accept a 1-based `plate_id` in slicer or slice settings for a Prusa 3MF project. Estimates and slice results identify the selected plate:
 
 ```python
