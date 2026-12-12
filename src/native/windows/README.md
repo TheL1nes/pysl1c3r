@@ -64,3 +64,7 @@ The two prefixes are kept separate because the backends use different pinned
 versions of some dependencies, including Open CASCADE. The Orca prefix starts
 with a copy of the Prusa prerequisites and then builds Orca's own dependencies.
 These commands build dependencies only; they do not produce a Windows wheel.
+
+The manual `windows-toolchain` GitLab job builds a Dragonfruit-only test wheel
+and verifies its binding and an estimate with Windows Python under Wine. This
+partial wheel is not a distributable package.
