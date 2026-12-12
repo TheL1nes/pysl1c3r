@@ -161,7 +161,7 @@ def test_orca_project_settings_are_used_and_can_be_overridden(tmp_path: Path):
             assert result.settings.wall_loops == 2
     assert estimates[0] != pytest.approx(estimates[1])
     for value in overridden:
-        assert abs(value - estimates[0]) < abs(value - estimates[1])
+        assert value == pytest.approx(estimates[0])
     slicer_settings = OrcaSlicerBBLSlicerSettings()
     for _ in range(3):
         slicer_settings.filaments.append("Bambu PLA Basic @BBL X1C")
