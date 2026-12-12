@@ -1,3 +1,10 @@
+# 1.0.0rc2
+
+Orca restores the configured extrusion mode after filament-change macros that
+leave it changed. Its perimeter-crossing cache is initialized before first use.
+These fixes are included in the release candidate; published artifact
+verification will be recorded in [distribution-verification.md](distribution-verification.md).
+
 # 1.0.0rc1
 
 This release candidate documents the public Python API, result units,
