@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.25)
 project(slicer_engine_deps LANGUAGES C CXX)
-set(BUILD_SHARED_LIBS OFF)
+if(MINGW)
+    set(BUILD_SHARED_LIBS ON)
+else()
+    set(BUILD_SHARED_LIBS OFF)
+endif()
 set(DEP_MAX_THREADS "$ENV{SLICER_ENGINE_DEPENDENCY_PARALLEL_LEVEL}")
 if(NOT DEP_MAX_THREADS)
     set(DEP_MAX_THREADS "$ENV{CMAKE_BUILD_PARALLEL_LEVEL}")
@@ -19,7 +23,14 @@ set(DEP_CMAKE_OPTS
 
 # Reuse Orca's pinned definitions with Prusa's builder, which respects DEP_MAX_THREADS.
 function(orcaslicer_add_cmake_project)
-    if(APPLE AND ARGV0 STREQUAL "libnoise")
+    if(MINGW AND ARGV0 STREQUAL "libnoise")
+        add_cmake_project(${ARGV}
+            PATCH_COMMAND sed -i
+                -e "s/add_library(libnoise_static STATIC/add_library(libnoise_static SHARED/"
+                -e "s/OUTPUT_NAME libnoise_static/OUTPUT_NAME noise/"
+                -e "s/ARCHIVE DESTINATION/RUNTIME DESTINATION bin ARCHIVE DESTINATION/" CMakeLists.txt
+            CMAKE_ARGS "-DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=ON")
+    elseif(APPLE AND ARGV0 STREQUAL "libnoise")
         add_cmake_project(${ARGV}
             PATCH_COMMAND sed -i.bak
                 -e "s/add_library(libnoise_static STATIC/add_library(libnoise_static SHARED/"

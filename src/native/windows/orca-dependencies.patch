@@ -1,0 +1,21 @@
+diff --git a/deps/OpenCV/OpenCV.cmake b/deps/OpenCV/OpenCV.cmake
+--- a/deps/OpenCV/OpenCV.cmake
++++ b/deps/OpenCV/OpenCV.cmake
+@@ -34,6 +34,6 @@ orcaslicer_add_cmake_project(OpenCV
+     DEPENDS ${JPEG_PKG} ${PNG_PKG}
+     CMAKE_ARGS
+-    -DBUILD_SHARED_LIBS=0
++    -DBUILD_SHARED_LIBS=ON
+        -DBUILD_PERE_TESTS=OFF
+        -DBUILD_TESTS=OFF
+        -DBUILD_opencv_python_tests=OFF
+diff --git a/deps/Assimp/Assimp.cmake b/deps/Assimp/Assimp.cmake
+--- a/deps/Assimp/Assimp.cmake
++++ b/deps/Assimp/Assimp.cmake
+@@ -13,5 +13,5 @@ endif()
+ # zlib (already found by find_package(ZLIB) in deps-unix-common) instead.
+-if(APPLE)
++if(APPLE OR MINGW)
+     set(_assimp_build_zlib "-DASSIMP_BUILD_ZLIB=OFF")
+ else()
+     set(_assimp_build_zlib "-DASSIMP_BUILD_ZLIB=ON")
