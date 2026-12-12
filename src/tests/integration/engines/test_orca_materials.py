@@ -23,10 +23,12 @@ from tests.fixtures.meshes import box_triangles
 __all__: list[str] = []
 
 
-def assert_extrusion_mode(gcode: str, relative: bool) -> None:
+def assert_extrusion_mode(gcode: str, relative: bool, tower: bool) -> None:
     mode = ""
     printing = False
+    printing_tower = False
     checked = 0
+    checked_tower = 0
     for line in gcode.splitlines():
         command = line.partition(";")[0].strip().split()
         if command and command[0] in {"M82", "M83"}:
@@ -35,11 +37,22 @@ def assert_extrusion_mode(gcode: str, relative: bool) -> None:
             printing = True
         elif line.startswith("; stop printing object "):
             printing = False
-        if printing and command and command[0] in {"G1", "G2", "G3"}:
+        if line.startswith("; CP_TOOLCHANGE_WIPE"):
+            printing_tower = True
+        elif line.startswith("; WIPE_TOWER_END"):
+            printing_tower = False
+        if (
+            (printing or printing_tower)
+            and command
+            and command[0] in {"G1", "G2", "G3"}
+        ):
             if any(part.startswith("E") for part in command[1:]):
                 assert mode == ("M83" if relative else "M82")
                 checked += 1
+                checked_tower += printing_tower
     assert checked > 0
+    if tower:
+        assert checked_tower > 0
 
 
 @pytest.mark.native_slicer
@@ -203,7 +216,7 @@ def test_orca_restores_extrusion_mode_after_filament_change(
     estimate = engine.estimate(*files, settings=settings)
 
     # then
-    assert_extrusion_mode(result.output_path.read_text(), relative)
+    assert_extrusion_mode(result.output_path.read_text(), relative, tower)
     assert result.estimate.material_g < 10
     assert estimate.material_g == pytest.approx(result.estimate.material_g)
 
