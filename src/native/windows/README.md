@@ -30,7 +30,7 @@ cp src/native/windows/boost-log-winsock.patch "$prusa_source/deps/+Boost/"
 git -C "$prusa_source" apply "$root/src/native/windows/dependencies.patch"
 
 selection=()
-for dependency in Boost CGAL Cereal Eigen EXPAT GLEW GMP JPEG MPFR NLopt OCCT OpenVDB PNG Qhull TBB Blosc OpenEXR json z3 LibBGCode heatshrink NanoSVG ZLIB; do
+for dependency in Boost CGAL Cereal CURL Eigen EXPAT GLEW GMP JPEG MPFR NLopt OCCT OpenVDB PNG Qhull TBB Blosc OpenEXR json z3 LibBGCode heatshrink NanoSVG ZLIB; do
     selection+=("-DPrusaSlicer_deps_SELECT_${dependency}=ON")
 done
 cmake -S "$prusa_source/deps" -B "$build/prusa-build" -G Ninja \
@@ -68,3 +68,7 @@ These commands build dependencies only; they do not produce a Windows wheel.
 The manual `windows-toolchain` GitLab job builds a Dragonfruit-only test wheel
 and verifies its binding and an estimate with Windows Python under Wine. This
 partial wheel is not a distributable package.
+
+`scripts/windows/test_prusa.py` checks the Prusa binding from an installed
+Prusa-only test wheel under Wine, including FDM and SLA estimates and slicing,
+3MF export, and STEP input. This partial wheel is not a distributable package.

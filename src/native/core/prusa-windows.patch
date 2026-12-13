@@ -1,0 +1,141 @@
+diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
+--- a/src/libslic3r/GCode/GCodeProcessor.cpp
++++ b/src/libslic3r/GCode/GCodeProcessor.cpp
+@@ -23,6 +23,7 @@
+ #include <boost/algorithm/string/replace.hpp>
+ #include <boost/algorithm/string/trim.hpp>
+ 
++#include <fstream>
+ #include <float.h>
+ #include <assert.h>
+ 
+diff --git a/src/libslic3r/Emboss.cpp b/src/libslic3r/Emboss.cpp
+--- a/src/libslic3r/Emboss.cpp
++++ b/src/libslic3r/Emboss.cpp
+@@ -849,7 +849,7 @@
+ #include <windows.h>
+ #include <wingdi.h>
+ #include <windef.h>
+-#include <WinUser.h>
++#include <winuser.h>
+ 
+ namespace {
+ EmbossStyle create_style(const std::wstring& name, const std::wstring& path) {
+diff --git a/src/libslic3r/GCode/PostProcessor.cpp b/src/libslic3r/GCode/PostProcessor.cpp
+--- a/src/libslic3r/GCode/PostProcessor.cpp
++++ b/src/libslic3r/GCode/PostProcessor.cpp
+@@ -24,7 +24,7 @@
+ #ifndef NOMINMAX
+ #define NOMINMAX
+ #endif
+-#include <Windows.h>
++#include <windows.h>
+ #include <shellapi.h>
+ 
+ // https://blogs.msdn.microsoft.com/twistylittlepassagesallalike/2011/04/23/everyone-quotes-command-line-arguments-the-wrong-way/
+diff --git a/src/libslic3r/BlacklistedLibraryCheck.cpp b/src/libslic3r/BlacklistedLibraryCheck.cpp
+--- a/src/libslic3r/BlacklistedLibraryCheck.cpp
++++ b/src/libslic3r/BlacklistedLibraryCheck.cpp
+@@ -5,6 +5,9 @@
+ ///|/
+ #include "BlacklistedLibraryCheck.hpp"
+ 
++#include <algorithm>
++#include <boost/filesystem/path.hpp>
++#include <boost/nowide/convert.hpp>
+ #ifdef  WIN32
+ #include <psapi.h>
+ # endif //WIN32
+diff --git a/src/libslic3r/Time.cpp b/src/libslic3r/Time.cpp
+--- a/src/libslic3r/Time.cpp
++++ b/src/libslic3r/Time.cpp
+@@ -10,7 +10,7 @@
+ #include <ctime>
+ #include <locale>
+ 
+-#ifdef _MSC_VER
++#ifdef _WIN32
+ #include <map>
+ #endif
+ 
+@@ -42,7 +42,7 @@ namespace __get_put_time_emulation {
+ // compile or do not pass the tests on the build server. If we switch to newer
+ // compilers, this namespace can be deleted with all its content.
+ 
+-#ifdef _MSC_VER
++#ifdef _WIN32
+ // VS2019 implementation fails with ISO8601Z_TIME_FMT.
+ // VS2019 does not have std::strptime either. See bug:
+ // https://developercommunity.visualstudio.com/content/problem/140618/c-stdget-time-not-parsing-correctly.html
+diff --git a/src/libslic3r/utils.cpp b/src/libslic3r/utils.cpp
+--- a/src/libslic3r/utils.cpp
++++ b/src/libslic3r/utils.cpp
+@@ -9,5 +9,6 @@
+ 
+ #include <atomic>
++#include <fstream>
+ #include <locale>
+ #include <ctime>
+ #include <cstdarg>
+diff --git a/src/libslic3r/Thread.cpp b/src/libslic3r/Thread.cpp
+--- a/src/libslic3r/Thread.cpp
++++ b/src/libslic3r/Thread.cpp
+@@ -5,6 +5,9 @@
+ #ifdef _WIN32
+ 	#include <windows.h>
+ 	#include <boost/nowide/convert.hpp>
++	#ifdef __MINGW32__
++		#include <pthread.h>
++	#endif
+ #else
+ 	// any posix system
+ 	#include <pthread.h>
+@@ -112,7 +115,11 @@ static bool WindowsSetThreadName(HANDLE hThread, const char *thread_name)
+ 
+ bool set_thread_name(std::thread &thread, const char *thread_name)
+ {
++	#ifdef __MINGW32__
++	return WindowsSetThreadName(pthread_gethandle(thread.native_handle()), thread_name);
++	#else
+    	return WindowsSetThreadName(static_cast<HANDLE>(thread.native_handle()), thread_name);
++	#endif
+ }
+ 
+ bool set_thread_name(boost::thread &thread, const char *thread_name)
+diff --git a/src/libslic3r/Utils/DirectoriesUtils.cpp b/src/libslic3r/Utils/DirectoriesUtils.cpp
+--- a/src/libslic3r/Utils/DirectoriesUtils.cpp
++++ b/src/libslic3r/Utils/DirectoriesUtils.cpp
+@@ -3,6 +3,7 @@
+ 
+ #include <boost/filesystem/path.hpp>
+ #include <boost/log/trivial.hpp>
++#include <boost/nowide/convert.hpp>
+ 
+ #if defined(_WIN32)
+ 
+diff --git a/src/libslic3r/CMakeLists.txt b/src/libslic3r/CMakeLists.txt
+--- a/src/libslic3r/CMakeLists.txt
++++ b/src/libslic3r/CMakeLists.txt
+@@ -669,7 +669,9 @@ if (TARGET OpenVDB::openvdb)
+     target_link_libraries(libslic3r PUBLIC OpenVDB::openvdb)
+ endif()
+ 
+-if(WIN32)
++if(MINGW)
++    target_link_libraries(libslic3r PUBLIC psapi)
++elseif(WIN32)
+     target_link_libraries(libslic3r PUBLIC Psapi.lib)
+ endif()
+ 
+diff --git a/src/libslic3r/Format/STEP.cpp b/src/libslic3r/Format/STEP.cpp
+--- a/src/libslic3r/Format/STEP.cpp
++++ b/src/libslic3r/Format/STEP.cpp
+@@ -46,7 +46,7 @@ LoadStepFn get_load_step_fn()
+         auto libpath = boost::dll::symbol_location(get_load_step_fn).parent_path();
+ #ifdef _WIN32
+         libpath /= "OCCTWrapper.dll";
+-        HMODULE module = LoadLibraryW(libpath.wstring().c_str());
++        HMODULE module = LoadLibraryExW(libpath.wstring().c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+         if (module == NULL)
+             throw Slic3r::RuntimeError("Cannot load OCCTWrapper.dll");
+ 

@@ -4,6 +4,8 @@
 
 The package currently publishes tested Linux and macOS wheels but cannot be built or installed natively on Windows. Windows users need the same Python wrapper without relying on Linux emulation or slicer executables.
 
+This change targets the 1.0.0rc3 release.
+
 ## What Changes
 
 - Build and package all three native backends for Windows x86-64 and Python 3.12.

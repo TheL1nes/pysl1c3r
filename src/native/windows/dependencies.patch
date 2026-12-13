@@ -122,3 +122,16 @@ diff --git a/deps/+z3/z3.cmake b/deps/+z3/z3.cmake
      -DZ3_ENABLE_EXAMPLE_TARGETS=OFF
      -DZ3_ALWAYS_BUILD_DOCS=OFF
      -DZ3_BUILD_EXECUTABLE=OFF
+diff --git a/deps/+Qhull/Qhull.cmake b/deps/+Qhull/Qhull.cmake
+--- a/deps/+Qhull/Qhull.cmake
++++ b/deps/+Qhull/Qhull.cmake
+@@ -6,6 +6,9 @@ if (BUILD_SHARED_LIBS)
+     set(_qhull_static_libs "-DBUILD_STATIC_LIBS:BOOL=OFF")
+     set(_qhull_shared_libs "-DBUILD_SHARED_LIBS:BOOL=ON")
+ endif ()
++if (MINGW)
++    set(_qhull_static_libs "-DBUILD_STATIC_LIBS:BOOL=ON")
++endif ()
+ 
+ add_cmake_project(Qhull
+     URL "https://github.com/qhull/qhull/archive/refs/tags/v8.1-alpha3.zip"
