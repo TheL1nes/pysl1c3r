@@ -125,8 +125,8 @@ endif()
 find_package(Python REQUIRED COMPONENTS Interpreter)
 set(cpp_engines ${SLICER_ENGINE_BACKENDS})
 list(REMOVE_ITEM cpp_engines dragonfruit)
-if(WIN32 AND cpp_engines)
-    message(FATAL_ERROR "Windows Prusa and Orca bindings are not available yet")
+if(WIN32 AND "orca" IN_LIST cpp_engines)
+    message(FATAL_ERROR "Windows Orca binding is not available yet")
 endif()
 if(cpp_engines)
     enable_language(CXX)
@@ -159,6 +159,12 @@ if(cpp_engines)
         endif()
         set(engine_prefix "${CMAKE_PREFIX_PATH}")
         set(engine_dependencies)
+        if(WIN32)
+            list(APPEND engine_dependencies
+                "-DPython_INCLUDE_DIR:PATH=${Python_INCLUDE_DIR}"
+                "-DPython_LIBRARY:FILEPATH=${Python_LIBRARY}"
+                "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=${CMAKE_TOOLCHAIN_FILE}")
+        endif()
         if(engine STREQUAL "orca" AND SLICER_ENGINE_ORCA_DEPS_PREFIX)
             list(PREPEND engine_prefix "${SLICER_ENGINE_ORCA_DEPS_PREFIX}")
             list(APPEND engine_dependencies
