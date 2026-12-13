@@ -19,5 +19,5 @@ typing-extensions==4.15.0
     #   pydantic-extra-types
     #   pysl1c3r
     #   typing-inspection
-typing-inspection==0.4.2
+typing-inspection==0.4.5
     # via pydantic
