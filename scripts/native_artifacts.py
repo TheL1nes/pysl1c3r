@@ -19,6 +19,7 @@ from zipfile import ZipFile
 __all__ = [
     "BACKENDS",
     "Backend",
+    "Target",
     "main",
     "native_artifact_exists",
     "native_revision",
@@ -27,6 +28,7 @@ __all__ = [
 
 ROOT = Path(__file__).resolve().parents[1]
 type Backend = Literal["prusa", "orca", "dragonfruit"]
+type Target = Literal["host", "windows"]
 BACKENDS: tuple[Backend, ...] = ("prusa", "orca", "dragonfruit")
 BINDINGS: dict[Backend, str] = {
     "prusa": "prusa_slicer/prusa",
@@ -56,7 +58,35 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
 }
 
 
-def native_revision(root: Path, backend: Backend) -> str:
+WINDOWS_INPUTS: dict[Backend, tuple[str, ...]] = {
+    "prusa": (
+        "scripts/windows/build_native.sh",
+        "scripts/windows/build_dependencies.sh",
+        "src/native/windows/toolchain.cmake",
+        "src/native/windows/install_dependencies.cmake.in",
+        "src/native/windows/dependencies.patch",
+        "src/native/windows/boost-log-winsock.patch",
+    ),
+    "orca": (
+        "scripts/windows/build_native.sh",
+        "scripts/windows/build_dependencies.sh",
+        "src/native/windows/toolchain.cmake",
+        "src/native/windows/install_dependencies.cmake.in",
+        "src/native/windows/dependencies.patch",
+        "src/native/windows/boost-log-winsock.patch",
+        "src/native/windows/orca-dependencies.patch",
+        "src/native/windows/windows-dll-prefix.cmake",
+    ),
+    "dragonfruit": (
+        "scripts/windows/build_native.sh",
+        "src/native/windows/toolchain.cmake",
+    ),
+}
+
+
+def native_revision(
+    root: Path, backend: Backend, target: Target = "host"
+) -> str:
     files = (
         subprocess.check_output(
             [
@@ -75,6 +105,7 @@ def native_revision(root: Path, backend: Backend) -> str:
                 "scripts/native_artifacts.py",
                 "src/native/core/install_dependencies.cmake.in",
                 *INPUTS[backend],
+                *(WINDOWS_INPUTS[backend] if target == "windows" else ()),
             ],
             cwd=root,
         )
@@ -87,16 +118,22 @@ def native_revision(root: Path, backend: Backend) -> str:
         digest.update(hashlib.sha256((root / name).read_bytes()).digest())
     metadata = tomllib.loads((root / "pyproject.toml").read_text())
     digest.update(json.dumps(metadata["build-system"], sort_keys=True).encode())
-    target = sysconfig.get_platform().replace("-", "_")
-    if sys.platform == "darwin":
-        target += "_" + os.environ.get(
+    platform_name = (
+        "win_amd64"
+        if target == "windows"
+        else sysconfig.get_platform().replace("-", "_")
+    )
+    if target == "host" and sys.platform == "darwin":
+        platform_name += "_" + os.environ.get(
             "MACOSX_DEPLOYMENT_TARGET",
             platform.mac_ver()[0].split(".")[0] + ".0",
         )
-    return f"cp{sys.version_info.major}{sys.version_info.minor}-{target}-{digest.hexdigest()}"
+    return f"cp{sys.version_info.major}{sys.version_info.minor}-{platform_name}-{digest.hexdigest()}"
 
 
-def is_native_file(name: str, backend: Backend) -> bool:
+def is_native_file(
+    name: str, backend: Backend, target: Target = "host"
+) -> bool:
     folder = BINDINGS[backend].split("/")[0]
     license_file = name.startswith(f"pysl1c3r/licenses/{backend}/") or (
         name == f"pysl1c3r/licenses/{backend}-LICENSE"
@@ -105,21 +142,30 @@ def is_native_file(name: str, backend: Backend) -> bool:
         name.startswith(
             (f"pysl1c3r/engines/{folder}/", "pysl1c3r/engines/lib/")
         )
-        and (".so" in Path(name).suffixes or name.endswith(".dylib"))
+        and (
+            name.endswith((".pyd", ".dll"))
+            if target == "windows"
+            else ".so" in Path(name).suffixes or name.endswith(".dylib")
+        )
     )
 
 
-def pack_native(wheel: Path, output: Path, backend: Backend) -> None:
+def pack_native(
+    wheel: Path, output: Path, backend: Backend, target: Target = "host"
+) -> None:
     with ZipFile(wheel) as source:
         names = [
             entry.filename
             for entry in source.infolist()
-            if not entry.is_dir() and is_native_file(entry.filename, backend)
+            if not entry.is_dir()
+            and is_native_file(entry.filename, backend, target)
         ]
         binding = BINDINGS[backend]
         if not any(
             f"pysl1c3r/engines/{binding}{suffix}" in names
-            for suffix in EXTENSION_SUFFIXES
+            for suffix in (
+                (".pyd",) if target == "windows" else EXTENSION_SUFFIXES
+            )
         ):
             raise ValueError(f"Wheel is missing native binding: {binding}")
         with tarfile.open(output, "w:gz") as archive:
@@ -132,13 +178,16 @@ def pack_native(wheel: Path, output: Path, backend: Backend) -> None:
 
 
 def download_native(
-    request: urllib.request.Request, output: Path, backend: Backend
+    request: urllib.request.Request,
+    output: Path,
+    backend: Backend,
+    target: Target = "host",
 ) -> None:
     with urllib.request.urlopen(request, timeout=120) as response:
         with tarfile.open(fileobj=response, mode="r|gz") as archive:
             for member in archive:
                 if not member.isfile() or not is_native_file(
-                    member.name, backend
+                    member.name, backend, target
                 ):
                     raise ValueError(
                         f"Unexpected native artifact member: {member.name}"
@@ -166,9 +215,9 @@ def download_native(
 
 
 def artifact_request(
-    backend: Backend, data: bytes | None = None
+    backend: Backend, data: bytes | None = None, target: Target = "host"
 ) -> urllib.request.Request:
-    revision = native_revision(ROOT, backend)
+    revision = native_revision(ROOT, backend, target)
     url = (
         f"{os.environ['CI_API_V4_URL']}/projects/{os.environ['CI_PROJECT_ID']}"
         f"/packages/generic/slicer-engine-native-{backend}/{revision}/native.tar.gz"
@@ -181,9 +230,9 @@ def artifact_request(
     )
 
 
-def native_artifact_exists(backend: Backend) -> bool:
+def native_artifact_exists(backend: Backend, target: Target = "host") -> bool:
     try:
-        request = artifact_request(backend)
+        request = artifact_request(backend, target=target)
         request.method = "HEAD"
         with urllib.request.urlopen(request, timeout=120):
             return True
@@ -202,30 +251,38 @@ def main() -> None:
     parser.add_argument("backend", choices=(*BACKENDS, "all"))
     parser.add_argument("path", type=Path, nargs="?")
     parser.add_argument("output", type=Path, nargs="?")
+    parser.add_argument("--target", choices=("host", "windows"), default="host")
     args = parser.parse_args()
     backends: tuple[Backend, ...] = tuple(
         backend for backend in BACKENDS if args.backend in ("all", backend)
     )
     if args.action == "key":
         sys.stdout.writelines(
-            f"{backend} {native_revision(ROOT, backend)}\n"
+            f"{backend} {native_revision(ROOT, backend, args.target)}\n"
             for backend in backends
         )
         return
     if args.action == "exists":
-        raise SystemExit(not all(map(native_artifact_exists, backends)))
+        raise SystemExit(
+            not all(
+                native_artifact_exists(backend, args.target)
+                for backend in backends
+            )
+        )
     if args.path is None or (args.action == "pack" and args.output is None):
         parser.error("path is required; pack also requires an output archive")
     if args.action in ("pack", "upload") and len(backends) != 1:
         parser.error("pack and upload require one backend")
     if args.action == "pack":
-        pack_native(args.path, args.output, backends[0])
+        pack_native(args.path, args.output, backends[0], args.target)
         return
     if args.action == "upload":
         with tempfile.TemporaryDirectory() as directory:
             archive = Path(directory) / "native.tar.gz"
-            pack_native(args.path, archive, backends[0])
-            request = artifact_request(backends[0], archive.read_bytes())
+            pack_native(args.path, archive, backends[0], args.target)
+            request = artifact_request(
+                backends[0], archive.read_bytes(), args.target
+            )
             with urllib.request.urlopen(request, timeout=120) as response:
                 sys.stdout.write(
                     f"Published native artifact {backends[0]}: HTTP {response.status}\n"
@@ -236,7 +293,10 @@ def main() -> None:
         for backend in backends:
             try:
                 download_native(
-                    artifact_request(backend), Path(directory), backend
+                    artifact_request(backend, target=args.target),
+                    Path(directory),
+                    backend,
+                    args.target,
                 )
             except urllib.error.HTTPError as error:
                 if error.code == 404:

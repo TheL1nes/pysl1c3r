@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+backend="${1:?expected prusa, orca or dragonfruit}"
+case "$backend" in
+    prusa|orca|dragonfruit) ;;
+    *) echo "Unknown backend: $backend" >&2; exit 2 ;;
+esac
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$root"
+export _PYTHON_HOST_PLATFORM=win-amd64
+build="${SLICER_ENGINE_WINDOWS_BUILD_DIRECTORY:-$root/build/windows-native}"
+deps="$build/dependencies"
+stage="$build/stage"
+python_dev="$build/python-dev"
+mkdir -p "$build"
+
+if [[ "$backend" != dragonfruit ]]; then
+    mkdir -p "$python_dev"
+    curl -fsSL --retry 3 https://api.nuget.org/v3-flatcontainer/python/3.12.10/python.3.12.10.nupkg -o "$build/python-dev.zip"
+    echo "0eb85c2dfccccf1b17352de4c397f69194035b7d37149eacc16f1147d93de3b8  $build/python-dev.zip" | sha256sum -c -
+    unzip -q "$build/python-dev.zip" -d "$python_dev"
+    SLICER_ENGINE_WINDOWS_DEPS_DIRECTORY="$deps" "$root/scripts/windows/build_dependencies.sh" "$backend"
+    prefix="$deps/$backend"
+    cmake -S "$root" -B "$build/cmake" -G Ninja \
+        -DCMAKE_TOOLCHAIN_FILE="$root/src/native/windows/toolchain.cmake" \
+        -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_INSTALL_PREFIX="$stage" \
+        -DSLICER_ENGINE_BACKENDS="$backend" \
+        -DSLICER_ENGINE_PRUSA_SOURCE="$deps/prusa-source" \
+        -DSLICER_ENGINE_ORCA_SOURCE="$deps/orca-source" \
+        -DSLIC3R_PCH=OFF \
+        -DPython_EXECUTABLE="$(command -v python)" \
+        -DPython_INCLUDE_DIR="$python_dev/tools/include" \
+        -DPython_LIBRARY="$python_dev/tools/libs/python312.lib" \
+        -Dpybind11_DIR="$(python -m pybind11 --cmakedir)" \
+        -DCMAKE_BUILD_TYPE=Release
+    cmake --build "$build/cmake" --target "$backend" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-1}"
+    cmake --install "$build/cmake" --component python
+    python -m build --wheel --no-isolation \
+        -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$stage" \
+        -C "cmake.define.SLICER_ENGINE_BACKENDS=$backend" \
+        -C "cmake.define.CMAKE_TOOLCHAIN_FILE=$root/src/native/windows/toolchain.cmake"
+else
+    python -m build --wheel --no-isolation \
+        -C "cmake.define.SLICER_ENGINE_BACKENDS=$backend" \
+        -C "cmake.define.CMAKE_TOOLCHAIN_FILE=$root/src/native/windows/toolchain.cmake"
+fi

@@ -14,7 +14,7 @@
 
 ## 3. Distribution and CI
 
-- [ ] 3.1 Extend the existing platform-specific native artifact cache and GitLab jobs for Windows; verify an unchanged backend reuses its artifact.
+- [x] 3.1 Extend the existing platform-specific native artifact cache and GitLab jobs for Windows; verify an unchanged backend reuses its artifact.
 - [ ] 3.2 Build a complete Windows wheel, inspect its transitive native dependencies, and run the relevant existing test suite against the installed wheel under Wine on the Linux runner.
 - [ ] 3.3 Add Windows to release publication only after its required checks pass; verify installation and representative engine operations from the actual published artifact and record its hash, Wine version and host details.
 - [ ] 3.4 Document the Wine-tested environment, installation and build prerequisites without claiming native Windows testing; verify the documented commands under Wine.

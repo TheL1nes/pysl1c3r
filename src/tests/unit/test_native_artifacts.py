@@ -336,7 +336,7 @@ def test_resumable_download_extracts_all_backends(
     monkeypatch.setattr(
         native_download,
         "artifact_request",
-        lambda backend: urllib.request.Request(
+        lambda backend, target: urllib.request.Request(
             f"https://registry.test/{backend}"
         ),
     )
@@ -357,7 +357,7 @@ def test_resumable_download_extracts_all_backends(
 def test_native_artifact_exists_checks_registry(monkeypatch, status: int):
     monkeypatch.setattr(
         "scripts.native_artifacts.artifact_request",
-        lambda backend: urllib.request.Request(
+        lambda backend, target: urllib.request.Request(
             "https://registry.test/native.tar.gz"
         ),
     )
@@ -377,3 +377,74 @@ def test_native_artifact_exists_checks_registry(monkeypatch, status: int):
         assert error.value.code == 2
     else:
         assert native_artifact_exists("prusa") is (status == 200)
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_windows_native_wheel_can_be_cached_and_restored(
+    tmp_path: Path, backend: Backend
+) -> None:
+    # given
+    binding = f"pysl1c3r/engines/{native_artifacts.BINDINGS[backend]}.pyd"
+    dll = str(Path(binding).parent / "runtime.dll")
+    wheel = tmp_path / "windows.whl"
+    with ZipFile(wheel, "w") as source:
+        source.writestr(binding, b"binding")
+        source.writestr(dll, b"dependency")
+        source.writestr(str(Path(binding).parent / "wrapper.py"), b"ignored")
+    archive = tmp_path / "native.tar.gz"
+    output = tmp_path / "extracted"
+    output.mkdir()
+
+    # when
+    pack_native(wheel, archive, backend, "windows")
+    download_native(
+        urllib.request.Request(archive.as_uri()), output, backend, "windows"
+    )
+
+    # then
+    assert (output / binding).read_bytes() == b"binding"
+    assert (output / dll).read_bytes() == b"dependency"
+    assert not (output / Path(binding).parent / "wrapper.py").exists()
+    with pytest.raises(ValueError, match="missing native binding"):
+        pack_native(wheel, archive, backend)
+
+
+@pytest.mark.parametrize(
+    ("relative_path", "affected"),
+    [
+        ("src/native/windows/orca-dependencies.patch", {"orca"}),
+        ("src/native/windows/toolchain.cmake", set(BACKENDS)),
+        ("scripts/windows/build_dependencies.sh", {"prusa", "orca"}),
+    ],
+)
+def test_windows_revision_tracks_only_affected_backends(
+    native_repository: Path, relative_path: str, affected: set[Backend]
+) -> None:
+    # given
+    patch = native_repository / relative_path
+    patch.parent.mkdir(parents=True)
+    patch.write_text("original")
+    previous = {
+        backend: native_revision(native_repository, backend, "windows")
+        for backend in BACKENDS
+    }
+    host = {
+        backend: native_revision(native_repository, backend)
+        for backend in BACKENDS
+    }
+
+    # when
+    patch.write_text("changed")
+
+    # then
+    assert {
+        backend
+        for backend in BACKENDS
+        if native_revision(native_repository, backend, "windows")
+        != previous[backend]
+    } == affected
+    assert all(
+        native_revision(native_repository, backend) == host[backend]
+        for backend in BACKENDS
+    )
+    assert "-win_amd64-" in previous["orca"]

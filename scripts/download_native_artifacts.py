@@ -1,5 +1,5 @@
+import argparse
 import http.client
-import sys
 import tarfile
 import tempfile
 import urllib.error
@@ -79,7 +79,11 @@ def download(request: urllib.request.Request, destination: Path) -> None:
 
 
 def main() -> None:
-    output = Path(sys.argv[1])
+    parser = argparse.ArgumentParser()
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--target", choices=("host", "windows"), default="host")
+    args = parser.parse_args()
+    output = args.output
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as directory:
         temp = Path(directory)
@@ -88,9 +92,12 @@ def main() -> None:
         for backend in BACKENDS:
             archive = temp / "native.tar.gz"
             try:
-                download(artifact_request(backend), archive)
+                download(artifact_request(backend, target=args.target), archive)
                 download_native(
-                    urllib.request.Request(archive.as_uri()), result, backend
+                    urllib.request.Request(archive.as_uri()),
+                    result,
+                    backend,
+                    args.target,
                 )
             except urllib.error.HTTPError as error:
                 if error.code == 404:

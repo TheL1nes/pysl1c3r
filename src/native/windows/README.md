@@ -6,65 +6,32 @@ compiler. On Ubuntu 24.04 the required tools are `git`, `patch`, `cmake`,
 `texinfo`, `python3`, and `g++-mingw-w64-x86-64-posix`. The Wine tests also
 require `wine` and `wine64`.
 
-The following commands use fresh source and build directories. Run them from
-the repository root in Bash; builds are deliberately limited to one compiler
-process because OpenVDB needs substantial memory.
+The dependency builder uses a fresh directory and one compiler process by
+default because OpenVDB needs substantial memory. Run it from the repository
+root and choose the backend:
 
 ```bash
-export LC_ALL=C.UTF-8
-export CMAKE_BUILD_PARALLEL_LEVEL=1
-export SLICER_ENGINE_DEPENDENCY_PARALLEL_LEVEL=1
-root="$PWD"
-build="$root/build/windows-dependencies"
-prusa_source="$build/prusa-source"
-orca_source="$build/orca-source"
-prusa_prefix="$build/prusa"
-orca_prefix="$build/orca"
-mkdir -p "$build"
-
-git init "$prusa_source"
-git -C "$prusa_source" remote add origin https://github.com/prusa3d/PrusaSlicer.git
-git -C "$prusa_source" fetch --depth 1 origin "$(cat src/native/core/prusa-revision.txt)"
-git -C "$prusa_source" checkout --detach FETCH_HEAD
-cp src/native/windows/boost-log-winsock.patch "$prusa_source/deps/+Boost/"
-git -C "$prusa_source" apply "$root/src/native/windows/dependencies.patch"
-
-selection=()
-for dependency in Boost CGAL Cereal CURL Eigen EXPAT GLEW GMP JPEG MPFR NLopt OCCT OpenVDB PNG Qhull TBB Blosc OpenEXR json z3 LibBGCode heatshrink NanoSVG ZLIB; do
-    selection+=("-DPrusaSlicer_deps_SELECT_${dependency}=ON")
-done
-cmake -S "$prusa_source/deps" -B "$build/prusa-build" -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_TOOLCHAIN_FILE="$root/src/native/windows/toolchain.cmake" \
-    -DCMAKE_INSTALL_PREFIX="$prusa_prefix" \
-    -DPrusaSlicer_deps_DEP_INSTALL_PREFIX="$prusa_prefix" \
-    -DPrusaSlicer_deps_SELECT_ALL=OFF -DBUILD_SHARED_LIBS=ON \
-    -DDEP_MAX_THREADS=1 "${selection[@]}"
-cmake --build "$build/prusa-build" --parallel 1
-
-git init "$orca_source"
-git -C "$orca_source" remote add origin https://github.com/SoftFever/OrcaSlicer.git
-git -C "$orca_source" fetch --depth 1 origin "$(cat src/native/core/orca-revision.txt)"
-git -C "$orca_source" checkout --detach FETCH_HEAD
-cp src/native/windows/windows-dll-prefix.cmake "$orca_source/deps/OCCT/"
-git -C "$orca_source" apply "$root/src/native/windows/orca-dependencies.patch"
-mkdir -p "$orca_prefix"
-cp -a "$prusa_prefix/." "$orca_prefix/"
-cmake -S src/native/deps -B "$build/orca-build" -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_TOOLCHAIN_FILE="$root/src/native/windows/toolchain.cmake" \
-    -DCMAKE_INSTALL_PREFIX="$orca_prefix" \
-    -DSLICER_ENGINE_PRUSA_SOURCE="$prusa_source" \
-    -DSLICER_ENGINE_ORCA_SOURCE="$orca_source" \
-    -DSLICER_ENGINE_DEPS_PREFIX="$orca_prefix"
-cmake --build "$build/orca-build" --parallel 1 --target \
-    dep_Eigen dep_Draco dep_CGAL dep_EXPAT dep_Assimp dep_OpenCV dep_OCCT dep_libnoise dep_GLFW dep_OpenSSL
+SLICER_ENGINE_WINDOWS_DEPS_DIRECTORY="$PWD/build/windows-prusa" \
+    bash scripts/windows/build_dependencies.sh prusa
+SLICER_ENGINE_WINDOWS_DEPS_DIRECTORY="$PWD/build/windows-orca" \
+    bash scripts/windows/build_dependencies.sh orca
 ```
+
+To build a backend wheel in a Python environment containing `build`,
+`scikit-build-core` and `pybind11`, run:
+
+```bash
+bash scripts/windows/build_native.sh prusa  # or orca or dragonfruit
+```
+
+The Dragonfruit build also requires the Rust `x86_64-pc-windows-gnu` target.
+The manual `native-build-windows` jobs use the GitLab package registry to reuse
+the unchanged backend's artifact.
 
 The two prefixes are kept separate because the backends use different pinned
 versions of some dependencies, including Open CASCADE. The Orca prefix starts
 with a copy of the Prusa prerequisites and then builds Orca's own dependencies.
-These commands build dependencies only; they do not produce a Windows wheel.
+The dependency builder does not produce a Windows wheel.
 
 The manual `windows-toolchain` GitLab job builds a Dragonfruit-only test wheel
 and verifies its binding and an estimate with Windows Python under Wine. This
