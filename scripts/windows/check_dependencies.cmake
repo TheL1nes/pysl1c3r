@@ -30,8 +30,8 @@ foreach(engine IN ITEMS prusa_slicer orca_slicer dragonfruit)
         MODULES ${modules}
         LIBRARIES ${libraries}
         DIRECTORIES "${lookup}"
-        PRE_EXCLUDE_REGEXES "^python312[.]dll$" "^api-ms-win-.*"
-            "^(advapi32|gdi32|kernel32|secur32|user32|winmm|ws2_32|wsock32|bcrypt|msvcrt|ole32)[.]dll$"
+        PRE_EXCLUDE_REGEXES "^python3(12)?[.]dll$" "^api-ms-win-.*"
+            "^(advapi32|bcrypt|bcryptprimitives|combase|gdi32|iphlpapi|kernel32|msvcrt|netapi32|ntdll|ole32|oleaut32|pdh|powrprof|propsys|psapi|rpcrt4|secur32|shell32|user32|userenv|winmm|ws2_32|wsock32)[.]dll$"
         RESOLVED_DEPENDENCIES_VAR resolved
         UNRESOLVED_DEPENDENCIES_VAR unresolved)
     if(unresolved)
