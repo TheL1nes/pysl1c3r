@@ -141,12 +141,20 @@ native-build-windows:
       build_pid=$!
       while kill -0 "$build_pid" 2>/dev/null; do tail -n 1 build-windows.log; sleep 45; done
       wait "$build_pid" || { tail -n 100 build-windows.log; exit 1; }
-    - python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/*.whl --target windows
+    - |
+      for attempt in 1 2 3; do
+        if python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/*.whl --target windows; then
+          break
+        fi
+        [ "$attempt" -lt 3 ] || exit 1
+        sleep 15
+      done
   artifacts:
     when: always
     expire_in: 3 days
     paths:
       - build-windows.log
+      - dist/*.whl
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       when: manual
