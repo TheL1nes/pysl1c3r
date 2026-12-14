@@ -1,0 +1,145 @@
+diff --git a/deps_src/mcut/include/mcut/internal/tpool.h b/deps_src/mcut/include/mcut/internal/tpool.h
+--- a/deps_src/mcut/include/mcut/internal/tpool.h
++++ b/deps_src/mcut/include/mcut/internal/tpool.h
+@@ -124,7 +124,7 @@ private:
+         return (old_head);
+     }
+ 
+-#if _WIN32 // on windows
++#ifdef _MSC_VER
+     // there is a C26115 warning here, which is by design. The warning is caused by
+     // the fact that our function here has the side effect of locking the mutex "head_mutex"
+     // via the construction of the unique_lock.
+diff --git a/src/libslic3r/CMakeLists.txt b/src/libslic3r/CMakeLists.txt
+index 92c739b..0671848 100644
+--- a/src/libslic3r/CMakeLists.txt
++++ b/src/libslic3r/CMakeLists.txt
+@@ -807,7 +807,9 @@ if (SLIC3R_CAD)
+     target_link_libraries(libslic3r PUBLIC SLVS::slvs)
+ endif ()
+ 
+-if(WIN32)
++if(MINGW)
++    target_link_libraries(libslic3r PRIVATE psapi bcrypt)
++elseif(WIN32)
+     target_link_libraries(libslic3r PRIVATE Psapi.lib bcrypt.lib)
+ endif()
+ 
+diff --git a/src/libslic3r/Emboss.cpp b/src/libslic3r/Emboss.cpp
+index 3a44ef4..1220110 100644
+--- a/src/libslic3r/Emboss.cpp
++++ b/src/libslic3r/Emboss.cpp
+@@ -919,7 +919,7 @@ Point to_point(const stbtt__point &point) {
+ #include <windows.h>
+ #include <wingdi.h>
+ #include <windef.h>
+-#include <WinUser.h>
++#include <winuser.h>
+ 
+ namespace {
+ EmbossStyle create_style(const std::wstring& name, const std::wstring& path) {
+diff --git a/src/libslic3r/Format/bbs_3mf.cpp b/src/libslic3r/Format/bbs_3mf.cpp
+--- a/src/libslic3r/Format/bbs_3mf.cpp
++++ b/src/libslic3r/Format/bbs_3mf.cpp
+@@ -1,3 +1,7 @@
++#ifdef _WIN32
++#include <windows.h>
++#endif
++
+ #include "../libslic3r.h"
+ #include "../Exception.hpp"
+ #include "../IMEXHelpers.hpp"
+diff --git a/src/libslic3r/Print.cpp b/src/libslic3r/Print.cpp
+index c3d4b99..d756059 100644
+--- a/src/libslic3r/Print.cpp
++++ b/src/libslic3r/Print.cpp
+@@ -1,7 +1,7 @@
+ #ifdef _WIN32
+ // Keep this first. A header below reaches boost/regex, whose w32_regex_traits
+ // needs the Win32 types declared already.
+-#include <Windows.h>
++#include <windows.h>
+ #endif
+ 
+ #include "PrintBase.hpp"
+diff --git a/src/libslic3r/Thread.cpp b/src/libslic3r/Thread.cpp
+index 1297849..5ff1985 100644
+--- a/src/libslic3r/Thread.cpp
++++ b/src/libslic3r/Thread.cpp
+@@ -1,6 +1,9 @@
+ #ifdef _WIN32
+ 	#include <windows.h>
+ 	#include <boost/nowide/convert.hpp>
++	#ifdef __MINGW32__
++		#include <pthread.h>
++	#endif
+ #else
+ 	// any posix system
+ 	#include <pthread.h>
+@@ -58,7 +61,7 @@ static bool WindowsGetSetThreadNameAPIInitialize()
+ 	return s_fnSetThreadDescription && s_fnGetThreadDescription;
+ }
+ 
+-#ifndef NDEBUG
++#if !defined(NDEBUG) && defined(_MSC_VER)
+ 	// Use the old way by throwing an exception, so at least in Debug mode the thread names are shown by the debugger.
+ 	static constexpr DWORD MSVC_SEH_EXCEPTION_NAME_THREAD = 0x406D1388;
+ 
+@@ -84,19 +87,19 @@ static bool WindowsGetSetThreadNameAPIInitialize()
+ 		} __except (EXCEPTION_EXECUTE_HANDLER) {
+ 		}
+ 	}
+-#endif // NDEBUG
++#endif
+ 
+ static bool WindowsSetThreadName(HANDLE hThread, const char *thread_name)
+ {
+ 	if (! WindowsGetSetThreadNameAPIInitialize()) {
+-#ifdef NDEBUG
++#if defined(NDEBUG) || !defined(_MSC_VER)
+ 		return false;
+-#else // NDEBUG
++#else
+ 		// Running on Windows 7 or old Windows 7 in debug mode,
+ 		// inform the debugger about the thread name by throwing an SEH.
+ 		WindowsSetThreadNameSEH(hThread, thread_name);
+ 		return true;
+-#endif // NDEBUG
++#endif
+ 	}
+ 
+ 	size_t len = strlen(thread_name);
+@@ -113,7 +116,11 @@ static bool WindowsSetThreadName(HANDLE hThread, const char *thread_name)
+ 
+ bool set_thread_name(std::thread &thread, const char *thread_name)
+ {
++	#ifdef __MINGW32__
++	return WindowsSetThreadName(pthread_gethandle(thread.native_handle()), thread_name);
++	#else
+    	return WindowsSetThreadName(static_cast<HANDLE>(thread.native_handle()), thread_name);
++	#endif
+ }
+ 
+ bool set_thread_name(boost::thread &thread, const char *thread_name)
+diff --git a/src/libslic3r/Time.cpp b/src/libslic3r/Time.cpp
+index a9f3f07..682b5da 100644
+--- a/src/libslic3r/Time.cpp
++++ b/src/libslic3r/Time.cpp
+@@ -15,7 +15,7 @@
+ #include <string>
+ #include <time.h>
+ 
+-#ifdef _MSC_VER
++#ifdef _WIN32
+ #include <map>
+ #endif
+ 
+@@ -47,7 +47,7 @@ namespace __get_put_time_emulation {
+ // compile or do not pass the tests on the build server. If we switch to newer
+ // compilers, this namespace can be deleted with all its content.
+ 
+-#ifdef _MSC_VER
++#ifdef _WIN32
+ // VS2019 implementation fails with ISO8601Z_TIME_FMT.
+ // VS2019 does not have std::strptime either. See bug:
+ // https://developercommunity.visualstudio.com/content/problem/140618/c-stdget-time-not-parsing-correctly.html

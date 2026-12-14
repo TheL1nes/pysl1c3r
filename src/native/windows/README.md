@@ -2,7 +2,7 @@
 
 Build the Windows x86-64 dependencies on Linux with the MinGW-w64 POSIX
 compiler. On Ubuntu 24.04 the required tools are `git`, `patch`, `cmake`,
-`ninja-build`, `build-essential`, `autoconf`, `automake`, `libtool`, `m4`,
+`ninja-build`, `build-essential`, `autoconf`, `automake`, `libtool`, `m4`, `perl`,
 `texinfo`, `python3`, and `g++-mingw-w64-x86-64-posix`. The Wine tests also
 require `wine` and `wine64`.
 
@@ -57,7 +57,7 @@ cmake -S src/native/deps -B "$build/orca-build" -G Ninja \
     -DSLICER_ENGINE_ORCA_SOURCE="$orca_source" \
     -DSLICER_ENGINE_DEPS_PREFIX="$orca_prefix"
 cmake --build "$build/orca-build" --parallel 1 --target \
-    dep_Eigen dep_Draco dep_CGAL dep_EXPAT dep_Assimp dep_OpenCV dep_OCCT dep_libnoise dep_GLFW
+    dep_Eigen dep_Draco dep_CGAL dep_EXPAT dep_Assimp dep_OpenCV dep_OCCT dep_libnoise dep_GLFW dep_OpenSSL
 ```
 
 The two prefixes are kept separate because the backends use different pinned

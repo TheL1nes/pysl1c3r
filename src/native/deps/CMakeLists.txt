@@ -54,6 +54,20 @@ endfunction()
 add_custom_target(dep_Boost)
 add_custom_target(dep_GMP)
 add_custom_target(dep_MPFR)
+if(MINGW)
+    include(ExternalProject)
+    find_program(WINDOWS_OPENSSL_MAKE NAMES make REQUIRED)
+    ExternalProject_Add(dep_OpenSSL
+        URL https://github.com/openssl/openssl/archive/OpenSSL_1_1_1w.tar.gz
+        URL_HASH SHA256=2130e8c2fb3b79d1086186f78e59e8bc8d1a6aedf17ab3907f4cb9ae20918c41
+        CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env CC=gcc-posix
+            <SOURCE_DIR>/Configure mingw64 shared no-asm
+            --cross-compile-prefix=x86_64-w64-mingw32-
+            --prefix=${SLICER_ENGINE_DEPS_PREFIX} --libdir=lib
+        BUILD_IN_SOURCE ON
+        BUILD_COMMAND ${WINDOWS_OPENSSL_MAKE} -j${DEP_MAX_THREADS}
+        INSTALL_COMMAND ${WINDOWS_OPENSSL_MAKE} install_sw)
+endif()
 include("${SLICER_ENGINE_ORCA_SOURCE}/deps/Eigen/Eigen.cmake")
 include("${SLICER_ENGINE_ORCA_SOURCE}/deps/Draco/Draco.cmake")
 include("${SLICER_ENGINE_ORCA_SOURCE}/deps/CGAL/CGAL.cmake")

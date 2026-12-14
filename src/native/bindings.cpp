@@ -1,10 +1,18 @@
 #include "api.hpp"
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#if defined(_WIN32) && !defined(PRUSA)
+#include <OSD_ThreadPool.hxx>
+#endif
 namespace py = pybind11;
 using namespace slicer_engine;
 PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 {
+#if defined(_WIN32) && !defined(PRUSA)
+    // Stop OCCT workers before Windows unloads its DLLs under the loader lock.
+    if (Py_AtExit([] { OSD_ThreadPool::DefaultPool(1)->Init(1); }) != 0)
+        throw std::runtime_error("Failed to register OCCT shutdown");
+#endif
 #ifdef PRUSA
     m.def("render_gcode_layer", [](const std::string& file, unsigned int layer, int width, int height) {
         std::string png;

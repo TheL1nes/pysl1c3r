@@ -9,7 +9,7 @@
 
 - [x] 2.1 Build the Dragonfruit binding for Windows and verify import and estimate in a test wheel installed under Wine.
 - [x] 2.2 Build and package Prusa FDM and SLA bindings for Windows, including STEP dependencies; test import, estimate, slice, export and STEP input from an installed wheel.
-- [ ] 2.3 Build and package the Orca binding for Windows; test import, estimate, slice, export and STEP input from an installed wheel.
+- [x] 2.3 Build and package the Orca binding for Windows; test import, estimate, slice, export and STEP input from an installed wheel.
 - [ ] 2.4 Verify all backends in one Python process, Unicode paths, and recovery after errors under Wine; fix any confirmed DLL loading or runtime issues.
 
 ## 3. Distribution and CI

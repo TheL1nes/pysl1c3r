@@ -6,8 +6,21 @@ file(REMOVE_RECURSE "${lookup}")
 file(MAKE_DIRECTORY "${lookup}")
 set(prefixes "@CMAKE_PREFIX_PATH@")
 set(candidates "@windows_compiler_dlls@")
+if("@module@" STREQUAL "orca")
+    file(GLOB clipper_libraries "@CMAKE_CURRENT_BINARY_DIR@/upstream/deps_src/clipper2/*.dll")
+    list(APPEND candidates ${clipper_libraries})
+endif()
 foreach(prefix IN LISTS prefixes)
     file(GLOB libraries "${prefix}/bin/*.dll" "${prefix}/lib/*.dll")
+    if("@module@" STREQUAL "orca")
+        # Orca uses its own OCCT, even when the prefix also contains Prusa's DLLs.
+        file(GLOB occt_libraries "${prefix}/bin/occt/*.dll")
+        foreach(library IN LISTS occt_libraries)
+            get_filename_component(name "${library}" NAME)
+            list(REMOVE_ITEM libraries "${prefix}/bin/${name}" "${prefix}/lib/${name}")
+        endforeach()
+        list(APPEND libraries ${occt_libraries})
+    endif()
     list(APPEND candidates ${libraries})
 endforeach()
 # Windows DLL names are case-insensitive, unlike the cross-build host.
@@ -28,8 +41,14 @@ foreach(library IN LISTS candidates)
     endforeach()
 endforeach()
 set(directory "${CMAKE_INSTALL_PREFIX}/pysl1c3r/engines/@module@_slicer")
+file(COPY "${directory}/@module@.pyd" DESTINATION "${lookup}")
+set(modules "${lookup}/@module@.pyd")
+if("@module@" STREQUAL "prusa")
+    file(COPY "${directory}/OCCTWrapper.dll" DESTINATION "${lookup}")
+    list(APPEND modules "${lookup}/OCCTWrapper.dll")
+endif()
 file(GET_RUNTIME_DEPENDENCIES
-    MODULES "${directory}/@module@.pyd" "${directory}/OCCTWrapper.dll"
+    MODULES ${modules}
     DIRECTORIES "${lookup}"
     PRE_EXCLUDE_REGEXES "^python312[.]dll$" "^api-ms-win-.*"
         "^(advapi32|gdi32|kernel32|secur32|user32|winmm|ws2_32|wsock32|bcrypt|msvcrt|ole32)[.]dll$"

@@ -1,6 +1,15 @@
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
+@@ -268,7 +268,7 @@ set(output_dlls_RelWithDebInfo "")
+ # libpython resolution: rpath on the OrcaSlicer target (above); the dep
+ # recipe gives the bundled interpreter a self-relative rpath.
+ # --------------------------------------------------------------------------
+-if (WIN32)
++if (WIN32 AND SLIC3R_GUI)
+     # This has to be a separate target due to the windows command line length limits
+     add_custom_target(COPY_DLLS ALL DEPENDS OrcaSlicer)
+ 
 @@ -311,7 +311,7 @@ if (WIN32)
      endif()
  

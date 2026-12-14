@@ -8,6 +8,7 @@ These notices cover dependencies added by the OrcaSlicer integrations:
 - Expat 2.10.0: `expat-2.10.0/COPYING` from the source archive pinned by OrcaSlicer 2.5.3 (SHA-256 `5466a341f9c692ef7a958a6881311be597f8e1ce345984cf78414f54793dea4c`).
 - Assimp 5.4.3: `assimp/LICENSE` from the pinned Assimp release.
 - OpenCV 4.14.0: `opencv/LICENSE` from the pinned OpenCV release.
+- OpenSSL 1.1.1w (Windows): `openssl-1.1.1w/LICENSE` from the pinned OpenSSL source.
 - OpenCascade 8.0.1: `occt/LICENSE_LGPL_21.txt` and `occt/OCCT_LGPL_EXCEPTION.txt` from the pinned source.
 - libnoise 1.0: `libnoise/NOTICE` and `occt/LICENSE_LGPL_21.txt` for the pinned macOS source.
 - Clipper2 2.0.1: `clipper2/LICENSE` and `clipper2/NOTICE`, based on the license and copyright notices in the bundled source files.
