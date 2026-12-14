@@ -191,7 +191,7 @@ test-windows-wine:
     - cp README.md pyproject.toml /tmp/windows-tests/
     - printf '%s\n' "$(winepath -w /tmp/windows-tests)" >> /tmp/python-windows/python312._pth
     - cd /tmp/windows-tests
-    - wine /tmp/python-windows/python.exe -m pytest -o addopts= -q tests/integration/engines
+    - wine /tmp/python-windows/python.exe -m pytest -o addopts= -q tests/integration/engines tests/unit/engines tests/unit/utils
   artifacts:
     when: always
     paths:
