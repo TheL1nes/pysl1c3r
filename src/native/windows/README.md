@@ -74,5 +74,7 @@ partial wheel is not a distributable package.
 Prusa-only test wheel under Wine, including FDM and SLA estimates and slicing,
 3MF export, and STEP input. This partial wheel is not a distributable package.
 
-`scripts/windows/test_mixed.py` checks that Prusa and Orca can read STEP in the
-same Windows Python process. Run it with each backend imported first.
+`scripts/windows/test_mixed.py` checks all three bindings in one Windows Python
+process, including Unicode input paths, error recovery, and the operations in
+the individual backend tests. Run it with Prusa and Orca imported first in
+separate processes. Set `LC_ALL=C.UTF-8` when running Wine on Linux.
