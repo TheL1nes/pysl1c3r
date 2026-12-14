@@ -46,6 +46,7 @@ git init "$orca_source"
 git -C "$orca_source" remote add origin https://github.com/SoftFever/OrcaSlicer.git
 git -C "$orca_source" fetch --depth 1 origin "$(cat src/native/core/orca-revision.txt)"
 git -C "$orca_source" checkout --detach FETCH_HEAD
+cp src/native/windows/windows-dll-prefix.cmake "$orca_source/deps/OCCT/"
 git -C "$orca_source" apply "$root/src/native/windows/orca-dependencies.patch"
 mkdir -p "$orca_prefix"
 cp -a "$prusa_prefix/." "$orca_prefix/"
@@ -72,3 +73,6 @@ partial wheel is not a distributable package.
 `scripts/windows/test_prusa.py` checks the Prusa binding from an installed
 Prusa-only test wheel under Wine, including FDM and SLA estimates and slicing,
 3MF export, and STEP input. This partial wheel is not a distributable package.
+
+`scripts/windows/test_mixed.py` checks that Prusa and Orca can read STEP in the
+same Windows Python process. Run it with each backend imported first.

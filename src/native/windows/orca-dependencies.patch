@@ -19,3 +19,24 @@ diff --git a/deps/Assimp/Assimp.cmake b/deps/Assimp/Assimp.cmake
      set(_assimp_build_zlib "-DASSIMP_BUILD_ZLIB=OFF")
  else()
      set(_assimp_build_zlib "-DASSIMP_BUILD_ZLIB=ON")
+diff --git a/deps/OCCT/OCCT.cmake b/deps/OCCT/OCCT.cmake
+--- a/deps/OCCT/OCCT.cmake
++++ b/deps/OCCT/OCCT.cmake
+@@ -30,6 +30,10 @@ if (IN_GIT_REPO)
+     set(OCCT_DIRECTORY_FLAG --directory ${BINARY_DIR_REL}/dep_OCCT-prefix/src/dep_OCCT)
+ endif ()
+ 
++if(MINGW)
++    set(occt_prefix_arg "-DCMAKE_PROJECT_INCLUDE=${CMAKE_CURRENT_LIST_DIR}/windows-dll-prefix.cmake")
++endif()
++
+ orcaslicer_add_cmake_project(OCCT
+     URL https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_1.zip
+     URL_HASH SHA256=7c033d917ee8f040c0512d289dcc5f02c148889d5bac17c3e25639accb44f0da
+@@ -50,5 +54,6 @@ orcaslicer_add_cmake_project(OCCT
+     CMAKE_ARGS
+         -DCMAKE_CXX_STANDARD=17
++        ${occt_prefix_arg}
+         -DBUILD_LIBRARY_TYPE=${library_build_type}
+         # With the Unix layout, OCCT's resources and licenses go under share/ and its scripts
+         # into bin/occt on Windows too. libslic3r finds the CMake package in lib/cmake/occt.
