@@ -92,6 +92,66 @@ windows-toolchain:
       when: manual
       allow_failure: true
 
+
+native-build-windows:
+  stage: native
+  image: harbor.3dcra.net/dockerhub-proxy/library/ubuntu:24.04
+  needs:
+    - job: python-quality
+      artifacts: false
+  timeout: 6h
+  parallel:
+    matrix:
+      - SLICER_ENGINE_BACKEND: [prusa, orca, dragonfruit]
+  variables:
+    GIT_LFS_SKIP_SMUDGE: "1"
+    LC_ALL: C.UTF-8
+    KUBERNETES_CPU_REQUEST: "500m"
+    KUBERNETES_CPU_LIMIT: "2"
+    KUBERNETES_MEMORY_REQUEST: "1Gi"
+    KUBERNETES_MEMORY_LIMIT: "8Gi"
+    KUBERNETES_HELPER_MEMORY_LIMIT: "1Gi"
+    CMAKE_BUILD_PARALLEL_LEVEL: "1"
+    SLICER_ENGINE_DEPENDENCY_PARALLEL_LEVEL: "1"
+  script:
+    - touch build-windows.log
+    - apt-get update -qq
+    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git python3 > /tmp/apt-windows.log 2>&1 || { tail -n 40 /tmp/apt-windows.log; exit 1; }
+    - if [ -f "${THREE_DCRA_CA:-}" ]; then cp "$THREE_DCRA_CA" /usr/local/share/ca-certificates/3dcra-net-ca.crt; update-ca-certificates; fi
+    - |
+      if python3 scripts/native_artifacts.py exists "$SLICER_ENGINE_BACKEND" --target windows; then
+        echo "Using cached Windows artifact for $SLICER_ENGINE_BACKEND"
+        exit 0
+      else
+        result=$?
+        [ "$result" -eq 1 ] || exit "$result"
+      fi
+    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake curl git ninja-build patch python3-venv unzip g++-mingw-w64-x86-64-posix autoconf automake libtool m4 texinfo > /tmp/apt-windows.log 2>&1 || { tail -n 40 /tmp/apt-windows.log; exit 1; }
+    - |
+      if [ "$SLICER_ENGINE_BACKEND" = dragonfruit ]; then
+        curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+        export PATH="$HOME/.cargo/bin:$PATH"
+        rustup target add x86_64-pc-windows-gnu
+      fi
+    - python3 -m venv /tmp/windows-build-python
+    - /tmp/windows-build-python/bin/pip install build scikit-build-core pybind11
+    - export PATH="/tmp/windows-build-python/bin:$PATH"
+    - |
+      bash scripts/windows/build_native.sh "$SLICER_ENGINE_BACKEND" > build-windows.log 2>&1 &
+      build_pid=$!
+      while kill -0 "$build_pid" 2>/dev/null; do tail -n 1 build-windows.log; sleep 45; done
+      wait "$build_pid" || { tail -n 100 build-windows.log; exit 1; }
+    - python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/*.whl --target windows
+  artifacts:
+    when: always
+    expire_in: 3 days
+    paths:
+      - build-windows.log
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: manual
+      allow_failure: true
+
 release:
   interruptible: false
   needs:
