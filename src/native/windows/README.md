@@ -2,7 +2,7 @@
 
 Build the Windows x86-64 dependencies on Linux with the MinGW-w64 POSIX
 compiler. On Ubuntu 24.04 the required tools are `git`, `patch`, `cmake`,
-`ninja-build`, `build-essential`, `autoconf`, `automake`, `libtool`, `m4`,
+`ninja-build`, `build-essential`, `autoconf`, `automake`, `libtool`, `m4`, `perl`,
 `texinfo`, `python3`, and `g++-mingw-w64-x86-64-posix`. The Wine tests also
 require `wine` and `wine64`.
 
@@ -46,6 +46,7 @@ git init "$orca_source"
 git -C "$orca_source" remote add origin https://github.com/SoftFever/OrcaSlicer.git
 git -C "$orca_source" fetch --depth 1 origin "$(cat src/native/core/orca-revision.txt)"
 git -C "$orca_source" checkout --detach FETCH_HEAD
+cp src/native/windows/windows-dll-prefix.cmake "$orca_source/deps/OCCT/"
 git -C "$orca_source" apply "$root/src/native/windows/orca-dependencies.patch"
 mkdir -p "$orca_prefix"
 cp -a "$prusa_prefix/." "$orca_prefix/"
@@ -57,7 +58,7 @@ cmake -S src/native/deps -B "$build/orca-build" -G Ninja \
     -DSLICER_ENGINE_ORCA_SOURCE="$orca_source" \
     -DSLICER_ENGINE_DEPS_PREFIX="$orca_prefix"
 cmake --build "$build/orca-build" --parallel 1 --target \
-    dep_Eigen dep_Draco dep_CGAL dep_EXPAT dep_Assimp dep_OpenCV dep_OCCT dep_libnoise dep_GLFW
+    dep_Eigen dep_Draco dep_CGAL dep_EXPAT dep_Assimp dep_OpenCV dep_OCCT dep_libnoise dep_GLFW dep_OpenSSL
 ```
 
 The two prefixes are kept separate because the backends use different pinned
@@ -72,3 +73,6 @@ partial wheel is not a distributable package.
 `scripts/windows/test_prusa.py` checks the Prusa binding from an installed
 Prusa-only test wheel under Wine, including FDM and SLA estimates and slicing,
 3MF export, and STEP input. This partial wheel is not a distributable package.
+
+`scripts/windows/test_mixed.py` checks that Prusa and Orca can read STEP in the
+same Windows Python process. Run it with each backend imported first.
