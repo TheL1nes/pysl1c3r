@@ -192,6 +192,7 @@ test-windows-wine:
     - cd /tmp/windows-tests
     - wine /tmp/python-windows/python.exe -m pytest -o addopts= -q tests/integration/engines/test_native_libraries.py::test_distribution_contains_renamed_native_bindings tests/integration/engines/test_native_libraries.py::test_native_lifecycle_without_subprocess tests/integration/engines/test_native_libraries.py::test_failure_does_not_poison_native_engine tests/integration/engines/test_native_libraries.py::test_mixed_engines_recover_after_invalid_models tests/integration/engines/test_native_libraries.py::test_step_with_unicode_path
   artifacts:
+    when: always
     paths:
       - dist/windows/*.whl
     expire_in: 1 week
