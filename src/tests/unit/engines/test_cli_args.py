@@ -97,7 +97,7 @@ def test_file_paths_are_serialized_using_the_existing_option_bases(tmp_path):
 
     assert PrusaPaths(datadir=tmp_path).convert_to_cli_args() == [
         "--datadir",
-        tmp_path.as_posix(),
+        str(tmp_path),
     ]
     assert OrcaPaths(
         load_settings=[tmp_path / "a.ini", tmp_path / "b.ini"]
