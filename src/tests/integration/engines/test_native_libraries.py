@@ -1799,15 +1799,15 @@ import sys
 from pathlib import Path
 from pysl1c3r import OrcaSlicer, PrusaSlicer
 
-locale.setlocale(locale.LC_ALL, 'C.UTF-8')
+locale.setlocale(locale.LC_ALL, '' if sys.platform == 'win32' else 'C.UTF-8')
 if sys.platform == 'darwin':
     locale.setlocale(locale.LC_NUMERIC, 'pl_PL.UTF-8')
     assert locale.localeconv()['decimal_point'] == ','
-encoding = locale.nl_langinfo(locale.CODESET)
+ctype_locale = locale.setlocale(locale.LC_CTYPE)
 decimal_point = locale.localeconv()['decimal_point']
 engine = PrusaSlicer() if sys.argv[2] == 'prusa' else OrcaSlicer()
 engine.estimate(Path(sys.argv[1]))
-assert locale.nl_langinfo(locale.CODESET) == encoding
+assert locale.setlocale(locale.LC_CTYPE) == ctype_locale
 assert locale.localeconv()['decimal_point'] == decimal_point
 """
 

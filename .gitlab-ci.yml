@@ -188,9 +188,10 @@ test-windows-wine:
     - printf '\nLib/site-packages\nimport site\n' >> /tmp/python-windows/python312._pth
     - wine /tmp/python-windows/python.exe -m pip install --no-index --find-links "$(winepath -w /tmp/windows-wheels)" pytest "$(winepath -w dist/windows/*.whl)"
     - mkdir -p /tmp/windows-tests && cp -a src/tests /tmp/windows-tests/tests
+    - cp README.md pyproject.toml /tmp/windows-tests/
     - printf '%s\n' "$(winepath -w /tmp/windows-tests)" >> /tmp/python-windows/python312._pth
     - cd /tmp/windows-tests
-    - wine /tmp/python-windows/python.exe -m pytest -o addopts= -q tests/integration/engines/test_native_libraries.py::test_distribution_contains_renamed_native_bindings tests/integration/engines/test_native_libraries.py::test_native_lifecycle_without_subprocess tests/integration/engines/test_native_libraries.py::test_failure_does_not_poison_native_engine tests/integration/engines/test_native_libraries.py::test_mixed_engines_recover_after_invalid_models tests/integration/engines/test_native_libraries.py::test_step_with_unicode_path
+    - wine /tmp/python-windows/python.exe -m pytest -o addopts= -q tests/integration/engines
   artifacts:
     when: always
     paths:

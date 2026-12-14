@@ -127,7 +127,9 @@ def test_create_project_with_multiple_plates(
         printer=Project3MFPrinter(bed_shape_mm=bed),
     )
     engine = engine_type()
-    output = tmp_path / "project.3mf"
+    output_directory = tmp_path / "żółć"
+    output_directory.mkdir()
+    output = output_directory / "projekt część.3mf"
 
     # when
     engine.create_project(project, output_file_path=output)
