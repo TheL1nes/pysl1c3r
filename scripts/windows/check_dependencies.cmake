@@ -9,10 +9,17 @@ foreach(engine IN ITEMS prusa_slicer orca_slicer dragonfruit)
     if(NOT modules)
         message(FATAL_ERROR "Missing ${engine} binding")
     endif()
+    set(lookup "${WHEEL_DIRECTORY}/../dependency-lookup/${engine}")
+    file(MAKE_DIRECTORY "${lookup}")
+    foreach(library IN LISTS libraries)
+        get_filename_component(name "${library}" NAME)
+        string(TOLOWER "${name}" lower_name)
+        file(CREATE_LINK "${library}" "${lookup}/${lower_name}" SYMBOLIC)
+    endforeach()
     file(GET_RUNTIME_DEPENDENCIES
         MODULES ${modules}
         LIBRARIES ${libraries}
-        DIRECTORIES "${directory}"
+        DIRECTORIES "${lookup}"
         PRE_EXCLUDE_REGEXES "^python312[.]dll$" "^api-ms-win-.*"
             "^(advapi32|gdi32|kernel32|secur32|user32|winmm|ws2_32|wsock32|bcrypt|msvcrt|ole32)[.]dll$"
         RESOLVED_DEPENDENCIES_VAR resolved
