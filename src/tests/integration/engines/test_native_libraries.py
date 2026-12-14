@@ -1003,8 +1003,10 @@ def test_step_with_unicode_path(case, tmp_path, monkeypatch):
     else:
         with ZipFile(result.output_path) as archive:
             assert any(name.endswith(".png") for name in archive.namelist())
+    output_directory = tmp_path / "żółć"
+    output_directory.mkdir()
     project = slicer.export_project(
-        model, output_file_path=tmp_path / "część żółć.3mf"
+        model, output_file_path=output_directory / "część żółć.3mf"
     )
     assert slicer.info(project)[0].volume == pytest.approx(24)
 
