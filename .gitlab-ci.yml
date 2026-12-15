@@ -301,6 +301,7 @@ native-build:
     UV_NATIVE_TLS: "true"
     UV_PYTHON: "3.12"
     CMAKE_BUILD_PARALLEL_LEVEL: "1"
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
     GIT_CLEAN_FLAGS: "-ffdx -e build/native-macos-arm64/"
   before_script:
     - export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
@@ -337,7 +338,17 @@ native-build-macos-arm64:
       fi
     - bash scripts/install_build_dependencies.sh "$SLICER_ENGINE_BACKEND"
     - unset SLICER_ENGINE_NATIVE_DIRECTORY
-    - export SLICER_ENGINE_BUILD_DIRECTORY="$CI_PROJECT_DIR/build/native-macos-arm64/$SLICER_ENGINE_BACKEND"
+    - export SLICER_ENGINE_BUILD_DIRECTORY="$CI_PROJECT_DIR/build/native-macos-arm64/$SLICER_ENGINE_BACKEND-$MACOSX_DEPLOYMENT_TARGET"
+    - |
+      if [ "$SLICER_ENGINE_BACKEND" != dragonfruit ]; then
+        compatibility_revision=$(shasum -a 256 scripts/build_macos_dependencies.sh | cut -c 1-12)
+        compatibility_prefix="$CI_PROJECT_DIR/build/native-macos-arm64/compat-$MACOSX_DEPLOYMENT_TARGET-$compatibility_revision"
+        if ! bash scripts/build_macos_dependencies.sh "$compatibility_prefix" "$compatibility_prefix-build" > "$CI_PROJECT_DIR/build/macos-compat-build.log" 2>&1; then
+          tail -n 100 "$CI_PROJECT_DIR/build/macos-compat-build.log"
+          exit 1
+        fi
+        export CMAKE_PREFIX_PATH="$compatibility_prefix${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+      fi
     - |
       if [ "$SLICER_ENGINE_BACKEND" != dragonfruit ]; then
         dependency_revision=$(shasum -a 256 src/native/core/{boost-locale-source-group,gmp-download,boost-dependency,macos-dynamic-dependencies,macos-dynamic-occt,macos-dynamic-tbb}.patch | shasum -a 256 | cut -c 1-12)
@@ -417,7 +428,9 @@ test-macos-arm64:
       '
     - uv run --no-project --python 3.12 python -m scripts.download_native_artifacts build/prebuilt-native-macos-arm64
     - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native-macos-arm64"
-    - uv build --wheel --out-dir dist/macos -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY"
+    - uv build --wheel --out-dir build/macos-raw -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY"
+    - mkdir -p dist/macos
+    - uvx --from 'delocate>=0.13,<1' delocate-wheel --require-archs arm64 -w dist/macos build/macos-raw/*.whl
     - bash scripts/run_local_tests.sh dist/macos/*.whl -n0 --junitxml="$CI_PROJECT_DIR/build/macos-tests.xml" --cov-report=term-missing --cov-report=xml:"$CI_PROJECT_DIR/build/macos-coverage.xml"
   artifacts:
     when: always

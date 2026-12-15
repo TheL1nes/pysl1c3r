@@ -23,7 +23,19 @@ set(DEP_CMAKE_OPTS
 
 # Reuse Orca's pinned definitions with Prusa's builder, which respects DEP_MAX_THREADS.
 function(orcaslicer_add_cmake_project)
-    if(MINGW AND ARGV0 STREQUAL "libnoise")
+    if(APPLE AND ARGV0 STREQUAL "OpenCV" AND CMAKE_PREFIX_PATH)
+        list(GET CMAKE_PREFIX_PATH 0 prusa_deps_prefix)
+        if(EXISTS "${prusa_deps_prefix}/lib/libjpeg.a" AND EXISTS "${prusa_deps_prefix}/lib/libpng.a")
+            add_cmake_project(${ARGV}
+                CMAKE_ARGS
+                    "-DJPEG_INCLUDE_DIR:PATH=${prusa_deps_prefix}/include"
+                    "-DJPEG_LIBRARY:FILEPATH=${prusa_deps_prefix}/lib/libjpeg.a"
+                    "-DPNG_PNG_INCLUDE_DIR:PATH=${prusa_deps_prefix}/include"
+                    "-DPNG_LIBRARY:FILEPATH=${prusa_deps_prefix}/lib/libpng.a")
+        else()
+            add_cmake_project(${ARGV})
+        endif()
+    elseif(MINGW AND ARGV0 STREQUAL "libnoise")
         add_cmake_project(${ARGV}
             PATCH_COMMAND sed -i
                 -e "s/add_library(libnoise_static STATIC/add_library(libnoise_static SHARED/"

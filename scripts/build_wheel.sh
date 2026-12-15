@@ -59,7 +59,7 @@ case "$platform" in
             done
             brew_prefix="$(brew --prefix)"
             export PATH="$(brew --prefix texinfo)/bin:$PATH"
-            prefix_path="$(brew --prefix openssl@3);$(brew --prefix freetype);$brew_prefix${prefix_path:+;$prefix_path}"
+            prefix_path="${prefix_path:+$prefix_path;}$(brew --prefix openssl@3);$(brew --prefix freetype);$brew_prefix"
         fi
         ;;
     Linux) ;;

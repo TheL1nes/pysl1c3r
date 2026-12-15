@@ -215,6 +215,30 @@ def test_macos_native_revision_tracks_deployment_target(
     assert native_revision(native_repository, "prusa") == default
 
 
+def test_macos_compatibility_dependencies_invalidate_cpp_artifacts(
+    native_repository: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    monkeypatch.setattr(sys, "platform", "darwin")
+    source = native_repository / "scripts/build_macos_dependencies.sh"
+    source.parent.mkdir(parents=True)
+    source.write_text("original")
+    previous = {
+        backend: native_revision(native_repository, backend)
+        for backend in BACKENDS
+    }
+
+    # when
+    source.write_text("changed")
+
+    # then
+    assert {
+        backend
+        for backend in BACKENDS
+        if native_revision(native_repository, backend) != previous[backend]
+    } == {"prusa", "orca"}
+
+
 @pytest.mark.parametrize("backend", ["prusa", "orca", "dragonfruit"])
 def test_native_archive_contains_only_selected_backend(
     native_wheel: Path, tmp_path: Path, backend: Backend

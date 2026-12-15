@@ -295,11 +295,13 @@ physical print quality or compatibility with every system configuration.
 | Ubuntu | x86_64 | 24.04, glibc 2.39 | 1.0.0rc2 |
 | Ubuntu | x86_64 | 26.04, glibc 2.43 | 0.7.1 |
 | macOS | arm64 | 27.2.1 | 1.0.0rc2 |
+| macOS | arm64 | 26.6.2 in a VM | locally built 1.0.0rc3 wheel |
 | Windows Python under Wine | x86_64 | Python 3.12, Wine 9.0 on Linux | 1.0.0rc3 |
 
 The Linux wheel has a `linux_x86_64` tag, which does not encode a minimum glibc
-version. The published macOS wheel has a `macosx_27_0_arm64` tag. macOS 26,
-Intel macOS, Linux arm64, native Windows and other Python versions are unverified.
+version. The published macOS wheel has a `macosx_27_0_arm64` tag; the locally
+tested wheel targets macOS 26. Intel macOS, Linux arm64, native Windows and
+other Python versions are unverified.
 Direct installation from Nexus was tested on Linux and macOS. Nexus access may
 require credentials in `.netrc` and a trusted server certificate.
 The Windows wheel has a `win_amd64` tag. The published 1.0.0rc3 wheel was tested
@@ -408,7 +410,7 @@ Select a local build with `SLICER_ENGINE_BACKEND=prusa bash scripts/build_wheel.
 
 Backend-specific builds produce a wheel; the default all-backend build also produces the source distribution.
 
-The macOS build targets the host architecture (Apple Silicon or Intel) and uses the host macOS major version as its default deployment target; override `MACOSX_DEPLOYMENT_TARGET` to request an older version for testing. It builds pinned native dependencies and uses delocate to bundle external dylibs. Wheels include native libraries and licenses; runtime installation needs no compiler or Homebrew.
+The macOS build targets the host architecture (Apple Silicon or Intel) and uses the host macOS major version as its default deployment target; override `MACOSX_DEPLOYMENT_TARGET` to request an older version for testing. The Apple Silicon CI build targets macOS 26. It builds OpenSSL and XZ from pinned sources for that target and puts them ahead of Homebrew libraries in `CMAKE_PREFIX_PATH`; changing the wheel tag alone cannot make newer libraries compatible with an older system. CI tests the resulting wheel on macOS 27, so operation on macOS 26 remains unverified. Wheels include native libraries and licenses; runtime installation needs no compiler or Homebrew.
 
 Windows wheels are cross-compiled on Linux with the MinGW-w64 x86-64 POSIX
 toolchain and the `x86_64-pc-windows-gnu` Rust target. The build also needs
@@ -423,7 +425,7 @@ The `native-build-windows` matrix builds the three backend archives separately;
 `test-windows-wine` assembles a complete wheel and tests it with Windows Python
 under Wine. See `.gitlab-ci.yml` for the CI environment and commands.
 
-The `native-build-macos-arm64` matrix publishes three backend archives; `test-macos-arm64` assembles and tests a wheel from Registry. For 1.0.0rc3, Linux, macOS and Wine tests must pass before release publishes the wheels. Wrapper release acceptance covers API behavior, agreement with the native backends and package installation; physical-print calibration is outside that scope.
+The `native-build-macos-arm64` matrix publishes three backend archives; `test-macos-arm64` assembles and tests a wheel from Registry. For 1.0.0rc4, Linux, macOS and Wine tests must pass before release publishes the wheels. Wrapper release acceptance covers API behavior, agreement with the native backends and package installation; physical-print calibration is outside that scope.
 
 Tests run against the installed wheel in an isolated environment and cover native slicing and estimation, profiles, supports, Unicode STEP paths, 3MF export and recovery after failed jobs. Python coverage must reach 100%, excluding abstract declarations.
 

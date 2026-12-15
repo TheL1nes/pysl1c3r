@@ -101,6 +101,13 @@ def native_revision(
                 "--",
                 "CMakeLists.txt",
                 "scripts/build_wheel.sh",
+                *(
+                    ["scripts/build_macos_dependencies.sh"]
+                    if sys.platform == "darwin"
+                    and target == "host"
+                    and backend != "dragonfruit"
+                    else []
+                ),
                 "scripts/install_build_dependencies.sh",
                 "scripts/native_artifacts.py",
                 "src/native/core/install_dependencies.cmake.in",
