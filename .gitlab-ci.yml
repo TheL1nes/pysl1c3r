@@ -215,7 +215,13 @@ test-windows-wine:
       needs:
         - job: python-quality
           artifacts: false
-        - job: native-build-windows
+        - job: "native-build-windows: [prusa]"
+          artifacts: false
+          optional: true
+        - job: "native-build-windows: [orca]"
+          artifacts: false
+          optional: true
+        - job: "native-build-windows: [dragonfruit]"
           artifacts: false
           optional: true
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
