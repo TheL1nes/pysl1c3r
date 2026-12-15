@@ -157,15 +157,29 @@ def test_prepare_mesh_rejects_invalid_paths_and_rotation(tmp_path: Path):
     with pytest.raises(FileExistsError):
         engine.prepare_mesh(source).save(output)
     assert output.read_bytes() == b"keep"
-    broken_link = tmp_path / "broken.stl"
-    broken_link.symlink_to(tmp_path / "target.stl")
-    with pytest.raises(FileExistsError):
-        engine.prepare_mesh(source).save(broken_link)
-    assert not (tmp_path / "target.stl").exists()
     corrupt = tmp_path / "corrupt.stl"
     corrupt.write_bytes(b"corrupt")
     with pytest.raises(ModelReadError):
         engine.prepare_mesh(corrupt).save(tmp_path / "mesh.stl")
+
+
+@pytest.mark.native_slicer
+def test_prepare_mesh_rejects_broken_symlink(tmp_path: Path):
+    # given
+    source = tmp_path / "source.stl"
+    source.write_bytes(
+        bytes(80) + struct.pack("<I", 12) + box_triangles((0, 0, 0), (5, 5, 5))
+    )
+    target = tmp_path / "target.stl"
+    broken_link = tmp_path / "broken.stl"
+    broken_link.symlink_to(target)
+    if not broken_link.is_symlink():
+        pytest.skip("This runtime does not expose dangling symlinks to Python.")
+
+    # when / then
+    with pytest.raises(FileExistsError):
+        OrcaSlicer().prepare_mesh(source).save(broken_link)
+    assert not target.exists()
 
 
 @pytest.mark.native_slicer

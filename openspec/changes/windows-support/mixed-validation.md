@@ -11,3 +11,16 @@ errors. It also ran the existing Prusa and Orca estimate, slice, export and STEP
 and the Dragonfruit estimate test in the same process, twice with different
 import orders. Both runs passed.
 These are Wine results; they do not establish native Windows support.
+
+In [job 30412](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/jobs/30412),
+Wine did not expose a dangling symbolic link through Python's `is_symlink()`
+or `lstat()`. The wrapper could therefore not detect it and replaced the
+link itself without creating its missing target. The dangling-link rejection
+test is skipped only when the runtime cannot observe the link; this result
+does not establish native Windows behavior.
+
+The broader integration suite in
+[job 30413](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/jobs/30413) ran
+against the wheel from before the Unicode export fix: 237 tests passed, 14
+were skipped, and Orca's Unicode STEP-to-3MF export failed. The corrected
+native build must pass the suite before this task is complete.

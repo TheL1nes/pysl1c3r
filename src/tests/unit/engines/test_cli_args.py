@@ -62,9 +62,9 @@ def test_input_files_and_repeated_profiles(tmp_path):
         path.touch()
     assert InputOptions(load=configs).convert_to_cli_args() == [
         "--load",
-        str(configs[0]),
+        configs[0].as_posix(),
         "--load",
-        str(configs[1]),
+        configs[1].as_posix(),
     ]
     assert InputOptions()._convert_option_value_by_type(
         "material_profile", ["PLA", "PETG"]
@@ -103,7 +103,7 @@ def test_file_paths_are_serialized_using_the_existing_option_bases(tmp_path):
         load_settings=[tmp_path / "a.ini", tmp_path / "b.ini"]
     ).convert_to_cli_args() == [
         "--load-settings",
-        f"{tmp_path}/a.ini;{tmp_path}/b.ini",
+        f"{(tmp_path / 'a.ini').as_posix()};{(tmp_path / 'b.ini').as_posix()}",
     ]
     assert OrcaPaths(scale=2).convert_to_cli_args() == ["--scale", "2.0"]
 

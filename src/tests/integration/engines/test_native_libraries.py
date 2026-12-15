@@ -1003,8 +1003,10 @@ def test_step_with_unicode_path(case, tmp_path, monkeypatch):
     else:
         with ZipFile(result.output_path) as archive:
             assert any(name.endswith(".png") for name in archive.namelist())
+    output_directory = tmp_path / "żółć"
+    output_directory.mkdir()
     project = slicer.export_project(
-        model, output_file_path=tmp_path / "część żółć.3mf"
+        model, output_file_path=output_directory / "część żółć.3mf"
     )
     assert slicer.info(project)[0].volume == pytest.approx(24)
 
@@ -1797,15 +1799,15 @@ import sys
 from pathlib import Path
 from pysl1c3r import OrcaSlicer, PrusaSlicer
 
-locale.setlocale(locale.LC_ALL, 'C.UTF-8')
+locale.setlocale(locale.LC_ALL, '' if sys.platform == 'win32' else 'C.UTF-8')
 if sys.platform == 'darwin':
     locale.setlocale(locale.LC_NUMERIC, 'pl_PL.UTF-8')
     assert locale.localeconv()['decimal_point'] == ','
-encoding = locale.nl_langinfo(locale.CODESET)
+ctype_locale = locale.setlocale(locale.LC_CTYPE)
 decimal_point = locale.localeconv()['decimal_point']
 engine = PrusaSlicer() if sys.argv[2] == 'prusa' else OrcaSlicer()
 engine.estimate(Path(sys.argv[1]))
-assert locale.nl_langinfo(locale.CODESET) == encoding
+assert locale.setlocale(locale.LC_CTYPE) == ctype_locale
 assert locale.localeconv()['decimal_point'] == decimal_point
 """
 

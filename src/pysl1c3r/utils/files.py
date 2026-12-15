@@ -108,8 +108,8 @@ def reverse_readline(filename: Path | str, chunk_size=4096):
 
             # Emit lines from the end (reverse order)
             for line in reversed(parts[1:]):
-                yield line.decode("utf-8")
+                yield line.removesuffix(b"\r").decode("utf-8")
 
         # Emit the last line
         if buffer:
-            yield buffer.decode("utf-8")
+            yield buffer.removesuffix(b"\r").decode("utf-8")

@@ -61,9 +61,10 @@ def test_filename_matching_uses_best_candidate_and_threshold():
     assert found_the_bast_match("box.stl", []) is None
 
 
-def test_gcode_parsing_and_reverse_lines_across_chunks(tmp_path):
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_gcode_parsing_and_reverse_lines_across_chunks(tmp_path, newline):
     file = tmp_path / "output.gcode"
-    file.write_text("first\nżółć\nlast")
+    file.write_bytes(newline.join(["first", "żółć", "last"]).encode())
     assert [line for line in reverse_readline(file, chunk_size=3)] == [
         "last",
         "żółć",
@@ -76,10 +77,10 @@ def test_gcode_parsing_and_reverse_lines_across_chunks(tmp_path):
 
 def test_gcode_metadata_readers_respect_executable_blocks(tmp_path):
     prusa = tmp_path / "prusa.gcode"
-    prusa.write_text(
-        "G1 X20\n; total filament used [g] = 1.25\n\n"
-        "; prusaslicer_config = begin\n; bed_temperature = 60\n"
-        '; filament type = "PLA"\n'
+    prusa.write_bytes(
+        b"G1 X20\r\n; total filament used [g] = 1.25\r\n\r\n"
+        b"; prusaslicer_config = begin\r\n; bed_temperature = 60\r\n"
+        b'; filament type = "PLA"\r\n'
     )
     assert get_toml_slicer_infomation_from_gcode(prusa) == {
         "total_filament_used_g": "1.25",
@@ -87,11 +88,11 @@ def test_gcode_metadata_readers_respect_executable_blocks(tmp_path):
         "filament_type": "PLA",
     }
     orca = tmp_path / "orca.gcode"
-    orca.write_text(
-        "; HEADER_BLOCK_START\n; bed_temperature = 60\n"
-        "; EXECUTABLE_BLOCK_START\nG1 X20\n; EXECUTABLE_BLOCK_END\n"
-        "; filament used [g]: 1.25\n; custom option: hot: chamber\n"
-        "; model printing time: 2m 3s; total estimated time: 3m 4s\n"
+    orca.write_bytes(
+        b"; HEADER_BLOCK_START\r\n; bed_temperature = 60\r\n"
+        b"; EXECUTABLE_BLOCK_START\r\nG1 X20\r\n; EXECUTABLE_BLOCK_END\r\n"
+        b"; filament used [g]: 1.25\r\n; custom option: hot: chamber\r\n"
+        b"; model printing time: 2m 3s; total estimated time: 3m 4s\r\n"
     )
     assert get_orca_slicer_toml_slicer_infomation_from_gcode(orca) == {
         "bed_temperature": "60",
