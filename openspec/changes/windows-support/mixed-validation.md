@@ -28,3 +28,12 @@ native build was subsequently tested in
 Its dependency inspection completed and the installed wheel passed 471 tests,
 with 14 skipped, using Windows Python under Wine. The Unicode export regression
 also passed in [job 30480](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/jobs/30480).
+
+The 1.0.0rc3 tag's [Windows job 30827](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/jobs/30827)
+passed 471 tests with 14 skipped on Linux x86-64 using Wine 9.0 and Windows
+Python 3.12.10. Its `pysl1c3r-1.0.0rc3-cp312-cp312-win_amd64.whl` has
+SHA-256 `9d6f6dc43ed41d108544a978628da74b9bb44c503b267a4cad90f2ed8289eaae`.
+After publication, [job 30832](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/jobs/30832)
+downloaded the wheel from Nexus, confirmed the same SHA-256, installed it
+directly from Nexus under Wine, and passed 471 tests with 14 skipped on Linux
+x86-64 using Wine 9.0 and Windows Python 3.12.10.
