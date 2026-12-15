@@ -8,7 +8,7 @@ pydantic==2.14.4
     #   pysl1c3r
 pydantic-core==2.50.5
     # via pydantic
-pydantic-extra-types==2.10.6
+pydantic-extra-types==2.11.1
     # via pysl1c3r
 semver==3.2.1
     # via pysl1c3r
