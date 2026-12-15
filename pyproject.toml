@@ -1,6 +1,6 @@
 [project]
 name = "pysl1c3r"
-version = "1.0.0rc2"
+version = "1.0.0rc3"
 description = "Slicer Engine Library"
 license = "AGPL-3.0-or-later"
 readme = "README.md"
