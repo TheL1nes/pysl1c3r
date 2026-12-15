@@ -23,4 +23,8 @@ The broader integration suite in
 [job 30413](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/jobs/30413) ran
 against the wheel from before the Unicode export fix: 237 tests passed, 14
 were skipped, and Orca's Unicode STEP-to-3MF export failed. The corrected
-native build must pass the suite before this task is complete.
+native build was subsequently tested in
+[job 30475](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/jobs/30475).
+Its dependency inspection completed and the installed wheel passed 471 tests,
+with 14 skipped, using Windows Python under Wine. The Unicode export regression
+also passed in [job 30480](https://gitlab.3dcra.eu/l1nes/slicer-engine/-/jobs/30480).

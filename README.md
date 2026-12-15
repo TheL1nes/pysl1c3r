@@ -286,34 +286,30 @@ Operations run in the specified order when `save()` is called. `center()` places
 
 ## Tested platforms
 
-The following checks use the published 0.7.1 wheels and Python 3.12. They cover
+The following checks use Python 3.12 and the packages listed below. They cover
 installation, estimates and representative exports; they do not establish
 physical print quality or compatibility with every system configuration.
 
-| System | Architecture | Tested version |
-| --- | --- | --- |
-| Ubuntu | x86_64 | 24.04, glibc 2.39; 26.04, glibc 2.43 |
-| macOS | arm64 | 27.2.1 |
+| System | Architecture | Tested environment | Package |
+| --- | --- | --- | --- |
+| Ubuntu | x86_64 | 24.04, glibc 2.39 | 1.0.0rc2 |
+| Ubuntu | x86_64 | 26.04, glibc 2.43 | 0.7.1 |
+| macOS | arm64 | 27.2.1 | 1.0.0rc2 |
+| Windows Python under Wine | x86_64 | Python 3.12, Wine 9.0 on Linux | pre-release test wheel |
 
 The Linux wheel has a `linux_x86_64` tag, which does not encode a minimum glibc
 version. The published macOS wheel has a `macosx_27_0_arm64` tag. macOS 26,
-Intel macOS, Linux arm64, Windows and other Python versions are unverified.
-Direct installation from Nexus was tested on both systems. Nexus access may
-require credentials in `.netrc` and a trusted server certificate. On the
-tested Mac, pip's system certificate validation rejected the Nexus certificate;
-installation succeeded with `PIP_CERT` set to the trusted CA bundle and pip's
-`--use-deprecated=legacy-certs` option. TLS verification remained enabled; this
-deprecated option may be removed by pip and does not fix the certificate. The
-observed Nexus certificate lacks the `serverAuth` extended key usage required
-by [Apple's TLS certificate requirements](https://support.apple.com/en-us/103769),
-consistent with the rejection in a controlled macOS certificate test.
-The 1.0.0rc artifacts require separate verification.
+Intel macOS, Linux arm64, native Windows and other Python versions are unverified.
+Direct installation from Nexus was tested on Linux and macOS. Nexus access may
+require credentials in `.netrc` and a trusted server certificate.
+The Windows wheel has a `win_amd64` tag. The pre-release wheel has been tested
+under Wine, not on a native Windows host. Wine results do not establish native Windows support.
 
-If the tested certificate error occurs on macOS, set `PIP_CERT` to the trusted
-CA bundle and run:
+After 1.0.0rc3 is published, install its Windows wheel under Wine with a Python
+3.12 interpreter that has pip and access to Nexus:
 
 ```bash
-python -m pip install --use-deprecated=legacy-certs --only-binary=:all: --index-url https://nexus.3dcra.net/repository/pypi-group/simple pysl1c3r==0.7.1
+wine /path/to/python.exe -m pip install --only-binary=:all: --index-url https://nexus.3dcra.net/repository/pypi-group/simple pysl1c3r==1.0.0rc3
 ```
 
 ## Structure
@@ -412,9 +408,22 @@ Select a local build with `SLICER_ENGINE_BACKEND=prusa bash scripts/build_wheel.
 
 Backend-specific builds produce a wheel; the default all-backend build also produces the source distribution.
 
-The macOS build targets the host architecture (Apple Silicon or Intel) and uses the host macOS major version as its default deployment target; override `MACOSX_DEPLOYMENT_TARGET` to request an older version for testing. It builds pinned native dependencies and uses delocate to bundle external dylibs. Wheels include native libraries and licenses; runtime installation needs no compiler or Homebrew. Windows is currently outside the supported build scope.
+The macOS build targets the host architecture (Apple Silicon or Intel) and uses the host macOS major version as its default deployment target; override `MACOSX_DEPLOYMENT_TARGET` to request an older version for testing. It builds pinned native dependencies and uses delocate to bundle external dylibs. Wheels include native libraries and licenses; runtime installation needs no compiler or Homebrew.
 
-The `native-build-macos-arm64` matrix publishes three backend archives; `test-macos-arm64` assembles and tests a wheel from Registry. The required Linux and macOS tests must pass before release publishes both wheels. Wrapper release acceptance covers API behavior, agreement with the native backends and package installation; physical-print calibration is outside that scope.
+Windows wheels are cross-compiled on Linux with the MinGW-w64 x86-64 POSIX
+toolchain and the `x86_64-pc-windows-gnu` Rust target. The build also needs
+CMake, Ninja, Git, curl, unzip, Python 3.12 and the Python build dependencies.
+For example, build the Prusa backend in a separate directory with:
+
+```bash
+SLICER_ENGINE_WINDOWS_BUILD_DIRECTORY=build/windows-prusa bash scripts/windows/build_native.sh prusa
+```
+
+The `native-build-windows` matrix builds the three backend archives separately;
+`test-windows-wine` assembles a complete wheel and tests it with Windows Python
+under Wine. See `.gitlab-ci.yml` for the CI environment and commands.
+
+The `native-build-macos-arm64` matrix publishes three backend archives; `test-macos-arm64` assembles and tests a wheel from Registry. For 1.0.0rc3, Linux, macOS and Wine tests must pass before release publishes the wheels. Wrapper release acceptance covers API behavior, agreement with the native backends and package installation; physical-print calibration is outside that scope.
 
 Tests run against the installed wheel in an isolated environment and cover native slicing and estimation, profiles, supports, Unicode STEP paths, 3MF export and recovery after failed jobs. Python coverage must reach 100%, excluding abstract declarations.
 
