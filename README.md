@@ -5,7 +5,7 @@ Synchronous Python wrappers for Prusa FDM/SLA and Orca FDM through pybind11, and
 Version 0.7.0 renames the distribution and import package from `slicer-engine` / `slicer_engine` to `pysl1c3r`. Replace the dependency and import paths when upgrading. The old import name is not provided; applications that cannot migrate can continue using 0.6.x. Pickled objects referring to the old package must be loaded with 0.6.x and their data migrated before upgrading.
 
 ```bash
-python -m pip install --only-binary=:all: --index-url https://nexus.3dcra.net/repository/pypi-group/simple pysl1c3r==1.0.0rc3
+python -m pip install --only-binary=:all: --index-url https://nexus.3dcra.net/repository/pypi-group/simple pysl1c3r==1.0.0
 ```
 
 Update both top-level and nested imports:
@@ -299,19 +299,19 @@ physical print quality or compatibility with every system configuration.
 | Windows Python under Wine | x86_64 | Python 3.12, Wine 9.0 on Linux | 1.0.0rc3 |
 
 The Linux wheel has a `linux_x86_64` tag, which does not encode a minimum glibc
-version. The published macOS wheel has a `macosx_27_0_arm64` tag; the locally
-tested wheel targets macOS 26. Intel macOS, Linux arm64, native Windows and
+version. The macOS wheel has a `macosx_26_0_arm64` tag. Intel macOS, Linux
+arm64, native Windows and
 other Python versions are unverified.
 Direct installation from Nexus was tested on Linux and macOS. Nexus access may
 require credentials in `.netrc` and a trusted server certificate.
 The Windows wheel has a `win_amd64` tag. The published 1.0.0rc3 wheel was tested
 under Wine, not on a native Windows host. Wine results do not establish native Windows support.
 
-Install the 1.0.0rc3 Windows wheel under Wine with a Python
+Install the Windows wheel under Wine with a Python
 3.12 interpreter that has pip and access to Nexus:
 
 ```bash
-wine /path/to/python.exe -m pip install --only-binary=:all: --index-url https://nexus.3dcra.net/repository/pypi-group/simple pysl1c3r==1.0.0rc3
+wine /path/to/python.exe -m pip install --only-binary=:all: --index-url https://nexus.3dcra.net/repository/pypi-group/simple pysl1c3r==1.0.0
 ```
 
 ## Structure
@@ -425,7 +425,7 @@ The `native-build-windows` matrix builds the three backend archives separately;
 `test-windows-wine` assembles a complete wheel and tests it with Windows Python
 under Wine. See `.gitlab-ci.yml` for the CI environment and commands.
 
-The `native-build-macos-arm64` matrix publishes three backend archives; `test-macos-arm64` assembles and tests a wheel from Registry. For 1.0.0rc4, Linux, macOS and Wine tests must pass before release publishes the wheels. Wrapper release acceptance covers API behavior, agreement with the native backends and package installation; physical-print calibration is outside that scope.
+The `native-build-macos-arm64` matrix publishes three backend archives; `test-macos-arm64` assembles and tests a wheel from Registry. Linux, macOS and Wine tests must pass before release publishes the wheels. Wrapper release acceptance covers API behavior, agreement with the native backends and package installation; physical-print calibration is outside that scope.
 
 Tests run against the installed wheel in an isolated environment and cover native slicing and estimation, profiles, supports, Unicode STEP paths, 3MF export and recovery after failed jobs. Python coverage must reach 100%, excluding abstract declarations.
 
