@@ -193,9 +193,12 @@ test-windows-wine:
     - uname -sm
     - wine --version
     - python3 -m venv /tmp/wheel-build
-    - /tmp/wheel-build/bin/pip install build scikit-build-core pybind11
+    - /tmp/wheel-build/bin/pip install build scikit-build-core pybind11 wheel
     - python3 -m scripts.download_native_artifacts build/prebuilt-native-windows --target windows
     - _PYTHON_HOST_PLATFORM=win-amd64 /tmp/wheel-build/bin/python -m build --wheel --no-isolation --outdir dist/windows -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$CI_PROJECT_DIR/build/prebuilt-native-windows" -C "cmake.define.CMAKE_TOOLCHAIN_FILE=$CI_PROJECT_DIR/src/native/windows/toolchain.cmake"
+    - /tmp/wheel-build/bin/python -m wheel unpack -d build/windows-unpacked dist/windows/*.whl
+    - find build/windows-unpacked -type f \( -iname '*.dll' -o -iname '*.pyd' \) -exec x86_64-w64-mingw32-strip --strip-unneeded {} +
+    - /tmp/wheel-build/bin/python -m wheel pack -d dist/windows build/windows-unpacked/pysl1c3r-*
     - sha256sum dist/windows/*.whl
     - unzip -q dist/windows/*.whl -d build/windows-wheel
     - cmake -D "WHEEL_DIRECTORY=$CI_PROJECT_DIR/build/windows-wheel" -P scripts/windows/check_dependencies.cmake
@@ -264,8 +267,7 @@ release:
         git push --dry-run origin "refs/tags/$release_version"
       fi
     - |
-      size_limit="${PYPI_MAX_FILE_SIZE_BYTES:-104857600}"
-      case "$size_limit" in ''|*[!0-9]*) echo "Invalid PyPI file size limit"; exit 1;; esac
+      size_limit=104857600
       for file in dist/*.whl dist/*.tar.gz dist/macos/*.whl dist/windows/*.whl; do
         [ -f "$file" ] || { echo "Missing release file: $file"; exit 1; }
         [ "$(wc -c < "$file")" -le "$size_limit" ] || { echo "PyPI file size limit exceeded: $file"; exit 1; }
@@ -494,11 +496,15 @@ test:
     - cat /etc/ssl/certs/ca-certificates.crt "$THREE_DCRA_CA" > /tmp/slicer-engine-ca-bundle.crt
     - export SSL_CERT_FILE=/tmp/slicer-engine-ca-bundle.crt UV_NATIVE_TLS=true
     - apt-get -o Acquire::https::CaInfo="$SSL_CERT_FILE" update
-    - apt-get -o Acquire::https::CaInfo="$SSL_CERT_FILE" install -y --no-install-recommends git libatomic1 g++ libtbb-dev
+    - apt-get -o Acquire::https::CaInfo="$SSL_CERT_FILE" install -y --no-install-recommends git libatomic1 g++ libtbb-dev advancecomp
   script:
     - python -m scripts.download_native_artifacts build/prebuilt-native
     - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native"
     - uv build --wheel --out-dir dist -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY"
+    - uvx --from wheel wheel unpack -d build/linux-unpacked dist/*.whl
+    - find build/linux-unpacked -type f \( -name '*.so' -o -name '*.so.*' \) -exec strip --strip-unneeded {} +
+    - uvx --from wheel wheel pack -d dist build/linux-unpacked/pysl1c3r-*
+    - advzip -z -3 -i 2 dist/*.whl
     - bash scripts/run_local_tests.sh dist/*.whl -n0
   artifacts:
     paths:
@@ -533,10 +539,12 @@ source-distribution:
     - |
       archive_contents=$(tar -tzf dist/*.tar.gz)
       printf '%s\n' "$archive_contents" | grep -F '/src/native/core/prusa-obj-diagnostics.patch' || exit 1
-      for source in V7_6_1.zip V8_0_1.zip prusa-occt-toolkit.cmake orca-0001.patch orca-0002.patch \
-        opencascade_7.6.3+dfsg1.orig.tar.xz opencascade_7.6.3+dfsg1-7.1build1.debian.tar.xz opencascade_7.6.3+dfsg1-7.1build1.dsc; do
+      for source in occt-sources.tar.xz prusa-occt-toolkit.cmake orca-0001.patch orca-0002.patch \
+        opencascade_7.6.3+dfsg1-7.1build1.debian.tar.xz opencascade_7.6.3+dfsg1-7.1build1.dsc; do
         printf '%s\n' "$archive_contents" | grep -F "/src/native/occt-sources/$source" || exit 1
       done
+      occt_archive=$(printf '%s\n' "$archive_contents" | grep -F '/src/native/occt-sources/occt-sources.tar.xz')
+      tar -xOzf dist/*.tar.gz "$occt_archive" | python -c 'import sys, tarfile; roots = {member.name.split("/")[0] for member in tarfile.open(fileobj=sys.stdin.buffer, mode="r|xz")}; assert {"OCCT-7_6_1", "OCCT-8_0_1", "occt-V7_6_3"} <= roots'
       for source in prusa orca; do
         source_archive=$(printf '%s\n' "$archive_contents" | grep -F "/src/native/upstream-sources/$source.tar.gz")
         source_contents=$(tar -xOzf dist/*.tar.gz "$source_archive" | tar -tzf -)

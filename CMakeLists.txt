@@ -5,19 +5,23 @@ if(SKBUILD_STATE STREQUAL "sdist")
     file(MAKE_DIRECTORY "${occt_sources}")
     file(DOWNLOAD
         https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V7_6_1.zip
-        "${occt_sources}/V7_6_1.zip"
+        "${CMAKE_CURRENT_BINARY_DIR}/V7_6_1.zip"
         EXPECTED_HASH SHA256=b7cf65430d6f099adc9df1749473235de7941120b5b5dd356067d12d0909b1d3
         TLS_VERIFY ON)
     file(DOWNLOAD
         https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_1.zip
-        "${occt_sources}/V8_0_1.zip"
+        "${CMAKE_CURRENT_BINARY_DIR}/V8_0_1.zip"
         EXPECTED_HASH SHA256=7c033d917ee8f040c0512d289dcc5f02c148889d5bac17c3e25639accb44f0da
         TLS_VERIFY ON)
     file(DOWNLOAD
         https://archive.ubuntu.com/ubuntu/pool/universe/o/opencascade/opencascade_7.6.3+dfsg1.orig.tar.xz
-        "${occt_sources}/opencascade_7.6.3+dfsg1.orig.tar.xz"
+        "${CMAKE_CURRENT_BINARY_DIR}/opencascade_7.6.3+dfsg1.orig.tar.xz"
         EXPECTED_HASH SHA256=03967cfbcbc4b2439b0c7605599f2ae0770b539d937ef0c0c0d3c0006d51d50e
         TLS_VERIFY ON)
+    find_package(Python REQUIRED COMPONENTS Interpreter)
+    execute_process(COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/pack_occt_sources.py"
+        "${CMAKE_CURRENT_BINARY_DIR}" "${occt_sources}/occt-sources.tar.xz"
+        COMMAND_ERROR_IS_FATAL ANY)
     file(DOWNLOAD
         https://archive.ubuntu.com/ubuntu/pool/universe/o/opencascade/opencascade_7.6.3+dfsg1-7.1build1.debian.tar.xz
         "${occt_sources}/opencascade_7.6.3+dfsg1-7.1build1.debian.tar.xz"
