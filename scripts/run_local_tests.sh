@@ -22,7 +22,8 @@ tar -C "$project_directory/src" --exclude='native/occt-sources' -cf - native \
     | tar -C "$suite_directory/src" -xf -
 cp -R "$project_directory/scripts/schema_generation" "$suite_directory/scripts/schema_generation"
 cp "$project_directory/scripts/native_artifacts.py" \
-    "$project_directory/scripts/download_native_artifacts.py" "$suite_directory/scripts/"
+    "$project_directory/scripts/download_native_artifacts.py" \
+    "$project_directory/scripts/pack_occt_sources.py" "$suite_directory/scripts/"
 cp "$project_directory/pyproject.toml" "$project_directory/README.md" "$suite_directory/"
 cd "$suite_directory"
 export PYTHONPATH="$suite_directory"
