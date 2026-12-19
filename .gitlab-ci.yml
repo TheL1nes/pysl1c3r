@@ -29,6 +29,13 @@ include:
     inputs:
       job_name: release
       stage: release
+      index_url: https://pypi.org/simple
+      repository_url: https://upload.pypi.org/legacy/
+      username: __token__
+      password: $OFFICIAL_PYPI_PUSH
+      cert: ""
+      internal_ca: false
+      apt_packages: git curl
 
 python-quality:
   cache: []
@@ -157,6 +164,7 @@ native-build-windows:
       - dist/*.whl
   rules:
     - if: $CI_COMMIT_TAG
+    - if: '$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "renovate/dependencies" || ($CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_TITLE =~ /^Merge branch .renovate\/dependencies. into /)'
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       when: manual
       allow_failure: true
@@ -211,7 +219,7 @@ test-windows-wine:
       - dist/windows/*.whl
     expire_in: 1 week
   rules:
-    - if: $CI_COMMIT_TAG
+    - if: '$CI_COMMIT_TAG || $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "renovate/dependencies" || ($CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_TITLE =~ /^Merge branch .renovate\/dependencies. into /)'
       needs:
         - job: python-quality
           artifacts: false
@@ -230,6 +238,10 @@ test-windows-wine:
 
 release:
   interruptible: false
+  resource_group: pypi-release
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^[1-9][0-9]*\.[0-9]+\.[0-9]+$/'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_TITLE =~ /^Merge branch .renovate\/dependencies. into /'
   needs:
     - job: test
       artifacts: true
@@ -240,10 +252,27 @@ release:
     - job: test-windows-wine
       artifacts: true
   script:
-    - cat /etc/ssl/certs/ca-certificates.crt "$THREE_DCRA_CA" > /tmp/slicer-engine-ca-bundle.crt
-    - export SSL_CERT_FILE=/tmp/slicer-engine-ca-bundle.crt
+    - export release_version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+    - printf '%s\n' "$release_version" | grep -Eq '^[1-9][0-9]*\.[0-9]+\.[0-9]+$' || { echo "Invalid release version"; exit 1; }
+    - if [ -n "$CI_COMMIT_TAG" ] && [ "$CI_COMMIT_TAG" != "$release_version" ]; then echo "Tag does not match project version"; exit 1; fi
+    - |
+      status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "https://pypi.org/pypi/pysl1c3r/$release_version/json")
+      if [ "$status" != 404 ]; then echo "PyPI version already exists or could not be checked: $status"; exit 1; fi
+    - |
+      if [ -z "$CI_COMMIT_TAG" ]; then
+        git tag "$release_version" "$CI_COMMIT_SHA"
+        git push --dry-run origin "refs/tags/$release_version"
+      fi
+    - |
+      size_limit="${PYPI_MAX_FILE_SIZE_BYTES:-104857600}"
+      case "$size_limit" in ''|*[!0-9]*) echo "Invalid PyPI file size limit"; exit 1;; esac
+      for file in dist/*.whl dist/*.tar.gz dist/macos/*.whl dist/windows/*.whl; do
+        [ -f "$file" ] || { echo "Missing release file: $file"; exit 1; }
+        [ "$(wc -c < "$file")" -le "$size_limit" ] || { echo "PyPI file size limit exceeded: $file"; exit 1; }
+      done
     - uvx twine check dist/*.whl dist/*.tar.gz dist/macos/*.whl dist/windows/*.whl
     - uvx twine upload --non-interactive dist/*.whl dist/*.tar.gz dist/macos/*.whl dist/windows/*.whl
+    - if [ -z "$CI_COMMIT_TAG" ]; then git push origin "refs/tags/$release_version"; fi
 
 native-build:
   stage: native
