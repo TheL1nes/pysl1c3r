@@ -21,13 +21,6 @@ python -m pip install pysl1c3r
 ```
 
 The PyPI release currently provides a wheel for macOS 26+ on Apple Silicon.
-Linux and Windows wheels are available from the L1nes Nexus registry, which
-may require credentials and a trusted certificate:
-
-```bash
-python -m pip install --only-binary=:all: \
-  --index-url https://nexus.3dcra.net/repository/pypi-group/simple pysl1c3r
-```
 
 See the [installation notes](https://dev.l1nes.com/pysl1c3r/guide/) for
 platform support and build instructions.
@@ -62,7 +55,59 @@ The [user guide](https://dev.l1nes.com/pysl1c3r/guide/) covers examples,
 supported formats, backend differences and limitations. The
 [API overview](https://dev.l1nes.com/pysl1c3r/api/) describes settings and results.
 
+Create a project for PrusaSlicer FDM or OrcaSlicer from models:
+
+```python
+from pathlib import Path
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.project_3mf import (
+    Project3MFCreate, Project3MFCreateObject, Project3MFCreatePart,
+    Project3MFCreatePlate, Project3MFMaterialSlot, Project3MFPrinter,
+)
+
+project = Project3MFCreate(
+    plates=[Project3MFCreatePlate(plate_id=1, objects=[
+        Project3MFCreateObject(parts=[
+            Project3MFCreatePart(file_path=Path("model.stl"), material_slot=1)
+        ])
+    ])],
+    material_slots=[
+        Project3MFMaterialSlot(slot=1, color="#FF0000", material="PLA"),
+        Project3MFMaterialSlot(slot=2, color="#00FF00", material="PLA"),
+    ],
+    printer=Project3MFPrinter(bed_shape_mm=[(0, 0), (200, 0), (200, 200), (0, 200)]),
+)
+OrcaSlicer().create_project(project, output_file_path=Path("project.3mf"))
+```
+
+## Painting 3MF regions
+
+`paint_3mf` writes a separate project. Regions refer to a model path, object ID and zero-based triangle indices from that object's mesh; every instance of the same mesh is affected. Material paint selects a configured filament slot and can be removed with `material_slot=None`.
+
+Open the resulting file directly in the slicer matching its format to keep its project settings and plates. Passing an existing project through the engine's `export_project` may discard filament settings and plate metadata.
+
+```python
+from pathlib import Path
+from pysl1c3r.schemas.engines.project_3mf import (
+    Project3MFPaintMaterial, Project3MFPaintRegion,
+)
+from pysl1c3r.utils.project_3mf import inspect_3mf_structure, paint_3mf
+
+source = Path("project.3mf")
+mesh = inspect_3mf_structure(source).instances[0].placed_objects[0]
+region = Project3MFPaintRegion(
+    model_path=mesh.model_path, object_id=mesh.object_id, triangle_indices=(0, 1),
+)
+result = paint_3mf(
+    source, Project3MFPaintMaterial(region=region, material_slot=2),
+    output_file_path=Path("painted.3mf"),
+)
+print(result.possibly_stale_entries)
+```
+
 ## License
 
 AGPL-3.0-or-later. Native backends and dependencies include their own license
 notices, which are included in the wheel.
+
+This software is based in part on the work of the Independent JPEG Group.
