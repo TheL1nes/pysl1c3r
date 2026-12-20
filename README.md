@@ -12,6 +12,10 @@ Use PrusaSlicer, OrcaSlicer and Dragonfruit from Python to inspect models,
 estimate material and print time, and prepare print files. Native bindings run
 in the Python process; no slicer application or CLI subprocess is required.
 
+The public Python API has 100% type completeness, checked with Pyright
+(excluding external packages). Python code has 100% line coverage, enforced in
+CI.
+
 ## Install
 
 Python 3.12 is required. Install from PyPI:

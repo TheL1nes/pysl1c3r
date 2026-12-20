@@ -44,7 +44,20 @@ class PrusaMeshWriter:
         triangle_range: tuple[int, int] | None = None,
     ) -> None:
         self.object_id = object_id
-        self.transform = transform.values
+        self.transform: tuple[
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+            float,
+        ] = transform.values
         matrix = self.transform
         determinant = (
             matrix[0] * (matrix[4] * matrix[8] - matrix[5] * matrix[7])
@@ -55,19 +68,19 @@ class PrusaMeshWriter:
             raise ValueError(
                 "Singular component transform cannot be normalized"
             )
-        self.reverse_winding = determinant < 0
+        self.reverse_winding: bool = determinant < 0
         self.vertices = vertices
         self.triangles = triangles
         self.vertex_offset = vertex_offset
-        self.vertex_count = 0
-        self.triangle_count = 0
-        self.mesh_triangle_count = 0
+        self.vertex_count: int = 0
+        self.triangle_count: int = 0
+        self.mesh_triangle_count: int = 0
         self.triangle_range = triangle_range
-        self.property_overrides = False
-        self.face_properties = False
+        self.property_overrides: bool = False
+        self.face_properties: bool = False
         self.elements: list[str] = []
-        self.active = False
-        self.found = False
+        self.active: bool = False
+        self.found: bool = False
 
     def start(self, tag: str, attrs: dict[str, str]) -> None:
         self.elements.append(tag)

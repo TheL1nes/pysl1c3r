@@ -36,18 +36,20 @@ class DragonfruitSlicer(
         super().__init__(
             slicer_settings=slicer_settings or DragonfruitSlicerSettings()
         )
-        self.model_info = DragonfruitModelInfo(
+        self.model_info: DragonfruitModelInfo = DragonfruitModelInfo(
             slicer_settings=self.slicer_settings
         )
-        self.model_validator = DragonfruitModelValidator(
-            slicer_settings=self.slicer_settings, model_info=self.model_info
+        self.model_validator: DragonfruitModelValidator = (
+            DragonfruitModelValidator(
+                slicer_settings=self.slicer_settings, model_info=self.model_info
+            )
         )
-        self.slicer = DragonfruitSlicerSlicer(
+        self.slicer: DragonfruitSlicerSlicer = DragonfruitSlicerSlicer(
             slicer_settings=self.slicer_settings,
             model_validator=self.model_validator,
         )
-        self.project_exporter = DragonfruitProjectExporter(
-            slicer_settings=self.slicer_settings
+        self.project_exporter: DragonfruitProjectExporter = (
+            DragonfruitProjectExporter(slicer_settings=self.slicer_settings)
         )
 
     def info(self, *files: Path) -> list[ModelInfo]:

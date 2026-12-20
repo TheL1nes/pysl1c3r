@@ -7,8 +7,12 @@ __all__ = [
     "get_toml_slicer_infomation_from_gcode",
 ]
 
+type TomlStringTable = dict[str, str | TomlStringTable]
 
-def get_toml_slicer_infomation_from_gcode(filename: Path | str):
+
+def get_toml_slicer_infomation_from_gcode(
+    filename: Path | str,
+) -> TomlStringTable:
     raw_ps_string = ""
     for line in reverse_readline(filename):
         if line:

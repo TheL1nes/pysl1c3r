@@ -58,7 +58,7 @@ SCALARS = {
 }
 HEADER = """# Generated from native definitions. Regenerate instead of editing.
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, ClassVar, Literal
 from pydantic import AliasChoices, ConfigDict, Field, model_validator
 from pysl1c3r.core import BasePrusaSlicerOptions, BaseOrcaSlicerOptions, BaseSliceSettings, BaseSlicerResult
 
@@ -167,7 +167,7 @@ def read_cpp_settings(
 def render_model(name: str, fields: list[FieldDefinition], base: str) -> str:
     lines = [
         f"class {name}({base}):",
-        "    model_config = ConfigDict(extra='forbid', populate_by_name=True, validate_default=True, strict=True, allow_inf_nan=False"
+        "    model_config: ClassVar[ConfigDict] = ConfigDict(extra='forbid', populate_by_name=True, validate_default=True, strict=True, allow_inf_nan=False"
         + (", from_attributes=True" if base == "BaseSlicerResult" else "")
         + ")",
     ]
@@ -197,7 +197,7 @@ def render_model(name: str, fields: list[FieldDefinition], base: str) -> str:
         "",
         "    @model_validator(mode='before')",
         "    @classmethod",
-        "    def validate_model_before_init(cls, data: Any) -> Any:",
+        "    def validate_model_before_init[T](cls, data: T) -> T:",
         "        return data",
     ]
     return "\n".join(lines) + "\n\n"

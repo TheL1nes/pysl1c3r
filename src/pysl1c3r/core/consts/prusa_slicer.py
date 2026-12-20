@@ -90,6 +90,7 @@ MAP_ID_TO_PRUSA_SLICER_SLA_STATUS: ConstType[
     dict[tuple[str, int], PrusaSlicerSLAStatusEnum]
 ] = {}
 
+enum_value: PrusaSlicerSLAStatusEnum
 for enum_value in PrusaSlicerSLAStatusEnum:
     if len(enum_value.value) == 3:
         MAP_ID_TO_PRUSA_SLICER_SLA_STATUS.update(

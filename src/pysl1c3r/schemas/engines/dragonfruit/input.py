@@ -1,5 +1,5 @@
 # Generated from native definitions. Regenerate instead of editing.
-from typing import Annotated, Any
+from typing import Annotated, ClassVar
 
 from pydantic import AliasChoices, ConfigDict, Field, model_validator
 
@@ -7,7 +7,7 @@ from pysl1c3r.core import BaseSliceSettings
 
 
 class Settings(BaseSliceSettings):
-    model_config = ConfigDict(
+    model_config: ClassVar[ConfigDict] = ConfigDict(
         extra="forbid",
         populate_by_name=True,
         validate_default=True,
@@ -86,12 +86,12 @@ class Settings(BaseSliceSettings):
 
     @model_validator(mode="before")
     @classmethod
-    def validate_model_before_init(cls, data: Any) -> Any:
+    def validate_model_before_init[T](cls, data: T) -> T:
         return data
 
 
 class SliceJobV3(BaseSliceSettings):
-    model_config = ConfigDict(
+    model_config: ClassVar[ConfigDict] = ConfigDict(
         extra="forbid",
         populate_by_name=True,
         validate_default=True,
@@ -170,7 +170,7 @@ class SliceJobV3(BaseSliceSettings):
 
     @model_validator(mode="before")
     @classmethod
-    def validate_model_before_init(cls, data: Any) -> Any:
+    def validate_model_before_init[T](cls, data: T) -> T:
         return data
 
 

@@ -1,5 +1,6 @@
 from pathlib import Path
 from tempfile import gettempdir
+from typing import ClassVar
 from uuid import uuid4
 
 from pysl1c3r.core import PATH_TO_PRUSA_SLICER_SLA_DATADIR, PrintTechnology
@@ -27,7 +28,7 @@ __all__ = ["PSSLASlicer"]
 class PSSLASlicer(
     PSCommonSlicer[PSSLASlicerSettings, PSSLASliceSettings, PSSLAModelValidator]
 ):
-    profile_directories = (
+    profile_directories: ClassVar[tuple[Path, Path, Path]] = (
         PATH_TO_PRUSA_SLICER_SLA_DATADIR / "printer",
         PATH_TO_PRUSA_SLICER_SLA_DATADIR / "sla_print",
         PATH_TO_PRUSA_SLICER_SLA_DATADIR / "sla_material",

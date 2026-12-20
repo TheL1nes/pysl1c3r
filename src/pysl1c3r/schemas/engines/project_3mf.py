@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 from pydantic import (
     BaseModel,
@@ -114,7 +114,7 @@ class Project3MFSettings(BaseModel):
 
 
 class Project3MFMaterialSlot(BaseSlicerResult):
-    model_config = ConfigDict(allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(allow_inf_nan=False)
 
     source: Project3MFSource = Project3MFSource.BAMBU_COMPATIBLE
     slot: int = Field(ge=1)
@@ -130,7 +130,7 @@ class Project3MFMaterialSlot(BaseSlicerResult):
 
 
 class Project3MFPrinter(BaseSlicerResult):
-    model_config = ConfigDict(allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(allow_inf_nan=False)
 
     source: Project3MFSource = Project3MFSource.BAMBU_COMPATIBLE
     model: str | None = None
@@ -162,7 +162,7 @@ class Project3MFColorGroup(BaseSlicerResult):
 
 
 class Project3MFTransform(BaseSlicerResult):
-    model_config = ConfigDict(allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(allow_inf_nan=False)
 
     values: tuple[
         float,
@@ -181,7 +181,7 @@ class Project3MFTransform(BaseSlicerResult):
 
 
 class Project3MFPaintRegion(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", frozen=True)
 
     model_path: str = Field(min_length=1)
     object_id: int = Field(ge=1)
@@ -191,7 +191,7 @@ class Project3MFPaintRegion(BaseModel):
 
 
 class Project3MFPaintMaterial(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", frozen=True)
 
     region: Project3MFPaintRegion
     material_slot: int | None = Field(ge=1)
@@ -203,7 +203,7 @@ class Project3MFPaintResult(BaseSlicerResult):
 
 
 class Project3MFCreatePart(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     file_path: FilePath
     name: str | None = None
@@ -212,7 +212,7 @@ class Project3MFCreatePart(BaseModel):
 
 
 class Project3MFCreateObject(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     parts: list[Project3MFCreatePart] = Field(min_length=1)
     name: str | None = None
@@ -220,7 +220,7 @@ class Project3MFCreateObject(BaseModel):
 
 
 class Project3MFCreatePlate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     plate_id: int = Field(ge=1)
     objects: list[Project3MFCreateObject] = Field(min_length=1)
@@ -228,7 +228,7 @@ class Project3MFCreatePlate(BaseModel):
 
 
 class Project3MFCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     plates: list[Project3MFCreatePlate] = Field(min_length=1)
     material_slots: list[Project3MFMaterialSlot] = Field(default_factory=list)
@@ -339,7 +339,7 @@ class Project3MFPreview(BaseSlicerResult):
 
 
 class Project3MFSavedMaterial(BaseSlicerResult):
-    model_config = ConfigDict(allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(allow_inf_nan=False)
 
     slot: int = Field(ge=1)
     length_m: float | None = Field(default=None, ge=0)
@@ -347,7 +347,7 @@ class Project3MFSavedMaterial(BaseSlicerResult):
 
 
 class Project3MFSavedEstimate(BaseSlicerResult):
-    model_config = ConfigDict(allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(allow_inf_nan=False)
 
     source: Project3MFSource = Project3MFSource.BAMBU_COMPATIBLE
     plate_id: int = Field(ge=1)

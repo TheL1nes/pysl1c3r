@@ -65,9 +65,9 @@ class BasePrusaSlicer(
 
     def __init__(self, *, slicer_settings: SlicerSettingsType):
         super().__init__(slicer_settings=slicer_settings)
-        self.model_info = PSModelInfo[SlicerSettingsType](
-            slicer_settings=self.slicer_settings
-        )
+        self.model_info: PSModelInfo[SlicerSettingsType] = PSModelInfo[
+            SlicerSettingsType
+        ](slicer_settings=self.slicer_settings)
 
     def info(self, *files: Path) -> list[PSModelInfomation]:
         return self.model_info.info(*files)
@@ -109,16 +109,18 @@ class PrusaSlicer(
         super().__init__(
             slicer_settings=slicer_settings or PSFDMSlicerSettings()
         )
-        self.model_validator = PSFDMModelValidator(
+        self.model_validator: PSFDMModelValidator = PSFDMModelValidator(
             slicer_settings=self.slicer_settings, model_info=self.model_info
         )
-        self.slicer = PSFDMSlicer(
+        self.slicer: PSCommonSlicer[
+            PSFDMSlicerSettings, PSFDMSliceSettings, PSFDMModelValidator
+        ] = PSFDMSlicer(
             slicer_settings=self.slicer_settings,
             model_validator=self.model_validator,
         )
-        self.project_exporter = PSFDMProjectExporter(
-            slicer_settings=self.slicer_settings
-        )
+        self.project_exporter: BaseProjectExporter[
+            PSFDMSlicerSettings, PSFDMModelValidator
+        ] = PSFDMProjectExporter(slicer_settings=self.slicer_settings)
 
     def create_project(
         self, project: Project3MFCreate, *, output_file_path: Path
@@ -149,13 +151,15 @@ class PrusaSlicerSLA(
         super().__init__(
             slicer_settings=slicer_settings or PSSLASlicerSettings()
         )
-        self.model_validator = PSSLAModelValidator(
+        self.model_validator: PSSLAModelValidator = PSSLAModelValidator(
             slicer_settings=self.slicer_settings, model_info=self.model_info
         )
-        self.slicer = PSSLASlicer(
+        self.slicer: PSCommonSlicer[
+            PSSLASlicerSettings, PSSLASliceSettings, PSSLAModelValidator
+        ] = PSSLASlicer(
             slicer_settings=self.slicer_settings,
             model_validator=self.model_validator,
         )
-        self.project_exporter = PSSLAProjectExporter(
-            slicer_settings=self.slicer_settings
-        )
+        self.project_exporter: BaseProjectExporter[
+            PSSLASlicerSettings, PSSLAModelValidator
+        ] = PSSLAProjectExporter(slicer_settings=self.slicer_settings)

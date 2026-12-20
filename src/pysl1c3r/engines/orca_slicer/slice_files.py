@@ -1,6 +1,8 @@
 from contextlib import contextmanager
+from enum import Enum
 from pathlib import Path
-from typing import Any
+
+from pydantic import JsonValue
 
 from pysl1c3r.core import (
     ORCA_SLICER_SAFE_PROCESS_DEFAULTS,
@@ -20,10 +22,16 @@ __all__ = [
 ]
 
 
-def apply_filament_overrides(
-    filament_dicts: list[dict[str, Any]],
-    slicer_settings: BaseOrcaSlicerSettings,
-) -> list[dict[str, Any]]:
+def apply_filament_overrides[
+    P: Enum,
+    Printer: str,
+    Filament: str,
+    Process: str,
+    Value,
+](
+    filament_dicts: list[dict[str, Value]],
+    slicer_settings: BaseOrcaSlicerSettings[P, Printer, Filament, Process],
+) -> list[dict[str, Value]] | list[dict[str, JsonValue]]:
     """Apply filament option overrides to all filament configuration dicts.
 
     Args:
@@ -43,10 +51,16 @@ def apply_filament_overrides(
     return [{**fd, **overrides} for fd in filament_dicts]
 
 
-def apply_process_overrides(
-    process_dict: dict[str, Any],
-    slicer_settings: BaseOrcaSlicerSettings,
-) -> dict[str, Any]:
+def apply_process_overrides[
+    P: Enum,
+    Printer: str,
+    Filament: str,
+    Process: str,
+    Value,
+](
+    process_dict: dict[str, Value],
+    slicer_settings: BaseOrcaSlicerSettings[P, Printer, Filament, Process],
+) -> dict[str, Value] | dict[str, JsonValue]:
     """Apply process option overrides to the process configuration dict.
 
     Args:

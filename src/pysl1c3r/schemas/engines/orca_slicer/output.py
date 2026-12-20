@@ -1,5 +1,5 @@
 # Generated from native definitions. Regenerate instead of editing.
-from typing import Annotated, Any
+from typing import Annotated, ClassVar
 
 from pydantic import ConfigDict, Field, model_validator
 
@@ -7,7 +7,7 @@ from pysl1c3r.core import BaseSlicerResult
 
 
 class Estimate(BaseSlicerResult):
-    model_config = ConfigDict(
+    model_config: ClassVar[ConfigDict] = ConfigDict(
         extra="forbid",
         populate_by_name=True,
         validate_default=True,
@@ -25,12 +25,12 @@ class Estimate(BaseSlicerResult):
 
     @model_validator(mode="before")
     @classmethod
-    def validate_model_before_init(cls, data: Any) -> Any:
+    def validate_model_before_init[T](cls, data: T) -> T:
         return data
 
 
 class Result(BaseSlicerResult):
-    model_config = ConfigDict(
+    model_config: ClassVar[ConfigDict] = ConfigDict(
         extra="forbid",
         populate_by_name=True,
         validate_default=True,
@@ -45,12 +45,12 @@ class Result(BaseSlicerResult):
 
     @model_validator(mode="before")
     @classmethod
-    def validate_model_before_init(cls, data: Any) -> Any:
+    def validate_model_before_init[T](cls, data: T) -> T:
         return data
 
 
 class ModelInfo(BaseSlicerResult):
-    model_config = ConfigDict(
+    model_config: ClassVar[ConfigDict] = ConfigDict(
         extra="forbid",
         populate_by_name=True,
         validate_default=True,
@@ -71,7 +71,7 @@ class ModelInfo(BaseSlicerResult):
 
     @model_validator(mode="before")
     @classmethod
-    def validate_model_before_init(cls, data: Any) -> Any:
+    def validate_model_before_init[T](cls, data: T) -> T:
         return data
 
 

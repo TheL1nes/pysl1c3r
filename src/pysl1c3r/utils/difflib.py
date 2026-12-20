@@ -9,7 +9,7 @@ def match_ratio(seq1: str, seq2: str) -> float:
 
 
 def found_the_bast_match(
-    s: str, list_of_strings: Iterable[str], *, min_ratio=0.80
+    s: str, list_of_strings: Iterable[str], *, min_ratio: float = 0.80
 ) -> str | None:
     best_match = None
     highest_ratio = 0.0

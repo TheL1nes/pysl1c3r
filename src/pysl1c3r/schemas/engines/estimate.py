@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from pydantic import ConfigDict, Field
 
 from pysl1c3r.core import BaseSlicerResult
@@ -6,7 +8,7 @@ __all__ = ["PrintEstimate"]
 
 
 class PrintEstimate(BaseSlicerResult):
-    model_config = ConfigDict(allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(allow_inf_nan=False)
 
     material_g: float = Field(
         ge=0, description="Total material usage in grams."
