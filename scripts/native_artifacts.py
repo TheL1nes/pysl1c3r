@@ -61,6 +61,7 @@ INPUTS: dict[Backend, tuple[str, ...]] = {
 WINDOWS_INPUTS: dict[Backend, tuple[str, ...]] = {
     "prusa": (
         "scripts/windows/build_native.sh",
+        "scripts/windows/python_versions.sh",
         "scripts/windows/build_dependencies.sh",
         "src/native/windows/toolchain.cmake",
         "src/native/windows/install_dependencies.cmake.in",
@@ -69,6 +70,7 @@ WINDOWS_INPUTS: dict[Backend, tuple[str, ...]] = {
     ),
     "orca": (
         "scripts/windows/build_native.sh",
+        "scripts/windows/python_versions.sh",
         "scripts/windows/build_dependencies.sh",
         "src/native/windows/toolchain.cmake",
         "src/native/windows/install_dependencies.cmake.in",
@@ -79,6 +81,7 @@ WINDOWS_INPUTS: dict[Backend, tuple[str, ...]] = {
     ),
     "dragonfruit": (
         "scripts/windows/build_native.sh",
+        "scripts/windows/python_versions.sh",
         "src/native/windows/toolchain.cmake",
     ),
 }

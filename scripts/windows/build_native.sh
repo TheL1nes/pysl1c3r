@@ -9,6 +9,7 @@ esac
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
+source "$root/scripts/windows/python_versions.sh"
 export _PYTHON_HOST_PLATFORM=win-amd64
 build="${SLICER_ENGINE_WINDOWS_BUILD_DIRECTORY:-$root/build/windows-native}"
 deps="$build/dependencies"
@@ -18,8 +19,8 @@ mkdir -p "$build"
 
 if [[ "$backend" != dragonfruit ]]; then
     mkdir -p "$python_dev"
-    curl -fsSL --retry 3 https://api.nuget.org/v3-flatcontainer/python/3.12.10/python.3.12.10.nupkg -o "$build/python-dev.zip"
-    echo "0eb85c2dfccccf1b17352de4c397f69194035b7d37149eacc16f1147d93de3b8  $build/python-dev.zip" | sha256sum -c -
+    curl -fsSL --retry 3 https://api.nuget.org/v3-flatcontainer/python/$SLICER_PYTHON_RELEASE/python.$SLICER_PYTHON_RELEASE.nupkg -o "$build/python-dev.zip"
+    echo "$SLICER_PYTHON_DEV_SHA256  $build/python-dev.zip" | sha256sum -c -
     unzip -q "$build/python-dev.zip" -d "$python_dev"
     SLICER_ENGINE_WINDOWS_DEPS_DIRECTORY="$deps" "$root/scripts/windows/build_dependencies.sh" "$backend"
     prefix="$deps/$backend"
@@ -32,7 +33,7 @@ if [[ "$backend" != dragonfruit ]]; then
         -DSLIC3R_PCH=OFF \
         -DPython_EXECUTABLE="$(command -v python)" \
         -DPython_INCLUDE_DIR="$python_dev/tools/include" \
-        -DPython_LIBRARY="$python_dev/tools/libs/python312.lib" \
+        -DPython_LIBRARY="$python_dev/tools/libs/python${SLICER_PYTHON_ABI}.lib" \
         -Dpybind11_DIR="$(python -m pybind11 --cmakedir)" \
         -DCMAKE_BUILD_TYPE=Release
     cmake --build "$build/cmake" --target "$backend" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-1}"

@@ -21,6 +21,8 @@ cp "$project_directory/src/tests/test_data/raw_data/fdm_stls/cap.stl" \
 tar -C "$project_directory/src" --exclude='native/occt-sources' -cf - native \
     | tar -C "$suite_directory/src" -xf -
 cp -R "$project_directory/scripts/schema_generation" "$suite_directory/scripts/schema_generation"
+mkdir -p "$suite_directory/scripts/windows"
+cp "$project_directory/scripts/windows/python_versions.sh" "$suite_directory/scripts/windows/"
 cp "$project_directory/scripts/native_artifacts.py" \
     "$project_directory/scripts/download_native_artifacts.py" \
     "$project_directory/scripts/pack_occt_sources.py" "$suite_directory/scripts/"
@@ -29,5 +31,6 @@ cd "$suite_directory"
 export PYTHONPATH="$suite_directory"
 export PATH="$test_environment/bin:$PATH"
 python -m pytest tests scripts/schema_generation "$@"
+site_packages="$("$test_environment/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
 python -m pyright --warnings --pythonpath "$test_environment/bin/python" \
-    "$test_environment/lib/python3.12/site-packages/pysl1c3r" tests scripts/schema_generation
+    "$site_packages/pysl1c3r" tests scripts/schema_generation

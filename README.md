@@ -18,7 +18,7 @@ CI.
 
 ## Install
 
-Python 3.12 is required. Install from PyPI:
+Python 3.12, 3.13 or 3.14 is required. Install from PyPI:
 
 ```bash
 python -m pip install pysl1c3r

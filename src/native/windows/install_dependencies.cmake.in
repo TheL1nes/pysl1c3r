@@ -50,7 +50,7 @@ endif()
 file(GET_RUNTIME_DEPENDENCIES
     MODULES ${modules}
     DIRECTORIES "${lookup}"
-    PRE_EXCLUDE_REGEXES "^python312[.]dll$" "^api-ms-win-.*"
+    PRE_EXCLUDE_REGEXES "^python3[0-9]+[.]dll$" "^api-ms-win-.*"
         "^(advapi32|gdi32|kernel32|secur32|user32|winmm|ws2_32|wsock32|bcrypt|msvcrt|ole32)[.]dll$"
     RESOLVED_DEPENDENCIES_VAR dependencies
     UNRESOLVED_DEPENDENCIES_VAR unresolved)

@@ -111,6 +111,7 @@ native-build-windows:
   parallel:
     matrix:
       - SLICER_ENGINE_BACKEND: [prusa, orca, dragonfruit]
+        SLICER_PYTHON_VERSION: ["3.12", "3.13", "3.14"]
   variables:
     GIT_LFS_SKIP_SMUDGE: "1"
     LC_ALL: C.UTF-8
@@ -124,10 +125,13 @@ native-build-windows:
   script:
     - touch build-windows.log
     - apt-get update -qq
-    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git python3 > /tmp/apt-windows.log 2>&1 || { tail -n 40 /tmp/apt-windows.log; exit 1; }
+    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl git python3 > /tmp/apt-windows.log 2>&1 || { tail -n 40 /tmp/apt-windows.log; exit 1; }
     - if [ -f "${THREE_DCRA_CA:-}" ]; then cp "$THREE_DCRA_CA" /usr/local/share/ca-certificates/3dcra-net-ca.crt; update-ca-certificates; fi
+    - curl --proto '=https' --tlsv1.2 -LsSf https://astral.sh/uv/0.12.7/install.sh | sh
+    - export PATH="$HOME/.local/bin:$PATH" UV_NATIVE_TLS=true
+    - uv python install "$SLICER_PYTHON_VERSION"
     - |
-      if python3 scripts/native_artifacts.py exists "$SLICER_ENGINE_BACKEND" --target windows; then
+      if uv run --no-project --python "$SLICER_PYTHON_VERSION" python scripts/native_artifacts.py exists "$SLICER_ENGINE_BACKEND" --target windows; then
         echo "Using cached Windows artifact for $SLICER_ENGINE_BACKEND"
         exit 0
       else
@@ -141,7 +145,7 @@ native-build-windows:
         export PATH="$HOME/.cargo/bin:$PATH"
         rustup target add x86_64-pc-windows-gnu
       fi
-    - python3 -m venv /tmp/windows-build-python
+    - uv venv --seed --python "$SLICER_PYTHON_VERSION" /tmp/windows-build-python
     - /tmp/windows-build-python/bin/pip install build scikit-build-core pybind11
     - export PATH="/tmp/windows-build-python/bin:$PATH"
     - |
@@ -172,6 +176,9 @@ native-build-windows:
 
 test-windows-wine:
   stage: test
+  parallel:
+    matrix:
+      - SLICER_PYTHON_VERSION: ["3.12", "3.13", "3.14"]
   image: harbor.3dcra.net/dockerhub-proxy/library/ubuntu:24.04
   needs:
     - job: python-quality
@@ -193,9 +200,12 @@ test-windows-wine:
     - if [ -f "${THREE_DCRA_CA:-}" ]; then cp "$THREE_DCRA_CA" /usr/local/share/ca-certificates/3dcra-net-ca.crt; update-ca-certificates; fi
     - uname -sm
     - wine --version
-    - python3 -m venv /tmp/wheel-build
+    - curl --proto '=https' --tlsv1.2 -LsSf https://astral.sh/uv/0.12.7/install.sh | sh
+    - export PATH="$HOME/.local/bin:$PATH" UV_NATIVE_TLS=true
+    - source scripts/windows/python_versions.sh
+    - uv venv --seed --python "$SLICER_PYTHON_VERSION" /tmp/wheel-build
     - /tmp/wheel-build/bin/pip install build scikit-build-core pybind11 wheel
-    - python3 -m scripts.download_native_artifacts build/prebuilt-native-windows --target windows
+    - /tmp/wheel-build/bin/python -m scripts.download_native_artifacts build/prebuilt-native-windows --target windows
     - _PYTHON_HOST_PLATFORM=win-amd64 /tmp/wheel-build/bin/python -m build --wheel --no-isolation --outdir dist/windows -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$CI_PROJECT_DIR/build/prebuilt-native-windows" -C "cmake.define.CMAKE_TOOLCHAIN_FILE=$CI_PROJECT_DIR/src/native/windows/toolchain.cmake"
     - /tmp/wheel-build/bin/python -m wheel unpack -d build/windows-unpacked dist/windows/*.whl
     - find build/windows-unpacked -type f \( -iname '*.dll' -o -iname '*.pyd' \) -exec x86_64-w64-mingw32-strip --strip-unneeded {} +
@@ -203,18 +213,18 @@ test-windows-wine:
     - sha256sum dist/windows/*.whl
     - unzip -q dist/windows/*.whl -d build/windows-wheel
     - cmake -D "WHEEL_DIRECTORY=$CI_PROJECT_DIR/build/windows-wheel" -P scripts/windows/check_dependencies.cmake
-    - curl -fsSL --retry 3 https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip -o /tmp/python-windows.zip
-    - echo '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3  /tmp/python-windows.zip' | sha256sum -c -
+    - curl -fsSL --retry 3 https://www.python.org/ftp/python/$SLICER_PYTHON_RELEASE/python-$SLICER_PYTHON_RELEASE-embed-amd64.zip -o /tmp/python-windows.zip
+    - echo "$SLICER_PYTHON_EMBED_SHA256  /tmp/python-windows.zip" | sha256sum -c -
     - mkdir -p /tmp/python-windows/Lib/site-packages && unzip -q /tmp/python-windows.zip -d /tmp/python-windows
     - wine /tmp/python-windows/python.exe --version
     - |
-      /tmp/wheel-build/bin/pip download --only-binary=:all: --platform win_amd64 --python-version 312 --implementation cp --abi cp312 --dest /tmp/windows-wheels pip pytest colorama dist/windows/*.whl
+      /tmp/wheel-build/bin/pip download --only-binary=:all: --platform win_amd64 --python-version "$SLICER_PYTHON_ABI" --implementation cp --abi "cp$SLICER_PYTHON_ABI" --dest /tmp/windows-wheels pip pytest colorama dist/windows/*.whl
     - unzip -q /tmp/windows-wheels/pip-*.whl -d /tmp/python-windows/Lib/site-packages
-    - printf '\nLib/site-packages\nimport site\n' >> /tmp/python-windows/python312._pth
+    - printf '\nLib/site-packages\nimport site\n' >> /tmp/python-windows/python${SLICER_PYTHON_ABI}._pth
     - wine /tmp/python-windows/python.exe -m pip install --no-index --find-links "$(winepath -w /tmp/windows-wheels)" pytest "$(winepath -w dist/windows/*.whl)"
     - mkdir -p /tmp/windows-tests && cp -a src/tests /tmp/windows-tests/tests
     - cp README.md pyproject.toml /tmp/windows-tests/
-    - printf '%s\n' "$(winepath -w /tmp/windows-tests)" >> /tmp/python-windows/python312._pth
+    - printf '%s\n' "$(winepath -w /tmp/windows-tests)" >> /tmp/python-windows/python${SLICER_PYTHON_ABI}._pth
     - cd /tmp/windows-tests
     - wine /tmp/python-windows/python.exe -m pytest -o addopts= -q tests/integration/engines tests/unit/engines tests/unit/utils
   artifacts:
@@ -227,13 +237,7 @@ test-windows-wine:
       needs:
         - job: python-quality
           artifacts: false
-        - job: "native-build-windows: [prusa]"
-          artifacts: false
-          optional: true
-        - job: "native-build-windows: [orca]"
-          artifacts: false
-          optional: true
-        - job: "native-build-windows: [dragonfruit]"
+        - job: native-build-windows
           artifacts: false
           optional: true
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -268,6 +272,16 @@ release:
         git push --dry-run origin "refs/tags/$release_version"
       fi
     - |
+      for abi in 312 313 314; do
+        for platform in 'linux' 'macos' 'windows'; do
+          case "$platform" in
+            linux) pattern="dist/*-cp$abi-cp$abi-linux_*.whl" ;;
+            macos) pattern="dist/macos/*-cp$abi-cp$abi-macosx_*.whl" ;;
+            windows) pattern="dist/windows/*-cp$abi-cp$abi-win_amd64.whl" ;;
+          esac
+          compgen -G "$pattern" >/dev/null || { echo "Missing $platform wheel for Python $abi"; exit 1; }
+        done
+      done
       size_limit=104857600
       for file in dist/*.whl dist/*.tar.gz dist/macos/*.whl dist/windows/*.whl; do
         [ -f "$file" ] || { echo "Missing release file: $file"; exit 1; }
@@ -283,14 +297,17 @@ native-build:
   parallel:
     matrix:
       - SLICER_ENGINE_BACKEND: [prusa]
+        SLICER_PYTHON_VERSION: ["3.12", "3.13", "3.14"]
         KUBERNETES_MEMORY_REQUEST: ["2Gi"]
         KUBERNETES_MEMORY_LIMIT: ["6Gi"]
       - SLICER_ENGINE_BACKEND: [orca]
+        SLICER_PYTHON_VERSION: ["3.12", "3.13", "3.14"]
         KUBERNETES_MEMORY_REQUEST: ["2Gi"]
         KUBERNETES_MEMORY_LIMIT: ["10Gi"]
         KUBERNETES_CPU_LIMIT: ["4"]
         SLICER_ENGINE_DEPENDENCY_PARALLEL_LEVEL: ["4"]
       - SLICER_ENGINE_BACKEND: [dragonfruit]
+        SLICER_PYTHON_VERSION: ["3.12", "3.13", "3.14"]
         KUBERNETES_MEMORY_REQUEST: ["512Mi"]
         KUBERNETES_MEMORY_LIMIT: ["4Gi"]
   image:
@@ -304,10 +321,13 @@ native-build:
     KUBERNETES_HELPER_MEMORY_REQUEST: "256Mi"
     KUBERNETES_HELPER_MEMORY_LIMIT: "1Gi"
   before_script:
-    - apt-get update && apt-get install -y --no-install-recommends ca-certificates git python3
+    - apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git python3
     - if [ -f "${THREE_DCRA_CA:-}" ]; then cp "$THREE_DCRA_CA" /usr/local/share/ca-certificates/3dcra-net-ca.crt; update-ca-certificates; fi
+    - curl --proto '=https' --tlsv1.2 -LsSf https://astral.sh/uv/0.12.7/install.sh | sh
+    - export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH" UV_NATIVE_TLS=true UV_PYTHON="$SLICER_PYTHON_VERSION"
+    - uv python install "$SLICER_PYTHON_VERSION"
     - |
-      if python3 scripts/native_artifacts.py exists "$SLICER_ENGINE_BACKEND"; then
+      if uv run --no-project --python "$SLICER_PYTHON_VERSION" python scripts/native_artifacts.py exists "$SLICER_ENGINE_BACKEND"; then
         echo "Native artifact already exists for $SLICER_ENGINE_BACKEND"
         exit 0
       else
@@ -316,12 +336,9 @@ native-build:
       fi
     - bash scripts/install_build_dependencies.sh "$SLICER_ENGINE_BACKEND"
     - if [ "$SLICER_ENGINE_BACKEND" = dragonfruit ]; then curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none; fi
-    - curl --proto '=https' --tlsv1.2 -LsSf https://astral.sh/uv/0.8.10/install.sh | sh
-    - export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-    - export UV_NATIVE_TLS=true UV_PYTHON=3.12
   script:
     - bash scripts/build_wheel.sh dist
-    - uv run --no-project --python 3.12 python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/*.whl
+    - uv run --no-project --python "$SLICER_PYTHON_VERSION" python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/*.whl
 
 .macos-arm64:
   tags: [macos]
@@ -331,12 +348,11 @@ native-build:
       - if [ -f "${THREE_DCRA_CA:-}" ]; then export GIT_SSL_CAINFO="$THREE_DCRA_CA"; fi
   variables:
     UV_NATIVE_TLS: "true"
-    UV_PYTHON: "3.12"
     CMAKE_BUILD_PARALLEL_LEVEL: "1"
     MACOSX_DEPLOYMENT_TARGET: "26.0"
     GIT_CLEAN_FLAGS: "-ffdx -e build/native-macos-arm64/"
   before_script:
-    - export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+    - export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH" UV_PYTHON="$SLICER_PYTHON_VERSION"
     - test "$(uname -s)" = Darwin
     - test "$(uname -m)" = arm64
     - xcrun --sdk macosx --show-sdk-path
@@ -358,10 +374,11 @@ native-build-macos-arm64:
   parallel:
     matrix:
       - SLICER_ENGINE_BACKEND: [prusa, orca, dragonfruit]
+        SLICER_PYTHON_VERSION: ["3.12", "3.13", "3.14"]
   script:
-    - uv python install 3.12
+    - uv python install "$SLICER_PYTHON_VERSION"
     - |
-      if uv run --no-project --python 3.12 python scripts/native_artifacts.py exists "$SLICER_ENGINE_BACKEND"; then
+      if uv run --no-project --python "$SLICER_PYTHON_VERSION" python scripts/native_artifacts.py exists "$SLICER_ENGINE_BACKEND"; then
         echo "Native artifact already exists for $SLICER_ENGINE_BACKEND"
         exit 0
       else
@@ -416,11 +433,11 @@ native-build-macos-arm64:
       fi
     - |
       if [ "$SLICER_ENGINE_BACKEND" = dragonfruit ]; then
-        PYO3_PYTHON="$(uv python find 3.12)" cargo test \
+        PYO3_PYTHON="$(uv python find "$SLICER_PYTHON_VERSION")" cargo test \
           --manifest-path src/native/dragonfruit/Cargo.toml \
           --target-dir "$SLICER_ENGINE_BUILD_DIRECTORY/rust-tests" --locked --lib --jobs 1
       fi
-    - uv run --no-project --python 3.12 python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/macos-native/*.whl
+    - uv run --no-project --python "$SLICER_PYTHON_VERSION" python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/macos-native/*.whl
   artifacts:
     when: always
     paths:
@@ -430,6 +447,9 @@ native-build-macos-arm64:
 test-macos-arm64:
   extends: .macos-arm64
   stage: test
+  parallel:
+    matrix:
+      - SLICER_PYTHON_VERSION: ["3.12", "3.13", "3.14"]
   needs:
     - job: python-quality
       artifacts: false
@@ -438,13 +458,13 @@ test-macos-arm64:
     - job: source-distribution
       artifacts: true
   script:
-    - uv python install 3.12
+    - uv python install "$SLICER_PYTHON_VERSION"
     - |
       export check_dir="$(mktemp -d)"
       trap 'rm -rf "$check_dir"' EXIT
       mkdir "$check_dir/source"
       tar -xzf dist/*.tar.gz -C "$check_dir/source" --strip-components=1
-      uv run --no-project --python 3.12 --with pybind11 bash -c '
+      uv run --no-project --python "$SLICER_PYTHON_VERSION" --with pybind11 bash -c '
         set -eu
         cmake -S "$check_dir/source" -B "$check_dir/build" -DSLICER_ENGINE_BACKENDS="prusa;orca" -DPython_EXECUTABLE="$(command -v python)"
         for engine in prusa orca; do
@@ -458,7 +478,7 @@ test-macos-arm64:
           grep -Fxq "# Source modification test" "$source/CMakeLists.txt"
         done
       '
-    - uv run --no-project --python 3.12 python -m scripts.download_native_artifacts build/prebuilt-native-macos-arm64
+    - uv run --no-project --python "$SLICER_PYTHON_VERSION" python -m scripts.download_native_artifacts build/prebuilt-native-macos-arm64
     - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native-macos-arm64"
     - uv build --wheel --out-dir build/macos-raw -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY"
     - mkdir -p dist/macos
@@ -477,6 +497,9 @@ test-macos-arm64:
 
 test:
   stage: test
+  parallel:
+    matrix:
+      - SLICER_PYTHON_VERSION: ["3.12", "3.13", "3.14"]
   needs:
     - job: python-quality
       artifacts: false
@@ -495,11 +518,11 @@ test:
     KUBERNETES_HELPER_MEMORY_LIMIT: "1Gi"
   before_script:
     - cat /etc/ssl/certs/ca-certificates.crt "$THREE_DCRA_CA" > /tmp/slicer-engine-ca-bundle.crt
-    - export SSL_CERT_FILE=/tmp/slicer-engine-ca-bundle.crt UV_NATIVE_TLS=true
+    - export SSL_CERT_FILE=/tmp/slicer-engine-ca-bundle.crt UV_NATIVE_TLS=true UV_PYTHON="$SLICER_PYTHON_VERSION"
     - apt-get -o Acquire::https::CaInfo="$SSL_CERT_FILE" update
     - apt-get -o Acquire::https::CaInfo="$SSL_CERT_FILE" install -y --no-install-recommends git libatomic1 g++ libtbb-dev advancecomp
   script:
-    - python -m scripts.download_native_artifacts build/prebuilt-native
+    - uv run --no-project --python "$SLICER_PYTHON_VERSION" python -m scripts.download_native_artifacts build/prebuilt-native
     - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native"
     - uv build --wheel --out-dir dist -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY"
     - uvx --from wheel wheel unpack -d build/linux-unpacked dist/*.whl
