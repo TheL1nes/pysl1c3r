@@ -24,7 +24,8 @@ Python 3.12, 3.13 or 3.14 is required. Install from PyPI:
 python -m pip install pysl1c3r
 ```
 
-The PyPI release currently provides a wheel for macOS 26+ on Apple Silicon.
+Wheels are provided for Linux x86_64 with glibc 2.39 or newer, macOS 26+
+on Apple Silicon, and Windows x86_64.
 
 See the [installation notes](https://dev.l1nes.com/pysl1c3r/guide/) for
 platform support and build instructions.

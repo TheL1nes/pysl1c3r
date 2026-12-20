@@ -120,8 +120,8 @@ native-build-windows:
     KUBERNETES_MEMORY_REQUEST: "1Gi"
     KUBERNETES_MEMORY_LIMIT: "8Gi"
     KUBERNETES_HELPER_MEMORY_LIMIT: "1Gi"
-    CMAKE_BUILD_PARALLEL_LEVEL: "1"
-    SLICER_ENGINE_DEPENDENCY_PARALLEL_LEVEL: "1"
+    CMAKE_BUILD_PARALLEL_LEVEL: "2"
+    SLICER_ENGINE_DEPENDENCY_PARALLEL_LEVEL: "2"
   script:
     - touch build-windows.log
     - apt-get update -qq
@@ -275,7 +275,7 @@ release:
       for abi in 312 313 314; do
         for platform in 'linux' 'macos' 'windows'; do
           case "$platform" in
-            linux) pattern="dist/*-cp$abi-cp$abi-linux_*.whl" ;;
+            linux) pattern="dist/*-cp$abi-cp$abi-manylinux_2_39_x86_64.whl" ;;
             macos) pattern="dist/macos/*-cp$abi-cp$abi-macosx_*.whl" ;;
             windows) pattern="dist/windows/*-cp$abi-cp$abi-win_amd64.whl" ;;
           esac
@@ -513,7 +513,7 @@ test:
     - job: native-build
       artifacts: false
   image:
-    name: harbor.3dcra.net/github-proxy/astral-sh/uv:python3.12-trixie-slim
+    name: harbor.3dcra.net/dockerhub-proxy/library/ubuntu:24.04
   variables:
     KUBERNETES_CPU_REQUEST: "250m"
     KUBERNETES_CPU_LIMIT: "1"
@@ -524,17 +524,20 @@ test:
     KUBERNETES_HELPER_MEMORY_REQUEST: "256Mi"
     KUBERNETES_HELPER_MEMORY_LIMIT: "1Gi"
   before_script:
-    - cat /etc/ssl/certs/ca-certificates.crt "$THREE_DCRA_CA" > /tmp/slicer-engine-ca-bundle.crt
-    - export SSL_CERT_FILE=/tmp/slicer-engine-ca-bundle.crt UV_NATIVE_TLS=true UV_PYTHON="$SLICER_PYTHON_VERSION"
-    - apt-get -o Acquire::https::CaInfo="$SSL_CERT_FILE" update
-    - apt-get -o Acquire::https::CaInfo="$SSL_CERT_FILE" install -y --no-install-recommends git libatomic1 g++ libtbb-dev advancecomp
+    - apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git libatomic1 g++ libtbb-dev advancecomp patchelf
+    - if [ -f "${THREE_DCRA_CA:-}" ]; then cp "$THREE_DCRA_CA" /usr/local/share/ca-certificates/3dcra-net-ca.crt; update-ca-certificates; fi
+    - curl --proto '=https' --tlsv1.2 -LsSf https://astral.sh/uv/0.12.7/install.sh | sh
+    - export PATH="$HOME/.local/bin:$PATH" UV_SYSTEM_CERTS=true UV_PYTHON="$SLICER_PYTHON_VERSION"
+    - uv python install "$SLICER_PYTHON_VERSION"
   script:
     - uv run --no-project --python "$SLICER_PYTHON_VERSION" python -m scripts.download_native_artifacts build/prebuilt-native
     - export SLICER_ENGINE_NATIVE_DIRECTORY="$CI_PROJECT_DIR/build/prebuilt-native"
-    - uv build --wheel --out-dir dist -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY"
-    - uvx --from wheel wheel unpack -d build/linux-unpacked dist/*.whl
+    - uv build --wheel --out-dir build/linux-original -C "cmake.define.SLICER_ENGINE_NATIVE_DIRECTORY=$SLICER_ENGINE_NATIVE_DIRECTORY"
+    - uvx --from wheel wheel unpack -d build/linux-unpacked build/linux-original/*.whl
     - find build/linux-unpacked -type f \( -name '*.so' -o -name '*.so.*' \) -exec strip --strip-unneeded {} +
-    - uvx --from wheel wheel pack -d dist build/linux-unpacked/pysl1c3r-*
+    - find build/linux-unpacked/pysl1c3r-*/pysl1c3r/engines/lib -type f -name '*.so*' -exec patchelf --add-rpath '$ORIGIN' {} \;
+    - uvx --from wheel wheel pack -d build/linux-rpath build/linux-unpacked/pysl1c3r-*
+    - uvx auditwheel==6.8.2 repair --plat manylinux_2_39_x86_64 --wheel-dir dist build/linux-rpath/*.whl
     - advzip -z -3 -i 2 dist/*.whl
     - bash scripts/run_local_tests.sh dist/*.whl -n0
   artifacts:
