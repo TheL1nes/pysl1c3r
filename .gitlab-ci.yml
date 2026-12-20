@@ -115,7 +115,7 @@ native-build-windows:
     GIT_LFS_SKIP_SMUDGE: "1"
     LC_ALL: C.UTF-8
     KUBERNETES_CPU_REQUEST: "500m"
-    KUBERNETES_CPU_LIMIT: "2"
+    KUBERNETES_CPU_LIMIT: "4"
     KUBERNETES_MEMORY_REQUEST: "1Gi"
     KUBERNETES_MEMORY_LIMIT: "8Gi"
     KUBERNETES_HELPER_MEMORY_LIMIT: "1Gi"
@@ -156,6 +156,7 @@ native-build-windows:
         uv venv --seed --python "$SLICER_PYTHON_VERSION" "/tmp/windows-build-python-$SLICER_PYTHON_VERSION"
         "/tmp/windows-build-python-$SLICER_PYTHON_VERSION/bin/pip" install build scikit-build-core pybind11
         export PATH="/tmp/windows-build-python-$SLICER_PYTHON_VERSION/bin:$original_path"
+        touch "build-windows-$SLICER_PYTHON_VERSION.log"
         bash scripts/windows/build_native.sh "$SLICER_ENGINE_BACKEND" > "build-windows-$SLICER_PYTHON_VERSION.log" 2>&1 &
         build_pid=$!
         while kill -0 "$build_pid" 2>/dev/null; do tail -n 1 "build-windows-$SLICER_PYTHON_VERSION.log"; sleep 45; done
