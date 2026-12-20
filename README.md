@@ -49,6 +49,21 @@ Use `PrusaSlicerSLA`, `OrcaSlicer` or `DragonfruitSlicer` for the other
 backends. Estimates include model and support material where available. Print
 time is expressed in seconds, weight in grams and volume in millilitres.
 
+For interactive help and the available Orca settings:
+
+```python
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+
+help(OrcaSlicer)
+help(OrcaSlicer.validate_configuration)
+print(OrcaSlicerBBLSliceSettings.model_json_schema())
+```
+
+`validate_configuration` returns errors and skipped checks without slicing.
+Check both before proceeding: a skipped check has not confirmed printability.
+Native errors retain the slicer's detail in `NativeSlicerError.detail`.
+
 ## What you can do
 
 - Slice FDM and SLA models, or estimate material and time without exporting a print file.

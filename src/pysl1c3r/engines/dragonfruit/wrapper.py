@@ -30,6 +30,8 @@ class DragonfruitSlicer(
         Estimate,
     ]
 ):
+    """Use Dragonfruit to inspect, validate, estimate and slice SLA models."""
+
     def __init__(
         self, *, slicer_settings: DragonfruitSlicerSettings | None = None
     ):
@@ -53,11 +55,17 @@ class DragonfruitSlicer(
         )
 
     def info(self, *files: Path) -> list[ModelInfo]:
+        """Return model information for each input file."""
         return self.model_info.info(*files)
 
     def validate_configuration(
         self, *files: Path, settings: DragonfruitSliceSettings | None = None
     ) -> ConfigurationValidation:
+        """Check a print configuration without slicing.
+
+        Inspect ``errors`` and ``skipped`` for failures and unchecked items.
+        This does not guarantee a printable result.
+        """
         return self.slicer.validate_configuration(*files, settings=settings)
 
     def estimate(
@@ -66,6 +74,7 @@ class DragonfruitSlicer(
         settings: DragonfruitSliceSettings | None = None,
         output_mesh: Path | None = None,
     ) -> Estimate:
+        """Estimate print time and material without exporting a print file."""
         return self.slicer.estimate(
             *files, settings=settings, output_mesh=output_mesh
         )
@@ -73,6 +82,7 @@ class DragonfruitSlicer(
     def slice(
         self, *files: Path, settings: DragonfruitSliceSettings | None = None
     ) -> SliceResult:
+        """Slice input models and return the result."""
         return self.slicer.slice(*files, settings=settings)
 
     def export_project(self, *files: Path, output_file_path: Path) -> Path:
