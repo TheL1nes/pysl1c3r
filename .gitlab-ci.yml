@@ -415,7 +415,7 @@ native-build-macos-arm64:
     - |
       if [ "$SLICER_ENGINE_BACKEND" != dragonfruit ]; then
         reinstall_errors="$CI_PROJECT_DIR/build/macos-reinstall.err"
-        if ! cmake --install "$SLICER_ENGINE_BUILD_DIRECTORY/package/$SLICER_ENGINE_BACKEND" \
+        if ! cmake --install "$SLICER_ENGINE_BUILD_DIRECTORY/package-$SLICER_PYTHON_VERSION/$SLICER_ENGINE_BACKEND" \
           --component python >> "$CI_PROJECT_DIR/build/macos-native-build.log" 2> "$reinstall_errors" ||
           [ -s "$reinstall_errors" ]; then
           cat "$reinstall_errors" >&2
@@ -425,10 +425,10 @@ native-build-macos-arm64:
     - |
       if [ "$SLICER_ENGINE_BACKEND" = orca ]; then
         grep -n 'png_create_info_struct' "$SLICER_ENGINE_BUILD_DIRECTORY/prusa-deps/destdir/usr/local/include/pnglibconf.h" >> "$CI_PROJECT_DIR/build/macos-native-build.log" || true
-        ninja -C "$SLICER_ENGINE_BUILD_DIRECTORY/package/orca" -t commands \
+        ninja -C "$SLICER_ENGINE_BUILD_DIRECTORY/package-$SLICER_PYTHON_VERSION/orca" -t commands \
           upstream/src/libslic3r/CMakeFiles/libslic3r.dir/PNGReadWrite.cpp.o \
           | tail -n 1 >> "$CI_PROJECT_DIR/build/macos-native-build.log"
-        ninja -C "$SLICER_ENGINE_BUILD_DIRECTORY/package/orca" -t commands orca \
+        ninja -C "$SLICER_ENGINE_BUILD_DIRECTORY/package-$SLICER_PYTHON_VERSION/orca" -t commands orca \
           | tail -n 1 >> "$CI_PROJECT_DIR/build/macos-native-build.log"
       fi
     - |
@@ -437,7 +437,14 @@ native-build-macos-arm64:
           --manifest-path src/native/dragonfruit/Cargo.toml \
           --target-dir "$SLICER_ENGINE_BUILD_DIRECTORY/rust-tests" --locked --lib --jobs 1
       fi
-    - uv run --no-project --python "$SLICER_PYTHON_VERSION" python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/macos-native/*.whl
+    - |
+      for attempt in 1 2 3; do
+        if uv run --no-project --python "$SLICER_PYTHON_VERSION" python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/macos-native/*.whl; then
+          break
+        fi
+        [ "$attempt" -lt 3 ] || exit 1
+        sleep 15
+      done
   artifacts:
     when: always
     paths:

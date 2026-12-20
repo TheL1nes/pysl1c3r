@@ -65,7 +65,11 @@ case "$platform" in
     Linux) ;;
     *) echo "Supported build hosts: Linux and macOS" >&2; exit 1 ;;
 esac
-settings=(-C "build-dir=$build_directory/package" "${backend_settings[@]}")
+package_directory="$build_directory/package"
+if [[ "$platform" == Darwin ]]; then
+    package_directory+="-$(uv run --no-project python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+fi
+settings=(-C "build-dir=$package_directory" "${backend_settings[@]}")
 if [[ "$backend" != dragonfruit ]]; then
     prusa_source="${SLICER_ENGINE_PRUSA_SOURCE:-$build_directory/prusa-source}"
     orca_source="${SLICER_ENGINE_ORCA_SOURCE:-$build_directory/orca-source}"
