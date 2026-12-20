@@ -111,7 +111,6 @@ native-build-windows:
   parallel:
     matrix:
       - SLICER_ENGINE_BACKEND: [prusa, orca, dragonfruit]
-        SLICER_PYTHON_VERSION: ["3.12", "3.13", "3.14"]
   variables:
     GIT_LFS_SKIP_SMUDGE: "1"
     LC_ALL: C.UTF-8
@@ -129,15 +128,20 @@ native-build-windows:
     - if [ -f "${THREE_DCRA_CA:-}" ]; then cp "$THREE_DCRA_CA" /usr/local/share/ca-certificates/3dcra-net-ca.crt; update-ca-certificates; fi
     - curl --proto '=https' --tlsv1.2 -LsSf https://astral.sh/uv/0.12.7/install.sh | sh
     - export PATH="$HOME/.local/bin:$PATH" UV_NATIVE_TLS=true
-    - uv python install "$SLICER_PYTHON_VERSION"
     - |
-      if uv run --no-project --python "$SLICER_PYTHON_VERSION" python scripts/native_artifacts.py exists "$SLICER_ENGINE_BACKEND" --target windows; then
-        echo "Using cached Windows artifact for $SLICER_ENGINE_BACKEND"
-        exit 0
-      else
-        result=$?
-        [ "$result" -eq 1 ] || exit "$result"
-      fi
+      missing_versions=()
+      for SLICER_PYTHON_VERSION in 3.12 3.13 3.14; do
+        export SLICER_PYTHON_VERSION
+        uv python install "$SLICER_PYTHON_VERSION"
+        if uv run --no-project --python "$SLICER_PYTHON_VERSION" python scripts/native_artifacts.py exists "$SLICER_ENGINE_BACKEND" --target windows; then
+          echo "Using cached Windows artifact for $SLICER_ENGINE_BACKEND / $SLICER_PYTHON_VERSION"
+        else
+          result=$?
+          [ "$result" -eq 1 ] || exit "$result"
+          missing_versions+=("$SLICER_PYTHON_VERSION")
+        fi
+      done
+      [ "${#missing_versions[@]}" -gt 0 ] || exit 0
     - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake curl git ninja-build patch python3-venv unzip g++-mingw-w64-x86-64-posix autoconf automake libtool m4 texinfo > /tmp/apt-windows.log 2>&1 || { tail -n 40 /tmp/apt-windows.log; exit 1; }
     - |
       if [ "$SLICER_ENGINE_BACKEND" = dragonfruit ]; then
@@ -145,27 +149,34 @@ native-build-windows:
         export PATH="$HOME/.cargo/bin:$PATH"
         rustup target add x86_64-pc-windows-gnu
       fi
-    - uv venv --seed --python "$SLICER_PYTHON_VERSION" /tmp/windows-build-python
-    - /tmp/windows-build-python/bin/pip install build scikit-build-core pybind11
-    - export PATH="/tmp/windows-build-python/bin:$PATH"
     - |
-      bash scripts/windows/build_native.sh "$SLICER_ENGINE_BACKEND" > build-windows.log 2>&1 &
-      build_pid=$!
-      while kill -0 "$build_pid" 2>/dev/null; do tail -n 1 build-windows.log; sleep 45; done
-      wait "$build_pid" || { tail -n 100 build-windows.log; exit 1; }
-    - |
-      for attempt in 1 2 3; do
-        if python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" dist/*.whl --target windows; then
-          break
-        fi
-        [ "$attempt" -lt 3 ] || exit 1
-        sleep 15
+      original_path="$PATH"
+      for SLICER_PYTHON_VERSION in "${missing_versions[@]}"; do
+        export SLICER_PYTHON_VERSION
+        uv venv --seed --python "$SLICER_PYTHON_VERSION" "/tmp/windows-build-python-$SLICER_PYTHON_VERSION"
+        "/tmp/windows-build-python-$SLICER_PYTHON_VERSION/bin/pip" install build scikit-build-core pybind11
+        export PATH="/tmp/windows-build-python-$SLICER_PYTHON_VERSION/bin:$original_path"
+        bash scripts/windows/build_native.sh "$SLICER_ENGINE_BACKEND" > "build-windows-$SLICER_PYTHON_VERSION.log" 2>&1 &
+        build_pid=$!
+        while kill -0 "$build_pid" 2>/dev/null; do tail -n 1 "build-windows-$SLICER_PYTHON_VERSION.log"; sleep 45; done
+        wait "$build_pid" || { tail -n 100 "build-windows-$SLICER_PYTHON_VERSION.log"; exit 1; }
+        export SLICER_ENGINE_WINDOWS_REUSE_DEPS=1
+        source scripts/windows/python_versions.sh
+        wheels=(dist/*-cp"$SLICER_PYTHON_ABI"-cp"$SLICER_PYTHON_ABI"-win_amd64.whl)
+        [ "${#wheels[@]}" -eq 1 ] && [ -f "${wheels[0]}" ] || exit 1
+        for attempt in 1 2 3; do
+          if python scripts/native_artifacts.py upload "$SLICER_ENGINE_BACKEND" "${wheels[0]}" --target windows; then
+            break
+          fi
+          [ "$attempt" -lt 3 ] || exit 1
+          sleep 15
+        done
       done
   artifacts:
     when: always
     expire_in: 3 days
     paths:
-      - build-windows.log
+      - build-windows*.log
       - dist/*.whl
   rules:
     - if: $CI_COMMIT_TAG

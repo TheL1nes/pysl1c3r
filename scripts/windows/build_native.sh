@@ -14,7 +14,7 @@ export _PYTHON_HOST_PLATFORM=win-amd64
 build="${SLICER_ENGINE_WINDOWS_BUILD_DIRECTORY:-$root/build/windows-native}"
 deps="$build/dependencies"
 stage="$build/stage"
-python_dev="$build/python-dev"
+python_dev="$build/python-dev-${SLICER_PYTHON_VERSION:-3.12}"
 mkdir -p "$build"
 
 if [[ "$backend" != dragonfruit ]]; then
@@ -22,7 +22,10 @@ if [[ "$backend" != dragonfruit ]]; then
     curl -fsSL --retry 3 https://api.nuget.org/v3-flatcontainer/python/$SLICER_PYTHON_RELEASE/python.$SLICER_PYTHON_RELEASE.nupkg -o "$build/python-dev.zip"
     echo "$SLICER_PYTHON_DEV_SHA256  $build/python-dev.zip" | sha256sum -c -
     unzip -q "$build/python-dev.zip" -d "$python_dev"
-    SLICER_ENGINE_WINDOWS_DEPS_DIRECTORY="$deps" "$root/scripts/windows/build_dependencies.sh" "$backend"
+    if [[ "${SLICER_ENGINE_WINDOWS_REUSE_DEPS:-0}" != 1 || ! -f "$deps/$backend/.build-complete" ]]; then
+        SLICER_ENGINE_WINDOWS_DEPS_DIRECTORY="$deps" "$root/scripts/windows/build_dependencies.sh" "$backend"
+        touch "$deps/$backend/.build-complete"
+    fi
     prefix="$deps/$backend"
     cmake -S "$root" -B "$build/cmake" -G Ninja \
         -DCMAKE_TOOLCHAIN_FILE="$root/src/native/windows/toolchain.cmake" \
