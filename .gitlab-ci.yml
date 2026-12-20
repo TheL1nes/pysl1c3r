@@ -547,6 +547,7 @@ test:
     - uvx --from wheel wheel unpack -d build/linux-unpacked build/linux-original/*.whl
     - find build/linux-unpacked -type f \( -name '*.so' -o -name '*.so.*' \) -exec strip --strip-unneeded {} +
     - find build/linux-unpacked/pysl1c3r-*/pysl1c3r/engines/lib -type f -name '*.so*' -exec patchelf --add-rpath '$ORIGIN' {} \;
+    - mkdir -p build/linux-rpath dist
     - uvx --from wheel wheel pack -d build/linux-rpath build/linux-unpacked/pysl1c3r-*
     - uvx auditwheel==6.8.2 repair --plat manylinux_2_39_x86_64 --wheel-dir dist build/linux-rpath/*.whl
     - advzip -z -3 -i 2 dist/*.whl
