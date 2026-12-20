@@ -11,11 +11,14 @@ use crate::container::ChunkType;
 use crate::error::{Error, Result};
 use crate::io::{Reader, Writer};
 
-use aes_gcm::aead::generic_array::GenericArray;
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::Aes256Gcm;
 use aes_kw::KekAes256;
 use argon2::{Algorithm, Argon2, Params, Version};
+use chacha20poly1305::aead::generic_array::GenericArray;
+use chacha20poly1305::aead::{
+    Aead as ChaChaAead, KeyInit as ChaChaKeyInit, Payload as ChaChaPayload,
+};
 use chacha20poly1305::ChaCha20Poly1305;
 use hkdf::Hkdf;
 use rand::rngs::OsRng;
@@ -635,13 +638,13 @@ fn aead_encrypt(
     msg: &[u8],
     aad: &[u8],
 ) -> Result<Vec<u8>> {
-    let payload = Payload { msg, aad };
-    let nonce = GenericArray::from_slice(nonce);
     let sealed = match cipher {
-        Cipher::Aes256Gcm => Aes256Gcm::new(GenericArray::from_slice(key)).encrypt(nonce, payload),
-        Cipher::ChaCha20Poly1305 => {
-            ChaCha20Poly1305::new(GenericArray::from_slice(key)).encrypt(nonce, payload)
-        }
+        Cipher::Aes256Gcm => Aes256Gcm::new(key.into())
+            .encrypt(nonce.into(), Payload { msg, aad })
+            .map_err(|_| ()),
+        Cipher::ChaCha20Poly1305 => ChaCha20Poly1305::new(GenericArray::from_slice(key))
+            .encrypt(GenericArray::from_slice(nonce), ChaChaPayload { msg, aad })
+            .map_err(|_| ()),
     };
     sealed.map_err(|_| {
         Error::new(
@@ -659,13 +662,16 @@ fn aead_decrypt(
     msg: &[u8],
     aad: &[u8],
 ) -> Result<Vec<u8>> {
-    let payload = Payload { msg, aad };
-    let nonce = GenericArray::from_slice(nonce);
+    let nonce: &[u8; 12] = nonce
+        .try_into()
+        .map_err(|_| Error::new(Check::CryptTagVerify, "Invalid AEAD nonce length"))?;
     let opened = match cipher {
-        Cipher::Aes256Gcm => Aes256Gcm::new(GenericArray::from_slice(key)).decrypt(nonce, payload),
-        Cipher::ChaCha20Poly1305 => {
-            ChaCha20Poly1305::new(GenericArray::from_slice(key)).decrypt(nonce, payload)
-        }
+        Cipher::Aes256Gcm => Aes256Gcm::new(key.into())
+            .decrypt(nonce.into(), Payload { msg, aad })
+            .map_err(|_| ()),
+        Cipher::ChaCha20Poly1305 => ChaCha20Poly1305::new(GenericArray::from_slice(key))
+            .decrypt(GenericArray::from_slice(nonce), ChaChaPayload { msg, aad })
+            .map_err(|_| ()),
     };
     opened.map_err(|_| {
         Error::new(
@@ -751,6 +757,20 @@ mod tests {
         assert_eq!(&aad[..4], b"LAYR");
         assert_eq!(aad[4], 0);
         assert_eq!(&aad[5..], &[0x04, 0x03, 0x02, 0x01]);
+    }
+
+    #[test]
+    fn aes_gcm_matches_existing_format() {
+        let expected = [
+            0x53, 0x0f, 0x8a, 0xfb, 0xc7, 0x45, 0x36, 0xb9, 0xa9, 0x63, 0xb4, 0xf1, 0xc4, 0xcb,
+            0x73, 0x8b,
+        ];
+        let sealed = aead_encrypt(Cipher::Aes256Gcm, &[0; 32], &[0; 12], b"", b"").unwrap();
+        assert_eq!(sealed, expected);
+        assert_eq!(
+            aead_decrypt(Cipher::Aes256Gcm, &[0; 32], &[0; 12], &expected, b"").unwrap(),
+            b""
+        );
     }
 
     #[test]
