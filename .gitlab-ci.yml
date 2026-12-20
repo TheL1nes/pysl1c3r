@@ -156,6 +156,16 @@ native-build-windows:
         uv venv --seed --python "$SLICER_PYTHON_VERSION" "/tmp/windows-build-python-$SLICER_PYTHON_VERSION"
         "/tmp/windows-build-python-$SLICER_PYTHON_VERSION/bin/pip" install build scikit-build-core pybind11
         export PATH="/tmp/windows-build-python-$SLICER_PYTHON_VERSION/bin:$original_path"
+        if [ "${SLICER_ENGINE_WINDOWS_REUSE_DEPS:-0}" = 1 ] && [ "$SLICER_ENGINE_BACKEND" != dragonfruit ]; then
+          source_dir="$CI_PROJECT_DIR/build/windows-native/dependencies/$SLICER_ENGINE_BACKEND-source"
+          git -C "$source_dir" reset --hard HEAD
+          if [ "$SLICER_ENGINE_BACKEND" = prusa ]; then
+            dependency_patch=dependencies.patch
+          else
+            dependency_patch=orca-dependencies.patch
+          fi
+          git -C "$source_dir" apply "$CI_PROJECT_DIR/src/native/windows/$dependency_patch"
+        fi
         touch "build-windows-$SLICER_PYTHON_VERSION.log"
         bash scripts/windows/build_native.sh "$SLICER_ENGINE_BACKEND" > "build-windows-$SLICER_PYTHON_VERSION.log" 2>&1 &
         build_pid=$!
