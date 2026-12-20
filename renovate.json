@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "dependencyDashboard": {"enabled": false},
+  "enabledManagers": ["pep621", "cargo"],
+  "packageRules": [
+    {
+      "matchManagers": ["pep621", "cargo"],
+      "groupName": "dependencies",
+      "groupSlug": "dependencies",
+      "separateMajorMinor": false,
+      "separateMinorPatch": false,
+      "rangeStrategy": "bump",
+      "automerge": true,
+      "platformAutomerge": true,
+      "rebaseWhen": "behind-base-branch",
+      "bumpVersions": [
+        {
+          "filePatterns": ["/^pyproject\\.toml$/"],
+          "matchStrings": ["(?m)^version = \"(?<version>\\d+\\.\\d+\\.\\d+)\""],
+          "bumpType": "patch"
+        },
+        {
+          "filePatterns": ["/^uv\\.lock$/"],
+          "matchStrings": ["name = \"pysl1c3r\"\\nversion = \"(?<version>\\d+\\.\\d+\\.\\d+)\""],
+          "bumpType": "patch"
+        }
+      ]
+    }
+  ]
+}

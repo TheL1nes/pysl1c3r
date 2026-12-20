@@ -44,18 +44,20 @@ class OrcaSlicer(
         super().__init__(
             slicer_settings=slicer_settings or OrcaSlicerBBLSlicerSettings()
         )
-        self.model_info = OrcaSlicerModelInfo(
+        self.model_info: OrcaSlicerModelInfo = OrcaSlicerModelInfo(
             slicer_settings=self.slicer_settings
         )
-        self.model_validator = OrcaSlicerModelValidator(
-            slicer_settings=self.slicer_settings, model_info=self.model_info
+        self.model_validator: OrcaSlicerModelValidator = (
+            OrcaSlicerModelValidator(
+                slicer_settings=self.slicer_settings, model_info=self.model_info
+            )
         )
-        self.slicer = OrcaSlicerSlicer(
+        self.slicer: OrcaSlicerSlicer = OrcaSlicerSlicer(
             slicer_settings=self.slicer_settings,
             model_validator=self.model_validator,
         )
-        self.project_exporter = OrcaSlicerProjectExporter(
-            slicer_settings=self.slicer_settings
+        self.project_exporter: OrcaSlicerProjectExporter = (
+            OrcaSlicerProjectExporter(slicer_settings=self.slicer_settings)
         )
 
     def info(self, *files: Path) -> list[OrcaSlicerModelInfomation]:

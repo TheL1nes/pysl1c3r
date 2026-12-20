@@ -18,14 +18,16 @@ shared library for Orca.
 Their license texts are included under `pysl1c3r/licenses/prusa` and
 `pysl1c3r/licenses/orca`.
 
-The source distribution also includes the Open CASCADE archives. Prusa
+The source distribution also includes the Open CASCADE source files, packed
+together in `occt-sources.tar.xz` to avoid duplicating identical files. Prusa
 uses [7.6.1](https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V7_6_1.zip)
 (`b7cf65430d6f099adc9df1749473235de7941120b5b5dd356067d12d0909b1d3`);
 Orca uses [8.0.1](https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_1.zip)
 (`7c033d917ee8f040c0512d289dcc5f02c148889d5bac17c3e25639accb44f0da`).
 The Prusa and Orca build recipes apply their respective upstream patches.
 The source distribution includes those patches as `prusa-occt-toolkit.cmake`,
-`orca-0001.patch` and `orca-0002.patch` alongside the archives.
+`orca-0001.patch` and `orca-0002.patch` alongside the source archive. The hashes
+above identify the original archives verified before packing.
 
 For example, the following rebuilds an Open CASCADE library from the extracted
 source distribution and replaces it in a test environment. Choose `prusa` or
@@ -42,7 +44,7 @@ case "$backend" in
     orca) version=8.0.1; archive=8_0_1; compiler=clang ;;
     *) echo "Unknown backend: $backend" >&2; exit 1 ;;
 esac
-unzip "src/native/occt-sources/V$archive.zip"
+tar -xJf src/native/occt-sources/occt-sources.tar.xz
 source_dir="OCCT-$archive"
 if [ "$backend" = prusa ]; then
     cp src/native/occt-sources/prusa-occt-toolkit.cmake "$source_dir/adm/cmake/occt_toolkit.cmake"

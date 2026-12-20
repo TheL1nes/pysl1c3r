@@ -1,10 +1,12 @@
+from typing import ClassVar
+
 from pydantic import BaseModel, ConfigDict, Field
 
 __all__ = ["OrcaMaterialAssignment"]
 
 
 class OrcaMaterialAssignment(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     object_index: int = Field(ge=0, le=2147483647)
     part_index: int | None = Field(default=None, ge=0, le=2147483647)

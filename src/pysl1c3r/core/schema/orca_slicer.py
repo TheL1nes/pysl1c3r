@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from pydantic import (
     AnyHttpUrl,
@@ -55,17 +55,17 @@ class OrcaSlicerSystemFileData(BaseModel):
 
     @computed_field(return_type=dict[str, Path])
     @property
-    def map_name_process_path(self):
+    def map_name_process_path(self) -> dict[str, Path]:
         return {x.name: x.sub_path for x in self.process_list}
 
     @computed_field(return_type=dict[str, Path])
     @property
-    def map_name_filament_path(self):
+    def map_name_filament_path(self) -> dict[str, Path]:
         return {x.name: x.sub_path for x in self.filament_list}
 
     @computed_field(return_type=dict[str, Path])
     @property
-    def map_name_machine_path(self):
+    def map_name_machine_path(self) -> dict[str, Path]:
         return {x.name: x.sub_path for x in self.machine_list}
 
 
@@ -110,7 +110,7 @@ class _BaseOrcaSlicerJsonOptions(BaseModel):
     Only explicitly set fields are included.
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dict containing only explicitly set fields.

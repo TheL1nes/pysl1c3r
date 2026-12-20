@@ -1,5 +1,5 @@
 from math import isclose
-from typing import Literal, Self
+from typing import ClassVar, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, FilePath, model_validator
 
@@ -20,7 +20,9 @@ __all__ = [
 
 
 class EstimateSettings(BaseSliceSettings):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(
+        extra="forbid", allow_inf_nan=False
+    )
 
     material_density_g_ml: float = Field(default=1.1, gt=0)
     exposure_time_s: float = Field(default=2.5, gt=0)
@@ -100,7 +102,9 @@ class Estimate(PrintEstimate):
 
 
 class SliceJob(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(
+        extra="forbid", allow_inf_nan=False
+    )
     output_format: str = ".ctb"
     format_version: str | None = None
     source_width_px: int = Field(default=640, gt=0)

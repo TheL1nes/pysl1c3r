@@ -1,5 +1,6 @@
 from pathlib import Path
 from tempfile import gettempdir
+from typing import ClassVar
 
 from pydantic import ConfigDict, DirectoryPath, Field
 
@@ -24,7 +25,7 @@ class DragonfruitSliceSettings(BaseSliceSettings):
 
 
 class MaterialTiming(BaseSliceSettings):
-    model_config = ConfigDict(
+    model_config: ClassVar[ConfigDict] = ConfigDict(
         populate_by_name=True, extra="forbid", strict=True, allow_inf_nan=False
     )
 

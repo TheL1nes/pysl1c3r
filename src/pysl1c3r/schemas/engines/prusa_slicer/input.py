@@ -1,5 +1,5 @@
 # Generated from native definitions. Regenerate instead of editing.
-from typing import Annotated, Any, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import ConfigDict, Field, model_validator
 
@@ -7,7 +7,7 @@ from pysl1c3r.core import BasePrusaSlicerOptions
 
 
 class PrintOptions(BasePrusaSlicerOptions):
-    model_config = ConfigDict(
+    model_config: ClassVar[ConfigDict] = ConfigDict(
         extra="forbid",
         populate_by_name=True,
         validate_default=True,
@@ -2692,7 +2692,7 @@ class PrintOptions(BasePrusaSlicerOptions):
 
     @model_validator(mode="before")
     @classmethod
-    def validate_model_before_init(cls, data: Any) -> Any:
+    def validate_model_before_init[T](cls, data: T) -> T:
         return data
 
 

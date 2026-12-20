@@ -6,7 +6,7 @@ from pysl1c3r.core.schema.mixin import BaseSlicerSchema
 __all__ = ["generate_cli_args_for_slicer"]
 
 
-def generate_cli_args_for_slicer(*args: BaseSlicerSchema | Path):
+def generate_cli_args_for_slicer(*args: BaseSlicerSchema | Path) -> list[str]:
     options = list(x for x in args if isinstance(x, BaseSlicerSchema))
     files = list(x for x in args if isinstance(x, Path))
     exists_files = list(

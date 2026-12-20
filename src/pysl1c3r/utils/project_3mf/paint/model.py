@@ -36,9 +36,9 @@ class ModelPaintWriter:
         self.patches: list[TrianglePatch] = []
         self.resource_ids: set[int] = set()
         self.resources_end: int | None = None
-        self.object_id = 0
-        self.triangle_index = 0
-        self.parser = expat.ParserCreate()
+        self.object_id: int = 0
+        self.triangle_index: int = 0
+        self.parser: expat.XMLParserType = expat.ParserCreate()
         self.parser.StartElementHandler = self.start
         self.parser.EndElementHandler = self.end
         self.parser.StartDoctypeDeclHandler = self.doctype

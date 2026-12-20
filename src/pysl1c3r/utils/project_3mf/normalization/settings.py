@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 from zipfile import ZipFile
 
 from pydantic import (
@@ -29,7 +29,9 @@ __all__ = ["prusa_settings"]
 
 
 class BambuPrintSettings(BaseModel):
-    model_config = ConfigDict(allow_inf_nan=False, extra="allow")
+    model_config: ClassVar[ConfigDict] = ConfigDict(
+        allow_inf_nan=False, extra="allow"
+    )
 
     layer_height: float | None = Field(default=None, gt=0)
     initial_layer_print_height: float | None = Field(default=None, gt=0)

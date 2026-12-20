@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import Any
 
 from pysl1c3r.core import (
     ORCA_SLICER_LINES_TO_SKIP,
@@ -15,8 +14,8 @@ __all__ = [
 
 def get_orca_slicer_toml_slicer_infomation_from_gcode(
     filename: Path | str,
-):
-    toml_result: dict[str, Any] = {}
+) -> dict[str, str]:
+    toml_result: dict[str, str] = {}
     with open(filename, encoding="utf8") as plate_file:
         for line in plate_file:
             line_with_removedprefix = line.removeprefix("; ").strip()

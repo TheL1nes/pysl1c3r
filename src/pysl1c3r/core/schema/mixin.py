@@ -9,7 +9,7 @@ from pysl1c3r.core import STR_NONE_VALUES
 __all__ = ["BaseSlicerSchema"]
 
 
-def base_validate_model_before_init(data: Any):
+def base_validate_model_before_init[T](data: T) -> T:
     if isinstance(data, dict):
         for key, value in data.items():
             for none_str in STR_NONE_VALUES:

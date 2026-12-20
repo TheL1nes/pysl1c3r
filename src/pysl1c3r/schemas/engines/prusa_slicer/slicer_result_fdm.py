@@ -1,7 +1,7 @@
 from datetime import timedelta
 from typing import Annotated, Literal
 
-from pydantic import BeforeValidator, Field, FilePath, Json
+from pydantic import BeforeValidator, Field, FilePath, Json, JsonValue
 from pydantic_extra_types.color import Color
 
 from pysl1c3r.core import (
@@ -613,7 +613,7 @@ class PSFDMSliceResultSettings(BaseSlicerResult):
     # High flow nozzles allow higher print speeds. (default: 0)
     nozzle_high_flow: bool = False
 
-    objects_info: Json
+    objects_info: Json[JsonValue]
 
     # Use only one perimeter on the first layer.
     only_one_perimeter_first_layer: bool = False

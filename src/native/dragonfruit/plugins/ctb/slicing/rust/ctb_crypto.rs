@@ -1,6 +1,6 @@
 use crate::engine::SlicerV3Error;
 use aes::cipher::block_padding::NoPadding;
-use aes::cipher::{BlockDecryptMut, BlockEncryptMut, KeyIvInit};
+use aes::cipher::{BlockModeDecrypt, BlockModeEncrypt, KeyIvInit};
 use aes::Aes256;
 
 const CTB_AES_OBFUSCATION: &[u8; 14] = b"DragonFruitFTW";
@@ -47,7 +47,7 @@ pub(super) fn ctb_encrypt_in_place_no_padding(
 
     let len = bytes.len();
     cbc::Encryptor::<Aes256>::new(key.into(), iv.into())
-        .encrypt_padded_mut::<NoPadding>(bytes, len)
+        .encrypt_padded::<NoPadding>(bytes, len)
         .map_err(|e| {
             SlicerV3Error::UnsupportedOutput(format!(
                 "CTB AES encryption failed for fixed-size block: {e}"
@@ -74,7 +74,7 @@ pub(super) fn ctb_decrypt_in_place_no_padding(
     }
 
     cbc::Decryptor::<Aes256>::new(key.into(), iv.into())
-        .decrypt_padded_mut::<NoPadding>(bytes)
+        .decrypt_padded::<NoPadding>(bytes)
         .map_err(|e| {
             SlicerV3Error::UnsupportedOutput(format!(
                 "CTB AES decryption failed for fixed-size block: {e}"
@@ -82,4 +82,23 @@ pub(super) fn ctb_decrypt_in_place_no_padding(
         })?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ctb_decrypt_in_place_no_padding, ctb_encrypt_in_place_no_padding};
+
+    #[test]
+    fn ctb_aes_matches_existing_cbc_format() {
+        let mut bytes = *b"0123456789abcdef0123456789abcdef";
+        let expected = [
+            0xb8, 0xc3, 0x33, 0x1a, 0xda, 0x9c, 0x9e, 0x93, 0xb3, 0x5c, 0xe6, 0x01, 0xc0, 0x34,
+            0x0d, 0xad, 0xf2, 0x72, 0x06, 0x18, 0x7c, 0x63, 0x22, 0xe0, 0x50, 0xa9, 0x35, 0x1f,
+            0x0e, 0xf9, 0x34, 0x0d,
+        ];
+        ctb_encrypt_in_place_no_padding(&mut bytes, &[0; 32], &[0; 16]).unwrap();
+        assert_eq!(bytes, expected);
+        ctb_decrypt_in_place_no_padding(&mut bytes, &[0; 32], &[0; 16]).unwrap();
+        assert_eq!(&bytes, b"0123456789abcdef0123456789abcdef");
+    }
 }

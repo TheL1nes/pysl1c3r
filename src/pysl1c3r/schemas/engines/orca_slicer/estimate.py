@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from pydantic import ConfigDict, Field
 
 from pysl1c3r.core import BaseSlicerResult
@@ -10,7 +12,9 @@ __all__ = ["OrcaFilamentUsage", "OrcaPrintEstimate", "OrcaSliceResult"]
 
 
 class OrcaFilamentUsage(BaseSlicerResult):
-    model_config = ConfigDict(from_attributes=True, allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(
+        from_attributes=True, allow_inf_nan=False
+    )
 
     filament_slot: int = Field(ge=1)
     material_g: float = Field(ge=0)

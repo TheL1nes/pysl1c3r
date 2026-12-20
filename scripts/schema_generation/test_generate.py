@@ -1,4 +1,5 @@
 import runpy
+from typing import ClassVar, get_origin
 
 import pytest
 from pydantic import ValidationError
@@ -82,6 +83,7 @@ def test_cpp_registry_defaults_bounds_vectors_and_literal_none(
     output = tmp_path / "input.py"
     write_models(output, models)
     schema = runpy.run_path(str(output))["PrintOptions"]
+    assert get_origin(schema.__annotations__["model_config"]) is ClassVar
     settings = schema()
     assert settings.shortcut is None
     assert schema(shortcut=2).shortcut == 2

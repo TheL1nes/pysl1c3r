@@ -1,4 +1,4 @@
-from typing import Generic, TypeVar
+from typing import ClassVar, Generic, TypeVar
 
 from pydantic import ConfigDict, Field, FilePath
 from typing_extensions import TypeVar as TypeVarWithDefault
@@ -17,7 +17,9 @@ EstimateType = TypeVarWithDefault(
 
 
 class SliceResult(BaseSlicerResult, Generic[SettingsType, EstimateType]):
-    model_config = ConfigDict(from_attributes=True, allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(
+        from_attributes=True, allow_inf_nan=False
+    )
 
     estimate: EstimateType
     output_path: FilePath

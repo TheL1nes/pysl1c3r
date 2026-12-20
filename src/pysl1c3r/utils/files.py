@@ -1,5 +1,6 @@
 import json
 import re
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -86,7 +87,9 @@ def change_slicer_line_to_toml(line: str) -> dict[str, str] | None:
         return {key: value}
 
 
-def reverse_readline(filename: Path | str, chunk_size=4096):
+def reverse_readline(
+    filename: Path | str, chunk_size: int = 4096
+) -> Iterator[str]:
     """Generate the lines of a file in reverse order without loading it all."""
     with open(filename, "rb") as f:
         f.seek(0, 2)  # Move to end of file

@@ -12,10 +12,10 @@ MODEL_STRUCTURE_TEXT_LIMIT = 16 * 1024 * 1024
 
 class ModelStructureBuilder:
     def __init__(self) -> None:
-        self.builder = ElementTree.TreeBuilder()
-        self.skipped_depth = 0
-        self.element_count = 0
-        self.text_length = 0
+        self.builder: ElementTree.TreeBuilder = ElementTree.TreeBuilder()
+        self.skipped_depth: int = 0
+        self.element_count: int = 0
+        self.text_length: int = 0
 
     def start(self, tag: str, attrs: dict[str, str]) -> None:
         if self.skipped_depth or tag in (

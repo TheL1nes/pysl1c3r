@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import tarfile
@@ -434,11 +435,41 @@ def test_windows_native_wheel_can_be_cached_and_restored(
 
 
 @pytest.mark.parametrize(
+    ("version", "release", "abi"),
+    [
+        ("3.12", "3.12.10", "312"),
+        ("3.13", "3.13.17", "313"),
+        ("3.14", "3.14.11", "314"),
+    ],
+)
+def test_windows_python_version(version: str, release: str, abi: str) -> None:
+    # given
+    environment = {**os.environ, "SLICER_PYTHON_VERSION": version}
+
+    # when
+    result = subprocess.run(
+        [
+            "bash",
+            "-c",
+            'source scripts/windows/python_versions.sh; printf "%s %s" "$SLICER_PYTHON_RELEASE" "$SLICER_PYTHON_ABI"',
+        ],
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    # then
+    assert result.stdout == f"{release} {abi}"
+
+
+@pytest.mark.parametrize(
     ("relative_path", "affected"),
     [
         ("src/native/windows/orca-dependencies.patch", {"orca"}),
         ("src/native/windows/toolchain.cmake", set(BACKENDS)),
         ("scripts/windows/build_dependencies.sh", {"prusa", "orca"}),
+        ("scripts/windows/python_versions.sh", set(BACKENDS)),
     ],
 )
 def test_windows_revision_tracks_only_affected_backends(

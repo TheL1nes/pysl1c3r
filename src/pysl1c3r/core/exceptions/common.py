@@ -42,7 +42,7 @@ class BaseSlicerError(Exception):
         self.slicer_steps = slicer_steps
         self.slicer_warnings = slicer_warnings
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Exception from Slicer (status_code={self.status_code}) ({self.slicer_steps}) ({self.slicer_warnings}): {self.detail}"
 
 

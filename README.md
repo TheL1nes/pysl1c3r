@@ -12,15 +12,20 @@ Use PrusaSlicer, OrcaSlicer and Dragonfruit from Python to inspect models,
 estimate material and print time, and prepare print files. Native bindings run
 in the Python process; no slicer application or CLI subprocess is required.
 
+The public Python API has 100% type completeness, checked with Pyright
+(excluding external packages). Python code has 100% line coverage, enforced in
+CI.
+
 ## Install
 
-Python 3.12 is required. Install from PyPI:
+Python 3.12, 3.13 or 3.14 is required. Install from PyPI:
 
 ```bash
 python -m pip install pysl1c3r
 ```
 
-The PyPI release currently provides a wheel for macOS 26+ on Apple Silicon.
+Wheels are provided for Linux x86_64 with glibc 2.39 or newer, macOS 26+
+on Apple Silicon, and Windows x86_64.
 
 See the [installation notes](https://dev.l1nes.com/pysl1c3r/guide/) for
 platform support and build instructions.

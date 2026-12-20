@@ -17,8 +17,8 @@ crc32fast = "1"
 png = { version = "0.17", default-features = false }   # needed by ctb_preview thumbnail decoder
 zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 base64 = "0.22"
-aes = "0.8"
-cbc = "0.1"
+aes = "0.9"
+cbc = "0.2"
 sha2 = "0.10"
 time = "=0.3.55"
 time-core = "=0.1.9"
