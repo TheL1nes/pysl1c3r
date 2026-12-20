@@ -10,7 +10,7 @@ pydantic-core==2.50.5
     # via pydantic
 pydantic-extra-types==2.10.6
     # via pysl1c3r
-semver==3.0.4
+semver==3.2.1
     # via pysl1c3r
 typing-extensions==4.16.0
     # via
