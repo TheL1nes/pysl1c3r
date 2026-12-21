@@ -38,6 +38,12 @@ class OrcaSlicer(
         OrcaPrintEstimate,
     ]
 ):
+    """Use OrcaSlicer to inspect, validate, estimate and slice models.
+
+    Pass ``slicer_settings`` to configure the engine. Supply per-operation
+    settings to ``estimate``, ``validate_configuration`` or ``slice``.
+    """
+
     def __init__(
         self, *, slicer_settings: OrcaSlicerSlicerSettingsType | None = None
     ):
@@ -61,6 +67,7 @@ class OrcaSlicer(
         )
 
     def info(self, *files: Path) -> list[OrcaSlicerModelInfomation]:
+        """Return model information for each input file."""
         return self.model_info.info(*files)
 
     def preview_model(
@@ -76,16 +83,23 @@ class OrcaSlicer(
         *files: Path,
         settings: OrcaSlicerSliceSettingsType | None = None,
     ) -> OrcaPrintEstimate:
+        """Estimate print time and material without exporting G-code."""
         return self.slicer.estimate(*files, settings=settings)
 
     def validate_configuration(
         self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
     ) -> ConfigurationValidation:
+        """Check a print configuration without slicing.
+
+        Inspect ``errors`` for rejected settings and ``skipped`` for checks
+        that were not performed. This does not guarantee a printable result.
+        """
         return self.slicer.validate_configuration(*files, settings=settings)
 
     def slice(
         self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
     ) -> OrcaSliceResult:
+        """Slice input models and return the output path and print estimate."""
         return self.slicer.slice(*files, settings=settings)
 
     def export_project(self, *files: Path, output_file_path: Path) -> Path:
