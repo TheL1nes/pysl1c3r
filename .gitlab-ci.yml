@@ -25,6 +25,7 @@ include:
         - uv run --no-sync pyright --pythonpath .venv/bin/python src/pysl1c3r src/tests scripts
         - PYTHONPATH="$CI_PROJECT_DIR/src" uv run --no-sync pyright --verifytypes pysl1c3r --ignoreexternal
         - uv run --no-sync ruff check src/pysl1c3r src/tests scripts
+        - 'case "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-}" in renovate/backend-prusa|renovate/backend-orca|renovate/backend-dragonfruit) uv run --no-sync python -m scripts.verify_backend_update "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME#renovate/backend-}" ;; esac'
 
   - component: $CI_SERVER_FQDN/opensource/templates/pypi-publish@0.1.11
     inputs:
@@ -191,7 +192,7 @@ native-build-windows:
       - dist/*.whl
   rules:
     - if: $CI_COMMIT_TAG
-    - if: '$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "renovate/dependencies" || ($CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_TITLE =~ /^Merge branch .renovate\/dependencies. into /)'
+    - if: '$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "renovate/dependencies" || $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^renovate\/backend-(prusa|orca|dragonfruit)$/ || ($CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_TITLE =~ /^Merge branch .renovate\/(dependencies|backend-(prusa|orca|dragonfruit)). into /)'
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       when: manual
       allow_failure: true
@@ -255,7 +256,7 @@ test-windows-wine:
       - dist/windows/*.whl
     expire_in: 1 week
   rules:
-    - if: '$CI_COMMIT_TAG || $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "renovate/dependencies" || ($CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_TITLE =~ /^Merge branch .renovate\/dependencies. into /)'
+    - if: '$CI_COMMIT_TAG || $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "renovate/dependencies" || $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^renovate\/backend-(prusa|orca|dragonfruit)$/ || ($CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_TITLE =~ /^Merge branch .renovate\/(dependencies|backend-(prusa|orca|dragonfruit)). into /)'
       needs:
         - job: python-quality
           artifacts: false
@@ -271,7 +272,7 @@ release:
   resource_group: pypi-release
   rules:
     - if: '$CI_COMMIT_TAG =~ /^[1-9][0-9]*\.[0-9]+\.[0-9]+$/'
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_TITLE =~ /^Merge branch .renovate\/dependencies. into /'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_TITLE =~ /^Merge branch .renovate\/(dependencies|backend-(prusa|orca|dragonfruit)). into /'
   needs:
     - job: test
       artifacts: true
