@@ -268,10 +268,9 @@ class OrcaSlicerSlicer(
     def resolve_settings(
         self, settings: OrcaSlicerSliceSettingsType | None
     ) -> OrcaSlicerSlicerSettingsType:
-        if (
-            settings is not None
-            and settings.profile != self.slicer_settings.profile
-        ):
+        if settings is None:
+            return self.slicer_settings.model_copy(deep=True)
+        if settings.profile != self.slicer_settings.profile:
             raise ValueError(
                 "Slice settings must use the instance's Orca profile family"
             )

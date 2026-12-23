@@ -49,6 +49,53 @@ Use `PrusaSlicerSLA`, `OrcaSlicer` or `DragonfruitSlicer` for the other
 backends. Estimates include model and support material where available. Print
 time is expressed in seconds, weight in grams and volume in millilitres.
 
+## Automatic slicer selection
+
+Use `Slicer()` for a 3MF with a printer profile. PrusaSlicer projects use
+Prusa FDM or SLA. OrcaSlicer and Bambu Studio projects use Orca. The backend
+reads the original project and applies only the overrides passed for this job.
+
+```python
+from pathlib import Path
+
+from pysl1c3r import Slicer
+from pysl1c3r.schemas.engines.auto import AutoSliceSettings
+
+slicer = Slicer()
+project = Path("project.3mf")
+print(slicer.estimate(project).material_g)
+result = slicer.slice(
+    project,
+    settings=AutoSliceSettings(perimeters=3, output_directory=Path(".")),
+)
+print(result.output_path)
+```
+
+For a mesh or a project without a printer, pass an exact profile name.
+`technology` optionally checks the selection. It cannot identify a printer
+on its own. Conflicting printers, unknown profiles and incompatible settings
+raise an error before slicing.
+
+```python
+from pathlib import Path
+
+from pysl1c3r import Slicer
+from pysl1c3r.schemas.engines.auto import AutoSliceSettings
+
+slicer = Slicer(printer="photon_mono_m7_max", technology="sla")
+estimate = slicer.estimate(
+    Path("model.stl"),
+    settings=AutoSliceSettings(layer_height_mm=0.05, supports=True),
+)
+print(estimate.estimated_print_time)
+```
+
+For loose models, `Bambu Lab P1P` uses Prusa FDM, `Anycubic M7 Max` uses
+Prusa SLA, and `photon_mono_m7_max` and `sonic_mega_8k_v2` use Dragonfruit.
+Orca handles its bundled profiles, including `Prusa CORE One 0.4 nozzle`.
+If the printer's default material or process is unavailable, supply a compatible
+`material_profile` or `process_profile` in `AutoSliceSettings`.
+
 ## What you can do
 
 - Slice FDM and SLA models, or estimate material and time without exporting a print file.

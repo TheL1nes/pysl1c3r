@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Annotated, ClassVar
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import (
     BaseModel,
@@ -83,6 +83,7 @@ class Project3MFPreviewScope(StrEnum):
 
 
 class Project3MFSettings(BaseModel):
+    printer_technology: Literal["FFF", "SLA"] | None = None
     printable_area: list[str] = Field(default_factory=list)
     filament_colour: list[str | None] = Field(default_factory=list)
     filament_type: list[str | None] = Field(default_factory=list)
@@ -133,6 +134,7 @@ class Project3MFPrinter(BaseSlicerResult):
     model_config: ClassVar[ConfigDict] = ConfigDict(allow_inf_nan=False)
 
     source: Project3MFSource = Project3MFSource.BAMBU_COMPATIBLE
+    technology: Literal["FFF", "SLA"] | None = None
     model: str | None = None
     profile: str | None = None
     bed_shape_mm: list[tuple[float, float]] | None = None

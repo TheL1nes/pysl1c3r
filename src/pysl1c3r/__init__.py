@@ -5,6 +5,7 @@ from .engines import (
     PrusaSlicerFDM,
     PrusaSlicerSLA,
 )
+from .engines.auto import Slicer
 
 __all__ = [
     "DragonfruitSlicer",
@@ -12,4 +13,5 @@ __all__ = [
     "PrusaSlicer",
     "PrusaSlicerFDM",
     "PrusaSlicerSLA",
+    "Slicer",
 ]
