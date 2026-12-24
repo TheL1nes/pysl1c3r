@@ -20,7 +20,13 @@ from pysl1c3r import (
     Slicer,
 )
 from pysl1c3r.cli import app
-from pysl1c3r.cli.slicers import selected_backend, selected_operation
+from pysl1c3r.cli.slicers import (
+    get_engine,
+    run,
+    selected_backend,
+    selected_operation,
+    settings_schema,
+)
 from pysl1c3r.schemas.engines.auto import AutoSliceSettings, PrinterProfile
 from pysl1c3r.schemas.engines.configuration_validation import (
     ConfigurationValidation,
@@ -258,6 +264,25 @@ def test_backend_requires_slicer_context() -> None:
     # when / then
     with pytest.raises(typer.BadParameter, match="slicer must be selected"):
         selected_backend(context)
+
+
+def test_unknown_backend_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    # given
+    parent = typer.Context(typer.main.get_command(app), info_name="unknown")
+    context = typer.Context(typer.main.get_command(app), parent=parent)
+
+    # when / then
+    with pytest.raises(typer.BadParameter, match="slicer must be selected"):
+        selected_backend(context)
+    with pytest.raises(typer.BadParameter, match="slicer must be selected"):
+        get_engine("unknown")
+    with pytest.raises(typer.BadParameter, match="slicer must be selected"):
+        run("unknown", [], None, "estimate")
+    monkeypatch.setitem(
+        settings_schema.__globals__, "selected_backend", lambda _: "unknown"
+    )
+    with pytest.raises(typer.BadParameter, match="slicer must be selected"):
+        settings_schema(context)
 
 
 @pytest.mark.parametrize(
