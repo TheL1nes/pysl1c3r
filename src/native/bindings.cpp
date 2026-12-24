@@ -108,14 +108,17 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 #ifndef PRUSA
     m.def("render_model_png", [](const std::string& file, int width, int height,
                                  const std::string& view, const std::array<int, 4>& background,
-                                 const std::array<int, 3>& model_color) {
+                                 const std::array<int, 3>& model_color, bool material_colors,
+                                 const std::vector<std::string>& material_palette, bool prusa_project) {
         std::string png;
         {
             py::gil_scoped_release release;
-            png = render_model_png(file, width, height, view, background, model_color);
+            png = render_model_png(file, width, height, view, background, model_color, material_colors, material_palette, prusa_project);
         }
         return py::bytes(png);
-    });
+    }, py::arg("file"), py::arg("width"), py::arg("height"), py::arg("view"),
+       py::arg("background"), py::arg("model_color"), py::arg("material_colors") = false,
+       py::arg("material_palette") = std::vector<std::string>{}, py::arg("prusa_project") = false);
     py::class_<PreparedMesh>(m, "PreparedMesh", py::module_local())
         .def_readonly("info", &PreparedMesh::info)
         .def_readonly("transform", &PreparedMesh::transform);

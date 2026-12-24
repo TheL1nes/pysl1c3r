@@ -109,7 +109,8 @@ ModelInfo info(const std::string& file);
 #ifndef PRUSA
 std::string render_model_png(const std::string& file, int width, int height,
                              const std::string& view, const std::array<int, 4>& background,
-                             const std::array<int, 3>& model_color);
+                             const std::array<int, 3>& model_color, bool material_colors = false,
+                             const std::vector<std::string>& material_palette = {}, bool prusa_project = false);
 struct PreparedMesh {
     ModelInfo info;
     std::array<std::array<double, 4>, 4> transform;

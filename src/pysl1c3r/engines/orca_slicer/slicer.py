@@ -51,6 +51,7 @@ from pysl1c3r.schemas.engines.orca_slicer.model_info import (
 from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPlate,
     Project3MFPlateReferenceStatus,
+    Project3MFSource,
 )
 from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 
@@ -166,19 +167,43 @@ class OrcaSlicerSlicer(
         self, file: Path, *, settings: ModelPreviewSettings | None = None
     ) -> ModelPreview:
         settings = settings or ModelPreviewSettings()
+        palette: list[str] = []
+        prusa_project = False
+        if settings.material_colors:
+            if file.suffix.lower() != THREE_MF_EXTENSION:
+                raise ValueError("Material colors require a 3MF project")
+            slots = inspect_3mf_structure(file).material_slots or []
+            sources = {slot.source for slot in slots}
+            if len(sources) > 1:
+                raise ValueError(
+                    "The 3MF project has conflicting material settings"
+                )
+            prusa_project = Project3MFSource.PRUSA in sources
+            palette = [""] * max((slot.slot for slot in slots), default=0)
+            for slot in slots:
+                palette[slot.slot - 1] = slot.color or ""
+        arguments = (
+            str(file.resolve()),
+            settings.width,
+            settings.height,
+            settings.view,
+            settings.background,
+            settings.model_color,
+        )
         with orca_errors():
-            data = orca.render_model_png(
-                str(file.resolve()),
-                settings.width,
-                settings.height,
-                settings.view,
-                settings.background,
-                settings.model_color,
-            )
+            if settings.material_colors:
+                data = orca.render_model_png(
+                    *arguments, True, palette, prusa_project
+                )
+            else:
+                data = orca.render_model_png(*arguments)
         return ModelPreview(
             width=settings.width,
             height=settings.height,
             view=settings.view,
+            material_colors="rendered"
+            if settings.material_colors
+            else "not_rendered",
             data=data,
         )
 
