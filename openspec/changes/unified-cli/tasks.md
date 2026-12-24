@@ -2,21 +2,50 @@
 
 ## 1. Executable and configuration
 
-- [ ] 1.1 Add Typer and the `pysl1c3r` console entry point; verify installed `pysl1c3r --help` and `uv tool run pysl1c3r --help`.
-- [ ] 1.2 Accept structured settings through the exact existing Pydantic models; test defaults, constraints, nested values, errors and schema discovery against the Python API.
+- [x] 1.1 Add Typer and the `pysl1c3r` console entry point; verify installed `pysl1c3r --help` and `uv tool run pysl1c3r --help`.
+- [x] 1.2 Accept structured settings through the exact existing Pydantic models; test defaults, constraints, nested values, errors and schema discovery against the Python API.
+
+- [x] 1.3 Add `Slicer` and automatic backend selection from an explicit printer or a 3MF printer, project requirements and compatible typed common settings. Preserve project settings unless explicitly overridden; report conflicts and unknown profiles.
+- [x] 1.4 Expose the existing backend-specific Pydantic settings as explicit CLI options.
 
 ## 2. Slicer operations
 
-- [ ] 2.1 Expose Prusa FDM and SLA operations through the common interface; test supported operations, settings and failures with existing fixtures and document examples.
-- [ ] 2.2 Expose Orca operations through the same interface; test supported operations, settings and failures with existing fixtures and document examples.
-- [ ] 2.3 Expose Dragonfruit operations through the same interface; test supported operations, settings and failures with existing fixtures and document examples.
-- [ ] 2.4 Expose backend-specific capabilities without inventing unsupported ones; test discoverability and unsupported-operation errors for each backend.
+- [x] 2.1 Expose Prusa FDM and SLA operations through the common interface; test supported operations, settings and failures with existing fixtures and document examples.
+- [x] 2.2 Expose Orca operations through the same interface; test supported operations, settings and failures with existing fixtures and document examples.
+- [x] 2.3 Expose Dragonfruit operations through the same interface; test supported operations, settings and failures with existing fixtures and document examples.
+- [x] 2.4 Expose backend-specific capabilities without inventing unsupported ones; test discoverability and unsupported-operation errors for each backend.
+
+- [x] 2.5 Expose G-code and SLA layer previews, embedded 3MF preview read/write and estimates, 3MF normalization and material painting, and supported project creation and export.
+- [x] 2.6 Generate model thumbnails using the material colors and paint from 3MF projects.
+- [ ] 2.7 Rebuild the Orca native binding from the current source and run the material-color preview integration tests against the rebuilt binding, covering painted and assigned colors in PrusaSlicer and OrcaSlicer 3MF projects.
+  - The Linux run against the older binding passed five preview tests and failed four color-rendering tests because the binding lacks the material-color arguments. Verify the rebuilt binding before treating this check as complete.
 
 ## 3. Output and integration
 
-- [ ] 3.1 Serialize results with the existing result models, report output paths and return clear nonzero errors; test JSON output and failures.
-- [ ] 3.2 Document installation, help, settings and runnable examples for each backend; execute the documented examples.
-- [ ] 3.3 Run repository lint, type and coverage checks and installed-wheel integration tests across supported platforms; record results.
+- [x] 3.1 Serialize results with the existing result models, report output paths and return clear nonzero errors; test JSON output and failures.
+- [x] 3.2 Document installation, help and settings with runnable `uv tool run pysl1c3r` examples for each backend and its common operations; execute the documented examples.
+  - All 53 README commands passed using an isolated macOS Python 3.13 wheel and suitable input fixtures.
+  - All 19 additional backend-specific examples passed on macOS with `uv tool run` using the local Python 3.13 wheel and a small STL fixture.
+  - Compared the installed CLI command tree with the README examples; every `tool` command and every operation registered for each `slicer` backend has an example.
+  - The standalone Python example for automatic selection from a 3MF and an explicit layer-height override ran on macOS against a Prusa project fixture.
+- [x] 3.3 Run repository lint, type and coverage checks and installed-wheel integration tests across supported platforms; record results.
+  - Pyright verified the installed macOS Python 3.13 wheel with 100% type completeness for all 6,532 exported symbols (`--ignoreexternal`).
+  - Linux x86_64, Python 3.13: a clean installed-wheel run passed 737 tests and skipped six macOS-only cases; the material-preview integration module was excluded because this wheel uses the older Orca binding. The updated binding was tested separately as recorded below.
+  - After adding the backend updater, the macOS ARM64 Python 3.13 installed-wheel suite passed 741 tests with 100% line coverage, seven Linux-specific skips, and no Pyright warnings. The installed wheel's 202 Python modules matched the current package source byte-for-byte.
+  - macOS ARM64, Python 3.13: the CI test script ran the installed wheel with 724 tests passed, 100% line coverage (8,352 statements) and seven Linux-only skips; Pyright reported no warnings. Pyright also reported 100% package type completeness with `--ignoreexternal`. The wheel reused existing native libraries.
+  - All 202 Python modules in that wheel were compared byte-for-byte with the current source checkout and matched.
+  - macOS, Python 3.13: isolated `uv tool run` exercised automatic estimation, 3MF inspection, geometry validation, invalid metadata handling, and painted Prusa and Orca thumbnails. Real Prusa and Orca projects were sliced with explicit profiles while retaining their saved settings. Projects created with an explicit printer retained it for subsequent automatic selection.
+  - Linux x86_64, Python 3.13: an installed wheel with the newly built Orca binding and 1.0.2 Prusa and Dragonfruit libraries passed 19 material-preview and saved-estimate tests, 144 CLI and preview tests, and all 22 current preview tests. A later Python 3.13 run passed 147 tests with a 1.0.2 Orca binding, but four material-color preview tests failed because that binding predates the new API; the updated binding was verified in the earlier installed-wheel run. Python 3.12 and 3.14 each passed 43 CLI/backend tests with 1.0.2 native libraries.
+  - A subsequent full Linux run was interrupted: the only retained native Orca library exposed the old six-argument preview API, and the per-user `/tmp` quota prevented test fixtures from being written. It is not evidence that the full suite passes on Linux.
+  - With temporary files on disk, 162 Linux CLI and backend-updater tests passed against the current Python source and retained native libraries. The Orca library used in this run does not support the new material-color preview API.
+  - The same 162 tests also passed with an installed Linux Python 3.13 wheel, assembled without recompilation from those retained native libraries. The tested import came from the isolated environment's `site-packages`; the Orca preview limitation still applies.
+  - A broader installed-wheel Linux run collected 743 tests with the material-preview integration module excluded: 730 passed, six macOS-only cases were skipped, and seven failed due to missing TBB headers, Ruff, or Orca notices in the manually assembled native stage. All seven passed when rerun after fixing those test-environment inputs; this was not a single clean full-suite run.
+  - All 202 installed Linux Python modules matched the current package source byte-for-byte; the retained native Orca library still predates material-color previews.
+  - macOS, Python 3.12–3.14: independently built wheels passed 151 CLI and material-preview tests per version; isolated `uv tool run` also exposed all backends. These wheels reuse existing native libraries, including the updated Orca binding.
+  - The installed console executable was exercised on macOS with Python 3.12–3.14, on Linux with Python 3.13, and under Wine with Python 3.12. The Wine wheel reused 1.0.2 native libraries.
+  - Windows x86_64 under Wine: 144 CLI tests passed on an installed Python 3.12 wheel with 1.0.2 native libraries; the thumbnail test requires the updated Orca binding. Earlier, 112 CLI tests passed per Python 3.12–3.14 with 1.0.2 native libraries, and an installed Python 3.12 Orca wheel with the updated binding passed 119 CLI and material-preview tests.
+  - Ruff and Import Linter passed. Pyright reported no errors; the unbuilt Linux checkout has 15 missing-native-source warnings.
+  - A Bambu Studio project selected Orca automatically, but its saved `raft_first_layer_expansion=-1` failed Orca's configuration validation and was preserved.
 
 ## 4. Backend updates
 

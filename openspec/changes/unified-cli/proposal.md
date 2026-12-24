@@ -7,8 +7,11 @@
 ## What Changes
 
 - Add a `pysl1c3r` executable implemented with Typer for version 1.1.0.
-- Expose the existing slicer operations through one consistent interface, including backend-specific capabilities where supported.
-- Validate configuration and serialize results using the same Pydantic models as the Python API, without parallel CLI schemas.
+- Expose existing slicer operations under `slicer <backend>` and utilities under `tool`, including backend-specific capabilities where supported.
+- Add `Slicer` with explicit printer or technology selection and a typed common settings model for `slicer auto`.
+- Expose 3MF inspection, preview extraction, normalization and painting, G-code previews and project creation.
+- Render model thumbnails with material colors from 3MF.
+- Reuse the same Pydantic settings and result models for the Python API and CLI, with a common settings model for automatic selection.
 - Document executable usage, settings, errors, and examples.
 
 ## Capabilities
@@ -23,4 +26,4 @@ None.
 
 ## Impact
 
-Package entry point, Typer dependency, CLI adapter, tests, and documentation. Existing Python APIs remain unchanged.
+Package entry point, Typer dependency, CLI adapter, tests, and documentation. Existing backend Python APIs remain unchanged; `Slicer` adds an automatic selection entry point.

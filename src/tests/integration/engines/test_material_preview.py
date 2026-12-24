@@ -4,8 +4,10 @@ from xml.etree import ElementTree
 from zipfile import ZipFile
 
 import pytest
+from typer.testing import CliRunner
 
 from pysl1c3r import OrcaSlicer, PrusaSlicer
+from pysl1c3r.cli import app
 from pysl1c3r.schemas.engines.model_preview import ModelPreviewSettings
 from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFCreate,
@@ -15,6 +17,7 @@ from pysl1c3r.schemas.engines.project_3mf import (
 from pysl1c3r.utils.project_3mf import (
     inspect_3mf_structure,
     paint_3mf,
+    write_3mf_preview,
 )
 from tests.fixtures.meshes import box_triangles
 from tests.integration.engines.test_model_preview import png_pixels
@@ -137,6 +140,26 @@ def test_3mf_material_preview(
         < green_pixels(split_pixels, 128, 128)
         < green_pixels(pixels, 128, 128)
     )
+    output = tmp_path / "thumbnail.png"
+    result = CliRunner().invoke(
+        app,
+        [
+            "tool",
+            "thumbnail",
+            str(painted),
+            "--view",
+            "top",
+            "--material-colors",
+            "--output",
+            str(output),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert png_pixels(output.read_bytes())
+    with_preview = write_3mf_preview(
+        painted, output, output_file_path=tmp_path / "with-preview.3mf"
+    )
+    assert OrcaSlicer().preview_model(with_preview, settings=options).data
 
 
 def test_material_preview_requires_3mf(tmp_path: Path) -> None:
@@ -148,6 +171,30 @@ def test_material_preview_requires_3mf(tmp_path: Path) -> None:
         OrcaSlicer().preview_model(
             model, settings=ModelPreviewSettings(material_colors=True)
         )
+
+
+def test_material_thumbnail_rejects_invalid_project(tmp_path: Path) -> None:
+    # given
+    project = tmp_path / "invalid.3mf"
+    project.write_bytes(b"not a zip")
+    output = tmp_path / "preview.png"
+
+    # when
+    result = CliRunner().invoke(
+        app,
+        [
+            "tool",
+            "thumbnail",
+            str(project),
+            "--material-colors",
+            "--output",
+            str(output),
+        ],
+    )
+
+    # then
+    assert result.exit_code == 1
+    assert not output.exists()
 
 
 @pytest.mark.parametrize("engine", [OrcaSlicer, PrusaSlicer])

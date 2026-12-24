@@ -98,6 +98,166 @@ If the printer's default material or process is unavailable, supply a compatible
 
 ## What you can do
 
+The command-line interface can estimate material or slice a model using a
+selected backend:
+
+```bash
+uv tool run pysl1c3r tool repair model.stl --output repaired.stl
+uv tool run pysl1c3r tool inspect-3mf project.3mf
+uv tool run pysl1c3r tool validate-geometry model.stl
+uv tool run pysl1c3r tool info model.stl
+uv tool run pysl1c3r tool auto-orient model.stl --output oriented.stl
+uv tool run pysl1c3r tool thumbnail model.stl --output thumbnail.png --model-color 255 0 0 --background 255 255 255 0
+uv tool run pysl1c3r tool thumbnail project.3mf --output colored.png --material-colors
+uv tool run pysl1c3r tool gcode-preview model.gcode --layer 0 --output layer.png
+uv tool run pysl1c3r tool 3mf-preview project.3mf --index 0 --output embedded.png
+uv tool run pysl1c3r tool 3mf-set-preview project.3mf thumbnail.png --output with-preview.3mf
+uv tool run pysl1c3r tool 3mf-estimate project.3mf
+uv tool run pysl1c3r tool 3mf-set-estimate project.3mf estimates.json --output with-estimate.3mf
+uv tool run pysl1c3r tool normalize-3mf project.3mf --output normalized.3mf
+uv tool run pysl1c3r tool paint-3mf project.3mf --output painted.3mf --model-path 3D/3dmodel.model --object-id 1 --triangle 0 --material-slot 1
+uv tool run pysl1c3r slicer auto estimate model.stl --printer photon_mono_m7_max --layer-height 0.05
+uv tool run pysl1c3r slicer auto estimate model.stl --printer "Prusa CORE One 0.4 nozzle" --layer-height 0.2
+uv tool run pysl1c3r slicer auto estimate model.stl --printer "Prusa CORE One 0.4 nozzle" --infill-density 15 --perimeters 3 --supports
+uv tool run pysl1c3r slicer auto estimate model.stl --printer "Prusa CORE One 0.4 nozzle" --material-profile "Prusament PLA @CORE One" --process-profile "0.20mm SPEED @CORE One 0.4"
+uv tool run pysl1c3r slicer auto create-project project.json --printer "Bambu Lab A1 0.4 nozzle" --output project.3mf
+uv tool run pysl1c3r slicer orca create-project project.json --output project.3mf
+uv tool run pysl1c3r slicer orca estimate model.stl --printer "Prusa CORE One 0.4 nozzle" --filament "Prusament PLA @CORE One" --layer-height 0.2
+uv tool run pysl1c3r slicer orca estimate model.stl --printer "Prusa CORE One 0.4 nozzle" --filament "Prusament PLA @CORE One" --process "0.20mm SPEED @CORE One 0.4" --sparse-infill-density 15% --wall-loops 3 --supports
+uv tool run pysl1c3r slicer orca estimate model.stl --material-assignment '{"object_index":0,"filament_slot":1}'
+uv tool run pysl1c3r slicer orca estimate model.stl --options '{"top_shell_layers":3}'
+uv tool run pysl1c3r slicer orca estimate model.stl --process-options '{"layers_and_perimeters":{"wall_loops":3}}' --filament-options '{"temperature":{"nozzle_temperature":[215]}}'
+uv tool run pysl1c3r slicer orca estimate model.stl --transform '{"scale":0.5}'
+uv tool run pysl1c3r slicer prusa-fdm estimate model.stl --printer-profile "Bambu Lab P1P" --layer-height 0.2
+uv tool run pysl1c3r slicer prusa-fdm estimate model.stl --fill-density 15 --perimeters 3 --supports
+uv tool run pysl1c3r slicer prusa-fdm estimate model.stl --options '{"top_solid_layers":3}'
+uv tool run pysl1c3r slicer prusa-fdm slice model.stl --gcode-options '{"layer_gcode":"; layer change"}'
+uv tool run pysl1c3r slicer prusa-sla estimate model.stl
+uv tool run pysl1c3r slicer prusa-sla estimate model.stl --supports
+uv tool run pysl1c3r slicer dragonfruit estimate model.stl --layer-height-mm 0.05 --exposure-time-s 2.5
+uv tool run pysl1c3r slicer dragonfruit slice model.stl --width-px 128 --height-px 128 --source-width-px 128 --source-height-px 128
+uv tool run pysl1c3r slicer dragonfruit slice model.stl --job '{"mirror_x":true}'
+uv tool run pysl1c3r slicer prusa-fdm slice model.stl --settings settings.json
+uv tool run pysl1c3r slicer prusa-fdm settings-schema
+```
+
+Paint paths, object IDs and available previews can be obtained from `tool inspect-3mf`.
+Its `settings_sources` also identifies Prusa or Orca/Bambu settings when no
+printer is recorded. Painting requires the selected material slot to exist.
+The auto backend selects
+a slicer using the supplied printer or a printer recorded in the 3MF project.
+For standalone models it uses the printer's available default profiles; for
+projects it preserves the saved settings. It rejects conflicting printer and
+technology information. If a printer has no default material or process
+profile, supply it explicitly with `--material-profile` or `--process-profile`.
+`auto create-project --printer` records the selected printer in the new 3MF.
+For a Prusa project without material data, supply `--material-profile` when
+estimating it.
+Some Bambu Studio projects contain values rejected by Orca's configuration
+validation, such as a negative `raft_first_layer_expansion`. The error is
+reported and the saved value is preserved.
+When combining Prusa projects, provide a printer profile in each project or
+omit it from all of them; mixing the two would override saved printer settings.
+FDM auto settings also accept `--infill-density` and `--perimeters`; all auto
+backends accept `--supports` or `--no-supports`. FDM-only settings are rejected
+for SLA printers.
+
+Prusa and Orca accept `--options` as an inline JSON object validated with the
+same `PrintOptions` model used by Python. Orca also accepts `--process-options`
+and `--filament-options` using its existing grouped models. Dragonfruit accepts `--job` using its
+`SliceJob` model. Prusa and Orca accept `--transform` with their existing
+`TransformOptions` model. Use `settings-schema` to inspect available fields. Named
+flags override matching fields from `--settings` and inline JSON. Unknown fields
+in settings and project files are rejected instead of being silently ignored.
+Prusa FDM accepts `--gcode-options` using its `GcodeMiscOptions` model.
+Orca's repeatable `--material-assignment` takes an `OrcaMaterialAssignment`
+JSON object: `object_index` and optional `part_index` start at zero, while
+`filament_slot` starts at one.
+For 3MF projects, `--material-colors` renders assigned filament colors and painted surfaces.
+`3mf-estimate` returns `null` when the project has no saved slice metadata,
+as is common for an unsliced PrusaSlicer project.
+`3mf-set-estimate` updates existing Orca or Bambu slice metadata using a JSON
+array, for example `[{"plate_id":1,"estimated_print_time":42,"material_g":3}]`.
+Omitted values are preserved; an explicit `null` removes a saved value.
+Duplicate plate IDs or material slots are rejected as ambiguous.
+
+Named options override the settings file. The settings file contains JSON
+validated by the same Pydantic model as the Python API, including options not
+exposed as individual CLI flags. Available slicers are `orca`, `prusa-fdm`, `prusa-sla` and
+`dragonfruit`. Results are printed as JSON.
+
+For example, set the Prusa FDM layer height and output directory:
+
+```bash
+printf '%s\n' '{"output":".","layers_and_perimeters_options":{"layer_height":0.2}}' > settings.json
+uv tool run pysl1c3r slicer prusa-fdm slice model.stl --settings settings.json
+```
+
+Each explicit backend supports the following operations. This Orca example
+selects compatible printer and filament profiles. Slicing writes to the
+backend's default output directory unless settings specify another one.
+
+```bash
+uv tool run pysl1c3r slicer orca info model.stl
+uv tool run pysl1c3r slicer orca validate-configuration model.stl --printer "Prusa CORE One 0.4 nozzle" --filament "Prusament PLA @CORE One" --process "0.20mm SPEED @CORE One 0.4"
+uv tool run pysl1c3r slicer orca estimate model.stl --printer "Prusa CORE One 0.4 nozzle" --filament "Prusament PLA @CORE One" --process "0.20mm SPEED @CORE One 0.4"
+uv tool run pysl1c3r slicer orca slice model.stl --printer "Prusa CORE One 0.4 nozzle" --filament "Prusament PLA @CORE One" --process "0.20mm SPEED @CORE One 0.4"
+uv tool run pysl1c3r slicer orca export-project model.stl --output exported.3mf
+uv tool run pysl1c3r slicer orca settings-schema
+```
+
+The following examples cover the common operations of Prusa FDM, Prusa SLA and
+Dragonfruit:
+
+```bash
+uv tool run pysl1c3r slicer prusa-fdm info model.stl
+uv tool run pysl1c3r slicer prusa-fdm validate-configuration model.stl
+uv tool run pysl1c3r slicer prusa-fdm estimate model.stl
+uv tool run pysl1c3r slicer prusa-fdm slice model.stl
+uv tool run pysl1c3r slicer prusa-fdm export-project model.stl --output prusa-fdm.3mf
+uv tool run pysl1c3r slicer prusa-fdm settings-schema
+uv tool run pysl1c3r slicer prusa-sla info model.stl
+uv tool run pysl1c3r slicer prusa-sla validate-configuration model.stl
+uv tool run pysl1c3r slicer prusa-sla estimate model.stl
+uv tool run pysl1c3r slicer prusa-sla slice model.stl
+uv tool run pysl1c3r slicer prusa-sla export-project model.stl --output prusa-sla.3mf
+uv tool run pysl1c3r slicer prusa-sla settings-schema
+uv tool run pysl1c3r slicer dragonfruit info model.stl
+uv tool run pysl1c3r slicer dragonfruit validate-configuration model.stl
+uv tool run pysl1c3r slicer dragonfruit estimate model.stl
+uv tool run pysl1c3r slicer dragonfruit slice model.stl
+uv tool run pysl1c3r slicer dragonfruit export-project model.stl --output dragonfruit.3mf
+uv tool run pysl1c3r slicer dragonfruit settings-schema
+```
+
+Dragonfruit can also extract a range of SLA layers. The end of the range is
+exclusive, and the optional `--step` follows Python's `range` semantics:
+
+```bash
+uv tool run pysl1c3r slicer dragonfruit preview-layers print.ctb --start 1 --stop 4 --output-directory .
+```
+
+For `slicer auto`, pass a supported `--printer` or use a 3MF project with a
+supported printer profile. The optional `--technology` checks for conflicts.
+
+```bash
+uv tool run pysl1c3r slicer auto info model.stl --printer photon_mono_m7_max
+uv tool run pysl1c3r slicer auto validate-configuration model.stl --printer photon_mono_m7_max
+uv tool run pysl1c3r slicer auto estimate model.stl --printer photon_mono_m7_max
+uv tool run pysl1c3r slicer auto slice model.stl --printer photon_mono_m7_max
+uv tool run pysl1c3r slicer auto export-project model.stl --printer photon_mono_m7_max --output exported.3mf
+uv tool run pysl1c3r slicer auto estimate project.3mf
+uv tool run pysl1c3r slicer auto validate-configuration project.3mf --plate-id 1
+```
+
+Project creation is supported by Orca and Prusa FDM. For example:
+
+```bash
+printf '%s\n' '{"plates":[{"plate_id":1,"objects":[{"parts":[{"file_path":"model.stl"}]}]}]}' > project.json
+uv tool run pysl1c3r slicer orca create-project project.json --output project.3mf
+uv tool run pysl1c3r slicer prusa-fdm create-project project.json --output prusa-project.3mf
+```
+
 - Slice FDM and SLA models, or estimate material and time without exporting a print file.
 - Inspect and validate models and printer configurations before slicing.
 - Read, create and modify supported 3MF projects, including plates and materials.
