@@ -7,7 +7,6 @@ readme = "README.md"
 requires-python = ">=3.12,<3.15"
 authors = [{ name = "Illia Bahlai", email = "layersfactory@3dcra.eu" }]
 
-
 dependencies = [
     "pydantic>=2.12.4",
     "pydantic-extra-types>=2.10.6",
@@ -18,6 +17,10 @@ dependencies = [
 
 [project.scripts]
 pysl1c3r = "pysl1c3r.cli:app"
+
+[project.urls]
+Documentation = "https://dev.l1nes.com/pysl1c3r/"
+Repository = "https://gitlab.3dcra.eu/l1nes/slicer-engine"
 
 [build-system]
 requires = ["scikit-build-core>=0.12", "pybind11>=3.0"]

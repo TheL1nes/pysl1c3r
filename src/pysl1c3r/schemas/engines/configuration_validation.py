@@ -21,6 +21,8 @@ class ConfigurationCheck(StrEnum):
 
 
 class ConfigurationValidation(BaseSlicerResult):
+    """Configuration checks, errors and checks the backend did not perform."""
+
     fits: bool
     model_checked: bool
     print_checked: bool

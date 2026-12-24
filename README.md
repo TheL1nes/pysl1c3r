@@ -96,6 +96,21 @@ Orca handles its bundled profiles, including `Prusa CORE One 0.4 nozzle`.
 If the printer's default material or process is unavailable, supply a compatible
 `material_profile` or `process_profile` in `AutoSliceSettings`.
 
+For interactive help and the available Orca settings:
+
+```python
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+
+help(OrcaSlicer)
+help(OrcaSlicer.validate_configuration)
+print(OrcaSlicerBBLSliceSettings.model_json_schema())
+```
+
+`validate_configuration` returns errors and skipped checks without slicing.
+Check both before proceeding: a skipped check has not confirmed printability.
+Native errors retain the slicer's detail in `NativeSlicerError.detail`.
+
 ## What you can do
 
 The command-line interface can estimate material or slice a model using a

@@ -70,21 +70,29 @@ class BasePrusaSlicer(
         ](slicer_settings=self.slicer_settings)
 
     def info(self, *files: Path) -> list[PSModelInfomation]:
+        """Return model information for each input file."""
         return self.model_info.info(*files)
 
     def estimate(
         self, *files: Path, settings: SliceSettingsType | None = None
     ) -> PrusaPrintEstimate:
+        """Estimate print time and material without exporting a print file."""
         return self.slicer.estimate(*files, settings=settings)
 
     def validate_configuration(
         self, *files: Path, settings: SliceSettingsType | None = None
     ) -> ConfigurationValidation:
+        """Check a print configuration without slicing.
+
+        Inspect ``errors`` and ``skipped`` for failures and unchecked items.
+        This does not guarantee a printable result.
+        """
         return self.slicer.validate_configuration(*files, settings=settings)
 
     def slice(
         self, *files: Path, settings: SliceSettingsType | None = None
     ) -> PrusaSliceResult:
+        """Slice input models and return the output path and print estimate."""
         return self.slicer.slice(*files, settings=settings)
 
     def export_project(self, *files: Path, output_file_path: Path) -> Path:
@@ -105,6 +113,8 @@ class PrusaSlicer(
         PSFDMSliceSettings,
     ],
 ):
+    """Use PrusaSlicer to inspect, validate, estimate and slice FDM models."""
+
     def __init__(self, *, slicer_settings: PSFDMSlicerSettings | None = None):
         super().__init__(
             slicer_settings=slicer_settings or PSFDMSlicerSettings()
@@ -147,6 +157,8 @@ class PrusaSlicerSLA(
         PSSLASliceSettings,
     ],
 ):
+    """Use PrusaSlicer to inspect, validate, estimate and slice SLA models."""
+
     def __init__(self, *, slicer_settings: PSSLASlicerSettings | None = None):
         super().__init__(
             slicer_settings=slicer_settings or PSSLASlicerSettings()
