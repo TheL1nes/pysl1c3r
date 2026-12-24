@@ -15,6 +15,7 @@ class ModelPreviewSettings(BaseSlicerSchema):
     width: int = Field(default=512, ge=32, le=4096)
     height: int = Field(default=512, ge=32, le=4096)
     view: Literal["isometric", "top"] = "isometric"
+    material_colors: bool = False
     model_color: tuple[ColorChannel, ColorChannel, ColorChannel] = (
         255,
         255,
@@ -31,5 +32,5 @@ class ModelPreview(BaseSlicerResult):
     width: int = Field(ge=32, le=4096)
     height: int = Field(ge=32, le=4096)
     view: Literal["isometric", "top"]
-    material_colors: Literal["not_rendered"] = "not_rendered"
+    material_colors: Literal["not_rendered", "rendered"] = "not_rendered"
     data: bytes

@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Annotated, ClassVar
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import (
     BaseModel,
@@ -83,6 +83,7 @@ class Project3MFPreviewScope(StrEnum):
 
 
 class Project3MFSettings(BaseModel):
+    printer_technology: Literal["FFF", "SLA"] | None = None
     printable_area: list[str] = Field(default_factory=list)
     filament_colour: list[str | None] = Field(default_factory=list)
     filament_type: list[str | None] = Field(default_factory=list)
@@ -133,6 +134,7 @@ class Project3MFPrinter(BaseSlicerResult):
     model_config: ClassVar[ConfigDict] = ConfigDict(allow_inf_nan=False)
 
     source: Project3MFSource = Project3MFSource.BAMBU_COMPATIBLE
+    technology: Literal["FFF", "SLA"] | None = None
     model: str | None = None
     profile: str | None = None
     bed_shape_mm: list[tuple[float, float]] | None = None
@@ -339,7 +341,9 @@ class Project3MFPreview(BaseSlicerResult):
 
 
 class Project3MFSavedMaterial(BaseSlicerResult):
-    model_config: ClassVar[ConfigDict] = ConfigDict(allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(
+        extra="forbid", allow_inf_nan=False
+    )
 
     slot: int = Field(ge=1)
     length_m: float | None = Field(default=None, ge=0)
@@ -347,7 +351,9 @@ class Project3MFSavedMaterial(BaseSlicerResult):
 
 
 class Project3MFSavedEstimate(BaseSlicerResult):
-    model_config: ClassVar[ConfigDict] = ConfigDict(allow_inf_nan=False)
+    model_config: ClassVar[ConfigDict] = ConfigDict(
+        extra="forbid", allow_inf_nan=False
+    )
 
     source: Project3MFSource = Project3MFSource.BAMBU_COMPATIBLE
     plate_id: int = Field(ge=1)
@@ -361,6 +367,7 @@ class Project3MF(BaseSlicerResult):
     unit: Project3MFUnit
     application: str | None = None
     orca_slicer_version: str | None = None
+    settings_sources: list[Project3MFSource] = Field(default_factory=list)
     printers: list[Project3MFPrinter] = Field(default_factory=list)
     prusa_filament_vendor: str | None = None
     material_slots: list[Project3MFMaterialSlot] | None = None

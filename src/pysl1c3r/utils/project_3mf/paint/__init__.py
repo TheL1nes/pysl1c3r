@@ -5,6 +5,7 @@ from shutil import copyfileobj
 from tempfile import TemporaryDirectory, TemporaryFile
 from zipfile import ZipFile
 
+from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
 from pysl1c3r.schemas.engines.project_3mf import (
     Project3MF,
     Project3MFPaintMaterial,
@@ -30,7 +31,7 @@ def paint_3mf(
         raise ValueError("At least one paint assignment is required")
     if output_file_path.exists():
         raise FileExistsError(output_file_path)
-    if output_file_path.suffix.lower() != ".3mf":
+    if output_file_path.suffix.lower() != THREE_MF_EXTENSION:
         raise ValueError("Output must be a 3MF file")
     assignments = validated_assignments(project, edits)
     with TemporaryDirectory(dir=output_file_path.parent) as directory:

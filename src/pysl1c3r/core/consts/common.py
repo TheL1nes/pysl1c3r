@@ -8,9 +8,13 @@ __all__ = [
     "GCODE_RESULT_TO_TOML",
     "NONE_PYTHON_STR",
     "NONE_STR",
+    "OBJ_SUFFIX",
     "REGEX_TOML_LABEL_KEY",
+    "STEP_SUFFIXES",
+    "STL_SUFFIX",
     "STR_NONE_VALUES",
     "STR_NONE_VALUES",
+    "THREE_MF_EXTENSION",
     "PrintTechnology",
 ]
 
@@ -20,12 +24,17 @@ class PrintTechnology(StrEnum):
     SLA = "sla"
 
 
+STL_SUFFIX = ".stl"
+OBJ_SUFFIX = ".obj"
+THREE_MF_EXTENSION = ".3mf"
+STEP_SUFFIXES = frozenset({".step", ".stp"})
+
+
 COMMON_ALLOWED_MESH_FILES: ConstType[list[str]] = [
-    ".stl",
-    ".obj",
-    ".3mf",
-    ".step",
-    ".stp",
+    STL_SUFFIX,
+    OBJ_SUFFIX,
+    THREE_MF_EXTENSION,
+    *sorted(STEP_SUFFIXES),
 ]
 
 

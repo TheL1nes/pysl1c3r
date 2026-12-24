@@ -1,7 +1,22 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "dependencyDashboard": {"enabled": false},
-  "enabledManagers": ["pep621", "cargo"],
+  "enabledManagers": ["pep621", "cargo", "custom.regex"],
+  "customDatasources": {
+    "backend-release": {
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/{{{packageName}}}/releases/latest",
+      "transformTemplates": ["{\"releases\":[{\"version\": tag_name}]}"]
+    }
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^scripts\\/backend_versions\\.txt$/"],
+      "matchStrings": ["(?<depName>prusa|orca|dragonfruit) (?<packageName>[^\\s]+) (?<currentValue>[^\\s]+)"],
+      "datasourceTemplate": "custom.backend-release",
+      "versioningTemplate": "regex:^(?:version_|v)?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-(?<prerelease>.*))?$"
+    }
+  ],
   "packageRules": [
     {
       "matchManagers": ["pep621", "cargo"],
@@ -25,6 +40,42 @@
           "bumpType": "patch"
         }
       ]
+    },
+    {
+      "matchManagers": ["custom.regex"],
+      "automerge": true,
+      "platformAutomerge": true,
+      "rebaseWhen": "behind-base-branch"
+    },
+    {
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["prusa"],
+      "groupName": "backend prusa",
+      "groupSlug": "backend-prusa",
+      "postUpgradeTasks": {
+        "commands": ["uv run --no-project --python 3.13 --with pydantic --with pybind11 --with ruff==0.14.5 python -m scripts.refresh_backend prusa --renovate"],
+        "executionMode": "branch"
+      }
+    },
+    {
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["orca"],
+      "groupName": "backend orca",
+      "groupSlug": "backend-orca",
+      "postUpgradeTasks": {
+        "commands": ["uv run --no-project --python 3.13 --with pydantic --with pybind11 --with ruff==0.14.5 python -m scripts.refresh_backend orca --renovate"],
+        "executionMode": "branch"
+      }
+    },
+    {
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["dragonfruit"],
+      "groupName": "backend dragonfruit",
+      "groupSlug": "backend-dragonfruit",
+      "postUpgradeTasks": {
+        "commands": ["uv run --no-project --python 3.13 --with pydantic --with pybind11 --with ruff==0.14.5 python -m scripts.refresh_backend dragonfruit --renovate"],
+        "executionMode": "branch"
+      }
     }
   ]
 }

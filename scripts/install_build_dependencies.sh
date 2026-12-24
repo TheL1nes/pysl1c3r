@@ -25,7 +25,7 @@ case "$(uname -s)" in
                 libgmp-dev libmpfr-dev libcgal-dev libz3-dev libdbus-1-dev \
                 libjpeg-dev libssl-dev libfreetype-dev libfontconfig1-dev libglfw3-dev \
                 nlohmann-json3-dev libocct-data-exchange-dev \
-                libocct-visualization-dev libocct-ocaf-dev libnoise-dev
+                libocct-visualization-dev libocct-ocaf-dev libnoise-dev libzstd1
         fi
         if [[ "$backend" != prusa && "$backend" != dragonfruit ]]; then
             apt-get install -y --no-install-recommends patchelf

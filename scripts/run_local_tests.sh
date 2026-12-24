@@ -23,10 +23,9 @@ tar -C "$project_directory/src" --exclude='native/occt-sources' -cf - native \
 cp -R "$project_directory/scripts/schema_generation" "$suite_directory/scripts/schema_generation"
 mkdir -p "$suite_directory/scripts/windows"
 cp "$project_directory/scripts/windows/python_versions.sh" "$suite_directory/scripts/windows/"
-cp "$project_directory/scripts/native_artifacts.py" \
-    "$project_directory/scripts/download_native_artifacts.py" \
-    "$project_directory/scripts/pack_occt_sources.py" "$suite_directory/scripts/"
-cp "$project_directory/pyproject.toml" "$project_directory/README.md" "$suite_directory/"
+cp "$project_directory"/scripts/*.py "$suite_directory/scripts/"
+cp "$project_directory/pyproject.toml" "$project_directory/README.md" \
+    "$project_directory/CMakeLists.txt" "$suite_directory/"
 cd "$suite_directory"
 export PYTHONPATH="$suite_directory"
 export PATH="$test_environment/bin:$PATH"

@@ -11,6 +11,11 @@ from uuid import uuid4
 from pydantic import TypeAdapter
 
 from pysl1c3r.core import PrintTechnology
+from pysl1c3r.core.consts.common import (
+    STEP_SUFFIXES,
+    STL_SUFFIX,
+    THREE_MF_EXTENSION,
+)
 from pysl1c3r.core.exceptions.common import NativeSlicerError
 from pysl1c3r.core.schema.mixin import BaseSlicerSchema
 from pysl1c3r.engines.base import BaseSlicer
@@ -46,6 +51,7 @@ from pysl1c3r.schemas.engines.orca_slicer.model_info import (
 from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPlate,
     Project3MFPlateReferenceStatus,
+    Project3MFSource,
 )
 from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 
@@ -104,7 +110,7 @@ def project_plate(
 ) -> tuple[Project3MFPlate | None, list[list[int]]]:
     if plate_id is None:
         return None, []
-    if len(files) != 1 or files[0].suffix.lower() != ".3mf":
+    if len(files) != 1 or files[0].suffix.lower() != THREE_MF_EXTENSION:
         raise ValueError("Plate selection requires one 3MF project")
     project = inspect_3mf_structure(files[0])
     plates = project.plates or []
@@ -161,19 +167,43 @@ class OrcaSlicerSlicer(
         self, file: Path, *, settings: ModelPreviewSettings | None = None
     ) -> ModelPreview:
         settings = settings or ModelPreviewSettings()
+        palette: list[str] = []
+        prusa_project = False
+        if settings.material_colors:
+            if file.suffix.lower() != THREE_MF_EXTENSION:
+                raise ValueError("Material colors require a 3MF project")
+            slots = inspect_3mf_structure(file).material_slots or []
+            sources = {slot.source for slot in slots}
+            if len(sources) > 1:
+                raise ValueError(
+                    "The 3MF project has conflicting material settings"
+                )
+            prusa_project = Project3MFSource.PRUSA in sources
+            palette = [""] * max((slot.slot for slot in slots), default=0)
+            for slot in slots:
+                palette[slot.slot - 1] = slot.color or ""
+        arguments = (
+            str(file.resolve()),
+            settings.width,
+            settings.height,
+            settings.view,
+            settings.background,
+            settings.model_color,
+        )
         with orca_errors():
-            data = orca.render_model_png(
-                str(file.resolve()),
-                settings.width,
-                settings.height,
-                settings.view,
-                settings.background,
-                settings.model_color,
-            )
+            if settings.material_colors:
+                data = orca.render_model_png(
+                    *arguments, True, palette, prusa_project
+                )
+            else:
+                data = orca.render_model_png(*arguments)
         return ModelPreview(
             width=settings.width,
             height=settings.height,
             view=settings.view,
+            material_colors="rendered"
+            if settings.material_colors
+            else "not_rendered",
             data=data,
         )
 
@@ -187,8 +217,8 @@ class OrcaSlicerSlicer(
         operations: list[MeshOperation],
     ) -> OrcaPreparedMesh:
         if (
-            file.suffix.lower() not in {".stl", ".step", ".stp"}
-            or output_file_path.suffix.lower() != ".stl"
+            file.suffix.lower() not in STEP_SUFFIXES | {STL_SUFFIX}
+            or output_file_path.suffix.lower() != STL_SUFFIX
         ):
             raise ValueError(
                 "Mesh preparation requires an STL or STEP input and an STL output"
@@ -234,7 +264,10 @@ class OrcaSlicerSlicer(
                     and effective.printer
                     and effective.process
                     and effective.filaments
-                    and not any(file.suffix.lower() == ".3mf" for file in files)
+                    and not any(
+                        file.suffix.lower() == THREE_MF_EXTENSION
+                        for file in files
+                    )
                 ):
                     compatibility = orca.check_profile_compatibility(
                         self.options_configuration(settings, profiles),
@@ -268,10 +301,9 @@ class OrcaSlicerSlicer(
     def resolve_settings(
         self, settings: OrcaSlicerSliceSettingsType | None
     ) -> OrcaSlicerSlicerSettingsType:
-        if (
-            settings is not None
-            and settings.profile != self.slicer_settings.profile
-        ):
+        if settings is None:
+            return self.slicer_settings.model_copy(deep=True)
+        if settings.profile != self.slicer_settings.profile:
             raise ValueError(
                 "Slice settings must use the instance's Orca profile family"
             )

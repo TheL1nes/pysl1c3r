@@ -37,6 +37,7 @@ def project_settings_result(
     if (
         settings.printer_model
         or settings.printer_settings_id
+        or settings.printer_technology
         or settings.nozzle_diameter
         or settings.printable_area
     ):
@@ -48,6 +49,7 @@ def project_settings_result(
             bed_shape.append((float(coordinates[0]), float(coordinates[1])))
         printer = Project3MFPrinter(
             source=source,
+            technology=settings.printer_technology,
             model=settings.printer_model or None,
             profile=settings.printer_settings_id or None,
             nozzle_diameters_mm=settings.nozzle_diameter,
@@ -156,7 +158,12 @@ def read_prusa_project_settings(
     info = archive.getinfo(PRUSA_PROJECT_SETTINGS_PATH)
     if info.file_size > XML_SIZE_LIMIT:
         raise ValueError("3MF project settings exceed size limit")
-    scalar_fields = {"printer_model", "printer_settings_id", "filament_vendor"}
+    scalar_fields = {
+        "printer_model",
+        "printer_settings_id",
+        "printer_technology",
+        "filament_vendor",
+    }
     vector_fields = {"filament_colour", "filament_type", "filament_settings_id"}
     numeric_fields = {
         "bed_shape",

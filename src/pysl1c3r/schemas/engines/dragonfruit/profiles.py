@@ -4,12 +4,14 @@ from pydantic import validate_call
 
 from .settings import DragonfruitSlicerSettings
 
-__all__ = ["get_printer_settings"]
+__all__ = ["DragonfruitPrinter", "get_printer_settings"]
+
+type DragonfruitPrinter = Literal["photon_mono_m7_max", "sonic_mega_8k_v2"]
 
 
 @validate_call
 def get_printer_settings(
-    printer: Literal["photon_mono_m7_max", "sonic_mega_8k_v2"],
+    printer: DragonfruitPrinter,
     settings: DragonfruitSlicerSettings,
 ) -> DragonfruitSlicerSettings:
     if printer == "photon_mono_m7_max":

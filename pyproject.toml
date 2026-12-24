@@ -1,6 +1,6 @@
 [project]
 name = "pysl1c3r"
-version = "1.0.3"
+version = "1.1.0"
 description = "Slicer Engine Library"
 license = "AGPL-3.0-or-later"
 readme = "README.md"
@@ -11,8 +11,12 @@ dependencies = [
     "pydantic>=2.12.4",
     "pydantic-extra-types>=2.10.6",
     "semver>=3.0.4",
+    "typer>=0.19.0",
     "typing-extensions>=4.14.1",
 ]
+
+[project.scripts]
+pysl1c3r = "pysl1c3r.cli:app"
 
 [project.urls]
 Documentation = "https://dev.l1nes.com/pysl1c3r/"

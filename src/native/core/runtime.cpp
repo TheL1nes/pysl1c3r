@@ -22,6 +22,7 @@
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/GCode/Thumbnails.hpp"
 #include "libslic3r/Format/bbs_3mf.hpp"
+#include "libslic3r/Format/3mf.hpp"
 #include "libslic3r/ModelArrange.hpp"
 #include "libslic3r/Orient.hpp"
 #endif
@@ -993,7 +994,8 @@ ModelInfo info(const std::string& file)
 #ifndef PRUSA
 std::string render_model_png(const std::string& file, int width, int height,
                                 const std::string& view, const std::array<int, 4>& background,
-                                const std::array<int, 3>& model_color)
+                                const std::array<int, 3>& model_color, bool material_colors,
+                                const std::vector<std::string>& material_palette, bool prusa_project)
 {
     if (width < 32 || width > 4096 || height < 32 || height > 4096)
         throw std::invalid_argument("Invalid preview dimensions");
@@ -1003,9 +1005,59 @@ std::string render_model_png(const std::string& file, int width, int height,
     for (int channel : model_color)
         if (channel < 0 || channel > 255) throw std::invalid_argument("Invalid preview model color");
     std::lock_guard<std::mutex> guard(mutex);
-    Model model = load({file});
+    Model model;
+    if (material_colors && prusa_project) {
+        DynamicPrintConfig config;
+        ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::Enable);
+        if (!load_3mf(file.c_str(), config, substitutions, &model, true))
+            throw std::invalid_argument("Could not read Prusa 3MF project");
+    } else {
+        model = load({file});
+    }
     model.add_default_instances();
-    const auto mesh = model.mesh();
+    TriangleMesh mesh;
+    std::vector<std::array<int, 3>> face_colors;
+    if (!material_colors) {
+        mesh = model.mesh();
+    } else {
+        if (!boost::algorithm::iends_with(file, ".3mf"))
+            throw std::invalid_argument("Material colors require a 3MF project");
+        if (material_palette.empty())
+            throw std::invalid_argument("The 3MF project has no material colors");
+        std::vector<std::optional<std::array<int, 3>>> palette;
+        for (const auto& color : material_palette) {
+            if ((color.size() != 7 && color.size() != 9) || color[0] != '#' ||
+                !std::all_of(color.begin() + 1, color.end(), [](unsigned char ch) { return std::isxdigit(ch); })) {
+                palette.emplace_back(std::nullopt);
+                continue;
+            }
+            palette.emplace_back(std::array<int, 3>{std::stoi(color.substr(1, 2), nullptr, 16),
+                                                    std::stoi(color.substr(3, 2), nullptr, 16),
+                                                    std::stoi(color.substr(5, 2), nullptr, 16)});
+        }
+        for (const auto* object : model.objects)
+            for (const auto* instance : object->instances)
+                for (const auto* volume : object->volumes) {
+                    if (!volume->is_model_part()) continue;
+                    const auto append = [&](const indexed_triangle_set& triangles, int slot) {
+                        if (triangles.indices.empty()) return;
+                        if (slot < 1 || size_t(slot) > palette.size() || !palette[slot - 1])
+                            throw std::invalid_argument("The 3MF project references a material without a color");
+                        TriangleMesh part(triangles);
+                        part.transform(instance->get_matrix() * volume->get_matrix());
+                        face_colors.insert(face_colors.end(), part.its.indices.size(), *palette[slot - 1]);
+                        mesh.merge(part);
+                    };
+                    if (volume->mmu_segmentation_facets.empty()) {
+                        append(volume->mesh().its, volume->extruder_id());
+                    } else {
+                        std::vector<indexed_triangle_set> facets;
+                        volume->mmu_segmentation_facets.get_facets(*volume, facets);
+                        for (size_t slot = 0; slot < facets.size(); ++slot)
+                            append(facets[slot], slot == 0 ? volume->extruder_id() : int(slot));
+                    }
+                }
+    }
     if (mesh.its.vertices.empty() || mesh.its.indices.empty()) throw std::invalid_argument("Empty model geometry");
     std::vector<Vec3d> projected;
     projected.reserve(mesh.its.vertices.size());
@@ -1040,7 +1092,9 @@ std::string render_model_png(const std::string& file, int width, int height,
         return (x - a.x()) * (b.y() - a.y()) - (y - a.y()) * (b.x() - a.x());
     };
     const Vec3d light = view == "top" ? Vec3d(0, 0, 1) : Vec3d(1 / root3, 1 / root3, 1 / root3);
-    for (const auto& face : mesh.its.indices) {
+    for (size_t face_index = 0; face_index < mesh.its.indices.size(); ++face_index) {
+        const auto& face = mesh.its.indices[face_index];
+        const auto& color = material_colors ? face_colors[face_index] : model_color;
         const Vec3d& a = projected[face[0]];
         const Vec3d& b = projected[face[1]];
         const Vec3d& c = projected[face[2]];
@@ -1064,7 +1118,7 @@ std::string render_model_png(const std::string& file, int width, int height,
             if (z <= depth[i]) continue;
             depth[i] = z;
             for (size_t channel = 0; channel < 3; ++channel)
-                pixels[i * 4 + channel] = char(shade * model_color[channel] / 255);
+                pixels[i * 4 + channel] = char(shade * color[channel] / 255);
             pixels[i * 4 + 3] = char(255);
         }
     }
