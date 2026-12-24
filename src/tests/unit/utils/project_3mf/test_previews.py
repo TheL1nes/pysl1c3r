@@ -12,6 +12,7 @@ from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 from pysl1c3r.utils.project_3mf.preview import (
     preview_path,
     read_3mf_preview,
+    write_3mf_preview,
 )
 
 __all__: list[str] = []
@@ -21,6 +22,118 @@ MODEL = (
     '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"/>'
 )
 RELATIONSHIP = "http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail"
+
+
+@pytest.mark.parametrize(
+    "name", ["prusa-fdm-roundtrip.3mf", "bambu-auto-pa-line-dual.3mf"]
+)
+def test_write_project_preview(tmp_path: Path, name: str) -> None:
+    # given
+    source = FIXTURES / name
+    existing = inspect_3mf_structure(source)
+    image = tmp_path / "preview.png"
+    image.write_bytes(read_3mf_preview(existing, existing.previews[0]))
+    output = tmp_path / "updated.3mf"
+
+    # when
+    write_3mf_preview(source, image, output_file_path=output)
+    updated = inspect_3mf_structure(output)
+
+    # then
+    assert read_3mf_preview(updated, updated.previews[0]) == image.read_bytes()
+    with pytest.raises(FileExistsError):
+        write_3mf_preview(source, image, output_file_path=output)
+    with pytest.raises(ValueError, match="3MF"):
+        write_3mf_preview(source, image, output_file_path=tmp_path / "bad.zip")
+    image.write_bytes(b"not a PNG")
+    with pytest.raises(ValueError, match="PNG"):
+        write_3mf_preview(source, image, output_file_path=tmp_path / "bad.3mf")
+
+
+@pytest.mark.parametrize("invalid_path", ["_rels/.rels", "[Content_Types].xml"])
+def test_write_preview_rejects_invalid_package_metadata(
+    tmp_path: Path, invalid_path: str
+) -> None:
+    # given
+    source = tmp_path / "source.3mf"
+    original = FIXTURES / "prusa-fdm-roundtrip.3mf"
+    with ZipFile(original) as archive, ZipFile(source, "w") as modified:
+        for entry in archive.infolist():
+            data = (
+                b"<invalid/>"
+                if entry.filename == invalid_path
+                else archive.read(entry)
+            )
+            modified.writestr(entry, data)
+    image = tmp_path / "preview.png"
+    image.write_bytes(b"\x89PNG\r\n\x1a\nimage")
+    output = tmp_path / "updated.3mf"
+
+    # when / then
+    with pytest.raises(ValueError, match="Invalid 3MF package metadata"):
+        write_3mf_preview(source, image, output_file_path=output)
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("conflicting_default", [False, True])
+def test_write_preview_handles_existing_paths_and_metadata_limits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, conflicting_default: bool
+) -> None:
+    # given
+    source = tmp_path / "source.3mf"
+    with ZipFile(source, "w") as archive:
+        archive.writestr(
+            "_rels/.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="pysl1c3r-thumbnail-1" Type="model" Target="/3D/3dmodel.model"/>'
+            "</Relationships>",
+        )
+        archive.writestr(
+            "[Content_Types].xml",
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            + (
+                '<Default Extension="png" ContentType="application/octet-stream"/>'
+                '<Override PartName="/Metadata/pysl1c3r-thumbnail-3.png" ContentType="image/png"/>'
+                if conflicting_default
+                else ""
+            )
+            + "</Types>",
+        )
+        archive.writestr("Metadata/pysl1c3r-thumbnail-2.png", b"old")
+        archive.writestr("3D/3dmodel.model", MODEL)
+    image = tmp_path / "image.png"
+    image.write_bytes(b"\x89PNG\r\n\x1a\nimage")
+    output = tmp_path / "updated.3mf"
+
+    # when
+    write_3mf_preview(source, image, output_file_path=output)
+
+    # then
+    with ZipFile(output) as archive:
+        assert archive.read("Metadata/pysl1c3r-thumbnail-2.png") == b"old"
+        index = 4 if conflicting_default else 3
+        assert (
+            archive.read(f"Metadata/pysl1c3r-thumbnail-{index}.png")
+            == image.read_bytes()
+        )
+        types = archive.read("[Content_Types].xml")
+        assert b"image/png" in types
+        if conflicting_default:
+            assert b"/Metadata/pysl1c3r-thumbnail-4.png" in types
+    monkeypatch.setattr(
+        "pysl1c3r.utils.project_3mf.preview.RELATIONSHIP_SIZE_LIMIT", 1
+    )
+    with pytest.raises(ValueError, match="metadata exceeds"):
+        write_3mf_preview(
+            source, image, output_file_path=tmp_path / "invalid.3mf"
+        )
+    monkeypatch.setattr(
+        "pysl1c3r.utils.project_3mf.preview.PREVIEW_SIZE_LIMIT", 1
+    )
+    with pytest.raises(ValueError, match="size limit"):
+        write_3mf_preview(
+            source, image, output_file_path=tmp_path / "oversized.3mf"
+        )
 
 
 @pytest.mark.parametrize(

@@ -12,6 +12,7 @@ from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPlate,
     Project3MFPlateInstance,
     Project3MFPlateReferenceStatus,
+    Project3MFSource,
     Project3MFTransform,
     Project3MFUnit,
 )
@@ -24,6 +25,8 @@ from pysl1c3r.utils.project_3mf.materials import (
 from pysl1c3r.utils.project_3mf.object_metadata import read_object_metadata
 from pysl1c3r.utils.project_3mf.preview import read_previews
 from pysl1c3r.utils.project_3mf.settings import (
+    BAMBU_PROJECT_SETTINGS_PATH,
+    PRUSA_PROJECT_SETTINGS_PATH,
     read_bambu_project_settings,
     read_prusa_project_settings,
 )
@@ -231,6 +234,17 @@ def inspect_3mf_structure(path: Path) -> Project3MF:
             orca_slicer_version=(
                 orca_version.text if orca_version is not None else None
             ),
+            settings_sources=[
+                source
+                for path, source in (
+                    (
+                        BAMBU_PROJECT_SETTINGS_PATH,
+                        Project3MFSource.BAMBU_COMPATIBLE,
+                    ),
+                    (PRUSA_PROJECT_SETTINGS_PATH, Project3MFSource.PRUSA),
+                )
+                if path in archive.namelist()
+            ],
             printers=printers,
             prusa_filament_vendor=prusa_vendor,
             material_slots=material_slots,
