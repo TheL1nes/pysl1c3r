@@ -317,6 +317,9 @@ release:
 native-build:
   stage: native
   timeout: 3h
+  retry:
+    max: 1
+    when: [runner_system_failure, script_failure]
   parallel:
     matrix:
       - SLICER_ENGINE_BACKEND: [prusa]
