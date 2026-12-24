@@ -7,6 +7,7 @@ from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
+from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
 from pysl1c3r.schemas.engines.project_3mf import (
     Project3MF,
     Project3MFObject,
@@ -150,7 +151,7 @@ def read_3mf_preview(project: Project3MF, preview: Project3MFPreview) -> bytes:
 def write_3mf_preview(
     source: Path, image: Path, *, output_file_path: Path
 ) -> Path:
-    if output_file_path.suffix.lower() != ".3mf":
+    if output_file_path.suffix.lower() != THREE_MF_EXTENSION:
         raise ValueError("Output must be a 3MF file")
     with image.open("rb") as stream:
         data = stream.read(PREVIEW_SIZE_LIMIT + 1)

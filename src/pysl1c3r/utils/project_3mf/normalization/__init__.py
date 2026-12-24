@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory, TemporaryFile
 from xml.sax.saxutils import quoteattr
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
 from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFNormalizationResult,
     Project3MFPropertyLoss,
@@ -39,7 +40,7 @@ def normalize_3mf_for_prusa(
     project = inspect_3mf_structure(source)
     if output_file_path.exists():
         raise FileExistsError(output_file_path)
-    if output_file_path.suffix.lower() != ".3mf":
+    if output_file_path.suffix.lower() != THREE_MF_EXTENSION:
         raise ValueError("Output must be a 3MF file")
     objects = {(obj.model_path, obj.object_id): obj for obj in project.objects}
     translations = prusa_plate_translations(project)

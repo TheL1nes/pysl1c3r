@@ -3,6 +3,7 @@ from os import link
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
 from pysl1c3r.core.exceptions.common import Export3MFError
 from pysl1c3r.engines.common.native_errors import native_errors
 from pysl1c3r.schemas.engines.project_3mf import Project3MFCreate
@@ -16,7 +17,7 @@ def create_project(
     native_export: Callable[[str, str], None],
 ) -> Path:
     output = output_file_path.resolve()
-    if output.suffix.lower() != ".3mf":
+    if output.suffix.lower() != THREE_MF_EXTENSION:
         raise ValueError("Project output must be a 3MF file")
     if output.exists():
         raise FileExistsError(output)

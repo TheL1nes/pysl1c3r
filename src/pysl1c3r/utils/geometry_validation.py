@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from pydantic import FilePath, validate_call
 
 from pysl1c3r.core import COMMON_ALLOWED_MESH_FILES
+from pysl1c3r.core.consts.common import STL_SUFFIX
 from pysl1c3r.engines.orca_slicer import orca
 from pysl1c3r.engines.prusa_slicer import prusa
 from pysl1c3r.schemas.engines.geometry_validation import (
@@ -18,8 +19,6 @@ from pysl1c3r.schemas.engines.geometry_validation import (
 )
 
 __all__ = ["repair_stl_geometry", "validate_geometry"]
-
-STL_SUFFIX = ".stl"
 
 
 @validate_call

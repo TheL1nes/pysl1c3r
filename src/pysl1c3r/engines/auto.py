@@ -4,6 +4,8 @@ from zipfile import ZipFile
 
 from pydantic import TypeAdapter, ValidationError
 
+from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
+
 from .. import core
 from ..core import generate_inherits_system_file as read_profile
 from ..schemas.engines import auto
@@ -67,7 +69,7 @@ class Slicer(BaseSlicerEngine[Config, Job, Result, Info, Job, Estimate]):
         printers: list[Printer] = []
         has_material = False
         for file in files:
-            if file.suffix.lower() != ".3mf":
+            if file.suffix.lower() != THREE_MF_EXTENSION:
                 continue
             with ZipFile(file) as zf:
                 validate_3mf_archive(zf)

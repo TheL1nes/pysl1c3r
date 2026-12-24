@@ -11,6 +11,11 @@ from uuid import uuid4
 from pydantic import TypeAdapter
 
 from pysl1c3r.core import PrintTechnology
+from pysl1c3r.core.consts.common import (
+    STEP_SUFFIXES,
+    STL_SUFFIX,
+    THREE_MF_EXTENSION,
+)
 from pysl1c3r.core.exceptions.common import NativeSlicerError
 from pysl1c3r.core.schema.mixin import BaseSlicerSchema
 from pysl1c3r.engines.base import BaseSlicer
@@ -104,7 +109,7 @@ def project_plate(
 ) -> tuple[Project3MFPlate | None, list[list[int]]]:
     if plate_id is None:
         return None, []
-    if len(files) != 1 or files[0].suffix.lower() != ".3mf":
+    if len(files) != 1 or files[0].suffix.lower() != THREE_MF_EXTENSION:
         raise ValueError("Plate selection requires one 3MF project")
     project = inspect_3mf_structure(files[0])
     plates = project.plates or []
@@ -187,8 +192,8 @@ class OrcaSlicerSlicer(
         operations: list[MeshOperation],
     ) -> OrcaPreparedMesh:
         if (
-            file.suffix.lower() not in {".stl", ".step", ".stp"}
-            or output_file_path.suffix.lower() != ".stl"
+            file.suffix.lower() not in STEP_SUFFIXES | {STL_SUFFIX}
+            or output_file_path.suffix.lower() != STL_SUFFIX
         ):
             raise ValueError(
                 "Mesh preparation requires an STL or STEP input and an STL output"
@@ -234,7 +239,10 @@ class OrcaSlicerSlicer(
                     and effective.printer
                     and effective.process
                     and effective.filaments
-                    and not any(file.suffix.lower() == ".3mf" for file in files)
+                    and not any(
+                        file.suffix.lower() == THREE_MF_EXTENSION
+                        for file in files
+                    )
                 ):
                     compatibility = orca.check_profile_compatibility(
                         self.options_configuration(settings, profiles),

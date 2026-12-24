@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
+from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
 from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFSavedEstimate,
     Project3MFSavedMaterial,
@@ -74,7 +75,7 @@ def write_saved_estimates(
     *,
     output_file_path: Path,
 ) -> Path:
-    if output_file_path.suffix.lower() != ".3mf":
+    if output_file_path.suffix.lower() != THREE_MF_EXTENSION:
         raise ValueError("Output must be a 3MF file")
     if any(
         item.source != Project3MFSource.BAMBU_COMPATIBLE for item in estimates

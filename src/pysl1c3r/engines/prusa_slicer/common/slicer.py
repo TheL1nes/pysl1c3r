@@ -6,6 +6,7 @@ from typing import ClassVar, Generic, TypeVar
 from pydantic import BaseModel, JsonValue
 
 from pysl1c3r.core import PrintTechnology
+from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
 from pysl1c3r.core.exceptions.common import NativeSlicerError
 from pysl1c3r.core.exceptions.prusa_slicer import (
     PlateOperationUnsupportedError,
@@ -68,7 +69,7 @@ class PSCommonSlicer(
         )
         if plate_id is None:
             return 0
-        if len(files) != 1 or files[0].suffix.lower() != ".3mf":
+        if len(files) != 1 or files[0].suffix.lower() != THREE_MF_EXTENSION:
             raise PlateOperationUnsupportedError(
                 "Plate selection requires one 3MF project"
             )
@@ -111,7 +112,9 @@ class PSCommonSlicer(
         profile_checked = False
         profile_errors: list[str] = []
         with native_errors(NativeSlicerError):
-            if not any(file.suffix.lower() == ".3mf" for file in files):
+            if not any(
+                file.suffix.lower() == THREE_MF_EXTENSION for file in files
+            ):
                 compatibility = prusa.check_profile_compatibility(
                     options,
                     profile_paths[0],
