@@ -248,8 +248,20 @@ def refresh_backend(
             check=True,
         )
     with TemporaryDirectory(prefix="pysl1c3r-backend-wheel-") as temporary:
+        command = ["bash", "scripts/build_wheel.sh", temporary]
+        if renovate:
+            # Renovate aborts commands after 10 MiB on either output stream.
+            command = [
+                "bash",
+                "-o",
+                "pipefail",
+                "-c",
+                '"$@" 2>&1 | tail -c 65536',
+                "build",
+                *command,
+            ]
         subprocess.run(
-            ["bash", "scripts/build_wheel.sh", temporary],
+            command,
             cwd=root,
             env=environment,
             stdout=sys.stderr,

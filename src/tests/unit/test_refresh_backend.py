@@ -193,6 +193,12 @@ def test_refresh_stops_when_native_build_fails(
         latest_revision="b" * 40,
         status="update",
     )
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "build_wheel.sh").write_text(
+        'head -c 12000000 /dev/zero >&2\necho "build failed"\nexit 17\n'
+    )
+    run_build = subprocess.run
     calls: list[list[str]] = []
 
     def run(
@@ -205,7 +211,9 @@ def test_refresh_stops_when_native_build_fails(
     ) -> subprocess.CompletedProcess[str]:
         calls.append(command)
         if command[0] == "bash":
-            raise subprocess.CalledProcessError(1, command)
+            return run_build(
+                command, cwd=cwd, capture_output=True, check=check, text=True
+            )
         return subprocess.CompletedProcess(command, 0)
 
     monkeypatch.setattr(
@@ -214,9 +222,21 @@ def test_refresh_stops_when_native_build_fails(
     )
     monkeypatch.setattr("scripts.refresh_backend.subprocess.run", run)
 
-    # when and then
-    with pytest.raises(subprocess.CalledProcessError):
-        refresh_backend("dragonfruit", tmp_path)
+    monkeypatch.setattr(
+        "scripts.refresh_backend.verify_published_version", lambda root: "1.1.0"
+    )
+    (scripts / "backend_versions.txt").write_text(
+        "dragonfruit Open-Resin-Alliance/DragonFruit v2 v1\n"
+    )
+
+    # when
+    with pytest.raises(subprocess.CalledProcessError) as failure:
+        refresh_backend("dragonfruit", tmp_path, renovate=True)
+
+    # then
+    assert failure.value.returncode == 17
+    assert len(failure.value.stdout) <= 65536 and not failure.value.stderr
+    assert failure.value.stdout.endswith("build failed\n")
     assert [command[0] for command in calls] == ["cargo", "bash"]
 
 
