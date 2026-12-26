@@ -9,7 +9,7 @@ from uuid import uuid4
 from pydantic import BaseModel, JsonValue
 
 from pysl1c3r.core import PrintTechnology
-from pysl1c3r.core.catalog import PRUSA, preset
+from pysl1c3r.core.catalog import PRUSA, bundle, preset
 from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
 from pysl1c3r.core.exceptions.common import NativeSlicerError
 from pysl1c3r.core.exceptions.prusa_slicer import (
@@ -234,22 +234,86 @@ class PSCommonSlicer(
             )
         )
 
+    def printer_vendor(self, printer: str) -> str | None:
+        machines, processes, _ = self.profile_directories
+        if (machines / f"{printer}.ini").is_file():
+            return None
+        kind = "sla_printer" if processes.name == "sla_print" else "printer"
+        return PRUSA[kind].get(printer)
+
+    def compatible_profiles(
+        self, printer: str, *, materials: bool
+    ) -> list[str]:
+        machines, processes, filaments = self.profile_directories
+        directory = filaments if materials else processes
+        technology = "sla" if processes.name == "sla_print" else "fdm"
+        vendor = self.printer_vendor(printer)
+        machine = (
+            catalog_file(vendor, "printer", printer)
+            if vendor
+            else machines / f"{printer}.ini"
+        )
+        kind = directory.name
+        names = (
+            [
+                key.removeprefix(f"{kind}:")
+                for key in bundle("prusa", vendor)
+                if key.startswith(f"{kind}:")
+                and not key.startswith(f"{kind}:*")
+            ]
+            if vendor
+            else [path.stem for path in directory.glob("*.ini")]
+        )
+        matches: list[str] = []
+        conditions: dict[str, bool] = {}
+        with TemporaryDirectory() as temp:
+            empty = Path(temp) / "empty.ini"
+            empty.touch()
+            for name in names:
+                path = directory / f"{name}.ini"
+                condition = name
+                if vendor:
+                    try:
+                        data = preset("prusa", vendor, kind, name)
+                    except ValueError:
+                        # Some presets inherit from removed base profiles.
+                        continue
+                    allowed = data.get("compatible_printers")
+                    if isinstance(allowed, str) and allowed:
+                        if printer in [
+                            item.strip('"') for item in allowed.split(";")
+                        ]:
+                            matches.append(name)
+                        continue
+                    condition = str(
+                        data.get("compatible_printers_condition", "")
+                    )
+                if condition not in conditions:
+                    if vendor:
+                        # A printer search must not apply a material's layer-height constraint.
+                        path = Path(temp) / "condition.ini"
+                        path.write_text(
+                            f"compatible_printers_condition = {condition}\n",
+                            encoding="utf-8",
+                        )
+                    result = prusa.check_profile_compatibility(
+                        "{}",
+                        str(machine),
+                        str(empty if materials else path),
+                        str(path if materials else empty),
+                        technology,
+                    )
+                    conditions[condition] = result.checked and not result.errors
+                if conditions[condition]:
+                    matches.append(name)
+        return matches
+
     def profile_files(self, settings: SliceSettingsType | None) -> list[Path]:
         profiles: list[Path] = []
         printer = (
             settings and settings.printer_profile
         ) or self.slicer_settings.printer_profile
-        kind = (
-            "sla_printer"
-            if self.profile_directories[1].name == "sla_print"
-            else "printer"
-        )
-        vendor = PRUSA[kind].get(printer or "")
-        if (
-            printer
-            and (self.profile_directories[0] / f"{printer}.ini").is_file()
-        ):
-            vendor = None
+        vendor = self.printer_vendor(printer or "")
 
         for field, directory in zip(
             ("printer_profile", "print_profile", "material_profile"),

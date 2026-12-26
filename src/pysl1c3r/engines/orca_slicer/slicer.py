@@ -8,9 +8,10 @@ from tempfile import TemporaryDirectory, gettempdir
 from typing import Literal, Self
 from uuid import uuid4
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
-from pysl1c3r.core import PrintTechnology
+from pysl1c3r.core import PrintTechnology, get_orca_slicer_system_files
+from pysl1c3r.core.catalog import ORCA, bundle
 from pysl1c3r.core.consts.common import (
     STEP_SUFFIXES,
     STL_SUFFIX,
@@ -18,6 +19,7 @@ from pysl1c3r.core.consts.common import (
 )
 from pysl1c3r.core.exceptions.common import NativeSlicerError
 from pysl1c3r.core.schema.mixin import BaseSlicerSchema
+from pysl1c3r.core.utils.orca_slicer import orca_profile
 from pysl1c3r.engines.base import BaseSlicer
 from pysl1c3r.engines.common.native_errors import native_errors
 from pysl1c3r.engines.configuration import (
@@ -53,6 +55,7 @@ from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPlateReferenceStatus,
     Project3MFSource,
 )
+from pysl1c3r.utils import save_json_temporary
 from pysl1c3r.utils.project_3mf import inspect_3mf_structure
 
 from . import orca
@@ -163,6 +166,52 @@ class OrcaSlicerSlicer(
         OrcaSlicerModelValidator,
     ]
 ):
+    def compatible_profiles(
+        self, printer: str, *, materials: bool
+    ) -> list[str]:
+        family = self.slicer_settings.profile
+        kind = "filament" if materials else "process"
+        if family is None:
+            vendor = ORCA["machine"][printer]
+            names = [
+                key.removeprefix(f"{kind}:")
+                for key in bundle("orca", vendor)
+                if key.startswith(f"{kind}:")
+            ]
+        else:
+            system = get_orca_slicer_system_files()[family]
+            entries = system.filament_list if materials else system.process_list
+            names = []
+            for entry in entries:
+                try:
+                    type(self.slicer_settings).model_validate(
+                        {"filaments": [entry.name]}
+                        if materials
+                        else {"process": entry.name}
+                    )
+                except ValidationError:
+                    # Older family manifests include entries outside their public settings.
+                    continue
+                names.append(entry.name)
+        machine = orca_profile(family, printer, "machine", printer)
+        matches: list[str] = []
+        for name in names:
+            profile = orca_profile(family, printer, kind, name)
+            if profile.get("instantiation") != "true":
+                continue
+            allowed = profile.get("compatible_printers")
+            if allowed and printer not in allowed:
+                continue
+            if not allowed and profile.get("compatible_printers_condition"):
+                with save_json_temporary(machine, profile, {}) as files:
+                    result = orca.check_profile_compatibility(
+                        "{}", [str(path) for path in files], printer, name, [""]
+                    )
+                if not result.checked or result.errors:
+                    continue
+            matches.append(name)
+        return matches
+
     def preview_model(
         self, file: Path, *, settings: ModelPreviewSettings | None = None
     ) -> ModelPreview:

@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Annotated
@@ -8,7 +9,7 @@ from zipfile import BadZipFile
 import typer
 from pydantic import TypeAdapter, ValidationError
 
-from pysl1c3r import Slicer
+from pysl1c3r import DragonfruitSlicer, Slicer
 from pysl1c3r.core import BaseSlicerError
 from pysl1c3r.schemas.engines.auto import (
     AutoSliceSettings,
@@ -24,7 +25,7 @@ from pysl1c3r.schemas.engines.project_3mf import Project3MFCreate
 
 from .project import export_project
 
-__all__ = ["auto_commands", "profile_parser"]
+__all__ = ["auto_commands", "matching_profiles", "profile_parser"]
 
 
 def profile_parser[T](adapter: TypeAdapter[T], value: str) -> T:
@@ -34,6 +35,31 @@ def profile_parser[T](adapter: TypeAdapter[T], value: str) -> T:
         raise ValueError(
             f"Unknown profile {value!r}. Check the exact profile name."
         ) from error
+
+
+def matching_profiles(
+    printer: PrinterProfile, *, materials: bool, search: str
+) -> list[str]:
+    engine = Slicer(printer=printer).select(())
+    if isinstance(engine, DragonfruitSlicer):
+        return []
+    names = engine.slicer.compatible_profiles(printer, materials=materials)
+    query = search.casefold()
+    return sorted(name for name in names if query in name.casefold())
+
+
+def complete_profiles(
+    *, materials: bool
+) -> Callable[[typer.Context, str], list[str]]:
+    def complete(ctx: typer.Context, incomplete: str) -> list[str]:
+        printer = ctx.params.get("printer")
+        if not isinstance(printer, str):
+            return []
+        return matching_profiles(
+            printer, materials=materials, search=incomplete
+        )
+
+    return complete
 
 
 PrinterOption = Annotated[
@@ -155,6 +181,7 @@ def auto_operation(
         MaterialProfile | None,
         typer.Option(
             help="Material profile.",
+            autocompletion=complete_profiles(materials=True),
             parser=partial(profile_parser, TypeAdapter(MaterialProfile)),
         ),
     ] = None,
@@ -162,6 +189,7 @@ def auto_operation(
         ProcessProfile | None,
         typer.Option(
             help="Print process profile.",
+            autocompletion=complete_profiles(materials=False),
             parser=partial(profile_parser, TypeAdapter(ProcessProfile)),
         ),
     ] = None,

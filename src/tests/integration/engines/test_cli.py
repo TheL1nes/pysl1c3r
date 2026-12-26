@@ -2766,3 +2766,100 @@ def test_isometric_preview_keeps_the_base_below_the_top(tmp_path: Path) -> None:
     top = pixels[20 * stride + 4 : 21 * stride : 4]
     bottom = pixels[79 * stride + 4 : 80 * stride : 4]
     assert sum(bottom) > sum(top) > 0
+
+
+@pytest.mark.parametrize(
+    ("action", "printer", "query", "expected"),
+    [
+        (
+            "processes",
+            "Bambu Lab H2C 0.4 nozzle",
+            "0.20mm standard",
+            "0.20mm Standard @BBL H2C",
+        ),
+        (
+            "materials",
+            "Bambu Lab H2C 0.4 nozzle",
+            "PLA Basic",
+            "Bambu PLA Basic @BBL H2C",
+        ),
+        (
+            "processes",
+            "Bambu Lab P1S 0.4 nozzle",
+            "0.16mm Optimal",
+            "0.16mm Optimal @BBL X1C",
+        ),
+        (
+            "processes",
+            "Prusa MK4 0.4 nozzle",
+            "0.20mm Standard",
+            "0.20mm Standard @MK4",
+        ),
+        (
+            "materials",
+            "Original Prusa MINI & MINI+",
+            "Prusament PLA",
+            "Prusament PLA",
+        ),
+        (
+            "processes",
+            "Proton X Rail",
+            "0.2mm Standard",
+            "0.2mm Standard @PROTON_X",
+        ),
+        (
+            "materials",
+            "Original Prusa SL1S SPEED",
+            "Tough Prusa Orange @0.05",
+            "Prusament Resin Tough Prusa Orange @0.05 SL1S",
+        ),
+        (
+            "processes",
+            "Bambu Lab P1P",
+            "Standard - 0.20",
+            "P1P Standard - 0.20mm",
+        ),
+        ("materials", "Bambu Lab P1S 0.4 nozzle", "Generic PA", None),
+        ("materials", "photon_mono_m7_max", "PLA", None),
+    ],
+)
+def test_filter_presets(
+    action: str, printer: str, query: str, expected: str | None
+) -> None:
+    # given
+    args = ["tool", action, "--printer", printer, query]
+    # when
+    result = CliRunner().invoke(app, args)
+    # then
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout) == ([expected] if expected else [])
+
+
+@pytest.mark.parametrize(
+    ("option", "prefix", "expected"),
+    [
+        ("--process-profile", "0.20", "0.20mm Standard @BBL H2C"),
+        ("--material-profile", "Bambu", "Bambu PLA Basic @BBL H2C"),
+    ],
+)
+def test_filter_presets_completion(
+    option: str, prefix: str, expected: str
+) -> None:
+    # given
+    command = "pysl1c3r slicer auto estimate model.stl"
+    runner = CliRunner()
+    for printer in ("", '--printer "Bambu Lab H2C 0.4 nozzle"'):
+        # when
+        result = runner.invoke(
+            app,
+            [],
+            prog_name="pysl1c3r",
+            env={
+                "_PYSL1C3R_COMPLETE": "complete_zsh",
+                "_TYPER_COMPLETE_ARGS": f"{command} {printer} {option} {prefix}",
+            },
+        )
+        # then
+        assert result.exit_code == 0, result.output
+        assert (expected in result.output) == bool(printer)
+        assert "@BBL A1" not in result.output

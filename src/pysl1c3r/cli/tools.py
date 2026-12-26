@@ -1,4 +1,5 @@
 import json
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Literal, TypeAliasType, get_args
 from xml.etree.ElementTree import ParseError
@@ -32,6 +33,8 @@ from pysl1c3r.utils.project_3mf import (
     write_saved_estimates,
 )
 
+from .auto import matching_profiles, profile_parser
+
 __all__ = ["tools"]
 
 tools: typer.Typer = typer.Typer(
@@ -50,14 +53,32 @@ def printers(
     for profile in get_args(PrinterProfile.__value__):
         if isinstance(profile, TypeAliasType):
             names.update(get_args(profile.__value__))
+    query = search.casefold()
     typer.echo(
         json.dumps(
-            sorted(
-                name for name in names if search.casefold() in name.casefold()
-            ),
-            indent=2,
+            sorted(name for name in names if query in name.casefold()), indent=2
         )
     )
+
+
+@tools.command("processes")
+@tools.command("materials")
+def profiles(
+    ctx: typer.Context,
+    printer: Annotated[
+        PrinterProfile,
+        typer.Option(
+            help="Printer profile.",
+            parser=partial(profile_parser, TypeAdapter(PrinterProfile)),
+        ),
+    ],
+    search: Annotated[str, typer.Argument(help="Filter by name.")] = "",
+) -> None:
+    """List presets compatible with the selected printer and nozzle."""
+    names = matching_profiles(
+        printer, materials=ctx.info_name == "materials", search=search
+    )
+    typer.echo(json.dumps(names, indent=2))
 
 
 @tools.command("info")
