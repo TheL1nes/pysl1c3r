@@ -22,7 +22,9 @@ pydantic-extra-types==2.11.1
 pygments==2.19.2
     # via rich
 rich==15.0.0
-    # via typer
+    # via
+    #   pysl1c3r
+    #   typer
 semver==3.2.1
     # via pysl1c3r
 shellingham==1.5.4

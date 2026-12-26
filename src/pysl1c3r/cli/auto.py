@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Annotated
@@ -8,8 +9,9 @@ from zipfile import BadZipFile
 import typer
 from pydantic import TypeAdapter, ValidationError
 
-from pysl1c3r import Slicer
+from pysl1c3r import DragonfruitSlicer, Slicer
 from pysl1c3r.core import BaseSlicerError
+from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
 from pysl1c3r.schemas.engines.auto import (
     AutoSliceSettings,
     MaterialProfile,
@@ -22,9 +24,22 @@ from pysl1c3r.schemas.engines.configuration_validation import (
 )
 from pysl1c3r.schemas.engines.project_3mf import Project3MFCreate
 
+from .output import (
+    Output,
+    display,
+    output_path,
+    save_slice,
+    saved,
+    slice_directory,
+)
 from .project import export_project
 
-__all__ = ["auto_commands", "profile_parser"]
+__all__ = [
+    "PrinterOption",
+    "auto_commands",
+    "matching_profiles",
+    "profile_parser",
+]
 
 
 def profile_parser[T](adapter: TypeAdapter[T], value: str) -> T:
@@ -34,6 +49,51 @@ def profile_parser[T](adapter: TypeAdapter[T], value: str) -> T:
         raise ValueError(
             f"Unknown profile {value!r}. Check the exact profile name."
         ) from error
+
+
+def matching_profiles(
+    printer: PrinterProfile | None,
+    files: tuple[Path, ...],
+    *,
+    materials: bool,
+    search: str,
+) -> list[str]:
+    slicer = Slicer(printer=printer)
+    engine = slicer.select(files)
+    if printer is None:
+        embedded, _ = slicer.project_printer(files, None)
+        name = embedded and (embedded.profile or embedded.model)
+        printer = profile_parser(TypeAdapter(PrinterProfile), name or "")
+    if isinstance(engine, DragonfruitSlicer):
+        return []
+    names = engine.slicer.compatible_profiles(printer, materials=materials)
+    query = search.casefold()
+    return sorted(name for name in names if query in name.casefold())
+
+
+def complete_profiles(
+    *, materials: bool
+) -> Callable[[typer.Context, str], list[str]]:
+    def complete(ctx: typer.Context, incomplete: str) -> list[str]:
+        printer = ctx.params.get("printer")
+        files = tuple(
+            Path(file) for file in ctx.params.get("files") or ctx.args
+        )
+        try:
+            return matching_profiles(
+                printer, files, materials=materials, search=incomplete
+            )
+        except (
+            BadZipFile,
+            BaseSlicerError,
+            KeyError,
+            OSError,
+            ParseError,
+            ValueError,
+        ):
+            return []
+
+    return complete
 
 
 PrinterOption = Annotated[
@@ -52,7 +112,7 @@ auto_commands: typer.Typer = typer.Typer(
 @auto_commands.command("create-project")
 def auto_create_project(
     project: Annotated[Path, typer.Argument(help="Project settings as JSON.")],
-    output: Annotated[Path, typer.Option(help="Output 3MF project.")],
+    output: Output = Path("."),
     technology: Annotated[
         Technology | None, typer.Option(help="Print technology.")
     ] = None,
@@ -64,12 +124,11 @@ def auto_create_project(
             technology=technology,
             printer=printer,
         )
+        output = output_path(output, project, THREE_MF_EXTENSION)
         settings = Project3MFCreate.model_validate_json(
             project.read_bytes(), extra="forbid"
         )
-        typer.echo(
-            str(engine.create_project(settings, output_file_path=output))
-        )
+        saved(engine.create_project(settings, output_file_path=output))
     except (
         BadZipFile,
         BaseSlicerError,
@@ -85,7 +144,7 @@ def auto_create_project(
 @auto_commands.command("export-project")
 def auto_export_project(
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
-    output: Annotated[Path, typer.Option(help="Output 3MF project.")],
+    output: Output = Path("."),
     technology: Annotated[
         Technology | None, typer.Option(help="Print technology.")
     ] = None,
@@ -97,7 +156,7 @@ def auto_export_project(
             technology=technology,
             printer=printer,
         )
-        typer.echo(str(export_project(engine, files, output)))
+        saved(export_project(engine, files, output))
     except (
         BadZipFile,
         BaseSlicerError,
@@ -124,7 +183,7 @@ def auto_info(
             technology=technology,
             printer=printer,
         ).info(*files)
-        typer.echo(
+        display(
             json.dumps(
                 [model.model_dump(mode="json") for model in models], indent=2
             )
@@ -155,6 +214,7 @@ def auto_operation(
         MaterialProfile | None,
         typer.Option(
             help="Material profile.",
+            autocompletion=complete_profiles(materials=True),
             parser=partial(profile_parser, TypeAdapter(MaterialProfile)),
         ),
     ] = None,
@@ -162,6 +222,7 @@ def auto_operation(
         ProcessProfile | None,
         typer.Option(
             help="Print process profile.",
+            autocompletion=complete_profiles(materials=False),
             parser=partial(profile_parser, TypeAdapter(ProcessProfile)),
         ),
     ] = None,
@@ -181,12 +242,18 @@ def auto_operation(
     plate_id: Annotated[
         int | None, typer.Option(help="Plate number in a 3MF project.")
     ] = None,
+    output: Annotated[
+        Path | None, typer.Option(help="Slice file or directory.")
+    ] = None,
     output_directory: Annotated[
         Path | None, typer.Option(help="Output directory.")
     ] = None,
 ) -> None:
     """Use a slicer selected for the supplied printer or project."""
     try:
+        output_directory = slice_directory(
+            ctx.info_name, output, output_directory, None
+        )
         settings = AutoSliceSettings(
             layer_height_mm=layer_height,
             infill_density_percent=infill_density,
@@ -207,7 +274,8 @@ def auto_operation(
             result = engine.slice(*files, settings=settings)
         else:
             result = engine.validate_configuration(*files, settings=settings)
-        typer.echo(result.model_dump_json(indent=2))
+        save_slice(result, files[0], output)
+        display(result.model_dump_json(indent=2))
         if isinstance(result, ConfigurationValidation) and (
             not result.fits or result.errors
         ):

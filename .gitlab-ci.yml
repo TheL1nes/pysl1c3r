@@ -246,7 +246,7 @@ test-windows-wine:
     - printf '\nLib/site-packages\nimport site\n' >> /tmp/python-windows/python${SLICER_PYTHON_ABI}._pth
     - wine /tmp/python-windows/python.exe -m pip install --no-index --find-links "$(winepath -w /tmp/windows-wheels)" pytest "$(winepath -w dist/windows/*.whl)"
     - mkdir -p /tmp/windows-tests && cp -a src/tests /tmp/windows-tests/tests
-    - cp README.md pyproject.toml /tmp/windows-tests/
+    - cp EXAMPLES.md pyproject.toml /tmp/windows-tests/
     - printf '%s\n' "$(winepath -w /tmp/windows-tests)" >> /tmp/python-windows/python${SLICER_PYTHON_ABI}._pth
     - cd /tmp/windows-tests
     - wine /tmp/python-windows/python.exe -m pytest -o addopts= -q tests/integration/engines tests/unit/engines tests/unit/utils

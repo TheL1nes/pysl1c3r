@@ -24,7 +24,7 @@ cp -R "$project_directory/scripts/schema_generation" "$suite_directory/scripts/s
 mkdir -p "$suite_directory/scripts/windows"
 cp "$project_directory/scripts/windows/python_versions.sh" "$suite_directory/scripts/windows/"
 cp "$project_directory"/scripts/*.py "$suite_directory/scripts/"
-cp "$project_directory/pyproject.toml" "$project_directory/README.md" \
+cp "$project_directory/pyproject.toml" "$project_directory/EXAMPLES.md" \
     "$project_directory/CMakeLists.txt" "$suite_directory/"
 cd "$suite_directory"
 export PYTHONPATH="$suite_directory"

@@ -15,6 +15,7 @@ from pysl1c3r import (
 )
 from pysl1c3r.core import BaseSlicerError, OrcaSlicerProfileEnum
 from pysl1c3r.core.catalog import CatalogPrinter
+from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
 from pysl1c3r.core.types import (
     OrcaSlicerBBLPrinterProfileType,
     OrcaSlicerElegooPrinterProfileType,
@@ -90,6 +91,14 @@ from pysl1c3r.schemas.engines.prusa_slicer.options.transform_options import (
 )
 
 from .auto import auto_commands, profile_parser
+from .output import (
+    Output,
+    display,
+    output_path,
+    save_slice,
+    saved,
+    slice_directory,
+)
 from .project import export_project as export_project_file
 
 __all__ = ["slicers"]
@@ -155,15 +164,13 @@ def get_engine(
 def export_project(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
-    output: Annotated[Path, typer.Option(help="Output 3MF project.")],
+    output: Output = Path("."),
 ) -> None:
     """Export model files as a 3MF project."""
     try:
-        typer.echo(
-            str(
-                export_project_file(
-                    get_engine(selected_backend(ctx)), files, output
-                )
+        saved(
+            export_project_file(
+                get_engine(selected_backend(ctx)), files, output
             )
         )
     except (BaseSlicerError, OSError, ValueError) as error:
@@ -174,13 +181,16 @@ def export_project(
 @dragonfruit_commands.command("preview-layers")
 def preview_layers(
     archive: Annotated[Path, typer.Argument(help="SLA print archive.")],
-    output_directory: Annotated[
-        Path, typer.Option(help="Existing output directory.")
-    ],
     start: Annotated[int, typer.Option(help="First layer, starting at one.")],
     stop: Annotated[
         int, typer.Option(help="Exclusive end of the layer range.")
     ],
+    output_directory: Annotated[
+        Path,
+        typer.Option(
+            "--output-directory", "--output", help="Existing output directory."
+        ),
+    ] = Path("."),
     step: Annotated[int, typer.Option(help="Layer increment.")] = 1,
 ) -> None:
     """Export a range of Dragonfruit SLA layers as PNG files."""
@@ -202,7 +212,7 @@ def preview_layers(
             output = output_directory / f"layer-{layer}.png"
             with output.open("xb") as stream:
                 stream.write(image)
-            typer.echo(str(output))
+        saved(*(output_directory / f"layer-{layer}.png" for layer in images))
     except (BaseSlicerError, OSError, OverflowError, ValueError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error
@@ -213,10 +223,11 @@ def preview_layers(
 def create_project(
     ctx: typer.Context,
     project: Annotated[Path, typer.Argument(help="Project settings as JSON.")],
-    output: Annotated[Path, typer.Option(help="Output 3MF project.")],
+    output: Output = Path("."),
 ) -> None:
     """Create a 3MF project from the existing project model."""
     try:
+        output = output_path(output, project, THREE_MF_EXTENSION)
         settings = Project3MFCreate.model_validate_json(
             project.read_bytes(), extra="forbid"
         )
@@ -228,7 +239,7 @@ def create_project(
             result = PrusaSlicer().create_project(
                 settings, output_file_path=output
             )
-        typer.echo(str(result))
+        saved(result)
     except (BaseSlicerError, OSError, ValueError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error
@@ -269,7 +280,7 @@ def info(
     slicer = selected_backend(ctx)
     try:
         models = get_engine(slicer).info(*files)
-        typer.echo(
+        display(
             json.dumps(
                 [model.model_dump(mode="json") for model in models], indent=2
             )
@@ -367,6 +378,9 @@ def prusa_operation(
     plate_id: Annotated[
         int | None, typer.Option(help="3MF plate number.")
     ] = None,
+    output: Annotated[
+        Path | None, typer.Option(help="Slice file or directory.")
+    ] = None,
     output_directory: Annotated[
         Path | None, typer.Option(help="Output directory.")
     ] = None,
@@ -374,6 +388,9 @@ def prusa_operation(
     """Slice, estimate, or validate using PrusaSlicer."""
     backend = selected_backend(ctx)
     operation = selected_operation(ctx)
+    output_directory = slice_directory(
+        operation, output, output_directory, settings
+    )
     if all(
         value is None
         for value in (
@@ -490,6 +507,7 @@ def prusa_operation(
             None,
             operation,
             merged.model_dump_json(exclude_unset=True).encode(),
+            output=output,
         )
     except (OSError, ValueError) as error:
         typer.echo(str(error), err=True)
@@ -531,6 +549,9 @@ def prusa_sla_operation(
     plate_id: Annotated[
         int | None, typer.Option(help="3MF plate number.")
     ] = None,
+    output: Annotated[
+        Path | None, typer.Option(help="Slice file or directory.")
+    ] = None,
     output_directory: Annotated[
         Path | None, typer.Option(help="Output directory.")
     ] = None,
@@ -548,6 +569,7 @@ def prusa_sla_operation(
         layer_height=layer_height,
         supports=supports,
         plate_id=plate_id,
+        output=output,
         output_directory=output_directory,
     )
 
@@ -614,12 +636,18 @@ def orca_operation(
     plate_id: Annotated[
         int | None, typer.Option(help="3MF plate number.")
     ] = None,
+    output: Annotated[
+        Path | None, typer.Option(help="Slice file or directory.")
+    ] = None,
     output_directory: Annotated[
         Path | None, typer.Option(help="Output directory.")
     ] = None,
 ) -> None:
     """Slice, estimate, or validate using OrcaSlicer."""
     operation = selected_operation(ctx)
+    output_directory = slice_directory(
+        operation, output, output_directory, settings
+    )
     if all(
         value is None
         for value in (
@@ -749,6 +777,7 @@ def orca_operation(
             None,
             operation,
             merged.model_dump_json(exclude_unset=True).encode(),
+            output=output,
         )
     except (OSError, ValueError) as error:
         typer.echo(str(error), err=True)
@@ -854,12 +883,18 @@ def dragonfruit_operation(
     threads: Annotated[
         int | None, typer.Option(help="Number of worker threads.")
     ] = None,
+    output: Annotated[
+        Path | None, typer.Option(help="Slice file or directory.")
+    ] = None,
     output_directory: Annotated[
         Path | None, typer.Option(help="Output directory.")
     ] = None,
 ) -> None:
     """Slice, estimate, or validate using Dragonfruit."""
     operation = selected_operation(ctx)
+    output_directory = slice_directory(
+        operation, output, output_directory, settings
+    )
     values = {
         "layer_height_mm": layer_height_mm,
         "exposure_time_s": exposure_time_s,
@@ -939,7 +974,12 @@ def dragonfruit_operation(
             }
         )
         overrides = DragonfruitSliceSettings(
-            output=output_directory or base.output, estimate=estimate, job=job
+            output=output_directory
+            or (
+                base.output if "output" in base.model_fields_set else Path(".")
+            ),
+            estimate=estimate,
+            job=job,
         )
         merged = merge_settings(base, overrides)
         run(
@@ -948,6 +988,7 @@ def dragonfruit_operation(
             None,
             operation,
             merged.model_dump_json(exclude_unset=True).encode(),
+            output=output,
         )
     except (OSError, ValueError) as error:
         typer.echo(str(error), err=True)
@@ -960,6 +1001,8 @@ def run(
     settings: Path | None,
     operation: Literal["estimate", "slice", "validate-configuration"],
     settings_data: bytes | None = None,
+    *,
+    output: Path | None = None,
 ) -> None:
     try:
         data = (
@@ -1008,6 +1051,8 @@ def run(
                     if data is not None
                     else None
                 )
+                if operation == "slice" and orca and orca.outputdir is None:
+                    orca.outputdir = Path(".")
                 orca_engine = (
                     OrcaSlicer(
                         slicer_settings=OrcaCatalogSlicerSettings(
@@ -1037,6 +1082,12 @@ def run(
                     if data is not None
                     else None
                 )
+                if (
+                    operation == "slice"
+                    and dragonfruit
+                    and "output" not in dragonfruit.model_fields_set
+                ):
+                    dragonfruit.output = Path(".")
                 dragonfruit_engine = DragonfruitSlicer()
                 dragonfruit_action = (
                     dragonfruit_engine.estimate
@@ -1048,7 +1099,8 @@ def run(
                 result = dragonfruit_action(*files, settings=dragonfruit)
             case _:
                 raise typer.BadParameter("A slicer must be selected")
-        typer.echo(result.model_dump_json(indent=2))
+        save_slice(result, files[0], output)
+        display(result.model_dump_json(indent=2))
         if isinstance(result, ConfigurationValidation) and (
             not result.fits or result.errors
         ):

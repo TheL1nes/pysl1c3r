@@ -1,6 +1,6 @@
 [project]
 name = "pysl1c3r"
-version = "1.1.0"
+version = "1.1.1"
 description = "Slicer Engine Library"
 license = "AGPL-3.0-or-later"
 readme = "README.md"
@@ -10,6 +10,7 @@ authors = [{ name = "Illia Bahlai", email = "layersfactory@3dcra.eu" }]
 dependencies = [
     "pydantic>=2.12.4",
     "pydantic-extra-types>=2.10.6",
+    "rich>=13.7",
     "semver>=3.0.4",
     "typer>=0.19.0",
     "typing-extensions>=4.14.1",

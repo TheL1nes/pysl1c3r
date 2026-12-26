@@ -27,11 +27,11 @@ __all__: list[str] = []
 
 
 @pytest.mark.native_slicer
-def test_readme_create_and_paint_example(tmp_path: Path, model: Path) -> None:
+def test_create_and_paint_example(tmp_path: Path, model: Path) -> None:
     # given
-    readme = Path("README.md").read_text()
-    creation = readme.split("Create a project for PrusaSlicer FDM", 1)[1]
-    painting = readme.split("## Painting 3MF regions", 1)[1]
+    examples = Path("EXAMPLES.md").read_text()
+    creation = examples.split("Create a project for PrusaSlicer FDM", 1)[1]
+    painting = examples.split("## Painting 3MF regions", 1)[1]
     creation_code = creation.split("```python", 1)[1].split("```", 1)[0]
     painting_code = painting.split("```python", 1)[1].split("```", 1)[0]
     original = model.read_bytes()
