@@ -19,8 +19,8 @@ class ModelStructureBuilder:
 
     def start(self, tag: str, attrs: dict[str, str]) -> None:
         if self.skipped_depth or tag in (
-            f"{{{CORE_NAMESPACE}}}vertex",
-            f"{{{CORE_NAMESPACE}}}triangle",
+            f"{{{CORE_NAMESPACE}}}vertices",
+            f"{{{CORE_NAMESPACE}}}triangles",
         ):
             self.skipped_depth += 1
             return

@@ -1,11 +1,15 @@
 import json
 from abc import ABC, abstractmethod
+from functools import cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import ClassVar, Generic, TypeVar
+from uuid import uuid4
 
 from pydantic import BaseModel, JsonValue
 
 from pysl1c3r.core import PrintTechnology
+from pysl1c3r.core.catalog import PRUSA, preset
 from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
 from pysl1c3r.core.exceptions.common import NativeSlicerError
 from pysl1c3r.core.exceptions.prusa_slicer import (
@@ -40,6 +44,32 @@ __all__ = ["PSCommonSlicer"]
 SlicerSettingsType = TypeVar("SlicerSettingsType", bound=PSSlicerSettings)
 ModelValidatorType = TypeVar("ModelValidatorType", bound=IModelValidator)
 SliceSettingsType = TypeVar("SliceSettingsType", bound=PSSliceSettings)
+
+
+@cache
+def catalog_directory() -> TemporaryDirectory[str]:
+    return TemporaryDirectory(prefix="prusa-profiles-")
+
+
+def default_profile(vendor: str, printer: str, kind: str) -> str:
+    machine = preset("prusa", vendor, "printer", printer)
+    default = machine.get(f"default_{kind}_profile")
+    if not isinstance(default, str) or not default:
+        raise ValueError(f"Provide a {kind} profile for {printer}")
+    return default.split(";")[0].strip('"')
+
+
+@cache
+def catalog_file(vendor: str, kind: str, name: str) -> Path:
+    values = preset("prusa", vendor, kind, name)
+    folder = Path(catalog_directory().name) / kind
+    folder.mkdir(exist_ok=True)
+    profile = folder / f"{uuid4().hex}.ini"
+    profile.write_text(
+        "".join(f"{key} = {value}\n" for key, value in values.items()),
+        encoding="utf-8",
+    )
+    return profile
 
 
 class PSCommonSlicer(
@@ -103,7 +133,7 @@ class PSCommonSlicer(
                 (
                     str(path.resolve())
                     for path in profiles
-                    if path.parent == directory
+                    if path.parent.name == directory.name
                 ),
                 "",
             )
@@ -158,27 +188,14 @@ class PSCommonSlicer(
                 result.extend(
                     i
                     for i, profile in enumerate(profiles)
-                    if profile.parent == directory
+                    if profile.parent.name == directory.name
                 )
         return result
 
     def configuration(
         self, settings: SliceSettingsType | None
     ) -> tuple[list[Path], str]:
-        profiles: list[Path] = []
-        for field, directory in zip(
-            ("printer_profile", "print_profile", "material_profile"),
-            self.profile_directories,
-            strict=True,
-        ):
-            name = getattr(settings, field, None) if settings else None
-            if name is None:
-                name = getattr(self.slicer_settings, field)
-            if name is not None:
-                profile = directory / f"{name}.ini"
-                if not profile.is_file():
-                    raise FileNotFoundError(profile)
-                profiles.append(profile)
+        profiles = self.profile_files(settings)
         options: dict[str, JsonValue] = {}
         for layer in (self.slicer_settings, settings):
             if layer is None:
@@ -216,3 +233,47 @@ class PSCommonSlicer(
                 settings.transform_options if settings is not None else None,
             )
         )
+
+    def profile_files(self, settings: SliceSettingsType | None) -> list[Path]:
+        profiles: list[Path] = []
+        printer = (
+            settings and settings.printer_profile
+        ) or self.slicer_settings.printer_profile
+        kind = (
+            "sla_printer"
+            if self.profile_directories[1].name == "sla_print"
+            else "printer"
+        )
+        vendor = PRUSA[kind].get(printer or "")
+        if (
+            printer
+            and (self.profile_directories[0] / f"{printer}.ini").is_file()
+        ):
+            vendor = None
+
+        for field, directory in zip(
+            ("printer_profile", "print_profile", "material_profile"),
+            self.profile_directories,
+            strict=True,
+        ):
+            name = getattr(settings, field, None) if settings else None
+            if name is None:
+                name = getattr(self.slicer_settings, field)
+                if (
+                    vendor
+                    and field != "printer_profile"
+                    and field not in self.slicer_settings.model_fields_set
+                ):
+                    name = default_profile(
+                        vendor, printer or "", directory.name
+                    )
+            if name is None:
+                continue
+            if vendor:
+                profile = catalog_file(vendor, directory.name, name)
+            else:
+                profile = directory / f"{name}.ini"
+                if not profile.is_file():
+                    raise FileNotFoundError(profile)
+            profiles.append(profile)
+        return profiles

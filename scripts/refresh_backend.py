@@ -193,6 +193,19 @@ def regenerate_schema(
         stdout=sys.stderr,
         check=True,
     )
+    if backend in ("orca", "prusa"):
+        subprocess.run(
+            [
+                sys.executable,
+                "scripts/printer_catalog.py",
+                backend,
+                str(source),
+            ],
+            cwd=root,
+            env=environment,
+            stdout=sys.stderr,
+            check=True,
+        )
     if backend == "orca":
         refresh_orca_profiles(root, source, build, environment)
 
