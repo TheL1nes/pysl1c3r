@@ -270,6 +270,28 @@ def test_auto_checks_explicit_profiles_for_3mf(job: AutoSliceSettings) -> None:
         slicer.estimate(ORCA, settings=job)
 
 
+def test_auto_estimates_with_embedded_catalog_printer(tmp_path: Path) -> None:
+    # given
+    project = tmp_path / "badge.3mf"
+    copy_with_settings(
+        ORCA,
+        project,
+        printer_settings_id="Bambu Lab H2C 0.4 nozzle",
+        printer_model="Bambu Lab H2C",
+    )
+
+    # when
+    estimate = Slicer().estimate(project)
+
+    # then
+    assert estimate.material_g > 0
+    with pytest.raises(ValueError, match="Unsupported project printer"):
+        copy_with_settings(
+            ORCA, project, printer_settings_id="Unknown 0.4 nozzle"
+        )
+        Slicer().select((project,))
+
+
 def test_auto_rejects_mismatched_machine(tmp_path: Path) -> None:
     # given
     project = tmp_path / "conflict.3mf"
@@ -300,8 +322,7 @@ def test_auto_rejects_conflicts_before_slicing(
         slicer.info(PRUSA, BAMBU)
     with pytest.raises(ValueError, match="conflicting printer profiles"):
         slicer.info(ORCA, BAMBU)
-    with pytest.raises(ValueError, match="Unsupported project printer"):
-        slicer.info(PROJECTS / "bambu-auto-pa-line-dual.3mf")
+    assert slicer.info(PROJECTS / "bambu-auto-pa-line-dual.3mf")
     with pytest.raises(ValueError, match="creation is not supported"):
         resin.create_project(project, output_file_path=tmp_path / "resin.3mf")
     project.plates[0].objects[0].parts[0].file_path = BAMBU

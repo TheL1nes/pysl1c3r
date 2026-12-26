@@ -1080,7 +1080,8 @@ std::string render_model_png(const std::string& file, int width, int height,
     const Vec2d center = (low + high) / 2;
     for (auto& point : projected) {
         point.x() = width / 2.0 + (point.x() - center.x()) * scale;
-        point.y() = height / 2.0 + (point.y() - center.y()) * scale;
+        // Orca encodes ThumbnailData from the bottom row up.
+        point.y() = height / 2.0 - (point.y() - center.y()) * scale;
     }
     const size_t pixels_count = size_t(width) * size_t(height);
     std::string pixels(pixels_count * 4, '\0');

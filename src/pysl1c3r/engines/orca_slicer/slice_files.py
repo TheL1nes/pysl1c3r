@@ -7,9 +7,8 @@ from pydantic import JsonValue
 from pysl1c3r.core import (
     ORCA_SLICER_SAFE_PROCESS_DEFAULTS,
     ORCA_SLICER_SYSTEM_PATH,
-    generate_inherits_system_file,
-    get_orca_slicer_system_files,
 )
+from pysl1c3r.core.utils.orca_slicer import orca_profile
 from pysl1c3r.schemas.engines.orca_slicer.settings.mixin import (
     BaseOrcaSlicerSettings,
 )
@@ -98,13 +97,24 @@ def generate_orca_slicer_slice_files(
     Yields:
         Tuple of (printer_json_path, process_json_path, *filament_json_paths)
     """
-    orca_slicer_system_files = get_orca_slicer_system_files()
-    if (
-        not slicer_settings.profile
-        or not slicer_settings.printer
-        or not slicer_settings.process
-        or not slicer_settings.filaments
-    ):
+    name = slicer_settings.printer
+    family = slicer_settings.profile
+    process = slicer_settings.process
+    materials = slicer_settings.filaments
+    if name and family is None:
+        machine = orca_profile(family, name, "machine", name, base_path)
+        process = process or machine.get("default_print_profile")
+        materials = materials or machine.get("default_filament_profile")
+        if (
+            not isinstance(process, str)
+            or not isinstance(materials, list)
+            or not process
+            or not materials
+        ):
+            raise ValueError(
+                f"Provide material and process profiles for {name}"
+            )
+    if not name or not process or not materials:
         # No full profile specified. If process_options have overrides, generate
         # a minimal process JSON with safe defaults so that embedded STL settings
         # (e.g. use_relative_e_distances=1) are overridden by our values.
@@ -120,42 +130,18 @@ def generate_orca_slicer_slice_files(
             yield None, None, None, None
         return
 
-    # Generate printer config (no overrides)
-    printer_dict = generate_inherits_system_file(
-        Path(base_path, slicer_settings.profile.value),
-        orca_slicer_system_files[slicer_settings.profile].map_name_machine_path[
-            slicer_settings.printer
-        ],
-        orca_slicer_system_files[slicer_settings.profile].map_name_machine_path,
+    printer_dict = orca_profile(family, name, "machine", name, base_path)
+    process_dict = apply_process_overrides(
+        orca_profile(family, name, "process", process, base_path),
+        slicer_settings,
     )
-
-    # Generate process config with optional overrides
-    process_dict = generate_inherits_system_file(
-        Path(base_path, slicer_settings.profile.value),
-        orca_slicer_system_files[slicer_settings.profile].map_name_process_path[
-            slicer_settings.process
+    filament_dicts = apply_filament_overrides(
+        [
+            orca_profile(family, name, "filament", item, base_path)
+            for item in materials
         ],
-        orca_slicer_system_files[slicer_settings.profile].map_name_process_path,
+        slicer_settings,
     )
-    # Apply process option overrides if present
-    process_dict = apply_process_overrides(process_dict, slicer_settings)
-
-    # Generate filament configs with optional overrides
-    filament_dicts = [
-        generate_inherits_system_file(
-            Path(base_path, slicer_settings.profile.value),
-            orca_slicer_system_files[
-                slicer_settings.profile
-            ].map_name_filament_path[x],
-            orca_slicer_system_files[
-                slicer_settings.profile
-            ].map_name_filament_path,
-        )
-        for x in slicer_settings.filaments
-    ]
-    # Apply filament option overrides if present
-    filament_dicts = apply_filament_overrides(filament_dicts, slicer_settings)
-
     with save_json_temporary(
         printer_dict,
         process_dict,

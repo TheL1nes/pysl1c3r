@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TypeAliasType, get_args
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
@@ -9,6 +9,8 @@ from pydantic import TypeAdapter, ValidationError
 
 from pysl1c3r import OrcaSlicer
 from pysl1c3r.core import BaseSlicerError
+from pysl1c3r.core.catalog import ORCA, PRUSA
+from pysl1c3r.schemas.engines.auto import PrinterProfile
 from pysl1c3r.schemas.engines.geometry_validation import GeometryBackend
 from pysl1c3r.schemas.engines.model_preview import ModelPreviewSettings
 from pysl1c3r.schemas.engines.project_3mf import (
@@ -32,7 +34,30 @@ from pysl1c3r.utils.project_3mf import (
 
 __all__ = ["tools"]
 
-tools: typer.Typer = typer.Typer(help="Prepare and inspect models.")
+tools: typer.Typer = typer.Typer(
+    no_args_is_help=True, help="Prepare and inspect models."
+)
+
+
+@tools.command("printers")
+def printers(
+    search: Annotated[str, typer.Argument(help="Filter by name.")] = "",
+) -> None:
+    """List exact printer preset names accepted by slicer auto."""
+    names = (
+        set(ORCA["machine"]) | set(PRUSA["printer"]) | set(PRUSA["sla_printer"])
+    )
+    for profile in get_args(PrinterProfile.__value__):
+        if isinstance(profile, TypeAliasType):
+            names.update(get_args(profile.__value__))
+    typer.echo(
+        json.dumps(
+            sorted(
+                name for name in names if search.casefold() in name.casefold()
+            ),
+            indent=2,
+        )
+    )
 
 
 @tools.command("info")
@@ -69,7 +94,9 @@ def gcode_preview(
 @tools.command("3mf-preview")
 def extract_3mf_preview(
     file: Annotated[Path, typer.Argument(help="3MF project.")],
-    output: Annotated[Path, typer.Option(help="Output image file.")],
+    output: Annotated[
+        Path, typer.Option(help="Image file or directory.")
+    ] = Path("."),
     index: Annotated[int, typer.Option(help="Zero-based preview index.")] = 0,
 ) -> None:
     """Extract a preview listed by inspect-3mf."""
@@ -77,7 +104,11 @@ def extract_3mf_preview(
         project = inspect_3mf_structure(file)
         if index < 0 or index >= len(project.previews):
             raise ValueError("Preview index is out of range")
-        data = read_3mf_preview(project, project.previews[index])
+        preview = project.previews[index]
+        data = read_3mf_preview(project, preview)
+        if output.is_dir():
+            extension = preview.format.value.split("/")[1]
+            output /= f"{file.stem}.preview-{index}.{extension}"
         with output.open("xb") as stream:
             stream.write(data)
         typer.echo(str(output))
@@ -104,7 +135,7 @@ def set_3mf_preview(
 def saved_3mf_estimate(
     file: Annotated[Path, typer.Argument(help="3MF project.")],
 ) -> None:
-    """Read estimates stored in a project without slicing."""
+    """Print saved estimates as JSON without slicing."""
     try:
         estimates = inspect_3mf_structure(file).saved_estimates
         typer.echo(
@@ -204,7 +235,9 @@ def paint_project(
 @tools.command("thumbnail")
 def thumbnail(
     file: Annotated[Path, typer.Argument(help="Model file.")],
-    output: Annotated[Path, typer.Option(help="Output PNG file.")],
+    output: Annotated[Path, typer.Option(help="PNG file or directory.")] = Path(
+        "."
+    ),
     width: Annotated[int, typer.Option(help="Width in pixels.")] = 512,
     height: Annotated[int, typer.Option(help="Height in pixels.")] = 512,
     view: Annotated[
@@ -231,6 +264,8 @@ def thumbnail(
             background=background,
         )
         preview = OrcaSlicer().preview_model(file, settings=settings)
+        if output.is_dir():
+            output /= f"{file.stem}.png"
         with output.open("xb") as stream:
             stream.write(preview.data)
         typer.echo(str(output))

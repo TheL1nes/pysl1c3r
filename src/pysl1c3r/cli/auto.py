@@ -1,10 +1,12 @@
 import json
+from functools import partial
 from pathlib import Path
 from typing import Annotated
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
 import typer
+from pydantic import TypeAdapter, ValidationError
 
 from pysl1c3r import Slicer
 from pysl1c3r.core import BaseSlicerError
@@ -22,7 +24,25 @@ from pysl1c3r.schemas.engines.project_3mf import Project3MFCreate
 
 from .project import export_project
 
-__all__ = ["auto_commands"]
+__all__ = ["auto_commands", "profile_parser"]
+
+
+def profile_parser[T](adapter: TypeAdapter[T], value: str) -> T:
+    try:
+        return adapter.validate_python(value)
+    except ValidationError as error:
+        raise ValueError(
+            f"Unknown profile {value!r}. Check the exact profile name."
+        ) from error
+
+
+PrinterOption = Annotated[
+    PrinterProfile | None,
+    typer.Option(
+        help="Printer profile.",
+        parser=partial(profile_parser, TypeAdapter(PrinterProfile)),
+    ),
+]
 
 auto_commands: typer.Typer = typer.Typer(
     help="Select a slicer using the printer or project."
@@ -36,9 +56,7 @@ def auto_create_project(
     technology: Annotated[
         Technology | None, typer.Option(help="Print technology.")
     ] = None,
-    printer: Annotated[
-        PrinterProfile | None, typer.Option(help="Printer profile.")
-    ] = None,
+    printer: PrinterOption = None,
 ) -> None:
     """Create a 3MF project using the selected printer or project."""
     try:
@@ -71,9 +89,7 @@ def auto_export_project(
     technology: Annotated[
         Technology | None, typer.Option(help="Print technology.")
     ] = None,
-    printer: Annotated[
-        PrinterProfile | None, typer.Option(help="Printer profile.")
-    ] = None,
+    printer: PrinterOption = None,
 ) -> None:
     """Export model files with an automatically selected slicer."""
     try:
@@ -100,9 +116,7 @@ def auto_info(
     technology: Annotated[
         Technology | None, typer.Option(help="Print technology.")
     ] = None,
-    printer: Annotated[
-        PrinterProfile | None, typer.Option(help="Printer profile.")
-    ] = None,
+    printer: PrinterOption = None,
 ) -> None:
     """Inspect model files using the selected printer or project."""
     try:
@@ -136,14 +150,20 @@ def auto_operation(
     technology: Annotated[
         Technology | None, typer.Option(help="Print technology.")
     ] = None,
-    printer: Annotated[
-        PrinterProfile | None, typer.Option(help="Printer profile.")
-    ] = None,
+    printer: PrinterOption = None,
     material_profile: Annotated[
-        MaterialProfile | None, typer.Option(help="Material profile.")
+        MaterialProfile | None,
+        typer.Option(
+            help="Material profile.",
+            parser=partial(profile_parser, TypeAdapter(MaterialProfile)),
+        ),
     ] = None,
     process_profile: Annotated[
-        ProcessProfile | None, typer.Option(help="Print process profile.")
+        ProcessProfile | None,
+        typer.Option(
+            help="Print process profile.",
+            parser=partial(profile_parser, TypeAdapter(ProcessProfile)),
+        ),
     ] = None,
     layer_height: Annotated[
         float | None, typer.Option(help="Layer height in mm.")

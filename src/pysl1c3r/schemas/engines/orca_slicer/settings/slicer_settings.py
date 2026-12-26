@@ -19,8 +19,10 @@ from pysl1c3r.core.types import (
 )
 
 from .mixin import BaseOrcaSlicerSettings
+from .slice_settings import OrcaCatalogSliceSettings
 
 __all__ = [
+    "OrcaCatalogSlicerSettings",
     "OrcaSlicerBBLSlicerSettings",
     "OrcaSlicerElegooSlicerSettings",
     "OrcaSlicerPrusaSlicerSettings",
@@ -87,8 +89,13 @@ class OrcaSlicerPrusaSlicerSettings(
     process: OrcaSlicerPrusaProcessProfileType = "0.20mm Standard @MK4"  # pyright: ignore[reportIncompatibleVariableOverride]
 
 
+class OrcaCatalogSlicerSettings(OrcaCatalogSliceSettings, BaseSlicerSettings):
+    pass
+
+
 type OrcaSlicerSlicerSettingsType = (
     OrcaSlicerBBLSlicerSettings
     | OrcaSlicerElegooSlicerSettings
     | OrcaSlicerPrusaSlicerSettings
+    | OrcaCatalogSlicerSettings
 )

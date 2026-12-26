@@ -1,4 +1,5 @@
 import json
+from functools import partial
 from pathlib import Path
 from tempfile import gettempdir
 from typing import Annotated, Literal
@@ -13,6 +14,7 @@ from pysl1c3r import (
     PrusaSlicerSLA,
 )
 from pysl1c3r.core import BaseSlicerError, OrcaSlicerProfileEnum
+from pysl1c3r.core.catalog import CatalogPrinter
 from pysl1c3r.core.types import (
     OrcaSlicerBBLPrinterProfileType,
     OrcaSlicerElegooPrinterProfileType,
@@ -28,6 +30,8 @@ from pysl1c3r.schemas.engines.dragonfruit.models import (
     SliceJob,
 )
 from pysl1c3r.schemas.engines.orca_slicer import (
+    OrcaCatalogSlicerSettings,
+    OrcaCatalogSliceSettings,
     OrcaMaterialAssignment,
     OrcaSlicerSlicerSettingsType,
     OrcaSlicerSliceSettingsType,
@@ -85,7 +89,7 @@ from pysl1c3r.schemas.engines.prusa_slicer.options.transform_options import (
     TransformOptions as PrusaTransformOptions,
 )
 
-from .auto import auto_commands
+from .auto import auto_commands, profile_parser
 from .project import export_project as export_project_file
 
 __all__ = ["slicers"]
@@ -94,17 +98,20 @@ type OrcaPrinterProfile = (
     OrcaSlicerBBLPrinterProfileType
     | OrcaSlicerElegooPrinterProfileType
     | OrcaSlicerPrusaPrinterProfileType
+    | CatalogPrinter
 )
 
 
-slicers: typer.Typer = typer.Typer(help="Slice and estimate with a slicer.")
+slicers: typer.Typer = typer.Typer(
+    no_args_is_help=True, help="Slice and estimate with a slicer."
+)
 prusa_commands: typer.Typer = typer.Typer(help="PrusaSlicer operations.")
 prusa_sla_commands: typer.Typer = typer.Typer(
     help="PrusaSlicer SLA operations."
 )
 orca_commands: typer.Typer = typer.Typer(help="OrcaSlicer operations.")
 dragonfruit_commands: typer.Typer = typer.Typer(help="Dragonfruit operations.")
-slicers.add_typer(auto_commands, name="auto")
+slicers.add_typer(auto_commands, name="auto", no_args_is_help=True)
 slicers.add_typer(prusa_commands, name="prusa-fdm")
 slicers.add_typer(prusa_sla_commands, name="prusa-sla")
 slicers.add_typer(orca_commands, name="orca")
@@ -572,7 +579,11 @@ def orca_operation(
         typer.Option(help="Printer profile family."),
     ] = None,
     printer: Annotated[
-        OrcaPrinterProfile | None, typer.Option(help="Printer profile.")
+        OrcaPrinterProfile | None,
+        typer.Option(
+            help="Printer profile.",
+            parser=partial(profile_parser, TypeAdapter(OrcaPrinterProfile)),
+        ),
     ] = None,
     filament: Annotated[
         list[str] | None,
@@ -699,7 +710,7 @@ def orca_operation(
                 )
                 if transform is not None
                 else base.transform_options,
-                "printer": printer,
+                "printer": printer or base.printer,
                 "filaments": filament,
                 "material_assignments": [
                     OrcaMaterialAssignment.model_validate_json(item)
@@ -999,7 +1010,11 @@ def run(
                 )
                 orca_engine = (
                     OrcaSlicer(
-                        slicer_settings=TypeAdapter(
+                        slicer_settings=OrcaCatalogSlicerSettings(
+                            printer=orca.printer
+                        )
+                        if isinstance(orca, OrcaCatalogSliceSettings)
+                        else TypeAdapter(
                             OrcaSlicerSlicerSettingsType
                         ).validate_python({"profile": orca.profile})
                     )

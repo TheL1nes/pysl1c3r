@@ -4,10 +4,12 @@ from zipfile import ZipFile
 
 from pydantic import TypeAdapter, ValidationError
 
+from pysl1c3r.core.catalog import ORCA as MACHINES
+from pysl1c3r.core.catalog import PRUSA
 from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
 
 from .. import core
-from ..core import generate_inherits_system_file as read_profile
+from ..core.utils.orca_slicer import orca_profile
 from ..schemas.engines import auto
 from ..schemas.engines import dragonfruit as df
 from ..schemas.engines import orca_slicer as orca
@@ -36,13 +38,15 @@ type Result = (
 )
 type Info = orca.OrcaSlicerModelInfomation | ps.PSModelInfomation | df.ModelInfo
 
-PRUSA_FDM = get_args(core.PrusaSlicerFDMPrinterProfileType.__value__)
-PRUSA_SLA = get_args(core.PrusaSlicerSLAPrinterProfileType.__value__)
+PRUSA_FDM = get_args(core.PrusaSlicerFDMPrinterProfileType.__value__) + tuple(
+    PRUSA["printer"]
+)
+PRUSA_SLA = get_args(core.PrusaSlicerSLAPrinterProfileType.__value__) + tuple(
+    PRUSA["sla_printer"]
+)
 DRAGONFRUIT = get_args(auto.DragonfruitPrinter.__value__)
 SLA_PRINTERS = PRUSA_SLA + DRAGONFRUIT
-PRUSA_ONLY = set(PRUSA_FDM + PRUSA_SLA) - set(
-    get_args(core.OrcaSlicerPrusaPrinterProfileType.__value__)
-)
+PRUSA_ONLY = set(PRUSA_FDM + PRUSA_SLA) - set(MACHINES["machine"])
 ORCA = TypeAdapter(orca.OrcaSlicerSlicerSettingsType)
 
 
@@ -110,7 +114,10 @@ class Slicer(BaseSlicerEngine[Config, Job, Result, Info, Job, Estimate]):
         saved = printer.profile or printer.model
         requested = self.slicer_settings.printer
         if saved and requested and saved != requested:
-            raise ValueError("Selected printer conflicts with the project")
+            raise ValueError(
+                f"Selected printer conflicts with the project: {requested!r} "
+                f"vs {saved!r}. Change the printer in the 3MF first."
+            )
         name = saved or requested
         if not name:
             raise ValueError("Provide a supported printer or 3MF profile")
@@ -178,10 +185,7 @@ class Slicer(BaseSlicerEngine[Config, Job, Result, Info, Job, Estimate]):
             message = f"Unsupported project printer profile: {name}"
             raise ValueError(message) from error
         settings = job or Job()
-        system = core.get_orca_slicer_system_files()[machine.profile]
-        root = core.ORCA_SLICER_SYSTEM_PATH / machine.profile.value
-        machines = system.map_name_machine_path
-        defaults = read_profile(root, machines[name], machines)
+        defaults = orca_profile(machine.profile, name, "machine", name)
         model = printer and printer.model
         if model and model not in (name, defaults["printer_model"]):
             raise ValueError(f"Project printer model conflicts with {name}")
@@ -216,13 +220,10 @@ class Slicer(BaseSlicerEngine[Config, Job, Result, Info, Job, Estimate]):
             config.model_fields_set.discard("printer")
         if printer and not process:
             config.model_fields_set.discard("process")
-        for profile, paths in (
-            (process, system.map_name_process_path),
-            (material, system.map_name_filament_path),
-        ):
+        for profile, kind in ((process, "process"), (material, "filament")):
             if not (printer and profile):
                 continue
-            data = read_profile(root, paths[profile], paths)
+            data = orca_profile(machine.profile, name, kind, profile)
             allowed = data.get("compatible_printers")
             if allowed and name not in allowed:
                 raise ValueError(f"{profile} is incompatible with {name}")

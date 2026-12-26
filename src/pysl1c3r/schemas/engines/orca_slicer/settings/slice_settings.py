@@ -1,11 +1,12 @@
-from typing import Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from pysl1c3r.core import (
     BaseSliceSettings,
     OrcaSlicerProfileEnum,
 )
+from pysl1c3r.core.catalog import ORCA, CatalogPrinter, registered
 from pysl1c3r.core.types import (
     OrcaSlcierBBLFilamentProfileType,
     OrcaSlicerBBLPrinterProfileType,
@@ -21,6 +22,7 @@ from pysl1c3r.core.types import (
 from .mixin import BaseOrcaSlicerSettings
 
 __all__ = [
+    "OrcaCatalogSliceSettings",
     "OrcaSlicerBBLSliceSettings",
     "OrcaSlicerElegooSliceSettings",
     "OrcaSlicerPrusaSliceSettings",
@@ -83,8 +85,27 @@ class OrcaSlicerPrusaSliceSettings(
     process: OrcaSlicerPrusaProcessProfileType | None = None
 
 
+class OrcaCatalogSliceSettings(
+    BaseOrcaSlicerSettings[
+        OrcaSlicerProfileEnum,
+        CatalogPrinter,
+        Annotated[str, registered(ORCA["filament"])],
+        Annotated[str, registered(ORCA["process"])],
+    ],
+    BaseSliceSettings,
+):
+    @model_validator(mode="after")
+    def check_catalog_printer(self) -> Self:
+        if not self.printer or self.profile is not None:
+            raise ValueError(
+                "Select a catalog printer without a profile family"
+            )
+        return self
+
+
 type OrcaSlicerSliceSettingsType = (
     OrcaSlicerBBLSliceSettings
     | OrcaSlicerElegooSliceSettings
     | OrcaSlicerPrusaSliceSettings
+    | OrcaCatalogSliceSettings
 )

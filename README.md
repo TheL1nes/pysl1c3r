@@ -113,8 +113,23 @@ Native errors retain the slicer's detail in `NativeSlicerError.detail`.
 
 ## What you can do
 
-The command-line interface can estimate material or slice a model using a
-selected backend:
+The CLI uses the printer presets shipped with the pinned OrcaSlicer and
+PrusaSlicer releases. Pass the exact preset name, including the nozzle.
+For names shared by both slicers, auto uses the project source when present
+and otherwise prefers OrcaSlicer. Select a backend explicitly to override
+that preference. If a vendor omits a usable default, specify the process
+and material. A different printer in a 3MF must be changed in the project.
+
+```bash
+uv tool run pysl1c3r tool printers H2C
+uv tool run pysl1c3r slicer auto estimate model.stl --printer "Bambu Lab H2C 0.4 nozzle"
+uv tool run pysl1c3r slicer prusa-fdm estimate model.stl --printer-profile "Original Prusa MINI & MINI+"
+uv tool run pysl1c3r slicer auto estimate model.stl --printer "Original Prusa SL1S SPEED" --material-profile "Prusament Resin Tough Prusa Orange @0.05 SL1S"
+```
+
+For `thumbnail` and `3mf-preview`, omit `--output` to write the image in
+the current directory, or pass a directory or a new file path. Existing
+files are preserved. `3mf-estimate` writes JSON to standard output.
 
 ```bash
 uv tool run pysl1c3r tool repair model.stl --output repaired.stl

@@ -1,8 +1,9 @@
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import ConfigDict, DirectoryPath, Field
 
 from pysl1c3r import core
+from pysl1c3r.core.catalog import ORCA, PRUSA, registered
 from pysl1c3r.schemas.engines.dragonfruit.profiles import DragonfruitPrinter
 
 __all__ = [
@@ -24,6 +25,9 @@ type PrinterProfile = (
     | core.PrusaSlicerFDMPrinterProfileType
     | core.PrusaSlicerSLAPrinterProfileType
     | DragonfruitPrinter
+    | Annotated[
+        str, registered(ORCA["machine"], PRUSA["printer"], PRUSA["sla_printer"])
+    ]
 )
 type MaterialProfile = (
     core.OrcaSlcierBBLFilamentProfileType
@@ -31,6 +35,10 @@ type MaterialProfile = (
     | core.OrcaSlicerPrusaFilemantProfileType
     | core.PrusaSlicerFDMMaterialProfileType
     | core.PrusaSlicerSLAMaterialProfileType
+    | Annotated[
+        str,
+        registered(ORCA["filament"], PRUSA["filament"], PRUSA["sla_material"]),
+    ]
 )
 type ProcessProfile = (
     core.OrcaSlicerBBLProcessProfileType
@@ -38,6 +46,9 @@ type ProcessProfile = (
     | core.OrcaSlicerPrusaProcessProfileType
     | core.PrusaSlicerFDMPrintProfileType
     | core.PrusaSlicerSLAPrintProfileType
+    | Annotated[
+        str, registered(ORCA["process"], PRUSA["print"], PRUSA["sla_print"])
+    ]
 )
 
 

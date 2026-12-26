@@ -27,6 +27,7 @@ from pysl1c3r.cli.slicers import (
     selected_operation,
     settings_schema,
 )
+from pysl1c3r.core.catalog import ORCA, PRUSA, bundle, preset
 from pysl1c3r.schemas.engines.auto import AutoSliceSettings, PrinterProfile
 from pysl1c3r.schemas.engines.configuration_validation import (
     ConfigurationValidation,
@@ -767,6 +768,11 @@ def test_cli_repair_and_inspect_3mf(model: Path, tmp_path: Path) -> None:
 def test_cli_thumbnail(model: Path, tmp_path: Path) -> None:
     # given
     output = tmp_path / "thumbnail.png"
+    directory = CliRunner().invoke(
+        app, ["tool", "thumbnail", str(model), "--output", str(tmp_path)]
+    )
+    assert directory.exit_code == 0, directory.output
+    assert (tmp_path / f"{model.stem}.png").is_file()
 
     # when
     runner = CliRunner()
@@ -807,14 +813,22 @@ def test_cli_thumbnail(model: Path, tmp_path: Path) -> None:
     assert duplicate.exit_code != 0
 
 
-def test_cli_project_preview_and_gcode(tmp_path: Path) -> None:
+def test_cli_project_preview_and_gcode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        "pysl1c3r.utils.project_3mf.xml.MODEL_STRUCTURE_TEXT_LIMIT", 4
+    )
     # given
     project = tmp_path / "project.3mf"
     with ZipFile(project, "w") as archive:
         archive.writestr(
             "3D/3dmodel.model",
             '<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
-            '<resources><object id="1" thumbnail="../Metadata/preview.png"/>'
+            '<resources><object id="1" thumbnail="../Metadata/preview.png">'
+            '<mesh><vertices>        <vertex x="0" y="0" z="0"/></vertices>'
+            '<triangles>        <triangle v1="0" v2="0" v3="0"/></triangles></mesh></object>'
             '</resources><build><item objectid="1"/></build></model>',
         )
         archive.writestr("Metadata/preview.png", b"\x89PNG\r\n\x1a\nexample")
@@ -828,6 +842,11 @@ def test_cli_project_preview_and_gcode(tmp_path: Path) -> None:
 
     # when
     runner = CliRunner()
+    default = runner.invoke(app, ["tool", "3mf-preview", str(project)])
+    assert default.exit_code == 0, default.output
+    assert (
+        tmp_path / "project.preview-0.png"
+    ).read_bytes() == b"\x89PNG\r\n\x1a\nexample"
     preview = runner.invoke(
         app, ["tool", "3mf-preview", str(project), "--output", str(extracted)]
     )
@@ -1684,7 +1703,7 @@ def test_auto_reads_printer_from_projects() -> None:
     fixtures = Path(__file__).parents[2] / "test_data" / "models" / "three_mf"
     bambu = fixtures / "kuwait-multiplate.3mf"
     prusa = fixtures / "prusa-fdm-roundtrip.3mf"
-    unsupported = fixtures / "bambu-auto-pa-line-dual.3mf"
+    dual = fixtures / "bambu-auto-pa-line-dual.3mf"
 
     # when
     slicer = Slicer()
@@ -1729,8 +1748,9 @@ def test_auto_reads_printer_from_projects() -> None:
         slicer.select((bambu, prusa))
     with pytest.raises(ValueError, match="technology conflicts"):
         Slicer(technology="sla").select((bambu,))
-    with pytest.raises(ValueError, match="Unsupported project printer profile"):
-        slicer.select((unsupported,))
+    dual_engine = slicer.select((dual,))
+    assert isinstance(dual_engine, OrcaSlicer)
+    assert dual_engine.slicer_settings.printer == "Bambu Lab H2D 0.4 nozzle"
 
 
 def test_auto_checks_project_settings_source_without_printer(
@@ -1875,6 +1895,7 @@ def test_auto_rejects_unknown_profiles(option: str, model: Path) -> None:
     # then
     assert result.exit_code == 2
     assert "Invalid value" in result.output
+    assert len(result.output) < 800
 
 
 def test_orca_rejects_unknown_printer(model: Path) -> None:
@@ -2606,3 +2627,142 @@ def test_orca_named_options_select_profile_without_settings(
     # then
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["material_g"] > 0
+
+
+@pytest.mark.parametrize(
+    ("backend", "printer", "options"),
+    [
+        ("auto", "Bambu Lab H2C 0.4 nozzle", []),
+        ("orca", "Bambu Lab H2C 0.4 nozzle", []),
+        ("auto", "Creality Ender-3 V3 SE 0.4 nozzle", []),
+        ("auto", "Original Prusa MINI & MINI+", []),
+        ("prusa-fdm", "Original Prusa MINI & MINI+", []),
+        (
+            "auto",
+            "Original Prusa SL1S SPEED",
+            [
+                "--material-profile",
+                "Prusament Resin Tough Prusa Orange @0.05 SL1S",
+            ],
+        ),
+    ],
+)
+def test_catalog_estimate(
+    backend: str, printer: str, options: list[str], model: Path
+) -> None:
+    # given
+    option = "--printer-profile" if backend == "prusa-fdm" else "--printer"
+    # when
+    result = CliRunner().invoke(
+        app,
+        ["slicer", backend, "estimate", str(model), option, printer, *options],
+    )
+    # then
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["material_g"] > 0
+
+
+def test_printer_catalog() -> None:
+    # given
+    profiles = TypeAdapter(PrinterProfile)
+    result = CliRunner().invoke(app, ["tool", "printers", "h2c"])
+    assert "Bambu Lab H2C 0.4 nozzle" in json.loads(result.stdout)
+    assert "Original Prusa MINI" not in result.stdout
+    # when / then
+    catalogs: tuple[
+        tuple[Literal["orca", "prusa"], str, dict[str, str]], ...
+    ] = (
+        ("orca", "machine", ORCA["machine"]),
+        ("prusa", "printer", PRUSA["printer"]),
+        ("prusa", "printer", PRUSA["sla_printer"]),
+    )
+    for engine, kind, entries in catalogs:
+        assert entries
+        for name, vendor in entries.items():
+            assert profiles.validate_python(name) == name
+            assert preset(engine, vendor, kind, name)
+    assert preset("orca", "BBL", "filament", "FusRock ABS-GF @System")
+
+
+@pytest.mark.parametrize(
+    ("printer", "message"),
+    [
+        ("Afinia H+1(HS) 0.4 nozzle", "Provide supported material"),
+        ("Trimaker Nebula Cloud 0.4 nozzle", "Provide a filament"),
+        ("Original Prusa SL1S SPEED", "Unknown PrusaResearchSLA"),
+    ],
+)
+def test_missing_catalog_defaults(
+    printer: str, message: str, model: Path
+) -> None:
+    # when
+    result = CliRunner().invoke(
+        app, ["slicer", "auto", "estimate", str(model), "--printer", printer]
+    )
+    # then
+    assert result.exit_code == 1
+    assert message in result.stderr
+
+
+def test_orca_requires_material_when_missing(model: Path) -> None:
+    result = CliRunner().invoke(
+        app,
+        [
+            "slicer",
+            "orca",
+            "estimate",
+            str(model),
+            "--printer",
+            "Afinia H+1(HS) 0.4 nozzle",
+        ],
+    )
+    assert result.exit_code == 1
+    assert "Provide material" in result.stderr
+
+
+def test_invalid_catalog_inheritance(monkeypatch: pytest.MonkeyPatch) -> None:
+    # given
+    monkeypatch.setitem(
+        bundle("orca", "BBL"), "machine:invalid", {"inherits": ["invalid"]}
+    )
+    # when / then
+    with pytest.raises(ValueError, match="Invalid inheritance"):
+        preset("orca", "BBL", "machine", "invalid")
+
+
+def test_isometric_preview_keeps_the_base_below_the_top(tmp_path: Path) -> None:
+    # given
+    model = tmp_path / "tower.stl"
+    model.write_bytes(
+        bytes(80)
+        + struct.pack("<I", 24)
+        + box_triangles((0, 0, 0), (20, 20, 3))
+        + box_triangles((9, 9, 3), (11, 11, 45))
+    )
+    # when
+    result = CliRunner().invoke(
+        app,
+        [
+            "tool",
+            "thumbnail",
+            str(model),
+            "--output",
+            str(tmp_path),
+            "--width",
+            "100",
+            "--height",
+            "100",
+            "--background",
+            "0",
+            "0",
+            "0",
+            "0",
+        ],
+    )
+    # then
+    assert result.exit_code == 0, result.output
+    pixels = png_pixels((tmp_path / "tower.png").read_bytes())
+    stride = 1 + 100 * 4
+    top = pixels[20 * stride + 4 : 21 * stride : 4]
+    bottom = pixels[79 * stride + 4 : 80 * stride : 4]
+    assert sum(bottom) > sum(top) > 0
