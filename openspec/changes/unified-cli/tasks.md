@@ -17,8 +17,8 @@
 
 - [x] 2.5 Expose G-code and SLA layer previews, embedded 3MF preview read/write and estimates, 3MF normalization and material painting, and supported project creation and export.
 - [x] 2.6 Generate model thumbnails using the material colors and paint from 3MF projects.
-- [ ] 2.7 Rebuild the Orca native binding from the current source and run the material-color preview integration tests against the rebuilt binding, covering painted and assigned colors in PrusaSlicer and OrcaSlicer 3MF projects.
-  - The Linux run against the older binding passed five preview tests and failed four color-rendering tests because the binding lacks the material-color arguments. Verify the rebuilt binding before treating this check as complete.
+- [x] 2.7 Rebuild the Orca native binding from the current source and run the material-color preview integration tests against the rebuilt binding, covering painted and assigned colors in PrusaSlicer and OrcaSlicer 3MF projects.
+  - All seven material-preview integration tests passed on Linux x86_64 with the CPython 3.12 wheel installed from PyPI (1.1.0, release pipeline #5989).
 
 ## 3. Output and integration
 
@@ -52,7 +52,7 @@
 - [ ] 4.1 Use the existing three-day GitLab Renovate schedule to propose updates to the stable upstream releases of PrusaSlicer, OrcaSlicer and Dragonfruit.
   - Local Renovate configuration uses the existing schedule and GitHub's latest stable release endpoint. A local dry run detected separate branches for Prusa, Orca and, using an older test pin, Dragonfruit; no MR was created or schedule deployed.
   - The scheduler's local configuration allows only the three fixed update commands. The backend updater checks that the current project version is published before preparing a patch; it cannot release the unpublished 1.1.0 during this work.
-  - A live PyPI lookup for the current 1.1.0 version returned HTTP 404, so the updater's published-version gate stops before changing files or preparing a release.
+  - PyPI now serves 1.1.0. The next backend update can prepare 1.1.1.
   - The prepared scheduler configuration permits long native updates without Renovate's default 15-minute command timeout and emits a heartbeat while Renovate captures command output. The existing macOS runner reports no maximum timeout; the scheduled job has not been run with this configuration.
   - The pinned revisions match upstream release tags `version_2.9.7`, `v2.5.3`, and `v0.2.3`, respectively. New stable Prusa and Orca releases are available; Dragonfruit is current.
 - [ ] 4.2 Update the actual native sources, pinned revisions and integrity hashes together; preserve the Dragonfruit adaptations and regenerate affected schemas and profiles. Report conflicts instead of silently publishing an incomplete update.
