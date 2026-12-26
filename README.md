@@ -25,7 +25,11 @@ For a 3MF project, use the printer and print settings saved in the file.
 
 ```bash
 uv tool run pysl1c3r slicer auto estimate project.3mf
+uv tool run pysl1c3r tool processes project.3mf Standard
+uv tool run pysl1c3r tool materials project.3mf PLA
 ```
+
+Use `--json` before `tool` or `slicer` for scripts. Generated files default to the current directory. Use `--output` to choose a file or directory.
 
 For an STL, find the printer and nozzle first. Filter its processes and materials by name.
 
@@ -36,7 +40,7 @@ uv tool run pysl1c3r tool processes --printer "$printer" Standard
 uv tool run pysl1c3r tool materials --printer "$printer" PLA
 ```
 
-In `slicer auto`, enter `--printer` first to get matching shell completions for
+In `slicer auto`, enter the 3MF path or `--printer` first to get matching shell completions for
 `--process-profile` and `--material-profile`.
 
 Use the exact names from the results. Omit the last two options to use the printer's defaults when available.

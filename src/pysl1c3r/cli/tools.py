@@ -1,5 +1,4 @@
 import json
-from functools import partial
 from pathlib import Path
 from typing import Annotated, Literal, TypeAliasType, get_args
 from xml.etree.ElementTree import ParseError
@@ -11,6 +10,7 @@ from pydantic import TypeAdapter, ValidationError
 from pysl1c3r import OrcaSlicer
 from pysl1c3r.core import BaseSlicerError
 from pysl1c3r.core.catalog import ORCA, PRUSA
+from pysl1c3r.core.consts.common import STL_SUFFIX, THREE_MF_EXTENSION
 from pysl1c3r.schemas.engines.auto import PrinterProfile
 from pysl1c3r.schemas.engines.geometry_validation import GeometryBackend
 from pysl1c3r.schemas.engines.model_preview import ModelPreviewSettings
@@ -33,7 +33,8 @@ from pysl1c3r.utils.project_3mf import (
     write_saved_estimates,
 )
 
-from .auto import matching_profiles, profile_parser
+from .auto import PrinterOption, matching_profiles
+from .output import Output, display, output_path, saved
 
 __all__ = ["tools"]
 
@@ -54,7 +55,7 @@ def printers(
         if isinstance(profile, TypeAliasType):
             names.update(get_args(profile.__value__))
     query = search.casefold()
-    typer.echo(
+    display(
         json.dumps(
             sorted(name for name in names if query in name.casefold()), indent=2
         )
@@ -65,20 +66,37 @@ def printers(
 @tools.command("materials")
 def profiles(
     ctx: typer.Context,
-    printer: Annotated[
-        PrinterProfile,
-        typer.Option(
-            help="Printer profile.",
-            parser=partial(profile_parser, TypeAdapter(PrinterProfile)),
-        ),
-    ],
+    project_or_search: Annotated[
+        str, typer.Argument(help="3MF project or search text.")
+    ] = "",
     search: Annotated[str, typer.Argument(help="Filter by name.")] = "",
+    printer: PrinterOption = None,
 ) -> None:
-    """List presets compatible with the selected printer and nozzle."""
-    names = matching_profiles(
-        printer, materials=ctx.info_name == "materials", search=search
-    )
-    typer.echo(json.dumps(names, indent=2))
+    """List presets for the project's printer or --printer."""
+    project = Path(project_or_search)
+    files = (project,) if project.suffix.lower() == THREE_MF_EXTENSION else ()
+    if search and not files:
+        raise typer.BadParameter(
+            "Expected a 3MF project before the search text"
+        )
+    try:
+        names = matching_profiles(
+            printer,
+            files,
+            materials=ctx.info_name == "materials",
+            search=search if files else project_or_search,
+        )
+        display(json.dumps(names, indent=2))
+    except (
+        BadZipFile,
+        BaseSlicerError,
+        KeyError,
+        OSError,
+        ParseError,
+        ValueError,
+    ) as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from error
 
 
 @tools.command("info")
@@ -87,7 +105,7 @@ def model_info(
 ) -> None:
     """Inspect model geometry."""
     try:
-        typer.echo(OrcaSlicer().info(file)[0].model_dump_json(indent=2))
+        display(OrcaSlicer().info(file)[0].model_dump_json(indent=2))
     except (BaseSlicerError, OSError, ValueError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error
@@ -96,17 +114,18 @@ def model_info(
 @tools.command("gcode-preview")
 def gcode_preview(
     file: Annotated[Path, typer.Argument(help="G-code file.")],
-    output: Annotated[Path, typer.Option(help="Output PNG file.")],
+    output: Output = Path("."),
     layer: Annotated[int, typer.Option(help="Zero-based layer number.")] = 0,
     width: Annotated[int, typer.Option(help="Width in pixels.")] = 512,
     height: Annotated[int, typer.Option(help="Height in pixels.")] = 512,
 ) -> None:
     """Render a G-code layer as PNG."""
     try:
+        output = output_path(output, file, f".layer-{layer}.png")
         data = render_gcode_layer(file, layer=layer, width=width, height=height)
         with output.open("xb") as stream:
             stream.write(data)
-        typer.echo(str(output))
+        saved(output)
     except (BaseSlicerError, OSError, ValueError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error
@@ -132,7 +151,7 @@ def extract_3mf_preview(
             output /= f"{file.stem}.preview-{index}.{extension}"
         with output.open("xb") as stream:
             stream.write(data)
-        typer.echo(str(output))
+        saved(output)
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error
@@ -142,11 +161,12 @@ def extract_3mf_preview(
 def set_3mf_preview(
     file: Annotated[Path, typer.Argument(help="Source 3MF project.")],
     image: Annotated[Path, typer.Argument(help="PNG image.")],
-    output: Annotated[Path, typer.Option(help="Output 3MF project.")],
+    output: Output = Path("."),
 ) -> None:
     """Set the project thumbnail in a new 3MF file."""
     try:
-        typer.echo(str(write_3mf_preview(file, image, output_file_path=output)))
+        output = output_path(output, file, ".preview" + THREE_MF_EXTENSION)
+        saved(write_3mf_preview(file, image, output_file_path=output))
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error
@@ -156,10 +176,10 @@ def set_3mf_preview(
 def saved_3mf_estimate(
     file: Annotated[Path, typer.Argument(help="3MF project.")],
 ) -> None:
-    """Print saved estimates as JSON without slicing."""
+    """Print saved estimates without slicing."""
     try:
         estimates = inspect_3mf_structure(file).saved_estimates
-        typer.echo(
+        display(
             json.dumps(
                 [item.model_dump(mode="json") for item in estimates]
                 if estimates is not None
@@ -178,16 +198,15 @@ def set_3mf_estimate(
     estimates: Annotated[
         Path, typer.Argument(help="JSON array of plate estimates.")
     ],
-    output: Annotated[Path, typer.Option(help="Output 3MF project.")],
+    output: Output = Path("."),
 ) -> None:
     """Update estimates in existing Orca or Bambu slice metadata."""
     try:
+        output = output_path(output, file, ".estimate" + THREE_MF_EXTENSION)
         values = TypeAdapter(list[Project3MFSavedEstimate]).validate_json(
             estimates.read_bytes()
         )
-        typer.echo(
-            str(write_saved_estimates(file, values, output_file_path=output))
-        )
+        saved(write_saved_estimates(file, values, output_file_path=output))
     except (
         BadZipFile,
         KeyError,
@@ -203,11 +222,12 @@ def set_3mf_estimate(
 @tools.command("normalize-3mf")
 def normalize_3mf(
     file: Annotated[Path, typer.Argument(help="Source 3MF project.")],
-    output: Annotated[Path, typer.Option(help="Output 3MF project.")],
+    output: Output = Path("."),
 ) -> None:
     """Normalize a project for PrusaSlicer and report metadata losses."""
     try:
-        typer.echo(
+        output = output_path(output, file, ".prusa" + THREE_MF_EXTENSION)
+        display(
             normalize_3mf_for_prusa(
                 file, output_file_path=output
             ).model_dump_json(indent=2)
@@ -220,7 +240,6 @@ def normalize_3mf(
 @tools.command("paint-3mf")
 def paint_project(
     file: Annotated[Path, typer.Argument(help="Source 3MF project.")],
-    output: Annotated[Path, typer.Option(help="Output 3MF project.")],
     model_path: Annotated[
         str, typer.Option(help="Mesh path inside the project.")
     ],
@@ -229,12 +248,14 @@ def paint_project(
         list[int],
         typer.Option(help="Triangle indices; repeat for each triangle."),
     ],
+    output: Output = Path("."),
     material_slot: Annotated[
         int | None, typer.Option(help="Material slot; omit to remove paint.")
     ] = None,
 ) -> None:
     """Assign a material slot to triangles in a 3MF project."""
     try:
+        output = output_path(output, file, ".painted" + THREE_MF_EXTENSION)
         edit = Project3MFPaintMaterial(
             region=Project3MFPaintRegion(
                 model_path=model_path,
@@ -243,7 +264,7 @@ def paint_project(
             ),
             material_slot=material_slot,
         )
-        typer.echo(
+        display(
             paint_3mf(file, edit, output_file_path=output).model_dump_json(
                 indent=2
             )
@@ -289,7 +310,7 @@ def thumbnail(
             output /= f"{file.stem}.png"
         with output.open("xb") as stream:
             stream.write(preview.data)
-        typer.echo(str(output))
+        saved(output)
     except (
         BadZipFile,
         BaseSlicerError,
@@ -305,15 +326,16 @@ def thumbnail(
 @tools.command("repair")
 def repair(
     file: Annotated[Path, typer.Argument(help="STL model.")],
-    output: Annotated[Path, typer.Option(help="Output STL file.")],
+    output: Output = Path("."),
     backend: Annotated[
         GeometryBackend, typer.Option(help="Repair backend.")
     ] = "orca",
 ) -> None:
     """Repair an STL model and report remaining geometry findings."""
     try:
+        output = output_path(output, file, ".repaired" + STL_SUFFIX)
         report = repair_stl_geometry(file, output_path=output, backend=backend)
-        typer.echo(report.model_dump_json(indent=2))
+        display(report.model_dump_json(indent=2))
     except (BaseSlicerError, OSError, ValueError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error
@@ -325,7 +347,7 @@ def inspect_3mf(
 ) -> None:
     """Inspect a 3MF project's models, plates, materials and metadata."""
     try:
-        typer.echo(inspect_3mf_structure(file).model_dump_json(indent=2))
+        display(inspect_3mf_structure(file).model_dump_json(indent=2))
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error
@@ -341,7 +363,7 @@ def validate_model_geometry(
     """Report model geometry findings and skipped checks."""
     try:
         report = validate_geometry(file, backend=backend)
-        typer.echo(report.model_dump_json(indent=2))
+        display(report.model_dump_json(indent=2))
     except (BaseSlicerError, OSError, ValueError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error
@@ -350,7 +372,7 @@ def validate_model_geometry(
 @tools.command("auto-orient")
 def auto_orient(
     file: Annotated[Path, typer.Argument(help="STL or STEP model.")],
-    output: Annotated[Path, typer.Option(help="Output STL file.")],
+    output: Output = Path("."),
     rotate_z: Annotated[
         float | None, typer.Option(help="Rotation in degrees.")
     ] = None,
@@ -358,12 +380,13 @@ def auto_orient(
 ) -> None:
     """Automatically orient a model using OrcaSlicer."""
     try:
+        output = output_path(output, file, ".oriented" + STL_SUFFIX)
         builder = OrcaSlicer().prepare_mesh(file).auto_orient()
         if rotate_z is not None:
             builder.rotate_z(rotate_z)
         if center:
             builder.center()
-        typer.echo(builder.save(output).model_dump_json(indent=2))
+        display(builder.save(output).model_dump_json(indent=2))
     except (BaseSlicerError, OSError, ValueError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error

@@ -20,6 +20,7 @@ from pysl1c3r import (
     Slicer,
 )
 from pysl1c3r.cli import app
+from pysl1c3r.cli.output import display
 from pysl1c3r.cli.slicers import (
     get_engine,
     run,
@@ -2863,3 +2864,123 @@ def test_filter_presets_completion(
         assert result.exit_code == 0, result.output
         assert (expected in result.output) == bool(printer)
         assert "@BBL A1" not in result.output
+
+
+def test_project_profile_filter_and_completion() -> None:
+    # given
+    project = (
+        Path(__file__).parents[2]
+        / "test_data/models/three_mf/kuwait-multiplate.3mf"
+    )
+    runner = CliRunner()
+    command = (
+        f'pysl1c3r slicer auto estimate "{project}" --process-profile 0.20'
+    )
+    # when
+    names = runner.invoke(app, ["tool", "processes", str(project), "0.20"])
+    completion = runner.invoke(
+        app,
+        [],
+        prog_name="pysl1c3r",
+        env={
+            "_PYSL1C3R_COMPLETE": "complete_zsh",
+            "_TYPER_COMPLETE_ARGS": command,
+        },
+    )
+    conflict = runner.invoke(
+        app,
+        [
+            "tool",
+            "materials",
+            str(project),
+            "--printer",
+            "Bambu Lab H2C 0.4 nozzle",
+        ],
+    )
+    # then
+    assert "0.20mm Standard @BBL A1" in json.loads(names.stdout)
+    assert "0.20mm Standard @BBL A1" in completion.output
+    assert "conflicts" in conflict.output
+
+
+def test_cli_default_outputs(
+    model: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    monkeypatch.chdir(tmp_path)
+    runner = CliRunner()
+    args = ["--json", "slicer", "orca", "slice", str(model)]
+    # when
+    first = runner.invoke(app, args)
+    second = runner.invoke(app, [*args, "--output", "."])
+    thumbnail = runner.invoke(app, ["--json", "tool", "thumbnail", str(model)])
+    # then
+    for result, stem in [(first, model.stem), (second, f"{model.stem}-1")]:
+        assert result.exit_code == 0, result.output
+        output = Path(json.loads(result.stdout)["output_path"])
+        assert output == tmp_path / f"{stem}.gcode"
+        assert output.stat().st_size
+    assert json.loads(thumbnail.stdout) == {"files": [f"{model.stem}.png"]}
+
+
+def test_terminal_output(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # given
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    # when
+    display(
+        '{"estimate":{"estimated_print_time":120,"material_g":20.5},"output_path":"a.gcode","settings":{"foo":1}}'
+    )
+    # then
+    display("null")
+    display('["Bambu Lab A1"]')
+    display('[{"missing":null}]')
+    report = capsys.readouterr().out
+    assert "Estimated print time" in report and "120 s" in report
+    assert "a.gcode" in report and "foo" not in report
+    assert "No results" in report and "Bambu Lab A1" in report
+
+
+@pytest.mark.parametrize("backend", ["orca", "dragonfruit"])
+def test_slice_settings_without_directory(
+    backend: str, model: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    monkeypatch.chdir(tmp_path)
+    settings = tmp_path / "settings.json"
+    job = {
+        "width_px": 128,
+        "height_px": 128,
+        "source_width_px": 128,
+        "source_height_px": 128,
+    }
+    settings.write_text(
+        json.dumps({"job": job} if backend == "dragonfruit" else {})
+    )
+    # when
+    result = CliRunner().invoke(
+        app,
+        ["slicer", backend, "slice", str(model), "--settings", str(settings)],
+    )
+    # then
+    assert result.exit_code == 0, result.output
+    assert Path(json.loads(result.stdout)["output_path"]).parent == tmp_path
+
+
+def test_output_errors(model: Path, tmp_path: Path) -> None:
+    # given
+    runner = CliRunner()
+    target = tmp_path / "file.gcode"
+    target.write_text("original")
+    args = ["slicer", "orca", "slice", str(model), "--output"]
+    # when
+    collision = runner.invoke(app, [*args, str(target)])
+    wrong = runner.invoke(app, [*args, str(tmp_path / "bad.png")])
+    conflict = runner.invoke(app, [*args, ".", "--output-directory", "."])
+    invalid = runner.invoke(app, ["tool", "processes", "model.stl", "PLA"])
+    # then
+    assert collision.exit_code and target.read_text() == "original"
+    assert "Expected a .gcode" in wrong.output
+    assert "without --output-directory" in conflict.output
+    assert "Expected a 3MF" in invalid.output

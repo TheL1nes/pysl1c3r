@@ -80,9 +80,22 @@ uv tool run pysl1c3r slicer prusa-fdm estimate model.stl --printer-profile "Orig
 uv tool run pysl1c3r slicer auto estimate model.stl --printer "Original Prusa SL1S SPEED" --material-profile "Prusament Resin Tough Prusa Orange @0.05 SL1S"
 ```
 
-For `thumbnail` and `3mf-preview`, omit `--output` to write the image in
-the current directory, or pass a directory or a new file path. Existing
-files are preserved. `3mf-estimate` writes JSON to standard output.
+Terminal reports use Rich. Put `--json` before the command group for JSON
+reports or `{"files": [...]}` for commands returning paths. Pipes keep the
+original JSON reports and plain paths.
+
+File-producing commands derive names from the input and write to the current
+directory unless a slice settings file specifies a directory. Pass an existing
+directory or a new filename to `--output`. Layer batches take a directory.
+Existing files are preserved. Repeated slices get numbered filenames.
+
+```bash
+uv tool run pysl1c3r --json slicer auto estimate project.3mf > estimate.json
+uv tool run pysl1c3r --json tool thumbnail project.3mf
+uv tool run pysl1c3r slicer auto slice project.3mf --output .
+uv tool run pysl1c3r tool processes project.3mf Standard
+uv tool run pysl1c3r tool materials project.3mf PLA
+```
 
 ```bash
 uv tool run pysl1c3r tool repair model.stl --output repaired.stl

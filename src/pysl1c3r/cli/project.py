@@ -11,6 +11,8 @@ from pysl1c3r import (
 )
 from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
 
+from .output import output_path
+
 __all__ = ["export_project"]
 
 
@@ -23,6 +25,7 @@ def export_project(
     files: list[Path],
     output: Path,
 ) -> Path:
+    output = output_path(output, files[0], THREE_MF_EXTENSION)
     if output.suffix.lower() != THREE_MF_EXTENSION:
         raise ValueError("Project output must be a 3MF file")
     with TemporaryDirectory(dir=output.parent) as directory:
