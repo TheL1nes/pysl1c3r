@@ -9,6 +9,7 @@ from typing import Annotated
 import typer
 from rich.console import Console
 from rich.pretty import Pretty
+from rich.progress import BarColumn, Progress, TextColumn, TimeElapsedColumn
 from rich.table import Table
 from rich.text import Text
 
@@ -24,6 +25,7 @@ __all__ = [
     "display",
     "json_mode",
     "output_path",
+    "progress",
     "save_slice",
     "saved",
     "slice_directory",
@@ -33,6 +35,26 @@ Output = Annotated[
     Path, typer.Option(help="Output file or existing directory.")
 ]
 json_mode: ContextVar[bool] = ContextVar("json_mode", default=False)
+
+
+def progress(operation: str) -> Progress:
+    labels = {
+        "estimate": "Estimating print time and material",
+        "slice": "Slicing model",
+        "validate-configuration": "Validating configuration",
+        "info": "Reading model",
+    }
+    bar = Progress(
+        TextColumn("{task.description}"),
+        BarColumn(),
+        TimeElapsedColumn(),
+        console=Console(stderr=True),
+        transient=True,
+        disable=json_mode.get() or not sys.stderr.isatty(),
+    )
+    # shortcut: bindings do not report progress; use native steps when exposed.
+    bar.add_task(labels[operation], total=None)
+    return bar
 
 
 def output_path(output: Path, source: Path, suffix: str) -> Path:

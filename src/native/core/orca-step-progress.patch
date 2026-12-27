@@ -1,0 +1,14 @@
+diff --git a/src/libslic3r/Format/STEP.hpp b/src/libslic3r/Format/STEP.hpp
+--- a/src/libslic3r/Format/STEP.hpp
++++ b/src/libslic3r/Format/STEP.hpp
+@@ -86,9 +86,7 @@ public:
+ 
+     bool UserBreak() override { return should_stop.load(); }
+ 
+-    void Show(const Message_ProgressScope&, const bool) override {
+-        std::cout << "Progress: " << std::fixed << std::setprecision(2) << 100.0 * GetPosition() << "%" << std::endl;
+-    }
++    void Show(const Message_ProgressScope&, const bool) override {}
+ private:
+     std::atomic<bool>& should_stop;
+ };

@@ -34,7 +34,7 @@ from pysl1c3r.utils.project_3mf import (
 )
 
 from .auto import PrinterOption, matching_profiles
-from .output import Output, display, output_path, saved
+from .output import Output, display, output_path, progress, saved
 
 __all__ = ["tools"]
 
@@ -105,7 +105,9 @@ def model_info(
 ) -> None:
     """Inspect model geometry."""
     try:
-        display(OrcaSlicer().info(file)[0].model_dump_json(indent=2))
+        with progress("info"):
+            info = OrcaSlicer().info(file)[0]
+        display(info.model_dump_json(indent=2))
     except (BaseSlicerError, OSError, ValueError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error

@@ -95,6 +95,7 @@ from .output import (
     Output,
     display,
     output_path,
+    progress,
     save_slice,
     saved,
     slice_directory,
@@ -1027,7 +1028,8 @@ def run(
                     if operation == "slice"
                     else engine.validate_configuration
                 )
-                result = action(*files, settings=prusa_fdm)
+                with progress(operation):
+                    result = action(*files, settings=prusa_fdm)
             case _ if slicer == PrusaSlicerSLA.__name__:
                 prusa_sla = (
                     PSSLASliceSettings.model_validate_json(data, extra="forbid")
@@ -1042,7 +1044,8 @@ def run(
                     if operation == "slice"
                     else sla_engine.validate_configuration
                 )
-                result = sla_action(*files, settings=prusa_sla)
+                with progress(operation):
+                    result = sla_action(*files, settings=prusa_sla)
             case _ if slicer == OrcaSlicer.__name__:
                 orca = (
                     TypeAdapter(OrcaSlicerSliceSettingsType).validate_json(
@@ -1073,7 +1076,8 @@ def run(
                     if operation == "slice"
                     else orca_engine.validate_configuration
                 )
-                result = orca_action(*files, settings=orca)
+                with progress(operation):
+                    result = orca_action(*files, settings=orca)
             case _ if slicer == DragonfruitSlicer.__name__:
                 dragonfruit = (
                     DragonfruitSliceSettings.model_validate_json(
@@ -1096,7 +1100,8 @@ def run(
                     if operation == "slice"
                     else dragonfruit_engine.validate_configuration
                 )
-                result = dragonfruit_action(*files, settings=dragonfruit)
+                with progress(operation):
+                    result = dragonfruit_action(*files, settings=dragonfruit)
             case _:
                 raise typer.BadParameter("A slicer must be selected")
         save_slice(result, files[0], output)
