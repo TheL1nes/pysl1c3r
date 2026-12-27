@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.2 — 2026-12-27
+
+- Release pysl1c3r 1.1.2 (!483)
+- Update PrusaSlicer to 2.9.8 and OrcaSlicer to 2.5.4 for 1.1.2 (!481)
+- Generate CHANGELOG.md after stable releases (!482)
+- Linux ARM64 wheels for 1.1.2 (!480)
+
 ## 1.1.1 — 2026-12-26
 
 - Release pysl1c3r 1.1.1 (!478)
