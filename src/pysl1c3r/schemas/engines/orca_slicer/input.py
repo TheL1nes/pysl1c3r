@@ -882,6 +882,9 @@ class PrintOptions(BaseOrcaSlicerOptions):
     filament_dev_drying_softening_temperature: list[float] = Field(
         default=[0.0]
     )
+    filament_dev_value_count: list[str] = Field(
+        default=[], description="Filament device value count"
+    )
     filament_diameter: list[Annotated[float, Field(ge=0.0)]] = Field(
         default=[1.75],
         description="Filament diameter is used to calculate extrusion variables in G-code, so it is important that this is accurate and precise.",
