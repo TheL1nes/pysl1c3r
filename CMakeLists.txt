@@ -41,12 +41,12 @@ if(SKBUILD_STATE STREQUAL "sdist")
     file(DOWNLOAD
         "https://codeload.github.com/prusa3d/PrusaSlicer/tar.gz/${prusa_revision}"
         "${CMAKE_CURRENT_BINARY_DIR}/prusa.tar.gz"
-        EXPECTED_HASH SHA256=7b3973ff702a14821b58a6a07e64bc001965b19693634680aeb2902b1df73298
+        EXPECTED_HASH SHA256=3dfe9d342bd43423bce8e7e3adeb30b24208bbc318ecfc005ab9fe2a45f5d8c5
         TLS_VERIFY ON)
     file(DOWNLOAD
         "https://codeload.github.com/SoftFever/OrcaSlicer/tar.gz/${orca_revision}"
         "${CMAKE_CURRENT_BINARY_DIR}/orca.tar.gz"
-        EXPECTED_HASH SHA256=e4e0d4701ef2cdbeca1a03140bb5b58fcc3c2b5161eb4304a6cea123f60b64c3
+        EXPECTED_HASH SHA256=f9ffbb59062bce6ae2499a42971e844103386c89ad84dc66988eb1b060142bb0
         TLS_VERIFY ON)
     foreach(engine IN ITEMS prusa orca)
         if(engine STREQUAL "prusa")

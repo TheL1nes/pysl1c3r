@@ -28,5 +28,11 @@
     "temperature_vitrification": [
         "50"
     ],
+    "textured_plate_temp": [
+        "75"
+    ],
+    "textured_plate_temp_initial_layer": [
+        "75"
+    ],
     "inherits": "Orca 2.5 Prusa filament base"
 }
