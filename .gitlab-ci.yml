@@ -292,7 +292,7 @@ release:
       fi
     - |
       for abi in 312 313 314; do
-        for platform in linux-x86_64 linux-aarch64 macos 'windows'; do
+        for platform in linux-x86_64 linux-aarch64 macos windows; do
           case "$platform" in
             linux-*) pattern="dist/*-cp$abi-cp$abi-manylinux_2_39_${platform#linux-}.whl" ;;
             macos) pattern="dist/macos/*-cp$abi-cp$abi-macosx_*.whl" ;;
@@ -576,8 +576,6 @@ native-build-linux-arm64:
   extends: native-build
   tags: [pysl1c3r-linux-arm64]
   image: ubuntu:24.04
-  variables:
-    CMAKE_BUILD_PARALLEL_LEVEL: "3"
 
 test-linux-arm64:
   extends: test

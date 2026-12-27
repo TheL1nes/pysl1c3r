@@ -84,6 +84,8 @@ if(MINGW AND SLICER_ENGINE_BACKEND STREQUAL "prusa")
     target_link_libraries(admesh PRIVATE boost_libs)
 endif()
 if(SLICER_ENGINE_BACKEND STREQUAL "orca" AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # Match OrcaSlicer's signed char ABI for enums with negative values on ARM.
+    target_compile_options(libslic3r INTERFACE -fsigned-char)
     # Drop unused Unicode normalization without retaining Boost.Locale and ICU.
     set_property(SOURCE "${SLICER_ENGINE_SOURCE}/src/libslic3r/utils.cpp"
         TARGET_DIRECTORY libslic3r APPEND PROPERTY COMPILE_OPTIONS
