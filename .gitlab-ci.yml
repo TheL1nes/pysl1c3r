@@ -270,6 +270,8 @@ release:
   needs:
     - job: test
       artifacts: true
+    - job: test-linux-arm64
+      artifacts: true
     - job: test-macos-arm64
       artifacts: true
     - job: source-distribution
@@ -290,9 +292,9 @@ release:
       fi
     - |
       for abi in 312 313 314; do
-        for platform in 'linux' 'macos' 'windows'; do
+        for platform in linux-x86_64 linux-aarch64 macos 'windows'; do
           case "$platform" in
-            linux) pattern="dist/*-cp$abi-cp$abi-manylinux_2_39_x86_64.whl" ;;
+            linux-*) pattern="dist/*-cp$abi-cp$abi-manylinux_2_39_${platform#linux-}.whl" ;;
             macos) pattern="dist/macos/*-cp$abi-cp$abi-macosx_*.whl" ;;
             windows) pattern="dist/windows/*-cp$abi-cp$abi-win_amd64.whl" ;;
           esac
@@ -558,7 +560,7 @@ test:
     - find build/linux-unpacked/pysl1c3r-*/pysl1c3r/engines/lib -type f -name '*.so*' -exec patchelf --add-rpath '$ORIGIN' {} \;
     - mkdir -p build/linux-rpath dist
     - uvx --from wheel wheel pack -d build/linux-rpath build/linux-unpacked/pysl1c3r-*
-    - uvx auditwheel==6.8.2 repair --plat manylinux_2_39_x86_64 --wheel-dir dist build/linux-rpath/*.whl
+    - uvx auditwheel==6.8.2 repair --plat "manylinux_2_39_$(uname -m)" --wheel-dir dist build/linux-rpath/*.whl
     - advzip -z -3 -i 2 dist/*.whl
     - bash scripts/run_local_tests.sh dist/*.whl -n0
   artifacts:
@@ -569,6 +571,21 @@ test:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
     - if: $CI_COMMIT_TAG
+
+native-build-linux-arm64:
+  extends: native-build
+  tags: [pysl1c3r-linux-arm64]
+  image: ubuntu:24.04
+  variables:
+    CMAKE_BUILD_PARALLEL_LEVEL: "3"
+
+test-linux-arm64:
+  extends: test
+  tags: [pysl1c3r-linux-arm64]
+  image: ubuntu:24.04
+  needs:
+    - job: native-build-linux-arm64
+      artifacts: false
 
 source-distribution:
   stage: test

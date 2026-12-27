@@ -17,7 +17,7 @@ PrusaSlicer, OrcaSlicer and Dragonfruit run directly in Python.
 python -m pip install pysl1c3r
 ```
 
-Python 3.12–3.14 · Linux x86_64 (glibc 2.39+) · macOS 26+ (Apple Silicon) · Windows x86_64
+Python 3.12–3.14 · Linux x86_64 and ARM64 (glibc 2.39+) · macOS 26+ (Apple Silicon) · Windows x86_64
 
 ## Estimate a print
 
