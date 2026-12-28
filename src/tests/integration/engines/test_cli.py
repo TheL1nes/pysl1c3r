@@ -1,16 +1,21 @@
+import errno
+import io
 import json
+import os
 import shutil
 import struct
 import subprocess
 import sys
 import sysconfig
 from pathlib import Path
+from threading import Thread
 from typing import Literal
 from zipfile import ZipFile
 
 import pytest
 import typer
 from pydantic import TypeAdapter, ValidationError
+from rich.console import Console
 from typer.testing import CliRunner
 
 from pysl1c3r import (
@@ -20,7 +25,7 @@ from pysl1c3r import (
     Slicer,
 )
 from pysl1c3r.cli import app
-from pysl1c3r.cli.output import display
+from pysl1c3r.cli.output import display, json_mode, progress
 from pysl1c3r.cli.slicers import (
     get_engine,
     run,
@@ -50,6 +55,152 @@ from tests.integration.engines.test_model_preview import png_pixels
 __all__: list[str] = []
 
 
+def test_progress_uses_one_terminal_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # given
+    stream = io.StringIO()
+    monkeypatch.setattr("sys.stderr.isatty", lambda: True)
+    monkeypatch.setattr(
+        "pysl1c3r.cli.output.Console",
+        lambda **kwargs: Console(file=stream, force_terminal=True, width=80),
+    )
+
+    # when
+    with progress("slice"):
+        pass
+
+    # then
+    assert "Slicing model" in stream.getvalue()
+    assert "\x1b[1A" in stream.getvalue()
+
+    # given
+    stream.seek(0)
+    stream.truncate()
+    token = json_mode.set(True)
+    try:
+        # when
+        with progress("slice"):
+            pass
+    finally:
+        json_mode.reset(token)
+
+    # then
+    assert not stream.getvalue()
+
+    # given
+    monkeypatch.setattr("sys.stderr.isatty", lambda: False)
+
+    # when
+    with progress("slice"):
+        pass
+
+    # then
+    assert not stream.getvalue()
+
+
+@pytest.mark.skipif(
+    not hasattr(os, "openpty"), reason="POSIX pseudo-terminals are unavailable."
+)
+@pytest.mark.parametrize(
+    "backend", ["orca", "prusa-fdm", "prusa-sla", "dragonfruit", "auto"]
+)
+@pytest.mark.parametrize("json_output", [False, True])
+def test_real_slicer_terminal_progress(
+    backend: str, json_output: bool, model: Path
+) -> None:
+    # given
+    executable = shutil.which("pysl1c3r", path=sysconfig.get_path("scripts"))
+    assert executable is not None
+    command = [
+        executable,
+        *(["--json"] if json_output else []),
+        "slicer",
+        backend,
+        "estimate",
+        str(model),
+    ]
+    if backend == "auto":
+        command += ["--printer", "Original Prusa MINI & MINI+"]
+    master, slave = os.openpty()
+    chunks: list[bytes] = []
+
+    def read_terminal() -> None:
+        while True:
+            try:
+                chunk = os.read(master, 65536)
+            except OSError as error:
+                if error.errno != errno.EIO:
+                    raise
+                return
+            if not chunk:
+                return
+            chunks.append(chunk)
+
+    reader = Thread(target=read_terminal, daemon=True)
+    reader.start()
+
+    # when
+    try:
+        result = subprocess.run(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=slave,
+            text=True,
+            env={**os.environ, "TERM": "xterm-256color"},
+            check=False,
+            timeout=90,
+        )
+    finally:
+        os.close(slave)
+        reader.join(timeout=5)
+        os.close(master)
+
+    # then
+    assert not reader.is_alive()
+    terminal = b"".join(chunks).decode()
+    assert result.returncode == 0, terminal
+    assert json.loads(result.stdout)["material_g"] > 0
+    assert ("Estimating print time and material" in terminal) != json_output
+    assert terminal.count("\n") <= 1
+    assert "Progress:" not in terminal
+
+
+@pytest.mark.parametrize(
+    ("backend", "extension"),
+    [
+        (backend, "stl")
+        for backend in ("orca", "prusa-fdm", "prusa-sla", "dragonfruit", "auto")
+    ]
+    + [
+        ("dragonfruit", extension)
+        for extension in ("obj", "3mf", "step", "stp")
+    ],
+)
+def test_slicer_error_keeps_json_output_clean(
+    backend: str, extension: str, tmp_path: Path
+) -> None:
+    # given
+    executable = shutil.which("pysl1c3r", path=sysconfig.get_path("scripts"))
+    assert executable is not None
+    model = tmp_path / f"broken.{extension}"
+    model.write_bytes(b"not an STL")
+    command = [executable, "--json", "slicer", backend, "estimate", str(model)]
+    if backend == "auto":
+        command += ["--printer", "Original Prusa MINI & MINI+"]
+
+    # when
+    result = subprocess.run(command, capture_output=True, text=True, timeout=90)
+
+    # then
+    assert result.returncode != 0
+    assert not result.stdout
+    assert result.stderr
+    assert "Progress:" not in result.stderr
+    if backend == "dragonfruit" and extension != "stl":
+        assert "Not allowed model formats" in result.stderr
+
+
 def test_installed_cli(model: Path) -> None:
     # given
     executable = shutil.which("pysl1c3r", path=sysconfig.get_path("scripts"))
@@ -76,6 +227,142 @@ def test_installed_cli(model: Path) -> None:
     assert "checked" in json.loads(result.stdout)
     assert invalid.returncode != 0
     assert "--unknown" in invalid.stderr
+
+
+def test_step_info_outputs_json_without_progress() -> None:
+    # given
+    executable = shutil.which("pysl1c3r", path=sysconfig.get_path("scripts"))
+    assert executable is not None
+    model = Path(__file__).parents[2] / "test_data" / "models" / "box.step"
+
+    # when
+    result = subprocess.run(
+        [executable, "--json", "tool", "info", str(model)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+
+    # then
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["filename"] == model.name
+    assert "Progress:" not in result.stderr
+
+
+@pytest.fixture
+def formatted_model(
+    backend: str, extension: str, model: Path, tmp_path: Path
+) -> Path:
+    source = tmp_path / f"model.{extension}"
+    if extension == "stl":
+        source = model
+    elif extension in {"step", "stp"}:
+        fixture = (
+            Path(__file__).parents[2] / "test_data" / "models" / "box.step"
+        )
+        shutil.copyfile(fixture, source)
+    elif extension == "3mf":
+        slicer = OrcaSlicer() if backend == "auto-orca" else PrusaSlicer()
+        slicer.export_project(model, output_file_path=source)
+    else:
+        data = model.read_bytes()
+        positions = b"".join(
+            data[96 + index * 50 : 132 + index * 50] for index in range(12)
+        )
+        if extension == "bin":
+            source.write_bytes(positions)
+        else:
+            values = struct.unpack("<108f", positions)
+            vertices = [
+                f"v {values[index]} {values[index + 1]} {values[index + 2]}"
+                for index in range(0, len(values), 3)
+            ]
+            faces = [
+                f"f {index + 1} {index + 2} {index + 3}"
+                for index in range(0, 36, 3)
+            ]
+            source.write_text("\n".join([*vertices, *faces]))
+    return source
+
+
+@pytest.mark.parametrize(
+    ("backend", "extension"),
+    [
+        (backend, extension)
+        for backend in ("orca", "prusa-fdm", "prusa-sla", "auto")
+        for extension in ("stl", "obj", "3mf", "step", "stp")
+    ]
+    + [
+        ("auto-orca", extension)
+        for extension in ("stl", "obj", "3mf", "step", "stp")
+    ]
+    + [("dragonfruit", extension) for extension in ("stl", "bin")],
+)
+@pytest.mark.parametrize("operation", ["estimate", "slice"])
+def test_slicing_outputs_clean_json_for_supported_formats(
+    backend: str,
+    extension: str,
+    operation: str,
+    formatted_model: Path,
+    tmp_path: Path,
+) -> None:
+    # given
+    executable = shutil.which("pysl1c3r", path=sysconfig.get_path("scripts"))
+    assert executable is not None
+    if backend == "auto-orca":
+        backend = "auto"
+        options = ["--printer", "Bambu Lab H2C 0.4 nozzle"]
+    elif backend == "auto":
+        options = ["--printer", "Original Prusa MINI & MINI+"]
+        if extension == "3mf":
+            options += ["--material-profile", "Prusament PLA @MINIIS"]
+    else:
+        options = []
+    if operation == "slice":
+        options += ["--output-directory", str(tmp_path)]
+        if backend == "prusa-sla":
+            options += [
+                "--options",
+                '{"display_pixels_x":128,"display_pixels_y":128}',
+            ]
+        elif backend == "dragonfruit":
+            options += [
+                "--width-px",
+                "128",
+                "--height-px",
+                "128",
+                "--source-width-px",
+                "128",
+                "--source-height-px",
+                "128",
+            ]
+
+    # when
+    result = subprocess.run(
+        [
+            executable,
+            "--json",
+            "slicer",
+            backend,
+            operation,
+            str(formatted_model),
+            *options,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=90,
+    )
+
+    # then
+    assert result.returncode == 0, result.stderr
+    output = json.loads(result.stdout)
+    if operation == "estimate":
+        assert output["material_g"] > 0
+    else:
+        assert Path(output["output_path"]).stat().st_size > 0
+    assert "Progress:" not in result.stderr
 
 
 def test_cli_orca_material_assignments(tmp_path: Path) -> None:

@@ -28,6 +28,7 @@ from .output import (
     Output,
     display,
     output_path,
+    progress,
     save_slice,
     saved,
     slice_directory,
@@ -268,12 +269,15 @@ def auto_operation(
             technology=technology,
             printer=printer,
         )
-        if ctx.info_name == "estimate":
-            result = engine.estimate(*files, settings=settings)
-        elif ctx.info_name == "slice":
-            result = engine.slice(*files, settings=settings)
-        else:
-            result = engine.validate_configuration(*files, settings=settings)
+        with progress(ctx.info_name or "validate-configuration"):
+            if ctx.info_name == "estimate":
+                result = engine.estimate(*files, settings=settings)
+            elif ctx.info_name == "slice":
+                result = engine.slice(*files, settings=settings)
+            else:
+                result = engine.validate_configuration(
+                    *files, settings=settings
+                )
         save_slice(result, files[0], output)
         display(result.model_dump_json(indent=2))
         if isinstance(result, ConfigurationValidation) and (
