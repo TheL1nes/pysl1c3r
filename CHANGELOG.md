@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3 — 2026-12-28
+
+- fix: keep slicer progress on one line (!484)
+
 ## 1.1.2 — 2026-12-27
 
 - Release pysl1c3r 1.1.2 (!483)
