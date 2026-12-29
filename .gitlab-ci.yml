@@ -338,7 +338,7 @@ github-release:
   image: harbor.3dcra.net/dockerhub-proxy/library/ubuntu:24.04
   rules:
     # A manual pipeline can backfill releases that predate this job.
-    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $SYNC_GITHUB_RELEASES == "true"'
+    - if: '($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $SYNC_GITHUB_RELEASES == "true"'
     - if: '$CI_COMMIT_TAG =~ /^[1-9][0-9]*\.[0-9]+\.[0-9]+$/'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_TITLE =~ /^Merge branch .renovate\/(dependencies|backend-(prusa|orca|dragonfruit)). into /'
   needs:
