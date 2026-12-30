@@ -1,11 +1,14 @@
 import json
 from copy import deepcopy
 from pathlib import Path
+from typing import Annotated
 
 import pytest
+from pydantic import TypeAdapter, ValidationError
 
 from pysl1c3r import OrcaSlicer
 from pysl1c3r.core import ORCA_SLICER_SAFE_PROCESS_DEFAULTS
+from pysl1c3r.core.catalog import ORCA, registered
 from pysl1c3r.engines.orca_slicer.slice_files import (
     apply_filament_overrides,
     apply_process_overrides,
@@ -32,6 +35,19 @@ from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
 )
 
 __all__: list[str] = []
+
+
+def test_registered_profile_checks_selected_catalogs() -> None:
+    # given
+    profile = TypeAdapter(
+        Annotated[str, registered(ORCA["machine"], ORCA["filament"])]
+    )
+    # when
+    filament = profile.validate_python("FusRock ABS-GF @System")
+    # then
+    assert filament == "FusRock ABS-GF @System"
+    with pytest.raises(ValidationError, match="Unknown profile"):
+        profile.validate_python("Unknown filament")
 
 
 def test_profile_metadata_respects_explicit_options() -> None:
