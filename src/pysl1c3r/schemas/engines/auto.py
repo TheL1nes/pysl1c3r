@@ -1,9 +1,13 @@
-from typing import Annotated, ClassVar, Literal
+from typing import ClassVar, Literal
 
 from pydantic import ConfigDict, DirectoryPath, Field
 
 from pysl1c3r import core
-from pysl1c3r.core.catalog import ORCA, PRUSA, registered
+from pysl1c3r.core.types.catalog_profiles import (
+    MaterialProfile,
+    PrinterProfile,
+    ProcessProfile,
+)
 from pysl1c3r.schemas.engines.dragonfruit.profiles import DragonfruitPrinter
 
 __all__ = [
@@ -17,39 +21,6 @@ __all__ = [
 ]
 
 type Technology = Literal["fdm", "sla"]
-
-type PrinterProfile = (
-    core.OrcaSlicerBBLPrinterProfileType
-    | core.OrcaSlicerElegooPrinterProfileType
-    | core.OrcaSlicerPrusaPrinterProfileType
-    | core.PrusaSlicerFDMPrinterProfileType
-    | core.PrusaSlicerSLAPrinterProfileType
-    | DragonfruitPrinter
-    | Annotated[
-        str, registered(ORCA["machine"], PRUSA["printer"], PRUSA["sla_printer"])
-    ]
-)
-type MaterialProfile = (
-    core.OrcaSlcierBBLFilamentProfileType
-    | core.OrcaSlicerElegooFilamentProfileType
-    | core.OrcaSlicerPrusaFilemantProfileType
-    | core.PrusaSlicerFDMMaterialProfileType
-    | core.PrusaSlicerSLAMaterialProfileType
-    | Annotated[
-        str,
-        registered(ORCA["filament"], PRUSA["filament"], PRUSA["sla_material"]),
-    ]
-)
-type ProcessProfile = (
-    core.OrcaSlicerBBLProcessProfileType
-    | core.OrcaSlicerElegooProcessProfileType
-    | core.OrcaSlicerPrusaProcessProfileType
-    | core.PrusaSlicerFDMPrintProfileType
-    | core.PrusaSlicerSLAPrintProfileType
-    | Annotated[
-        str, registered(ORCA["process"], PRUSA["print"], PRUSA["sla_print"])
-    ]
-)
 
 
 class AutoSlicerSettings(core.BaseSlicerSettings):
@@ -67,6 +38,7 @@ class AutoSliceSettings(core.BaseSliceSettings):
     perimeters: int | None = Field(default=None, ge=1)
     supports: bool | None = None
     plate_id: int | None = Field(default=None, ge=1, le=2147483647)
+    gcode_3mf: bool = False
     output_directory: DirectoryPath | None = None
     material_profile: MaterialProfile | None = None
     process_profile: ProcessProfile | None = None

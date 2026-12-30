@@ -36,6 +36,7 @@ class BaseOrcaSlicerSettings(
     material_assignments: list[OrcaMaterialAssignment] | None = None
     plate_id: int | None = Field(default=None, ge=1, le=2147483647)
 
+    gcode_3mf: bool = False
     outputdir: DirectoryPath | None = None
 
     transform_options: TransformOptions = Field(

@@ -4,6 +4,11 @@ from typing import Any
 from pydantic import FilePath
 
 from pysl1c3r.core import BasePrusaSlicerSchema
+from pysl1c3r.core.types.catalog_profiles import (
+    PrusaMaterialProfile,
+    PrusaPrinterProfile,
+    PrusaProcessProfile,
+)
 
 __all__ = ["InputOptions"]
 
@@ -19,15 +24,15 @@ class InputOptions(BasePrusaSlicerSchema):
     # --material-profile ABCD
     # Name(s) of the material preset(s) used for slicing.
     # Could be filaments or sla_material preset names depending on printer technology.
-    material_profile: str | None = None
+    material_profile: PrusaMaterialProfile | None = None
 
     # --print-profile ABCD
     # Name of the print preset used for slicing.
-    print_profile: str | None = None
+    print_profile: PrusaProcessProfile | None = None
 
     # --printer-profile ABCD
     # Name of the printer preset used for slicing.
-    printer_profile: str | None = None
+    printer_profile: PrusaPrinterProfile | None = None
 
     # Note: To load configuration from profiles, you need to set a whole batch of presets.
 

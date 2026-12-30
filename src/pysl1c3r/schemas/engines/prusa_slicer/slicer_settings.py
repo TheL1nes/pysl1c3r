@@ -2,12 +2,11 @@ from pydantic import Field
 
 from pysl1c3r.core import (
     BaseSlicerSettings,
-    PrusaSlicerFDMMaterialProfileType,
-    PrusaSlicerFDMPrinterProfileType,
-    PrusaSlicerFDMPrintProfileType,
-    PrusaSlicerSLAMaterialProfileType,
-    PrusaSlicerSLAPrinterProfileType,
-    PrusaSlicerSLAPrintProfileType,
+)
+from pysl1c3r.core.types.catalog_profiles import (
+    PrusaMaterialProfile,
+    PrusaPrinterProfile,
+    PrusaProcessProfile,
 )
 from pysl1c3r.schemas.engines.prusa_slicer.options.fff_options import (
     AdvancedOptions,
@@ -42,22 +41,16 @@ __all__ = ["PSFDMSlicerSettings", "PSSLASlicerSettings", "PSSlicerSettings"]
 class PSSlicerSettings(BaseSlicerSettings):
     plate_id: int | None = Field(default=None, ge=1, le=2147483647)
     options: PrintOptions | None = None
-    material_profile: str | None = None
-    print_profile: str | None = None
-    printer_profile: str | None = None
+    material_profile: PrusaMaterialProfile | None = None
+    print_profile: PrusaProcessProfile | None = None
+    printer_profile: PrusaPrinterProfile | None = None
     transform_options: TransformOptions | None = None
 
 
 class PSFDMSlicerSettings(PSSlicerSettings):
-    material_profile: str | PrusaSlicerFDMMaterialProfileType | None = (
-        "Bambu PLA"
-    )
-    print_profile: str | PrusaSlicerFDMPrintProfileType | None = (
-        "P1P Standard - 0.20mm"
-    )
-    printer_profile: str | PrusaSlicerFDMPrinterProfileType | None = (
-        "Bambu Lab P1P"
-    )
+    material_profile: PrusaMaterialProfile | None = "Bambu PLA"
+    print_profile: PrusaProcessProfile | None = "P1P Standard - 0.20mm"
+    printer_profile: PrusaPrinterProfile | None = "Bambu Lab P1P"
 
     advanced_options: AdvancedOptions | None = None
     bed_misc_options: BedMiscOptions | None = None
@@ -83,12 +76,6 @@ class PSFDMSlicerSettings(PSSlicerSettings):
 
 
 class PSSLASlicerSettings(PSSlicerSettings):
-    material_profile: str | PrusaSlicerSLAMaterialProfileType | None = (
-        "Generic Resin @M7 MAX 0.05"
-    )
-    print_profile: str | PrusaSlicerSLAPrintProfileType | None = (
-        "0.05 Normal @ANYCUBIC M7 MAX"
-    )
-    printer_profile: str | PrusaSlicerSLAPrinterProfileType | None = (
-        "Anycubic M7 Max"
-    )
+    material_profile: PrusaMaterialProfile | None = "Generic Resin @M7 MAX 0.05"
+    print_profile: PrusaProcessProfile | None = "0.05 Normal @ANYCUBIC M7 MAX"
+    printer_profile: PrusaPrinterProfile | None = "Anycubic M7 Max"

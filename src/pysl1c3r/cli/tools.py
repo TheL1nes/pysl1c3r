@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Annotated, Literal, TypeAliasType, get_args
+from typing import Annotated, Literal, get_args
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
@@ -9,7 +9,6 @@ from pydantic import TypeAdapter, ValidationError
 
 from pysl1c3r import OrcaSlicer
 from pysl1c3r.core import BaseSlicerError
-from pysl1c3r.core.catalog import ORCA, PRUSA
 from pysl1c3r.core.consts.common import STL_SUFFIX, THREE_MF_EXTENSION
 from pysl1c3r.schemas.engines.auto import PrinterProfile
 from pysl1c3r.schemas.engines.geometry_validation import GeometryBackend
@@ -48,12 +47,7 @@ def printers(
     search: Annotated[str, typer.Argument(help="Filter by name.")] = "",
 ) -> None:
     """List exact printer preset names accepted by slicer auto."""
-    names = (
-        set(ORCA["machine"]) | set(PRUSA["printer"]) | set(PRUSA["sla_printer"])
-    )
-    for profile in get_args(PrinterProfile.__value__):
-        if isinstance(profile, TypeAliasType):
-            names.update(get_args(profile.__value__))
+    names = get_args(PrinterProfile.__value__)
     query = search.casefold()
     display(
         json.dumps(

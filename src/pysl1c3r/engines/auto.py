@@ -8,7 +8,8 @@ from pysl1c3r.core.catalog import ORCA as MACHINES
 from pysl1c3r.core.catalog import PRUSA
 from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
 
-from .. import core
+from ..core import PrusaSlicerFDMPrinterProfileType as FdmPrinter
+from ..core import PrusaSlicerSLAPrinterProfileType as SlaPrinter
 from ..core.utils.orca_slicer import orca_profile
 from ..schemas.engines import auto
 from ..schemas.engines import dragonfruit as df
@@ -38,12 +39,8 @@ type Result = (
 )
 type Info = orca.OrcaSlicerModelInfomation | ps.PSModelInfomation | df.ModelInfo
 
-PRUSA_FDM = get_args(core.PrusaSlicerFDMPrinterProfileType.__value__) + tuple(
-    PRUSA["printer"]
-)
-PRUSA_SLA = get_args(core.PrusaSlicerSLAPrinterProfileType.__value__) + tuple(
-    PRUSA["sla_printer"]
-)
+PRUSA_FDM = get_args(FdmPrinter.__value__) + tuple(PRUSA["printer"])
+PRUSA_SLA = get_args(SlaPrinter.__value__) + tuple(PRUSA["sla_printer"])
 DRAGONFRUIT = get_args(auto.DragonfruitPrinter.__value__)
 SLA_PRINTERS = PRUSA_SLA + DRAGONFRUIT
 PRUSA_ONLY = set(PRUSA_FDM + PRUSA_SLA) - set(MACHINES["machine"])
@@ -135,6 +132,8 @@ class Slicer(BaseSlicerEngine[Config, Job, Result, Info, Job, Estimate]):
         ):
             raise ValueError("Print technology conflicts with the printer")
         job = settings or Job()
+        if job.gcode_3mf and (prusa or sla):
+            raise ValueError("G-code 3MF export requires OrcaSlicer")
         if sla and (job.infill_density_percent is not None or job.perimeters):
             raise ValueError("Infill and walls are only supported for FDM")
         if prusa:
@@ -199,10 +198,11 @@ class Slicer(BaseSlicerEngine[Config, Job, Result, Info, Job, Estimate]):
         }
         values = {
             "printer": name,
-            "filaments": [material] if material else filaments,
+            "filaments": [material] if material is not None else filaments,
             "process": process or defaults.get("default_print_profile"),
             "plate_id": settings.plate_id,
             "outputdir": settings.output_directory,
+            "gcode_3mf": settings.gcode_3mf,
             "options": {k: v for k, v in options.items() if v is not None},
         }
         values = {
@@ -218,7 +218,7 @@ class Slicer(BaseSlicerEngine[Config, Job, Result, Info, Job, Estimate]):
         # Only explicit overrides take priority over the 3MF.
         if printer and (printer.profile or model):
             config.model_fields_set.discard("printer")
-        if printer and not process:
+        if printer and process is None:
             config.model_fields_set.discard("process")
         for profile, kind in ((process, "process"), (material, "filament")):
             if not (printer and profile):
@@ -230,7 +230,7 @@ class Slicer(BaseSlicerEngine[Config, Job, Result, Info, Job, Estimate]):
         return OrcaSlicer(slicer_settings=config)
 
     def dragonfruit(self, name: str, job: Job) -> DragonfruitSlicer:
-        if job.process_profile or job.material_profile:
+        if job.process_profile is not None or job.material_profile is not None:
             raise ValueError("Profiles are not supported for SLA auto settings")
         if job.plate_id:
             raise ValueError("Plate selection is not supported by Dragonfruit")

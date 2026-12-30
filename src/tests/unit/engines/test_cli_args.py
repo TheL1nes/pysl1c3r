@@ -73,9 +73,11 @@ def test_input_files_and_repeated_profiles(tmp_path):
         "--fill-pattern",
         "gyroid",
     ]
-    assert InputOptions(printer_profile="Prusa").convert_to_cli_args() == [
+    assert InputOptions(
+        printer_profile="Bambu Lab P1P"
+    ).convert_to_cli_args() == [
         "--printer-profile",
-        "Prusa",
+        "Bambu Lab P1P",
     ]
     assert (
         SupportMaterialOptions.model_validate(
