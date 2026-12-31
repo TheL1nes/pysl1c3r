@@ -128,6 +128,13 @@ def test_orca_assigns_materials_to_objects(tmp_path: Path) -> None:
     assert result.settings.filament_density == pytest.approx([1.24, 1.27])
     assert result.settings.nozzle_temperature == [230, 230]
     assert settings.options is not None
+    settings.options.filament_colour = ["#FFFFFF", "#FF99CC"]
+    settings.filament_options = OrcaSlicerFilamentOptions(
+        temperature=TemperatureOptions(nozzle_temperature=[220, 255])
+    )
+    per_slot = engine.slice(*files, settings=settings)
+    assert per_slot.settings.nozzle_temperature == [220, 255]
+    assert per_slot.settings.filament_colour == ["#FFFFFF", "#FF99CC"]
     settings.options.nozzle_temperature = [225, 230]
     assert engine.slice(
         *files, settings=settings

@@ -497,7 +497,11 @@ class OrcaSlicerSlicer(
                 if layer.process_options is not None:
                     keys.difference_update(layer.process_options.to_dict())
                 if layer.filament_options is not None:
-                    keys.update(layer.filament_options.to_dict())
+                    for key, value in layer.filament_options.to_dict().items():
+                        if isinstance(value, list) and len(value) > 1:
+                            keys.discard(key)
+                        else:
+                            keys.add(key)
                 if layer.options is not None:
                     keys.difference_update(layer.options.model_fields_set)
         return sorted(keys)

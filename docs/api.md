@@ -202,3 +202,18 @@ Compact mode keeps estimates, warnings, file paths and selected settings.
 Omit `--compact` for the complete settings in `full.json`. Progress events
 on stderr mark the start and completion of the engine operation. Check
 the exit status to confirm the final file was saved.
+
+### Orca AMS slots
+
+Use one temperature to apply a common value or one per slot in profile
+order. Explicit native options still override grouped options.
+
+```sh
+uv tool run pysl1c3r slicer orca slice first.stl second.stl \
+  --printer 'Bambu Lab P1P 0.4 nozzle' --process '0.20mm Standard @BBL P1P' \
+  --filament 'Generic PLA @BBL P1P' --filament 'Generic PETG @BBL P1P' \
+  --filament-options '{"temperature":{"nozzle_temperature":[220,255]}}' \
+  --options '{"curr_bed_type":"Textured PEI Plate","enable_prime_tower":true,"wipe_tower_y":[120],"filament_colour":["#FFFFFF","#FF99CC"]}' \
+  --material-assignment '{"object_index":0,"filament_slot":1}' \
+  --material-assignment '{"object_index":1,"filament_slot":2}'
+```
