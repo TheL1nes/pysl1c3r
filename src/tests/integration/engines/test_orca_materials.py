@@ -123,7 +123,11 @@ def test_orca_assigns_materials_to_objects(tmp_path: Path) -> None:
         ],
     )
     engine = OrcaSlicer()
-    estimate = engine.estimate(*files, settings=settings)
+    report = engine.resolve_configuration(*files, settings=settings)
+    assert report.requested.nozzle_temperature == [230]
+    assert report.effective.nozzle_temperature == [230, 230]
+    assert "nozzle_temperature" not in report.conflicts
+    estimate = report.estimate
     assert {item.filament_slot for item in estimate.filaments} == {1, 2}
     result = engine.slice(*files, settings=settings)
     assert result.settings.filament_density == pytest.approx([1.24, 1.27])
