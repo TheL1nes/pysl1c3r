@@ -10,6 +10,7 @@ import sysconfig
 from pathlib import Path
 from threading import Thread
 from typing import BinaryIO, Literal
+from unittest.mock import patch
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -43,6 +44,7 @@ from pysl1c3r.cli.slicers import (
 from pysl1c3r.core import BaseSlicerError
 from pysl1c3r.core.catalog import ORCA, PRUSA, bundle, preset
 from pysl1c3r.engines.orca_slicer import orca
+from pysl1c3r.engines.orca_slicer.slicer import OrcaSlicerSlicer
 from pysl1c3r.schemas.engines.auto import (
     AutoSliceSettings,
     MaterialProfile,
@@ -3783,3 +3785,58 @@ def test_orca_shortcuts(model: Path, tmp_path: Path) -> None:
         ],
     )
     assert "enable_support" in json.loads(filtered.stdout)["SupportOptions"]
+
+
+def test_compare_settings(model: Path, tmp_path: Path) -> None:
+    # given
+    variant = tmp_path / "variant.json"
+    variant.write_text('{"options":{"layer_height":0.16}}')
+    command = ["--json", "slicer", "orca", "resolve-configuration", str(model)]
+    # when
+    result = CliRunner().invoke(app, [*command, "--compare", str(variant)])
+    # then
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.stdout)
+    assert "layer_height" in report["changed"]
+    assert report["variant"]["effective"]["layer_height"] == 0.16
+    assert report["baseline"]["effective"]["print_settings_id"]
+    assert report["time_delta_s"] != 0
+    assert not list(tmp_path.glob("*.gcode"))
+
+
+def test_configuration_mismatch(model: Path, tmp_path: Path) -> None:
+    # given
+    options = tmp_path / "options.json"
+    options.write_text('{"options":{"enable_support":true}}')
+    command = [
+        "--json",
+        "slicer",
+        "orca",
+        "resolve-configuration",
+        str(model),
+        "--settings",
+        str(options),
+    ]
+    baseline = OrcaSlicer().resolve_configuration(model)
+    assert not baseline.effective.enable_support
+    # when
+    with patch.object(
+        OrcaSlicerSlicer,
+        "run_estimate",
+        return_value=(
+            baseline.estimate,
+            '{"enable_support":true}',
+            baseline.effective.model_dump_json(),
+        ),
+    ):
+        result = CliRunner().invoke(app, command)
+    # then
+    assert result.exit_code == 1
+    assert json.loads(result.stdout)["conflicts"] == ["enable_support"]
+    success = CliRunner().invoke(app, command)
+    assert success.exit_code == 0
+    assert json.loads(success.stdout)["conflicts"] == []
+    options.write_text('{"typo":1}')
+    invalid = CliRunner().invoke(app, command)
+    assert invalid.exit_code == 1
+    assert json.loads(invalid.stdout)["error"]["code"] == "UNKNOWN_SETTING"

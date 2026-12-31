@@ -17,10 +17,10 @@
 
 ## 3. Configuration and automation
 
-- [ ] 3.1 Expose resolve_configuration and compare resolved and observed values. Test disabled supports despite an enabled request separately from enabled supports requiring no extrusion.
+- [x] 3.1 Expose resolve_configuration and compare resolved and observed values. Test disabled supports despite an enabled request separately from enabled supports requiring no extrusion.
 - [x] 3.2 Support independent AMS slot profiles, colors and temperatures. Verify PETG and PLA overrides stay isolated.
 - [ ] 3.3 Add filtered schema search and typed printer, nozzle, material, color, bed, quality and support shortcuts to existing commands.
-- [ ] 3.4 Compare print variants for the same input with reproducible settings and estimates.
+- [x] 3.4 Compare print variants for the same input with reproducible settings and estimates.
 - [ ] 3.5 Simplify CLI delegation and serialization. Measure startup and imports, preserve type information, explicit values and defaults.
 
 ## 4. Preview and analysis

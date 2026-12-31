@@ -698,6 +698,73 @@ def apply_orca_options(
         merged.options = native
 
 
+def orca_for_settings(orca: OrcaSlicerSliceSettingsType | None) -> OrcaSlicer:
+    return (
+        OrcaSlicer(
+            slicer_settings=OrcaCatalogSlicerSettings(printer=orca.printer)
+            if isinstance(orca, OrcaCatalogSliceSettings)
+            else TypeAdapter(OrcaSlicerSlicerSettingsType).validate_python(
+                {"profile": orca.profile}
+            )
+        )
+        if orca is not None
+        else OrcaSlicer()
+    )
+
+
+@orca_commands.command("resolve-configuration")
+def resolve_configuration(
+    files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    settings: Annotated[
+        Path | None, typer.Option(help="JSON slice settings.")
+    ] = None,
+    compare: Annotated[
+        Path | None,
+        typer.Option(help="Second JSON settings file for the same models."),
+    ] = None,
+) -> None:
+    """Compare requested options with Orca's snapshot without exporting files."""
+    try:
+        adapter = TypeAdapter(OrcaSlicerSliceSettingsType)
+        base = (
+            adapter.validate_json(settings.read_bytes(), extra="forbid")
+            if settings
+            else None
+        )
+        report_data = orca_for_settings(base).resolve_configuration(
+            *files, settings=base
+        )
+        conflicts = set(report_data.conflicts)
+        if compare:
+            variant = adapter.validate_json(
+                compare.read_bytes(), extra="forbid"
+            )
+            other = orca_for_settings(variant).resolve_configuration(
+                *files, settings=variant
+            )
+            conflicts.update(other.conflicts)
+            payload = report_data.compare(other).model_dump_json(
+                exclude_unset=True
+            )
+        else:
+            payload = report_data.model_dump_json(exclude_unset=True)
+        if conflicts:
+            display(
+                json.dumps(
+                    {
+                        "code": "CONFIGURATION_MISMATCH",
+                        "conflicts": sorted(conflicts),
+                        "report": json.loads(payload),
+                    }
+                )
+            )
+            raise typer.Exit(1)
+        display(payload)
+    except (BaseSlicerError, OSError, ValueError) as error:
+        failure(error)
+        raise typer.Exit(1) from error
+
+
 @orca_commands.command("estimate")
 @orca_commands.command("slice")
 @orca_commands.command("validate-configuration")
@@ -1250,19 +1317,7 @@ def run(
                 )
                 if operation == "slice" and orca and orca.outputdir is None:
                     orca.outputdir = Path(".")
-                orca_engine = (
-                    OrcaSlicer(
-                        slicer_settings=OrcaCatalogSlicerSettings(
-                            printer=orca.printer
-                        )
-                        if isinstance(orca, OrcaCatalogSliceSettings)
-                        else TypeAdapter(
-                            OrcaSlicerSlicerSettingsType
-                        ).validate_python({"profile": orca.profile})
-                    )
-                    if orca is not None
-                    else OrcaSlicer()
-                )
+                orca_engine = orca_for_settings(orca)
                 orca_action = (
                     orca_engine.estimate
                     if operation == "estimate"

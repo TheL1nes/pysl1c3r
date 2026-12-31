@@ -1,4 +1,4 @@
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from pydantic import ConfigDict, Field
 
@@ -8,7 +8,13 @@ from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
 from pysl1c3r.schemas.engines.project_3mf import Project3MFPlate, SliceWarning
 from pysl1c3r.schemas.engines.slice_result import SliceResult
 
-__all__ = ["OrcaFilamentUsage", "OrcaPrintEstimate", "OrcaSliceResult"]
+__all__ = [
+    "OrcaComparison",
+    "OrcaConfiguration",
+    "OrcaFilamentUsage",
+    "OrcaPrintEstimate",
+    "OrcaSliceResult",
+]
 
 
 class OrcaFilamentUsage(BaseSlicerResult):
@@ -34,3 +40,37 @@ class OrcaPrintEstimate(PrintEstimate):
 
 class OrcaSliceResult(SliceResult[PrintOptions, OrcaPrintEstimate]):
     warnings: list[SliceWarning] = Field(default_factory=list)
+
+
+class OrcaConfiguration(BaseSlicerResult):
+    estimate: OrcaPrintEstimate
+    effective: PrintOptions
+    requested: PrintOptions
+    sources: dict[str, Literal["instance", "operation", "profile"]]
+    overridden: list[str]
+    conflicts: list[str]
+
+    def compare(self, other: "OrcaConfiguration") -> "OrcaComparison":
+        previous = self.effective.model_dump(exclude_unset=True)
+        current = other.effective.model_dump(exclude_unset=True)
+        return OrcaComparison(
+            baseline=self,
+            variant=other,
+            changed=sorted(
+                key
+                for key in previous.keys() | current.keys()
+                if previous.get(key) != current.get(key)
+            ),
+            time_delta_s=other.estimate.estimated_print_time
+            - self.estimate.estimated_print_time,
+            material_delta_g=other.estimate.material_g
+            - self.estimate.material_g,
+        )
+
+
+class OrcaComparison(BaseSlicerResult):
+    baseline: OrcaConfiguration
+    variant: OrcaConfiguration
+    changed: list[str]
+    time_delta_s: float
+    material_delta_g: float

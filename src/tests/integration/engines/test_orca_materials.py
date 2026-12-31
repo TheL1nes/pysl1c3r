@@ -9,6 +9,7 @@ from pysl1c3r.core import NativeSlicerError
 from pysl1c3r.core.types.orca_slicer.bbl import OrcaSlcierBBLFilamentProfileType
 from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaMaterialAssignment,
+    OrcaSlicerBBLSlicerSettings,
     OrcaSlicerBBLSliceSettings,
     OrcaSlicerPrusaSlicerSettings,
     OrcaSlicerPrusaSliceSettings,
@@ -353,3 +354,23 @@ def test_orca_preserves_project_material_assignments(tmp_path: Path) -> None:
     assert {item.filament_slot for item in selected.filaments} == {1, 2, 3, 4}
     assert selected.material_g == pytest.approx(result.estimate.material_g)
     assert project.read_bytes() == original
+
+
+def test_configuration_evidence(model: Path) -> None:
+    # given
+    engine = OrcaSlicer(
+        slicer_settings=OrcaSlicerBBLSlicerSettings(
+            options=PrintOptions(enable_support=False)
+        )
+    )
+    settings = OrcaSlicerBBLSliceSettings.model_validate(
+        {"process_options": {"support": {"enable_support": True}}}
+    )
+    # when
+    report = engine.resolve_configuration(model, settings=settings)
+    # then
+    assert report.requested.enable_support and report.effective.enable_support
+    assert report.estimate.support_material_g == 0
+    assert report.sources["enable_support"] == "operation"
+    assert report.overridden == ["enable_support"]
+    assert report.conflicts == []

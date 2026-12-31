@@ -45,6 +45,7 @@ from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerSliceSettingsType,
 )
 from pysl1c3r.schemas.engines.orca_slicer.estimate import (
+    OrcaConfiguration,
     OrcaPrintEstimate,
     OrcaSliceResult,
 )
@@ -370,15 +371,31 @@ class OrcaSlicerSlicer(
         *files: Path,
         settings: OrcaSlicerSliceSettingsType | None = None,
     ) -> OrcaPrintEstimate:
+        return self.run_estimate(*files, settings=settings)[0]
+
+    def run_estimate(
+        self,
+        *files: Path,
+        settings: OrcaSlicerSliceSettingsType | None,
+        report_profiles: bool = False,
+    ) -> tuple[OrcaPrintEstimate, str, str]:
         files, settings = self._before_slice(*files, settings=settings)
         effective = self.resolve_settings(settings)
         plate, plate_instances = project_plate(files, effective.plate_id)
         transforms_json = native_transforms(effective.transform_options)
         with generate_orca_slicer_slice_files(effective) as profiles:
+            configuration = self.options_configuration(
+                settings,
+                profiles,
+                default_profiles=report_profiles
+                and all(
+                    file.suffix.lower() != THREE_MF_EXTENSION for file in files
+                ),
+            )
             with orca_errors():
                 result = orca.run(
                     [str(file.resolve()) for file in files],
-                    self.options_configuration(settings, profiles),
+                    configuration,
                     [str(file.resolve()) for file in profiles if file],
                     transforms_json,
                     PrintTechnology.FDM,
@@ -393,9 +410,74 @@ class OrcaSlicerSlicer(
                     self.priority_profiles(profiles, settings),
                     self.filament_option_keys(settings),
                 )
-        return OrcaPrintEstimate.model_validate(
+        estimate = OrcaPrintEstimate.model_validate(
             result.estimate, from_attributes=True
         ).model_copy(update={"plate": plate})
+
+        return estimate, configuration, result.settings_json
+
+    def resolve_configuration(
+        self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
+    ) -> OrcaConfiguration:
+        estimate, configuration, snapshot = self.run_estimate(
+            *files, settings=settings, report_profiles=True
+        )
+        effective = PrintOptions.model_validate_json(snapshot)
+        requested = PrintOptions.model_validate_json(
+            configuration, strict=False
+        )
+        sources: dict[str, Literal["instance", "operation", "profile"]] = (
+            dict.fromkeys(requested.model_fields_set, "profile")
+        )
+        overridden: set[str] = set()
+        for source, layer in (
+            ("instance", self.slicer_settings),
+            ("operation", settings),
+        ):
+            if layer is None:
+                continue
+            for group in (
+                layer.process_options,
+                layer.filament_options,
+                layer.options,
+            ):
+                if group is None:
+                    continue
+                keys = (
+                    group.model_fields_set
+                    if isinstance(group, PrintOptions)
+                    else group.to_dict().keys()
+                )
+                for key in keys & requested.model_fields_set:
+                    if sources[key] != "profile":
+                        overridden.add(key)
+                    sources[key] = (
+                        "instance" if source == "instance" else "operation"
+                    )
+        shared = self.filament_option_keys(settings)
+        observed = effective.model_dump(mode="json", exclude_unset=True)
+        conflicts: list[str] = []
+        for key, value in requested.model_dump(
+            mode="json", exclude_unset=True
+        ).items():
+            actual = observed.get(key)
+            if (
+                key in shared
+                and isinstance(value, list)
+                and isinstance(actual, list)
+                and actual
+            ):
+                value = value * len(actual)
+            if actual != value:
+                conflicts.append(key)
+        return OrcaConfiguration(
+            estimate=estimate,
+            requested=requested,
+            effective=effective,
+            sources=sources,
+            overridden=sorted(overridden),
+            conflicts=sorted(conflicts),
+        )
 
     def _slice(
         self,

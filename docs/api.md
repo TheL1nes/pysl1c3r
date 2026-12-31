@@ -232,3 +232,32 @@ uv tool run pysl1c3r slicer orca slice part.stl \
 The printer profile includes the nozzle diameter. The process profile selects
 quality. Repeat `--color` in filament order. Specifying a support type enables
 supports and conflicts with `--no-supports`.
+
+### Compare Orca configurations
+
+```sh
+printf '%s\n' '{"options":{"layer_height":0.16}}' > fine.json
+uv tool run pysl1c3r --json slicer orca resolve-configuration part.stl
+uv tool run pysl1c3r --json slicer orca resolve-configuration part.stl --compare fine.json
+```
+
+```python
+from pathlib import Path
+from pysl1c3r import OrcaSlicer
+from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
+
+engine = OrcaSlicer()
+model = Path("part.stl")
+baseline = engine.resolve_configuration(model)
+fine = OrcaSlicerBBLSliceSettings.model_validate_json(Path("fine.json").read_bytes())
+variant = engine.resolve_configuration(model, settings=fine)
+print(variant.conflicts, variant.effective.enable_support)
+print(baseline.compare(variant).time_delta_s)
+```
+
+Each variant runs an estimate without exporting G-code. Deltas subtract
+the baseline from the variant. The report lists the last source for
+explicit options and profile identifiers. It leaves the origin of other
+native values unspecified. Inspect `requested.model_fields_set` for the
+actual request keys. A mismatch returns `CONFIGURATION_MISMATCH` and exit
+status 1. Zero support weight alone does not indicate disabled supports.
