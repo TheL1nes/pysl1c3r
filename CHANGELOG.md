@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.4 — 2026-12-31
+
+- fix: release 1.1.4 with OrcaSlicer G-code 3MF export and typed profiles (!486)
+- ci: bound Renovate build logs while preserving native failures (!473)
+- ci: publish GitHub releases from GitLab (!485)
+
 ## 1.1.3 — 2026-12-28
 
 - fix: keep slicer progress on one line (!484)
