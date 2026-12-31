@@ -391,7 +391,7 @@ native-build:
     name: harbor.3dcra.net/dockerhub-proxy/library/ubuntu:24.04
   variables:
     CMAKE_BUILD_PARALLEL_LEVEL: "2"
-    KUBERNETES_CPU_REQUEST: "500m"
+    KUBERNETES_CPU_REQUEST: "400m"
     KUBERNETES_CPU_LIMIT: "2"
     KUBERNETES_HELPER_CPU_REQUEST: "100m"
     KUBERNETES_HELPER_CPU_LIMIT: "500m"
