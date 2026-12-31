@@ -229,7 +229,18 @@ def test_orca_resolves_native_profiles_and_releases_temporary_files(
         if args[5]:
             Path(args[5]).touch()
         return SimpleNamespace(
-            estimate=SimpleNamespace(**estimate.model_dump(), filaments=[]),
+            estimate=SimpleNamespace(
+                **estimate.model_dump(),
+                filaments=[],
+                warnings=[
+                    SimpleNamespace(
+                        source="native",
+                        message="bed_temperature_too_high_than_filament",
+                        level=3,
+                        code="1000C001",
+                    )
+                ],
+            ),
             output_path=args[5],
             settings_json=args[1],
             calculation_time=0.1,
@@ -253,6 +264,9 @@ def test_orca_resolves_native_profiles_and_releases_temporary_files(
     )
     assert all(not path.exists() for path in profiles)
     sliced = engine.slice(tmp_path / "model.stl", settings=settings)
+    assert sliced.warnings == sliced.estimate.warnings
+    assert sliced.warnings[0].code == "1000C001"
+    assert sliced.warnings[0].plate_id == 1
     assert isinstance(sliced.settings, OrcaOptions)
     assert sliced.settings.layer_height == 0.15
     assert Path(driver.run.call_args.args[5]).parent == tmp_path

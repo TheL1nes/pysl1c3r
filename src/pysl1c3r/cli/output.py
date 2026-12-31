@@ -242,7 +242,12 @@ def failure(error: Exception) -> None:
         return
     field = None
     code = "INVALID_SETTING"
-    if isinstance(error, ValidationError):
+    if (
+        isinstance(error, BaseSlicerError)
+        and "does not support filament" in message
+    ):
+        code = "BED_INCOMPATIBLE"
+    elif isinstance(error, ValidationError):
         issue = error.errors()[0]
         field = ".".join(map(str, issue["loc"]))
         if issue["type"] == "extra_forbidden":

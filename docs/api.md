@@ -307,3 +307,8 @@ paths. Arcs are measured as chords between native move endpoints.
 for review. Support analysis includes only support paths and interfaces.
 An empty list cannot rule out unsupported islands. Removal access and bed
 contact area are unavailable from these moves.
+
+Orca estimates also expose native warnings through `estimate.warnings`.
+A slice combines native and stored warnings in `result.warnings`. The
+same warning may occur in both sources. A bed and filament incompatibility
+reported by Orca returns `BED_INCOMPATIBLE` in JSON error output.

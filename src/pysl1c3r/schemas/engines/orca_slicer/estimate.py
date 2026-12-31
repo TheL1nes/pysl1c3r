@@ -36,6 +36,7 @@ class OrcaFilamentUsage(BaseSlicerResult):
 class OrcaPrintEstimate(PrintEstimate):
     plate: Project3MFPlate | None = None
     filaments: list[OrcaFilamentUsage]
+    warnings: list[SliceWarning] = Field(default_factory=list)
 
 
 class OrcaSliceResult(SliceResult[PrintOptions, OrcaPrintEstimate]):

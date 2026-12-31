@@ -18,6 +18,10 @@ GCodePreview render_gcode_layer(const std::string& file, const std::vector<unsig
 #endif
 struct PlacementError : std::runtime_error { using std::runtime_error::runtime_error; };
 #ifndef PRUSA
+struct OrcaWarning {
+    int level;
+    std::string message, code;
+};
 struct FilamentUsage {
     size_t filament_slot;
     double material_g, material_ml, model_material_g, model_material_ml, support_material_g, support_material_ml;
@@ -29,6 +33,7 @@ struct Estimate {
     double support_material_g = 0, support_material_ml = 0;
 #ifndef PRUSA
     std::vector<FilamentUsage> filaments;
+    std::vector<OrcaWarning> warnings;
 #endif
 };
 struct Result {

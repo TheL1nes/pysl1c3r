@@ -28,6 +28,11 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
     py::register_local_exception<PlacementError>(m, "PlacementError", PyExc_Exception);
 #ifndef PRUSA
     m.attr("GCODE_3MF") = true;
+    py::class_<OrcaWarning>(m, "OrcaWarning", py::module_local())
+        .def_readonly("level", &OrcaWarning::level)
+        .def_readonly("message", &OrcaWarning::message)
+        .def_readonly("code", &OrcaWarning::code)
+        .def_property_readonly("source", [](const OrcaWarning&) { return "native"; });
     py::class_<FilamentUsage>(m, "FilamentUsage", py::module_local())
         .def_readonly("filament_slot", &FilamentUsage::filament_slot)
         .def_readonly("material_g", &FilamentUsage::material_g).def_readonly("material_ml", &FilamentUsage::material_ml)
@@ -43,6 +48,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("support_material_g", &Estimate::support_material_g)
         .def_readonly("support_material_ml", &Estimate::support_material_ml)
 #ifndef PRUSA
+        .def_readonly("warnings", &Estimate::warnings)
         .def_readonly("filaments", &Estimate::filaments)
 #endif
         ;

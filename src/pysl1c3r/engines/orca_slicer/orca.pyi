@@ -20,6 +20,7 @@ __all__ = [
     "GeometryDiagnostics",
     "MaterialAssignment",
     "ModelInfo",
+    "OrcaWarning",
     "PlacementError",
     "PreparedMesh",
     "ProfileCompatibility",
@@ -84,7 +85,19 @@ class FilamentUsage:
     @property
     def support_material_ml(self) -> float: ...
 
+class OrcaWarning:
+    @property
+    def source(self) -> Literal["native"]: ...
+    @property
+    def level(self) -> int: ...
+    @property
+    def message(self) -> str: ...
+    @property
+    def code(self) -> str: ...
+
 class Estimate(BaseEstimate):
+    @property
+    def warnings(self) -> list[OrcaWarning]: ...
     @property
     def filaments(self) -> list[FilamentUsage]: ...
 

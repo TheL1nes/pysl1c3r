@@ -105,6 +105,16 @@ class OrcaMeshBuilder:
         )
 
 
+def native_estimate(
+    result: orca.Estimate, plate: Project3MFPlate | None
+) -> OrcaPrintEstimate:
+    estimate = OrcaPrintEstimate.model_validate(result, from_attributes=True)
+    estimate.plate = plate
+    for warning in estimate.warnings:
+        warning.plate_id = plate.plate_id if plate else 1
+    return estimate
+
+
 def native_material_assignments(
     assignments: list[OrcaMaterialAssignment] | None,
 ) -> list[orca.MaterialAssignment]:
@@ -410,9 +420,7 @@ class OrcaSlicerSlicer(
                     self.priority_profiles(profiles, settings),
                     self.filament_option_keys(settings),
                 )
-        estimate = OrcaPrintEstimate.model_validate(
-            result.estimate, from_attributes=True
-        ).model_copy(update={"plate": plate})
+        estimate = native_estimate(result.estimate, plate)
 
         return estimate, configuration, result.settings_json
 
@@ -521,19 +529,18 @@ class OrcaSlicerSlicer(
                     self.priority_profiles(profiles, settings),
                     self.filament_option_keys(settings),
                 )
-        warnings = []
+        estimate = native_estimate(result.estimate, plate)
+        warnings = list(estimate.warnings)
         if effective.gcode_3mf:
             with ZipFile(result.output_path) as archive:
-                warnings = [
+                warnings.extend(
                     warning
                     for plate_info in read_saved_estimates(archive) or ()
                     for warning in plate_info.warnings
-                ]
+                )
         return OrcaSliceResult(
             warnings=warnings,
-            estimate=OrcaPrintEstimate.model_validate(
-                result.estimate, from_attributes=True
-            ).model_copy(update={"plate": plate}),
+            estimate=estimate,
             output_path=Path(result.output_path),
             settings=PrintOptions.model_validate_json(result.settings_json),
             calculation_time=result.calculation_time,

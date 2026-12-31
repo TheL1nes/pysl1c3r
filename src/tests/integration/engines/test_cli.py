@@ -3650,6 +3650,15 @@ def test_unknown_profile_json(
         sys, "argv", ["pysl1c3r", "--json", "slicer", "auto", "estimate"]
     )
     # when
+    failure(
+        BaseSlicerError(
+            None, "Plate 1: Cool Plate does not support filament 2", [], {}
+        )
+    )
+    assert (
+        json.loads(capsys.readouterr().out)["error"]["code"]
+        == "BED_INCOMPATIBLE"
+    )
     failure(ValueError("Unknown profile"))
     # then
     assert (
