@@ -5,6 +5,7 @@ from pysl1c3r.core.types.core import ConstType
 __all__ = [
     "COMMON_ALLOWED_MESH_FILES",
     "C_PLUS_PLUS_NIL",
+    "GCODE_3MF_SUFFIX",
     "GCODE_RESULT_TO_TOML",
     "NONE_PYTHON_STR",
     "NONE_STR",
@@ -27,6 +28,7 @@ class PrintTechnology(StrEnum):
 STL_SUFFIX = ".stl"
 OBJ_SUFFIX = ".obj"
 THREE_MF_EXTENSION = ".3mf"
+GCODE_3MF_SUFFIX = ".gcode" + THREE_MF_EXTENSION
 STEP_SUFFIXES = frozenset({".step", ".stp"})
 
 

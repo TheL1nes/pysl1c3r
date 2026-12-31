@@ -15,13 +15,22 @@ from pysl1c3r import (
 )
 from pysl1c3r.core import BaseSlicerError, OrcaSlicerProfileEnum
 from pysl1c3r.core.catalog import CatalogPrinter
-from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
+from pysl1c3r.core.consts.common import GCODE_3MF_SUFFIX, THREE_MF_EXTENSION
 from pysl1c3r.core.types import (
     OrcaSlicerBBLPrinterProfileType,
     OrcaSlicerElegooPrinterProfileType,
     OrcaSlicerPrusaPrinterProfileType,
 )
+from pysl1c3r.core.types.catalog_profiles import (
+    PrusaMaterialProfile,
+    PrusaPrinterProfile,
+    PrusaProcessProfile,
+)
 from pysl1c3r.engines.configuration import merge_settings
+from pysl1c3r.schemas.engines.auto import (
+    MaterialProfile,
+    ProcessProfile,
+)
 from pysl1c3r.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
@@ -355,13 +364,25 @@ def prusa_operation(
         str | None, typer.Option(help="G-code settings as JSON.")
     ] = None,
     printer_profile: Annotated[
-        str | None, typer.Option(help="Printer profile.")
+        PrusaPrinterProfile | None,
+        typer.Option(
+            help="Printer profile.",
+            parser=partial(profile_parser, TypeAdapter(PrusaPrinterProfile)),
+        ),
     ] = None,
     material_profile: Annotated[
-        str | None, typer.Option(help="Material profile.")
+        PrusaMaterialProfile | None,
+        typer.Option(
+            help="Material profile.",
+            parser=partial(profile_parser, TypeAdapter(PrusaMaterialProfile)),
+        ),
     ] = None,
     print_profile: Annotated[
-        str | None, typer.Option(help="Print profile.")
+        PrusaProcessProfile | None,
+        typer.Option(
+            help="Print profile.",
+            parser=partial(profile_parser, TypeAdapter(PrusaProcessProfile)),
+        ),
     ] = None,
     layer_height: Annotated[
         float | None, typer.Option(help="Layer height in mm.")
@@ -532,13 +553,25 @@ def prusa_sla_operation(
         str | None, typer.Option(help="Model transformations as JSON.")
     ] = None,
     printer_profile: Annotated[
-        str | None, typer.Option(help="Printer profile.")
+        PrusaPrinterProfile | None,
+        typer.Option(
+            help="Printer profile.",
+            parser=partial(profile_parser, TypeAdapter(PrusaPrinterProfile)),
+        ),
     ] = None,
     material_profile: Annotated[
-        str | None, typer.Option(help="Material profile.")
+        PrusaMaterialProfile | None,
+        typer.Option(
+            help="Material profile.",
+            parser=partial(profile_parser, TypeAdapter(PrusaMaterialProfile)),
+        ),
     ] = None,
     print_profile: Annotated[
-        str | None, typer.Option(help="Print profile.")
+        PrusaProcessProfile | None,
+        typer.Option(
+            help="Print profile.",
+            parser=partial(profile_parser, TypeAdapter(PrusaProcessProfile)),
+        ),
     ] = None,
     layer_height: Annotated[
         float | None, typer.Option(help="Layer height in mm.")
@@ -609,8 +642,11 @@ def orca_operation(
         ),
     ] = None,
     filament: Annotated[
-        list[str] | None,
-        typer.Option(help="Filament profiles; repeat for each slot."),
+        list[MaterialProfile] | None,
+        typer.Option(
+            help="Filament profiles; repeat for each slot.",
+            parser=partial(profile_parser, TypeAdapter(MaterialProfile)),
+        ),
     ] = None,
     material_assignment: Annotated[
         list[str] | None,
@@ -619,7 +655,11 @@ def orca_operation(
         ),
     ] = None,
     process: Annotated[
-        str | None, typer.Option(help="Print process profile.")
+        ProcessProfile | None,
+        typer.Option(
+            help="Print process profile.",
+            parser=partial(profile_parser, TypeAdapter(ProcessProfile)),
+        ),
     ] = None,
     layer_height: Annotated[
         float | None, typer.Option(help="Layer height in mm.")
@@ -694,7 +734,9 @@ def orca_operation(
                 base.model_copy(
                     update={
                         "profile": family,
-                        "printer": printer or base.printer,
+                        "printer": printer
+                        if printer is not None
+                        else base.printer,
                     }
                 ).model_dump_json(exclude_unset=True)
             )
@@ -739,7 +781,7 @@ def orca_operation(
                 )
                 if transform is not None
                 else base.transform_options,
-                "printer": printer or base.printer,
+                "printer": printer if printer is not None else base.printer,
                 "filaments": filament,
                 "material_assignments": [
                     OrcaMaterialAssignment.model_validate_json(item)
@@ -750,6 +792,9 @@ def orca_operation(
                 "process": process,
                 "plate_id": plate_id,
                 "outputdir": output_directory,
+                "gcode_3mf": output.name.lower().endswith(GCODE_3MF_SUFFIX)
+                if output and not output.is_dir()
+                else base.gcode_3mf,
                 "process_options": process_overrides,
                 "filament_options": filament_overrides,
             }

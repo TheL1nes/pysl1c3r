@@ -10,9 +10,14 @@ from uuid import uuid4
 
 from pydantic import TypeAdapter, ValidationError
 
-from pysl1c3r.core import PrintTechnology, get_orca_slicer_system_files
+from pysl1c3r.core import (
+    ORCA_SLICER_SYSTEM_PATH,
+    PrintTechnology,
+    get_orca_slicer_system_files,
+)
 from pysl1c3r.core.catalog import ORCA, bundle
 from pysl1c3r.core.consts.common import (
+    GCODE_3MF_SUFFIX,
     STEP_SUFFIXES,
     STL_SUFFIX,
     THREE_MF_EXTENSION,
@@ -398,18 +403,31 @@ class OrcaSlicerSlicer(
         effective = self.resolve_settings(settings)
         plate, plate_instances = project_plate(files, effective.plate_id)
         directory = effective.outputdir or Path(gettempdir())
-        output = (directory / f"{uuid4().hex}.gcode").resolve()
+        suffix = GCODE_3MF_SUFFIX if effective.gcode_3mf else ".gcode"
+        if effective.gcode_3mf and not hasattr(orca, "GCODE_3MF"):
+            raise ValueError(
+                "Rebuild the OrcaSlicer binding for G-code 3MF export"
+            )
+        output = (directory / f"{uuid4().hex}{suffix}").resolve()
         transforms_json = native_transforms(effective.transform_options)
         with generate_orca_slicer_slice_files(effective) as profiles:
             with orca_errors():
                 result = orca.run(
                     [str(file.resolve()) for file in files],
-                    self.options_configuration(settings, profiles),
+                    self.options_configuration(
+                        settings,
+                        profiles,
+                        default_filaments=effective.gcode_3mf
+                        and all(
+                            file.suffix.lower() != THREE_MF_EXTENSION
+                            for file in files
+                        ),
+                    ),
                     [str(file.resolve()) for file in profiles if file],
                     transforms_json,
                     PrintTechnology.FDM,
                     str(output),
-                    "",
+                    str(ORCA_SLICER_SYSTEM_PATH) if effective.gcode_3mf else "",
                     self.slicer_settings.threads,
                     self.slicer_settings.release_memory,
                     sum(file is not None for file in profiles[2:]),
@@ -477,6 +495,8 @@ class OrcaSlicerSlicer(
         self,
         settings: OrcaSlicerSliceSettingsType | None,
         profiles: tuple[Path | None, ...] = (),
+        *,
+        default_filaments: bool = False,
     ) -> str:
         options = {}
         if profiles:
@@ -486,7 +506,9 @@ class OrcaSlicerSlicer(
                 options["printer_settings_id"] = effective.printer
             if 1 in priorities and effective.process is not None:
                 options["print_settings_id"] = effective.process
-            if 2 in priorities and effective.filaments is not None:
+            if (
+                default_filaments or 2 in priorities
+            ) and effective.filaments is not None:
                 options["filament_settings_id"] = effective.filaments
                 options["filament_ids"] = [
                     TypeAdapter(str | None).validate_python(

@@ -10,6 +10,7 @@ import sysconfig
 from pathlib import Path
 from threading import Thread
 from typing import Literal
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 import pytest
@@ -34,7 +35,13 @@ from pysl1c3r.cli.slicers import (
     settings_schema,
 )
 from pysl1c3r.core.catalog import ORCA, PRUSA, bundle, preset
-from pysl1c3r.schemas.engines.auto import AutoSliceSettings, PrinterProfile
+from pysl1c3r.engines.orca_slicer import orca
+from pysl1c3r.schemas.engines.auto import (
+    AutoSliceSettings,
+    MaterialProfile,
+    PrinterProfile,
+    ProcessProfile,
+)
 from pysl1c3r.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
@@ -2197,6 +2204,27 @@ def test_orca_rejects_unknown_printer(model: Path) -> None:
     assert "Invalid value" in result.output
 
 
+@pytest.mark.parametrize(
+    ("backend", "option"),
+    [
+        ("prusa-fdm", "--printer-profile"),
+        ("prusa-sla", "--material-profile"),
+        ("prusa-fdm", "--print-profile"),
+        ("orca", "--filament"),
+        ("orca", "--process"),
+    ],
+)
+def test_backend_rejects_unknown_profile(
+    backend: str, option: str, model: Path
+) -> None:
+    result = CliRunner().invoke(
+        app, ["slicer", backend, "estimate", str(model), option, "unknown"]
+    )
+    assert result.exit_code == 2
+    assert "Invalid value" in result.output
+    assert len(result.output) < 800
+
+
 def test_auto_rejects_unknown_python_settings() -> None:
     # when / then
     with pytest.raises(ValidationError, match="supports_typo"):
@@ -2972,6 +3000,37 @@ def test_printer_catalog() -> None:
     assert preset("orca", "BBL", "filament", "FusRock ABS-GF @System")
 
 
+def test_profile_schemas_include_complete_catalogs() -> None:
+    # given
+    cases = (
+        (
+            TypeAdapter(PrinterProfile),
+            set(ORCA["machine"])
+            | set(PRUSA["printer"])
+            | set(PRUSA["sla_printer"]),
+        ),
+        (
+            TypeAdapter(MaterialProfile),
+            set(ORCA["filament"])
+            | set(PRUSA["filament"])
+            | set(PRUSA["sla_material"]),
+        ),
+        (
+            TypeAdapter(ProcessProfile),
+            set(ORCA["process"])
+            | set(PRUSA["print"])
+            | set(PRUSA["sla_print"]),
+        ),
+    )
+    # when / then
+    for adapter, names in cases:
+        schema = adapter.json_schema()
+        assert names <= set(schema["enum"])
+        assert schema["type"] == "string"
+        with pytest.raises(ValidationError):
+            adapter.validate_python("Unknown profile")
+
+
 @pytest.mark.parametrize(
     ("printer", "message"),
     [
@@ -3255,19 +3314,105 @@ def test_slice_settings_without_directory(
     assert Path(json.loads(result.stdout)["output_path"]).parent == tmp_path
 
 
+@pytest.mark.parametrize("backend", ["orca", "auto"])
+def test_x1c_gcode_3mf(backend: str, model: Path, tmp_path: Path) -> None:
+    # given
+    target = tmp_path / "print.gcode.3mf"
+    # when
+    result = CliRunner().invoke(
+        app,
+        [
+            "--json",
+            "slicer",
+            backend,
+            "slice",
+            str(model),
+            "--printer",
+            "Bambu Lab X1 Carbon 0.4 nozzle",
+            "--output",
+            str(target),
+        ],
+    )
+    # then
+    assert result.exit_code == 0, result.output
+    assert Path(json.loads(result.stdout)["output_path"]) == target
+    with ZipFile(target) as archive:
+        assert archive.testzip() is None
+        assert b"G1 " in archive.read("Metadata/plate_1.gcode")
+        assert archive.read("Metadata/plate_1.png").startswith(b"\x89PNG")
+        plate = ElementTree.fromstring(
+            archive.read("Metadata/slice_info.config")
+        ).find("plate")
+        assert plate is not None
+        metadata = {
+            item.attrib["key"]: item.attrib["value"]
+            for item in plate.findall("metadata")
+        }
+        assert metadata["printer_model_id"] == "BL-P001"
+        assert float(metadata["prediction"]) > 0
+        assert float(metadata["weight"]) > 0
+        filament = plate.find("filament[@type='PLA']")
+        assert filament is not None and filament.attrib["tray_info_idx"]
+
+
+def test_old_binding_cannot_write_raw_gcode_as_3mf(
+    model: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    monkeypatch.delattr(orca, "GCODE_3MF")
+    target = tmp_path / "print.gcode.3mf"
+    # when
+    result = CliRunner().invoke(
+        app, ["slicer", "orca", "slice", str(model), "--output", str(target)]
+    )
+    # then
+    assert result.exit_code and "Rebuild" in result.output
+    assert not target.exists()
+
+
+def test_auto_rejects_gcode_archive_for_prusa(
+    model: Path, tmp_path: Path
+) -> None:
+    # given
+    target = tmp_path / "print.gcode.3mf"
+    # when
+    result = CliRunner().invoke(
+        app,
+        [
+            "slicer",
+            "auto",
+            "slice",
+            str(model),
+            "--printer",
+            "Bambu Lab P1P",
+            "--output",
+            str(target),
+        ],
+    )
+    # then
+    assert result.exit_code and "requires OrcaSlicer" in result.output
+    assert not target.exists()
+
+
 def test_output_errors(model: Path, tmp_path: Path) -> None:
     # given
     runner = CliRunner()
     target = tmp_path / "file.gcode"
     target.write_text("original")
+    existing = set(tmp_path.glob("*.gcode"))
     args = ["slicer", "orca", "slice", str(model), "--output"]
     # when
     collision = runner.invoke(app, [*args, str(target)])
+    retained = set(tmp_path.glob("*.gcode")) - existing
     wrong = runner.invoke(app, [*args, str(tmp_path / "bad.png")])
     conflict = runner.invoke(app, [*args, ".", "--output-directory", "."])
     invalid = runner.invoke(app, ["tool", "processes", "model.stl", "PLA"])
     # then
     assert collision.exit_code and target.read_text() == "original"
+    assert len(retained) == 1 and next(iter(retained)).stat().st_size
     assert "Expected a .gcode" in wrong.output
+    assert Path(
+        wrong.output.split("sliced file saved at ", 1)[1].strip()
+    ).is_file()
     assert "without --output-directory" in conflict.output
     assert "Expected a 3MF" in invalid.output

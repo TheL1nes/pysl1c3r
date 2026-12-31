@@ -11,7 +11,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from pysl1c3r import DragonfruitSlicer, Slicer
 from pysl1c3r.core import BaseSlicerError
-from pysl1c3r.core.consts.common import THREE_MF_EXTENSION
+from pysl1c3r.core.consts.common import GCODE_3MF_SUFFIX, THREE_MF_EXTENSION
 from pysl1c3r.schemas.engines.auto import (
     AutoSliceSettings,
     MaterialProfile,
@@ -64,7 +64,9 @@ def matching_profiles(
     if printer is None:
         embedded, _ = slicer.project_printer(files, None)
         name = embedded and (embedded.profile or embedded.model)
-        printer = profile_parser(TypeAdapter(PrinterProfile), name or "")
+        printer = profile_parser(
+            TypeAdapter[PrinterProfile](PrinterProfile), name or ""
+        )
     if isinstance(engine, DragonfruitSlicer):
         return []
     names = engine.slicer.compatible_profiles(printer, materials=materials)
@@ -262,6 +264,11 @@ def auto_operation(
             supports=supports,
             plate_id=plate_id,
             output_directory=output_directory,
+            gcode_3mf=bool(
+                output
+                and not output.is_dir()
+                and output.name.lower().endswith(GCODE_3MF_SUFFIX)
+            ),
             material_profile=material_profile,
             process_profile=process_profile,
         )

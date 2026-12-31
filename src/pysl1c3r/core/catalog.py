@@ -1,10 +1,11 @@
 from functools import lru_cache
-from typing import Annotated, Literal
+from typing import Literal
 from zipfile import ZipFile
 
 from pydantic import AfterValidator, TypeAdapter
 
 from .consts.core import PATH_TO_RESOURCES
+from .types.catalog_profiles import CatalogPrinter
 
 __all__ = ["ORCA", "PRUSA", "CatalogPrinter", "preset", "registered"]
 
@@ -36,9 +37,6 @@ def registered(*kinds: dict[str, str]) -> AfterValidator:
         return name
 
     return AfterValidator(validate)
-
-
-type CatalogPrinter = Annotated[str, registered(ORCA["machine"])]
 
 
 def preset(engine: Engine, vendor: str, kind: str, name: str) -> Data:

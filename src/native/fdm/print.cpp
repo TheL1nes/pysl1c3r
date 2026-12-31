@@ -2,6 +2,9 @@
 #include "libslic3r/GCode.hpp"
 #include "libslic3r/Print.hpp"
 #ifndef PRUSA
+#include "libslic3r/Format/bbs_3mf.hpp"
+#include "libslic3r/Utils.hpp"
+#include <filesystem>
 #include <algorithm>
 #include <cmath>
 #endif
@@ -132,6 +135,15 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
     if (print.empty()) throw std::runtime_error("Empty print");
     print.process();
     GCodeProcessorResult result;
+    std::string gcode = output;
+#ifndef PRUSA
+    const bool archive = std::filesystem::path(output).extension() == ".3mf";
+    if (archive) gcode += ".gcode";
+    ScopeGuard cleanup([&] {
+        std::error_code ec;
+        if (archive) std::filesystem::remove(gcode, ec);
+    });
+#endif
     if (output.empty()) {
 #ifdef PRUSA
         GCodeGenerator generator(&print);
@@ -139,7 +151,7 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
         GCode generator;
 #endif
         generator.estimate(&print, result);
-    } else print.export_gcode(output, &result);
+    } else print.export_gcode(gcode, &result);
 #ifdef PRUSA
     const auto& stats = print.print_statistics();
     estimate.material_ml = stats.total_extruded_volume / 1000.;
@@ -177,6 +189,26 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
             model_ml * density, model_ml, support_ml * density, support_ml});
     }
     estimate.estimated_print_time = stats.modes[static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Normal)].time;
+    if (archive) {
+        PlateData plate;
+        plate.plate_index = 0;
+        plate.gcode_file = gcode;
+        plate.is_sliced_valid = true;
+        plate.gcode_prediction = std::to_string(int(estimate.estimated_print_time));
+        plate.gcode_weight = std::to_string(estimate.material_g);
+        plate.first_layer_time = std::to_string(result.initial_layer_time);
+        plate.is_support_used = print.is_support_used();
+        plate.toolpath_outside = result.toolpath_outside;
+        plate.is_label_object_enabled = result.label_object_enabled;
+        plate.timelapse_warning_code = result.timelapse_warning_code;
+        plate.limit_filament_maps = result.limit_filament_maps;
+        plate.layer_filaments = result.layer_filaments;
+        plate.filament_change_sequence = result.filament_change_sequence;
+        plate.nozzle_change_sequence = result.nozzle_change_sequence;
+        plate.optimal_assignment = result.optimal_assignment;
+        plate.parse_filament_info(&result);
+        export_sliced_plate(model, config, plate, output);
+    }
 #endif
     return estimate;
 }

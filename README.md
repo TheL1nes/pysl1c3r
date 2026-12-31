@@ -31,6 +31,12 @@ uv tool run pysl1c3r tool materials project.3mf PLA
 
 Use `--json` before `tool` or `slicer` for scripts. Generated files default to the current directory. Use `--output` to choose a file or directory.
 
+For a sliced OrcaSlicer archive with G-code, a preview and print metadata, use a `.gcode.3mf` filename. Plain `.gcode` remains the default.
+
+```bash
+uv tool run pysl1c3r slicer orca slice model.stl --printer 'Bambu Lab X1 Carbon 0.4 nozzle' --output model.gcode.3mf
+```
+
 For an STL, find the printer and nozzle first. Filter its processes and materials by name.
 
 ```bash

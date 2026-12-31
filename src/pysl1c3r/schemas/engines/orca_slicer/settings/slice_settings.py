@@ -1,4 +1,4 @@
-from typing import Annotated, Literal, Self
+from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
@@ -6,7 +6,7 @@ from pysl1c3r.core import (
     BaseSliceSettings,
     OrcaSlicerProfileEnum,
 )
-from pysl1c3r.core.catalog import ORCA, CatalogPrinter, registered
+from pysl1c3r.core.catalog import CatalogPrinter
 from pysl1c3r.core.types import (
     OrcaSlcierBBLFilamentProfileType,
     OrcaSlicerBBLPrinterProfileType,
@@ -18,6 +18,7 @@ from pysl1c3r.core.types import (
     OrcaSlicerPrusaPrinterProfileType,
     OrcaSlicerPrusaProcessProfileType,
 )
+from pysl1c3r.core.types.catalog_profiles import CatalogFilament, CatalogProcess
 
 from .mixin import BaseOrcaSlicerSettings
 
@@ -89,8 +90,8 @@ class OrcaCatalogSliceSettings(
     BaseOrcaSlicerSettings[
         OrcaSlicerProfileEnum,
         CatalogPrinter,
-        Annotated[str, registered(ORCA["filament"])],
-        Annotated[str, registered(ORCA["process"])],
+        CatalogFilament,
+        CatalogProcess,
     ],
     BaseSliceSettings,
 ):

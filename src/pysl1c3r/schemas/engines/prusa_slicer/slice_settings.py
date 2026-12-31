@@ -2,12 +2,11 @@ from pydantic import DirectoryPath, Field
 
 from pysl1c3r.core import (
     BaseSliceSettings,
-    PrusaSlicerFDMMaterialProfileType,
-    PrusaSlicerFDMPrinterProfileType,
-    PrusaSlicerFDMPrintProfileType,
-    PrusaSlicerSLAMaterialProfileType,
-    PrusaSlicerSLAPrinterProfileType,
-    PrusaSlicerSLAPrintProfileType,
+)
+from pysl1c3r.core.types.catalog_profiles import (
+    PrusaMaterialProfile,
+    PrusaPrinterProfile,
+    PrusaProcessProfile,
 )
 from pysl1c3r.schemas.engines.prusa_slicer.options.fff_options import (
     AdvancedOptions,
@@ -57,17 +56,13 @@ class PSSliceSettings(BaseSliceSettings):
     plate_id: int | None = Field(default=None, ge=1, le=2147483647)
     options: PrintOptions | None = None
     output: DirectoryPath
-    material_profile: str | None = None
-    print_profile: str | None = None
-    printer_profile: str | None = None
+    material_profile: PrusaMaterialProfile | None = None
+    print_profile: PrusaProcessProfile | None = None
+    printer_profile: PrusaPrinterProfile | None = None
     transform_options: TransformOptions | None = None
 
 
 class PSFDMSliceSettings(PSSliceSettings):
-    material_profile: str | PrusaSlicerFDMMaterialProfileType | None = None
-    print_profile: str | PrusaSlicerFDMPrintProfileType | None = None
-    printer_profile: str | PrusaSlicerFDMPrinterProfileType | None = None
-
     advanced_options: AdvancedOptions | None = None
     bed_misc_options: BedMiscOptions | None = None
     cooling_misc_options: CoolingMiscOptions | None = None
@@ -92,10 +87,6 @@ class PSFDMSliceSettings(PSSliceSettings):
 
 
 class PSSLASliceSettings(PSSliceSettings):
-    material_profile: str | PrusaSlicerSLAMaterialProfileType | None = None
-    print_profile: str | PrusaSlicerSLAPrintProfileType | None = None
-    printer_profile: str | PrusaSlicerSLAPrinterProfileType | None = None
-
     advanced_options: SLAAdvancedOptions | None = None
     hollowing_options: HollowingOptions | None = None
     layers_perimeters_options: LayersPerimetersOptions | None = None

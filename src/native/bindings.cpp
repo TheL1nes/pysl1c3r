@@ -25,6 +25,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
 #endif
     py::register_local_exception<PlacementError>(m, "PlacementError", PyExc_Exception);
 #ifndef PRUSA
+    m.attr("GCODE_3MF") = true;
     py::class_<FilamentUsage>(m, "FilamentUsage", py::module_local())
         .def_readonly("filament_slot", &FilamentUsage::filament_slot)
         .def_readonly("material_g", &FilamentUsage::material_g).def_readonly("material_ml", &FilamentUsage::material_ml)

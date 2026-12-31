@@ -13,6 +13,7 @@ from rich.progress import BarColumn, Progress, TextColumn, TimeElapsedColumn
 from rich.table import Table
 from rich.text import Text
 
+from pysl1c3r.core.consts.common import GCODE_3MF_SUFFIX
 from pysl1c3r.engines.auto import Estimate, Result
 from pysl1c3r.schemas.engines.configuration_validation import (
     ConfigurationValidation,
@@ -86,20 +87,23 @@ def save_slice(
     if not isinstance(result, SliceResult | ResinSlice):
         return
     temporary = result.output_path
-    target = output_path(output or temporary.parent, source, temporary.suffix)
+    suffix = (
+        GCODE_3MF_SUFFIX
+        if temporary.name.endswith(GCODE_3MF_SUFFIX)
+        else temporary.suffix
+    )
+    target = output_path(output or temporary.parent, source, suffix)
     if output is None or output.is_dir():
         for index in count(1):
             if not target.exists():
                 break
-            target = (
-                temporary.parent / f"{source.stem}-{index}{temporary.suffix}"
-            )
-    try:
-        if target.suffix.lower() != temporary.suffix.lower():
-            raise ValueError(f"Expected a {temporary.suffix} output file")
-        link(temporary, target)
-    finally:
-        temporary.unlink()
+            target = temporary.parent / f"{source.stem}-{index}{suffix}"
+    if not target.name.lower().endswith(suffix):
+        raise ValueError(
+            f"Expected a {suffix} output file; sliced file saved at {temporary}"
+        )
+    link(temporary, target)
+    temporary.unlink()
     result.output_path = target.absolute()
 
 
