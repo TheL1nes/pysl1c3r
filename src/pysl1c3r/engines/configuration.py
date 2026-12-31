@@ -1,6 +1,4 @@
-import json
-
-from pydantic import BaseModel, JsonValue, TypeAdapter
+from pydantic import BaseModel
 
 from pysl1c3r.core.schema.mixin import BaseSlicerSchema
 from pysl1c3r.schemas.engines.orca_slicer.options.transform_options import (
@@ -16,28 +14,24 @@ __all__ = ["merge_settings", "native_transforms"]
 def merge_settings[Settings: BaseModel](
     settings: Settings, overrides: BaseModel | None
 ) -> Settings:
-    adapter = TypeAdapter(dict[str, JsonValue])
-    values: dict[str, JsonValue] = {}
-    changes: dict[str, JsonValue] = {}
-    serialized = adapter.validate_json(
-        settings.model_dump_json(exclude_none=True)
+    values = settings.model_dump(exclude_unset=True, exclude_none=True)
+    changes = (
+        overrides.model_dump(exclude_unset=True, exclude_none=True)
+        if overrides is not None
+        else {}
     )
     for source, target in ((settings, values), (overrides, changes)):
         if source is None:
             continue
-        target.update(
-            adapter.validate_json(
-                source.model_dump_json(exclude_unset=True, exclude_none=True)
-            )
-        )
-        for name in type(source).model_fields:
+        # In-place edits of defaults do not mark the parent field as set.
+        for name in type(source).model_fields.keys() - target.keys():
             value = getattr(source, name)
             if isinstance(value, BaseModel):
-                target[name] = adapter.validate_json(
-                    value.model_dump_json(exclude_unset=True, exclude_none=True)
+                target[name] = value.model_dump(
+                    exclude_unset=True, exclude_none=True
                 )
             elif source is settings and isinstance(value, list):
-                target[name] = serialized[name]
+                target[name] = value
     pending = [(values, changes)]
     while pending:
         target, incoming = pending.pop()
@@ -47,7 +41,7 @@ def merge_settings[Settings: BaseModel](
                 pending.append((previous, value))
             elif value is not None:
                 target[name] = value
-    return type(settings).model_validate_json(json.dumps(values))
+    return type(settings).model_validate(values)
 
 
 def native_transforms(
