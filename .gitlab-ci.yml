@@ -365,6 +365,7 @@ github-release:
     - python3 scripts/github_release.py
 
 native-build:
+  resource_group: native-amd64-$SLICER_ENGINE_BACKEND
   stage: native
   timeout: 3h
   retry:
@@ -390,7 +391,7 @@ native-build:
     name: harbor.3dcra.net/dockerhub-proxy/library/ubuntu:24.04
   variables:
     CMAKE_BUILD_PARALLEL_LEVEL: "2"
-    KUBERNETES_CPU_REQUEST: "1"
+    KUBERNETES_CPU_REQUEST: "500m"
     KUBERNETES_CPU_LIMIT: "2"
     KUBERNETES_HELPER_CPU_REQUEST: "100m"
     KUBERNETES_HELPER_CPU_LIMIT: "500m"
@@ -627,6 +628,7 @@ test:
     - if: $CI_COMMIT_TAG
 
 native-build-linux-arm64:
+  resource_group: native-arm64-$SLICER_ENGINE_BACKEND
   extends: native-build
   tags: [pysl1c3r-linux-arm64]
   image: ubuntu:24.04
