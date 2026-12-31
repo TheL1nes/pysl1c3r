@@ -168,6 +168,8 @@ Estimate fdm(Slic3r::Model& model, Slic3r::DynamicPrintConfig& config, const std
         }
     }
 #else
+    for (const auto& warning : result.warnings)
+        estimate.warnings.push_back({warning.level, warning.msg, warning.error_code});
     const auto& stats = result.print_statistics;
     auto material = [&](const auto& volumes, double& ml, double& grams) {
         for (const auto& [extruder, volume] : volumes) {

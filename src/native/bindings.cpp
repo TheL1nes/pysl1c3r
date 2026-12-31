@@ -14,18 +14,25 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         throw std::runtime_error("Failed to register OCCT shutdown");
 #endif
 #ifdef PRUSA
-    m.def("render_gcode_layer", [](const std::string& file, unsigned int layer, int width, int height) {
-        std::string png;
+    m.def("render_gcode_layer", [](const std::string& file, const std::vector<unsigned int>& layers, int width, int height, const std::string& palette, const std::string& view, const std::vector<std::string>& roles, bool travel, bool overlay) {
+        GCodePreview preview;
         {
             py::gil_scoped_release release;
-            png = render_gcode_layer(file, layer, width, height);
+            preview = render_gcode_layer(file, layers, width, height, palette, view, roles, travel, overlay);
         }
-        return py::bytes(png);
+        py::list images;
+        for (const auto& png : preview.images) images.append(py::bytes(png));
+        return py::make_tuple(images, preview.legend, preview.lengths);
     });
 #endif
     py::register_local_exception<PlacementError>(m, "PlacementError", PyExc_Exception);
 #ifndef PRUSA
     m.attr("GCODE_3MF") = true;
+    py::class_<OrcaWarning>(m, "OrcaWarning", py::module_local())
+        .def_readonly("level", &OrcaWarning::level)
+        .def_readonly("message", &OrcaWarning::message)
+        .def_readonly("code", &OrcaWarning::code)
+        .def_property_readonly("source", [](const OrcaWarning&) { return "native"; });
     py::class_<FilamentUsage>(m, "FilamentUsage", py::module_local())
         .def_readonly("filament_slot", &FilamentUsage::filament_slot)
         .def_readonly("material_g", &FilamentUsage::material_g).def_readonly("material_ml", &FilamentUsage::material_ml)
@@ -41,6 +48,7 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         .def_readonly("support_material_g", &Estimate::support_material_g)
         .def_readonly("support_material_ml", &Estimate::support_material_ml)
 #ifndef PRUSA
+        .def_readonly("warnings", &Estimate::warnings)
         .def_readonly("filaments", &Estimate::filaments)
 #endif
         ;

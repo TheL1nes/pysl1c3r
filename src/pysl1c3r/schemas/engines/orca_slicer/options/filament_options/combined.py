@@ -12,7 +12,9 @@ from .temperature_options import TemperatureOptions
 __all__ = ["OrcaSlicerFilamentOptions"]
 
 
-class OrcaSlicerFilamentOptions(BaseModel):
+class OrcaSlicerFilamentOptions(
+    BaseModel, extra="forbid", validate_assignment=True, validate_default=True
+):
     """Combined filament options for OrcaSlicer.
 
     Aggregates all filament option categories and provides a single to_dict()

@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <map>
 #include <optional>
 #include <string>
 #include <stdexcept>
@@ -8,10 +9,19 @@
 
 namespace slicer_engine {
 #ifdef PRUSA
-std::string render_gcode_layer(const std::string& file, unsigned int layer, int width, int height);
+struct GCodePreview {
+    std::vector<std::string> images;
+    std::map<unsigned int, std::map<std::string, double>> lengths;
+    std::map<std::string, std::array<unsigned char, 3>> legend;
+};
+GCodePreview render_gcode_layer(const std::string& file, const std::vector<unsigned int>& layers, int width, int height, const std::string& palette, const std::string& view, const std::vector<std::string>& roles, bool travel, bool overlay);
 #endif
 struct PlacementError : std::runtime_error { using std::runtime_error::runtime_error; };
 #ifndef PRUSA
+struct OrcaWarning {
+    int level;
+    std::string message, code;
+};
 struct FilamentUsage {
     size_t filament_slot;
     double material_g, material_ml, model_material_g, model_material_ml, support_material_g, support_material_ml;
@@ -23,6 +33,7 @@ struct Estimate {
     double support_material_g = 0, support_material_ml = 0;
 #ifndef PRUSA
     std::vector<FilamentUsage> filaments;
+    std::vector<OrcaWarning> warnings;
 #endif
 };
 struct Result {

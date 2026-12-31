@@ -101,7 +101,7 @@ class Estimate(PrintEstimate):
         return self
 
 
-class SliceJob(BaseModel):
+class SliceJob(BaseModel, validate_assignment=True, validate_default=True):
     model_config: ClassVar[ConfigDict] = ConfigDict(
         extra="forbid", allow_inf_nan=False
     )

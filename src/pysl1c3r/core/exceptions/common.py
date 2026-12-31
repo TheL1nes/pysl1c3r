@@ -43,7 +43,14 @@ class BaseSlicerError(Exception):
         self.slicer_warnings = slicer_warnings
 
     def __str__(self) -> str:
-        return f"Exception from Slicer (status_code={self.status_code}) ({self.slicer_steps}) ({self.slicer_warnings}): {self.detail}"
+        details = self.detail or self.comment or type(self).__name__
+        if self.status_code is not None:
+            details += f" (status_code={self.status_code})"
+        if self.slicer_steps:
+            details += f" steps={self.slicer_steps}"
+        if self.slicer_warnings:
+            details += f" warnings={self.slicer_warnings}"
+        return details
 
 
 class Export3MFError(BaseSlicerError):

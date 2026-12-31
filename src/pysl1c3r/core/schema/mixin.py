@@ -19,7 +19,9 @@ def base_validate_model_before_init[T](data: T) -> T:
     return data
 
 
-class BaseSlicerSchema(BaseModel):
+class BaseSlicerSchema(
+    BaseModel, extra="forbid", validate_assignment=True, validate_default=True
+):
     params_priority_: int = Field(ge=1)
 
     @model_validator(mode="before")

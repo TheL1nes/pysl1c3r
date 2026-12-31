@@ -9,6 +9,7 @@ from pysl1c3r.core import NativeSlicerError
 from pysl1c3r.core.types.orca_slicer.bbl import OrcaSlcierBBLFilamentProfileType
 from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaMaterialAssignment,
+    OrcaSlicerBBLSlicerSettings,
     OrcaSlicerBBLSliceSettings,
     OrcaSlicerPrusaSlicerSettings,
     OrcaSlicerPrusaSliceSettings,
@@ -122,12 +123,23 @@ def test_orca_assigns_materials_to_objects(tmp_path: Path) -> None:
         ],
     )
     engine = OrcaSlicer()
-    estimate = engine.estimate(*files, settings=settings)
+    report = engine.resolve_configuration(*files, settings=settings)
+    assert report.requested.nozzle_temperature == [230]
+    assert report.effective.nozzle_temperature == [230, 230]
+    assert "nozzle_temperature" not in report.conflicts
+    estimate = report.estimate
     assert {item.filament_slot for item in estimate.filaments} == {1, 2}
     result = engine.slice(*files, settings=settings)
     assert result.settings.filament_density == pytest.approx([1.24, 1.27])
     assert result.settings.nozzle_temperature == [230, 230]
     assert settings.options is not None
+    settings.options.filament_colour = ["#FFFFFF", "#FF99CC"]
+    settings.filament_options = OrcaSlicerFilamentOptions(
+        temperature=TemperatureOptions(nozzle_temperature=[220, 255])
+    )
+    per_slot = engine.slice(*files, settings=settings)
+    assert per_slot.settings.nozzle_temperature == [220, 255]
+    assert per_slot.settings.filament_colour == ["#FFFFFF", "#FF99CC"]
     settings.options.nozzle_temperature = [225, 230]
     assert engine.slice(
         *files, settings=settings
@@ -346,3 +358,23 @@ def test_orca_preserves_project_material_assignments(tmp_path: Path) -> None:
     assert {item.filament_slot for item in selected.filaments} == {1, 2, 3, 4}
     assert selected.material_g == pytest.approx(result.estimate.material_g)
     assert project.read_bytes() == original
+
+
+def test_configuration_evidence(model: Path) -> None:
+    # given
+    engine = OrcaSlicer(
+        slicer_settings=OrcaSlicerBBLSlicerSettings(
+            options=PrintOptions(enable_support=False)
+        )
+    )
+    settings = OrcaSlicerBBLSliceSettings.model_validate(
+        {"process_options": {"support": {"enable_support": True}}}
+    )
+    # when
+    report = engine.resolve_configuration(model, settings=settings)
+    # then
+    assert report.requested.enable_support and report.effective.enable_support
+    assert report.estimate.support_material_g == 0
+    assert report.sources["enable_support"] == "operation"
+    assert report.overridden == ["enable_support"]
+    assert report.conflicts == []

@@ -48,6 +48,7 @@ __all__ = [
     "Project3MFSource",
     "Project3MFTransform",
     "Project3MFUnit",
+    "SliceWarning",
 ]
 
 
@@ -350,6 +351,14 @@ class Project3MFSavedMaterial(BaseSlicerResult):
     material_g: float | None = Field(default=None, ge=0)
 
 
+class SliceWarning(BaseSlicerResult):
+    source: Literal["slice_info", "native"]
+    plate_id: int | None = Field(default=None, ge=1)
+    code: str | None = None
+    level: int | None = None
+    message: str
+
+
 class Project3MFSavedEstimate(BaseSlicerResult):
     model_config: ClassVar[ConfigDict] = ConfigDict(
         extra="forbid", allow_inf_nan=False
@@ -359,6 +368,7 @@ class Project3MFSavedEstimate(BaseSlicerResult):
     plate_id: int = Field(ge=1)
     estimated_print_time: float | None = Field(default=None, ge=0)
     material_g: float | None = Field(default=None, ge=0)
+    warnings: list[SliceWarning] = Field(default_factory=list)
     materials: list[Project3MFSavedMaterial] = Field(default_factory=list)
 
 

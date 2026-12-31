@@ -1,11 +1,12 @@
 import json
 from functools import partial
 from pathlib import Path
+from re import fullmatch
 from tempfile import gettempdir
 from typing import Annotated, Literal
 
 import typer
-from pydantic import JsonValue, TypeAdapter
+from pydantic import TypeAdapter
 
 from pysl1c3r import (
     DragonfruitSlicer,
@@ -26,13 +27,14 @@ from pysl1c3r.core.types.catalog_profiles import (
     PrusaPrinterProfile,
     PrusaProcessProfile,
 )
+from pysl1c3r.core.utils.orca_slicer import orca_profile
 from pysl1c3r.engines.configuration import merge_settings
 from pysl1c3r.schemas.engines.auto import (
     MaterialProfile,
     ProcessProfile,
 )
 from pysl1c3r.schemas.engines.configuration_validation import (
-    ConfigurationValidation,
+    ConfigurationCheck,
 )
 from pysl1c3r.schemas.engines.dragonfruit import DragonfruitSliceSettings
 from pysl1c3r.schemas.engines.dragonfruit.models import (
@@ -63,6 +65,9 @@ from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
 )
 from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
     SupportOptions as OrcaSupportOptions,
+)
+from pysl1c3r.schemas.engines.orca_slicer.options.process_options.support_options import (
+    SupportType,
 )
 from pysl1c3r.schemas.engines.orca_slicer.options.transform_options import (
     TransformOptions as OrcaTransformOptions,
@@ -102,9 +107,14 @@ from pysl1c3r.schemas.engines.prusa_slicer.options.transform_options import (
 from .auto import auto_commands, profile_parser
 from .output import (
     Output,
+    Overwrite,
+    RequiredChecks,
+    Strict,
     display,
+    failure,
     output_path,
     progress,
+    report,
     save_slice,
     saved,
     slice_directory,
@@ -184,7 +194,7 @@ def export_project(
             )
         )
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -224,7 +234,7 @@ def preview_layers(
                 stream.write(image)
         saved(*(output_directory / f"layer-{layer}.png" for layer in images))
     except (BaseSlicerError, OSError, OverflowError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -251,7 +261,7 @@ def create_project(
             )
         saved(result)
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -261,6 +271,13 @@ def create_project(
 @dragonfruit_commands.command("settings-schema")
 def settings_schema(
     ctx: typer.Context,
+    search: Annotated[
+        str | None, typer.Option(help="Find fields by name.")
+    ] = None,
+    group: Annotated[
+        str | None,
+        typer.Option(help="Restrict results to a schema definition."),
+    ] = None,
 ) -> None:
     """Print the JSON schema of the existing slice settings model."""
     slicer = selected_backend(ctx)
@@ -275,6 +292,23 @@ def settings_schema(
             schema = DragonfruitSliceSettings.model_json_schema()
         case _:
             raise typer.BadParameter("A slicer must be selected")
+    if search or group:
+        query = (search or "").casefold()
+        schema = {
+            name: matches
+            for name, definition in {
+                "root": schema,
+                **schema.get("$defs", {}),
+            }.items()
+            if group is None or group == name
+            if (
+                matches := {
+                    key: field
+                    for key, field in definition.get("properties", {}).items()
+                    if query in key.casefold()
+                }
+            )
+        }
     typer.echo(json.dumps(schema, indent=2))
 
 
@@ -296,7 +330,7 @@ def info(
             )
         )
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -350,6 +384,9 @@ def orca_group_options(
 def prusa_operation(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    overwrite: Overwrite = False,
+    strict: Strict = False,
+    require_check: RequiredChecks = None,
     settings: Annotated[
         Path | None, typer.Option(help="JSON slice settings file.")
     ] = None,
@@ -410,8 +447,12 @@ def prusa_operation(
     """Slice, estimate, or validate using PrusaSlicer."""
     backend = selected_backend(ctx)
     operation = selected_operation(ctx)
+    if (strict or require_check) and operation != "validate-configuration":
+        raise typer.BadParameter(
+            "Validation flags require validate-configuration"
+        )
     output_directory = slice_directory(
-        operation, output, output_directory, settings
+        operation, output, output_directory, settings, overwrite
     )
     if all(
         value is None
@@ -430,7 +471,15 @@ def prusa_operation(
             output_directory,
         )
     ):
-        run(backend, files, settings, operation)
+        run(
+            backend,
+            files,
+            settings,
+            operation,
+            overwrite=overwrite,
+            strict=strict,
+            require_check=require_check,
+        )
         return
     try:
         data = settings.read_bytes() if settings is not None else None
@@ -526,13 +575,15 @@ def prusa_operation(
         run(
             backend,
             files,
-            None,
+            merged,
             operation,
-            merged.model_dump_json(exclude_unset=True).encode(),
             output=output,
+            overwrite=overwrite,
+            strict=strict,
+            require_check=require_check,
         )
     except (OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -542,6 +593,9 @@ def prusa_operation(
 def prusa_sla_operation(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    overwrite: Overwrite = False,
+    strict: Strict = False,
+    require_check: RequiredChecks = None,
     settings: Annotated[
         Path | None, typer.Option(help="JSON slice settings file.")
     ] = None,
@@ -604,8 +658,134 @@ def prusa_sla_operation(
         supports=supports,
         plate_id=plate_id,
         output=output,
+        overwrite=overwrite,
+        strict=strict,
+        require_check=require_check,
         output_directory=output_directory,
     )
+
+
+OrcaBed = Literal[
+    "Cool Plate",
+    "Default Plate",
+    "Engineering Plate",
+    "High Temp Plate",
+    "Supertack Plate",
+    "Textured Cool Plate",
+    "Textured PEI Plate",
+]
+
+
+def validate_orca_nozzle(
+    merged: OrcaSlicerSliceSettingsType, nozzle: float | None
+) -> None:
+    if nozzle is None:
+        return
+    if not merged.printer:
+        raise ValueError("--nozzle requires a printer profile")
+    machine = orca_profile(
+        merged.profile, merged.printer, "machine", merged.printer
+    )
+    diameters = TypeAdapter(list[float]).validate_python(
+        machine.get("nozzle_diameter")
+    )
+    if (
+        merged.options
+        and "nozzle_diameter" in merged.options.model_fields_set
+        and merged.options.nozzle_diameter != diameters
+    ):
+        raise ValueError("Nozzle override conflicts with the printer profile")
+    if set(diameters) != {nozzle}:
+        raise ValueError("--nozzle conflicts with the printer profile")
+
+
+def apply_orca_options(
+    merged: OrcaSlicerSliceSettingsType,
+    bed_type: OrcaBed | None,
+    color: list[str] | None,
+    support_type: SupportType | None,
+    supports: bool | None,
+) -> None:
+    if support_type and supports is False:
+        raise ValueError("--support-type conflicts with --no-supports")
+    if bed_type or color:
+        native = merged.options or OrcaPrintOptions()
+        if bed_type:
+            native.curr_bed_type = bed_type
+        if color:
+            if any(not fullmatch(r"#[0-9a-fA-F]{6}", item) for item in color):
+                raise ValueError("Expected #RRGGBB for --color")
+            if merged.filaments and len(color) != len(merged.filaments):
+                raise ValueError("Provide one --color per filament")
+            native.filament_colour = color
+        merged.options = native
+
+
+def orca_for_settings(orca: OrcaSlicerSliceSettingsType | None) -> OrcaSlicer:
+    return (
+        OrcaSlicer(
+            slicer_settings=OrcaCatalogSlicerSettings(printer=orca.printer)
+            if isinstance(orca, OrcaCatalogSliceSettings)
+            else TypeAdapter(OrcaSlicerSlicerSettingsType).validate_python(
+                {"profile": orca.profile}
+            )
+        )
+        if orca is not None
+        else OrcaSlicer()
+    )
+
+
+@orca_commands.command("resolve-configuration")
+def resolve_configuration(
+    files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    settings: Annotated[
+        Path | None, typer.Option(help="JSON slice settings.")
+    ] = None,
+    compare: Annotated[
+        Path | None,
+        typer.Option(help="Second JSON settings file for the same models."),
+    ] = None,
+) -> None:
+    """Compare requested options with Orca's snapshot without exporting files."""
+    try:
+        adapter = TypeAdapter(OrcaSlicerSliceSettingsType)
+        base = (
+            adapter.validate_json(settings.read_bytes(), extra="forbid")
+            if settings
+            else None
+        )
+        report_data = orca_for_settings(base).resolve_configuration(
+            *files, settings=base
+        )
+        conflicts = set(report_data.conflicts)
+        if compare:
+            variant = adapter.validate_json(
+                compare.read_bytes(), extra="forbid"
+            )
+            other = orca_for_settings(variant).resolve_configuration(
+                *files, settings=variant
+            )
+            conflicts.update(other.conflicts)
+            payload = report_data.compare(other).model_dump_json(
+                exclude_unset=True
+            )
+        else:
+            payload = report_data.model_dump_json(exclude_unset=True)
+        if conflicts:
+            display(
+                json.dumps(
+                    {
+                        "code": "CONFIGURATION_MISMATCH",
+                        "conflicts": sorted(conflicts),
+                        "report": json.loads(payload),
+                    }
+                )
+            )
+            raise typer.Exit(1)
+        display(payload)
+    except (BaseSlicerError, OSError, ValueError) as error:
+        failure(error)
+        raise typer.Exit(1) from error
 
 
 @orca_commands.command("estimate")
@@ -614,6 +794,9 @@ def prusa_sla_operation(
 def orca_operation(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    overwrite: Overwrite = False,
+    strict: Strict = False,
+    require_check: RequiredChecks = None,
     settings: Annotated[
         Path | None, typer.Option(help="JSON slice settings file.")
     ] = None,
@@ -641,12 +824,33 @@ def orca_operation(
             parser=partial(profile_parser, TypeAdapter(OrcaPrinterProfile)),
         ),
     ] = None,
+    nozzle: Annotated[
+        float | None,
+        typer.Option(
+            min=0.01,
+            help="Require this nozzle diameter in the selected printer profile (mm).",
+        ),
+    ] = None,
     filament: Annotated[
         list[MaterialProfile] | None,
         typer.Option(
+            "--filament",
+            "--material",
             help="Filament profiles; repeat for each slot.",
             parser=partial(profile_parser, TypeAdapter(MaterialProfile)),
         ),
+    ] = None,
+    color: Annotated[
+        list[str] | None,
+        typer.Option(help="Filament #RRGGBB in slot order. Repeat for AMS."),
+    ] = None,
+    bed_type: Annotated[
+        OrcaBed | None,
+        typer.Option(help="Orca build plate."),
+    ] = None,
+    support_type: Annotated[
+        SupportType | None,
+        typer.Option(help="Enable the selected support type."),
     ] = None,
     material_assignment: Annotated[
         list[str] | None,
@@ -657,6 +861,8 @@ def orca_operation(
     process: Annotated[
         ProcessProfile | None,
         typer.Option(
+            "--process",
+            "--quality",
             help="Print process profile.",
             parser=partial(profile_parser, TypeAdapter(ProcessProfile)),
         ),
@@ -686,8 +892,12 @@ def orca_operation(
 ) -> None:
     """Slice, estimate, or validate using OrcaSlicer."""
     operation = selected_operation(ctx)
+    if (strict or require_check) and operation != "validate-configuration":
+        raise typer.BadParameter(
+            "Validation flags require validate-configuration"
+        )
     output_directory = slice_directory(
-        operation, output, output_directory, settings
+        operation, output, output_directory, settings, overwrite
     )
     if all(
         value is None
@@ -698,8 +908,12 @@ def orca_operation(
             process_options,
             filament_options,
             printer,
+            nozzle,
             filament,
             material_assignment,
+            color,
+            bed_type,
+            support_type,
             process,
             layer_height,
             sparse_infill_density,
@@ -709,7 +923,15 @@ def orca_operation(
             output_directory,
         )
     ):
-        run(OrcaSlicer.__name__, files, settings, operation)
+        run(
+            OrcaSlicer.__name__,
+            files,
+            settings,
+            operation,
+            overwrite=overwrite,
+            strict=strict,
+            require_check=require_check,
+        )
         return
     try:
         adapter = TypeAdapter(OrcaSlicerSliceSettingsType)
@@ -752,8 +974,11 @@ def orca_operation(
                 )
                 if sparse_infill_density is not None
                 else None,
-                support=OrcaSupportOptions(enable_support=supports)
-                if supports is not None
+                support=OrcaSupportOptions(
+                    enable_support=True if support_type else supports,
+                    support_type=support_type,
+                )
+                if supports is not None or support_type
                 else None,
             )
             if any(
@@ -763,6 +988,7 @@ def orca_operation(
                     wall_loops,
                     sparse_infill_density,
                     supports,
+                    support_type,
                 )
             )
             else None
@@ -817,16 +1043,20 @@ def orca_operation(
             (filament_overrides or OrcaSlicerFilamentOptions()).to_dict()
         )
         merged.options = remove_overridden_options(merged.options, overridden)
+        apply_orca_options(merged, bed_type, color, support_type, supports)
+        validate_orca_nozzle(merged, nozzle)
         run(
             OrcaSlicer.__name__,
             files,
-            None,
+            merged,
             operation,
-            merged.model_dump_json(exclude_unset=True).encode(),
             output=output,
+            overwrite=overwrite,
+            strict=strict,
+            require_check=require_check,
         )
     except (OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -836,6 +1066,9 @@ def orca_operation(
 def dragonfruit_operation(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    overwrite: Overwrite = False,
+    strict: Strict = False,
+    require_check: RequiredChecks = None,
     settings: Annotated[
         Path | None, typer.Option(help="JSON slice settings file.")
     ] = None,
@@ -938,8 +1171,12 @@ def dragonfruit_operation(
 ) -> None:
     """Slice, estimate, or validate using Dragonfruit."""
     operation = selected_operation(ctx)
+    if (strict or require_check) and operation != "validate-configuration":
+        raise typer.BadParameter(
+            "Validation flags require validate-configuration"
+        )
     output_directory = slice_directory(
-        operation, output, output_directory, settings
+        operation, output, output_directory, settings, overwrite
     )
     values = {
         "layer_height_mm": layer_height_mm,
@@ -987,7 +1224,15 @@ def dragonfruit_operation(
         and output_directory is None
         and job_options is None
     ):
-        run(DragonfruitSlicer.__name__, files, settings, operation)
+        run(
+            DragonfruitSlicer.__name__,
+            files,
+            settings,
+            operation,
+            overwrite=overwrite,
+            strict=strict,
+            require_check=require_check,
+        )
         return
     try:
         base = (
@@ -1001,10 +1246,8 @@ def dragonfruit_operation(
             base.job = merge_settings(
                 base.job, SliceJob.model_validate_json(job_options)
             )
-        estimate_values: dict[str, JsonValue] = (
-            TypeAdapter(dict[str, JsonValue]).validate_json(
-                base.estimate.model_dump_json(exclude_unset=True)
-            )
+        estimate_values = (
+            base.estimate.model_dump(exclude_unset=True)
             if base.estimate is not None
             else {}
         )
@@ -1031,39 +1274,51 @@ def dragonfruit_operation(
         run(
             DragonfruitSlicer.__name__,
             files,
-            None,
+            merged,
             operation,
-            merged.model_dump_json(exclude_unset=True).encode(),
             output=output,
+            overwrite=overwrite,
+            strict=strict,
+            require_check=require_check,
         )
     except (OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
+
+
+type BackendSettings = (
+    PSFDMSliceSettings
+    | PSSLASliceSettings
+    | OrcaSlicerSliceSettingsType
+    | DragonfruitSliceSettings
+)
+
+
+def read_settings[T: BackendSettings](
+    adapter: TypeAdapter[T], settings: Path | BackendSettings | None
+) -> T | None:
+    if isinstance(settings, Path):
+        return adapter.validate_json(settings.read_bytes(), extra="forbid")
+    return adapter.validate_python(settings) if settings is not None else None
 
 
 def run(
     slicer: str,
     files: list[Path],
-    settings: Path | None,
+    settings: Path | BackendSettings | None,
     operation: Literal["estimate", "slice", "validate-configuration"],
-    settings_data: bytes | None = None,
     *,
     output: Path | None = None,
+    overwrite: bool = False,
+    strict: bool = False,
+    require_check: list[ConfigurationCheck] | None = None,
 ) -> None:
     try:
-        data = (
-            settings_data
-            if settings_data is not None
-            else settings.read_bytes()
-            if settings is not None
-            else None
-        )
         match slicer:
             case _ if slicer == PrusaSlicer.__name__:
-                prusa_fdm = (
-                    PSFDMSliceSettings.model_validate_json(data, extra="forbid")
-                    if data is not None
-                    else None
+                prusa_fdm = read_settings(
+                    TypeAdapter[PSFDMSliceSettings](PSFDMSliceSettings),
+                    settings,
                 )
                 engine = PrusaSlicer()
                 action = (
@@ -1076,10 +1331,9 @@ def run(
                 with progress(operation):
                     result = action(*files, settings=prusa_fdm)
             case _ if slicer == PrusaSlicerSLA.__name__:
-                prusa_sla = (
-                    PSSLASliceSettings.model_validate_json(data, extra="forbid")
-                    if data is not None
-                    else None
+                prusa_sla = read_settings(
+                    TypeAdapter[PSSLASliceSettings](PSSLASliceSettings),
+                    settings,
                 )
                 sla_engine = PrusaSlicerSLA()
                 sla_action = (
@@ -1092,28 +1346,15 @@ def run(
                 with progress(operation):
                     result = sla_action(*files, settings=prusa_sla)
             case _ if slicer == OrcaSlicer.__name__:
-                orca = (
-                    TypeAdapter(OrcaSlicerSliceSettingsType).validate_json(
-                        data, extra="forbid"
-                    )
-                    if data is not None
-                    else None
+                orca = read_settings(
+                    TypeAdapter[OrcaSlicerSliceSettingsType](
+                        OrcaSlicerSliceSettingsType
+                    ),
+                    settings,
                 )
                 if operation == "slice" and orca and orca.outputdir is None:
                     orca.outputdir = Path(".")
-                orca_engine = (
-                    OrcaSlicer(
-                        slicer_settings=OrcaCatalogSlicerSettings(
-                            printer=orca.printer
-                        )
-                        if isinstance(orca, OrcaCatalogSliceSettings)
-                        else TypeAdapter(
-                            OrcaSlicerSlicerSettingsType
-                        ).validate_python({"profile": orca.profile})
-                    )
-                    if orca is not None
-                    else OrcaSlicer()
-                )
+                orca_engine = orca_for_settings(orca)
                 orca_action = (
                     orca_engine.estimate
                     if operation == "estimate"
@@ -1124,12 +1365,11 @@ def run(
                 with progress(operation):
                     result = orca_action(*files, settings=orca)
             case _ if slicer == DragonfruitSlicer.__name__:
-                dragonfruit = (
-                    DragonfruitSliceSettings.model_validate_json(
-                        data, extra="forbid"
-                    )
-                    if data is not None
-                    else None
+                dragonfruit = read_settings(
+                    TypeAdapter[DragonfruitSliceSettings](
+                        DragonfruitSliceSettings
+                    ),
+                    settings,
                 )
                 if (
                     operation == "slice"
@@ -1149,12 +1389,8 @@ def run(
                     result = dragonfruit_action(*files, settings=dragonfruit)
             case _:
                 raise typer.BadParameter("A slicer must be selected")
-        save_slice(result, files[0], output)
-        display(result.model_dump_json(indent=2))
-        if isinstance(result, ConfigurationValidation) and (
-            not result.fits or result.errors
-        ):
-            raise typer.Exit(1)
+        save_slice(result, files[0], output, overwrite)
+        report(result, strict, require_check)
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error

@@ -15,6 +15,7 @@ from pysl1c3r.schemas.engines.orca_slicer import (
     OrcaSlicerSliceSettingsType,
 )
 from pysl1c3r.schemas.engines.orca_slicer.estimate import (
+    OrcaConfiguration,
     OrcaPrintEstimate,
     OrcaSliceResult,
 )
@@ -85,6 +86,12 @@ class OrcaSlicer(
     ) -> OrcaPrintEstimate:
         """Estimate print time and material without exporting G-code."""
         return self.slicer.estimate(*files, settings=settings)
+
+    def resolve_configuration(
+        self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None
+    ) -> OrcaConfiguration:
+        """Estimate once and report explicit overrides against the native snapshot."""
+        return self.slicer.resolve_configuration(*files, settings=settings)
 
     def validate_configuration(
         self, *files: Path, settings: OrcaSlicerSliceSettingsType | None = None

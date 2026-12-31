@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from pysl1c3r.core import BaseOrcaSlicerSchema
 
@@ -12,7 +12,7 @@ class TransformOptions(BaseOrcaSlicerSchema):
 
     arrange: Literal[0, 1] = Field(
         default=0,
-        description="Arrange option: disable, enable, or auto.",
+        description="Arrange option: 0 disables, 1 enables.",
     )
 
     assemble: bool = Field(
@@ -30,7 +30,7 @@ class TransformOptions(BaseOrcaSlicerSchema):
 
     orient: Literal[0, 1] = Field(
         default=0,
-        description="Orientation option: disable, enable, or auto.",
+        description="Orientation option: 0 disables, 1 enables.",
     )
 
     repetitions: int | None = Field(
@@ -52,7 +52,10 @@ class TransformOptions(BaseOrcaSlicerSchema):
     )
 
     scale: float | None = Field(
-        default=None, description="Scale factor applied to the model."
+        default=None,
+        gt=0,
+        allow_inf_nan=False,
+        description="Scale factor applied to the model.",
     )
 
     clone_objects: list[int] | None = Field(
@@ -80,3 +83,20 @@ class TransformOptions(BaseOrcaSlicerSchema):
         default=False,
         description="If enabled, Arrange will allow multiple colors on one plate.",
     )
+
+    @field_validator("assemble", "convert_unit", "allow_multicolor_oneplate")
+    @classmethod
+    def validate_disabled(cls, value: bool) -> bool:
+        if value:
+            raise ValueError(
+                "This transform is not supported by Orca. Use orient, arrange, rotate or scale."
+            )
+        return value
+
+    @field_validator("repetitions", "clone_objects", "skip_objects")
+    @classmethod
+    def validate_unset(cls, value: int | list[int] | None) -> None:
+        if value is not None:
+            raise ValueError(
+                "This transform is not supported by Orca. Select input objects before slicing."
+            )

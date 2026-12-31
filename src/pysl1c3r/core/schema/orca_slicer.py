@@ -110,7 +110,9 @@ class _BaseOrcaSlicerJsonOptions(BaseModel):
     Only explicitly set fields are included.
     """
 
-    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(
+        extra="forbid", validate_assignment=True, validate_default=True
+    )
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dict containing only explicitly set fields.

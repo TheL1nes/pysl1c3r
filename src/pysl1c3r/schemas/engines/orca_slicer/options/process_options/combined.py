@@ -1,6 +1,6 @@
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from .acceleration_options import AccelerationOptions
 from .advanced_options import AdvancedOptions
@@ -17,7 +17,9 @@ from .support_options import SupportOptions
 __all__ = ["OrcaSlicerProcessOptions"]
 
 
-class OrcaSlicerProcessOptions(BaseModel):
+class OrcaSlicerProcessOptions(
+    BaseModel, extra="forbid", validate_assignment=True, validate_default=True
+):
     """Combined process options for OrcaSlicer.
 
     Aggregates all option categories and provides a single to_dict() method
@@ -35,6 +37,17 @@ class OrcaSlicerProcessOptions(BaseModel):
     ironing: IroningOptions | None = None
     advanced: AdvancedOptions | None = None
     fuzzy_skin: FuzzySkinOptions | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def check_support_group(cls, data):
+        if isinstance(data, dict):
+            for name in SupportOptions.model_fields:
+                if name in data:
+                    raise ValueError(
+                        f"Use process_options.support.{name} instead of process_options.{name}"
+                    )
+        return data
 
     def to_dict(self) -> dict[str, Any]:
         """Merge all option categories into a single dict.

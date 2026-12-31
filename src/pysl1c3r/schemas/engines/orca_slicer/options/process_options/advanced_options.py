@@ -62,12 +62,6 @@ class AdvancedOptions(BaseOrcaSlicerProcessOptions):
         default=None, description="Reduce wall crossing during travel"
     )
 
-    # adaptive_layer_height
-    # Enable adaptive layer height
-    adaptive_layer_height: bool | None = Field(
-        default=None, description="Enable adaptive layer height"
-    )
-
     # elefant_foot_compensation (mm)
     # Compensation for elephant foot
     elefant_foot_compensation: float | None = Field(
@@ -197,26 +191,10 @@ class AdvancedOptions(BaseOrcaSlicerProcessOptions):
         default=None, ge=0, description="Angle threshold for scarf joint seam"
     )
 
-    # smooth_coefficient
-    # Smoothing coefficient for adaptive layer height
-    smooth_coefficient: float | None = Field(
-        default=None,
-        ge=0,
-        description="Smoothing coefficient for adaptive layer height",
-    )
-
     # max_travel_detour_distance (mm)
     # Maximum travel detour distance to avoid crossing walls
     max_travel_detour_distance: float | None = Field(
         default=None, ge=0, description="Maximum travel detour distance in mm"
-    )
-
-    # internal_bridge_support_thickness (mm)
-    # Thickness of internal bridge support
-    internal_bridge_support_thickness: float | None = Field(
-        default=None,
-        ge=0,
-        description="Internal bridge support thickness in mm",
     )
 
     # wall_infill_order

@@ -18,7 +18,13 @@ from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPaintRegion,
     Project3MFSavedEstimate,
 )
-from pysl1c3r.utils.gcode import render_gcode_layer
+from pysl1c3r.utils.gcode import (
+    GCodeColorBy,
+    GCodeRole,
+    GCodeView,
+    analyze_gcode,
+    render_gcode_layer,
+)
 from pysl1c3r.utils.geometry_validation import (
     repair_stl_geometry,
     validate_geometry,
@@ -33,7 +39,7 @@ from pysl1c3r.utils.project_3mf import (
 )
 
 from .auto import PrinterOption, matching_profiles
-from .output import Output, display, output_path, progress, saved
+from .output import Output, display, failure, output_path, progress, saved
 
 __all__ = ["tools"]
 
@@ -89,7 +95,7 @@ def profiles(
         ParseError,
         ValueError,
     ) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -103,27 +109,85 @@ def model_info(
             info = OrcaSlicer().info(file)[0]
         display(info.model_dump_json(indent=2))
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
+        raise typer.Exit(1) from error
+
+
+@tools.command("support-analysis")
+@tools.command("gcode-analyze")
+def gcode_analysis(
+    ctx: typer.Context,
+    file: Path,
+    plate: Annotated[int | None, typer.Option(min=1)] = None,
+) -> None:
+    """Report extrusion lengths, layers to inspect and unavailable checks."""
+    try:
+        result = analyze_gcode(
+            file, plate=plate, supports_only=ctx.info_name == "support-analysis"
+        )
+        display(result.model_dump_json(indent=2))
+    except (BaseSlicerError, OSError, ValueError) as error:
+        failure(error)
         raise typer.Exit(1) from error
 
 
 @tools.command("gcode-preview")
 def gcode_preview(
-    file: Annotated[Path, typer.Argument(help="G-code file.")],
+    file: Annotated[
+        Path, typer.Argument(help="G-code file or sliced .gcode.3mf archive.")
+    ],
     output: Output = Path("."),
-    layer: Annotated[int, typer.Option(help="Zero-based layer number.")] = 0,
+    layer: Annotated[
+        list[int] | None,
+        typer.Option(help="Zero-based layer. Repeat for a grid."),
+    ] = None,
+    view: GCodeView = "top",
+    show: Annotated[
+        list[str] | None,
+        typer.Option(
+            help="Include roles (repeatable): " + ", ".join(get_args(GCodeRole))
+        ),
+    ] = None,
+    travel: bool = True,
+    overlay: bool = False,
+    plate: Annotated[
+        int | None, typer.Option(min=1, help="Plate ID in a sliced 3MF.")
+    ] = None,
+    color_by: Annotated[
+        GCodeColorBy,
+        typer.Option(help="Color by feature, tool, requested speed or flow."),
+    ] = "feature",
+    legend: Annotated[
+        bool,
+        typer.Option(
+            "--legend/--no-legend", help="Label the colors used on this layer."
+        ),
+    ] = True,
     width: Annotated[int, typer.Option(help="Width in pixels.")] = 512,
     height: Annotated[int, typer.Option(help="Height in pixels.")] = 512,
 ) -> None:
-    """Render a G-code layer as PNG."""
+    """Render a G-code layer as PNG. The legend adds space below the plot."""
     try:
-        output = output_path(output, file, f".layer-{layer}.png")
-        data = render_gcode_layer(file, layer=layer, width=width, height=height)
+        layers = layer or [0]
+        output = output_path(output, file, f".layer-{layers[0]}.png")
+        data = render_gcode_layer(
+            file,
+            layer=layers,
+            view=view,
+            roles=TypeAdapter(list[GCodeRole] | None).validate_python(show),
+            travel=travel,
+            overlay=overlay,
+            width=width,
+            height=height,
+            plate=plate,
+            color_by=color_by,
+            legend=legend,
+        )
         with output.open("xb") as stream:
             stream.write(data)
         saved(output)
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -149,7 +213,7 @@ def extract_3mf_preview(
             stream.write(data)
         saved(output)
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -164,7 +228,7 @@ def set_3mf_preview(
         output = output_path(output, file, ".preview" + THREE_MF_EXTENSION)
         saved(write_3mf_preview(file, image, output_file_path=output))
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -184,7 +248,7 @@ def saved_3mf_estimate(
             )
         )
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -211,7 +275,7 @@ def set_3mf_estimate(
         ValidationError,
         ValueError,
     ) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -229,7 +293,7 @@ def normalize_3mf(
             ).model_dump_json(indent=2)
         )
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -266,7 +330,7 @@ def paint_project(
             )
         )
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -315,7 +379,7 @@ def thumbnail(
         ParseError,
         ValueError,
     ) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -333,7 +397,7 @@ def repair(
         report = repair_stl_geometry(file, output_path=output, backend=backend)
         display(report.model_dump_json(indent=2))
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -345,7 +409,7 @@ def inspect_3mf(
     try:
         display(inspect_3mf_structure(file).model_dump_json(indent=2))
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -361,7 +425,7 @@ def validate_model_geometry(
         report = validate_geometry(file, backend=backend)
         display(report.model_dump_json(indent=2))
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -384,5 +448,5 @@ def auto_orient(
             builder.center()
         display(builder.save(output).model_dump_json(indent=2))
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error

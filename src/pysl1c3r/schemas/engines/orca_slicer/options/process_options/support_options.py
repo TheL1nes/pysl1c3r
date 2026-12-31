@@ -54,7 +54,7 @@ class SupportOptions(BaseOrcaSlicerProcessOptions):
 
     # support_threshold_angle (degrees)
     # Overhang angle threshold for support
-    support_threshold_angle: float | None = Field(
+    support_threshold_angle: int | None = Field(
         default=None,
         ge=0,
         le=90,

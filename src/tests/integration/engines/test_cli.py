@@ -9,7 +9,8 @@ import sys
 import sysconfig
 from pathlib import Path
 from threading import Thread
-from typing import Literal
+from typing import BinaryIO, Literal
+from unittest.mock import patch
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -25,8 +26,14 @@ from pysl1c3r import (
     PrusaSlicer,
     Slicer,
 )
-from pysl1c3r.cli import app
-from pysl1c3r.cli.output import display, json_mode, progress
+from pysl1c3r.cli import app, execute
+from pysl1c3r.cli.output import (
+    display,
+    failure,
+    json_mode,
+    progress,
+    publish_slice,
+)
 from pysl1c3r.cli.slicers import (
     get_engine,
     run,
@@ -34,8 +41,10 @@ from pysl1c3r.cli.slicers import (
     selected_operation,
     settings_schema,
 )
+from pysl1c3r.core import BaseSlicerError
 from pysl1c3r.core.catalog import ORCA, PRUSA, bundle, preset
 from pysl1c3r.engines.orca_slicer import orca
+from pysl1c3r.engines.orca_slicer.slicer import OrcaSlicerSlicer
 from pysl1c3r.schemas.engines.auto import (
     AutoSliceSettings,
     MaterialProfile,
@@ -201,7 +210,7 @@ def test_slicer_error_keeps_json_output_clean(
 
     # then
     assert result.returncode != 0
-    assert not result.stdout
+    assert json.loads(result.stdout)["error"]["backend"] == backend
     assert result.stderr
     assert "Progress:" not in result.stderr
     if backend == "dragonfruit" and extension != "stl":
@@ -1164,6 +1173,7 @@ def test_cli_project_preview_and_gcode(
             "tool",
             "gcode-preview",
             str(gcode),
+            "--no-legend",
             "--output",
             str(rendered),
             "--width",
@@ -1269,6 +1279,7 @@ def test_cli_reads_saved_3mf_estimate(tmp_path: Path) -> None:
             "Metadata/slice_info.config",
             '<config><plate><metadata key="index" value="1"/>'
             '<metadata key="prediction" value="3700"/>'
+            '<warning msg="bed_temperature_too_high_than_filament" level="3" error_code="1000C001"/>'
             '<metadata key="weight" value="32.5"/></plate></config>',
         )
 
@@ -1279,6 +1290,15 @@ def test_cli_reads_saved_3mf_estimate(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)[0]["estimated_print_time"] == 3700
     assert json.loads(result.stdout)[0]["material_g"] == 32.5
+    assert json.loads(result.stdout)[0]["warnings"] == [
+        {
+            "plate_id": 1,
+            "message": "bed_temperature_too_high_than_filament",
+            "level": 3,
+            "code": "1000C001",
+            "source": "slice_info",
+        }
+    ]
 
     settings = tmp_path / "estimates.json"
     settings.write_text('[{"plate_id":1,"estimated_print_time":42}]')
@@ -3354,6 +3374,22 @@ def test_x1c_gcode_3mf(backend: str, model: Path, tmp_path: Path) -> None:
         filament = plate.find("filament[@type='PLA']")
         assert filament is not None and filament.attrib["tray_info_idx"]
 
+    preview = tmp_path / "plate.png"
+    rendered = CliRunner().invoke(
+        app,
+        [
+            "tool",
+            "gcode-preview",
+            str(target),
+            "--plate",
+            "1",
+            "--output",
+            str(preview),
+        ],
+    )
+    assert rendered.exit_code == 0, rendered.output
+    assert struct.unpack_from(">II", preview.read_bytes(), 16)[1] > 512
+
 
 def test_old_binding_cannot_write_raw_gcode_as_3mf(
     model: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -3409,10 +3445,442 @@ def test_output_errors(model: Path, tmp_path: Path) -> None:
     invalid = runner.invoke(app, ["tool", "processes", "model.stl", "PLA"])
     # then
     assert collision.exit_code and target.read_text() == "original"
-    assert len(retained) == 1 and next(iter(retained)).stat().st_size
+    assert not retained
     assert "Expected a .gcode" in wrong.output
     assert Path(
         wrong.output.split("sliced file saved at ", 1)[1].strip()
     ).is_file()
     assert "without --output-directory" in conflict.output
     assert "Expected a 3MF" in invalid.output
+
+
+def test_misplaced_support_settings(model: Path, tmp_path: Path) -> None:
+    # given
+    settings = tmp_path / "settings.json"
+    settings.write_text(
+        '{"process_options":{"enable_support":true,"support_type":"tree(auto)"}}'
+    )
+    # when
+    result = CliRunner().invoke(
+        app,
+        [
+            "slicer",
+            "orca",
+            "slice",
+            str(model),
+            "--settings",
+            str(settings),
+            "--output",
+            str(tmp_path / "model.gcode"),
+        ],
+    )
+    # then
+    assert result.exit_code == 1
+    assert "process_options.support.enable_support" in result.stderr
+    assert not (tmp_path / "model.gcode").exists()
+
+
+def test_installed_preview_json(tmp_path: Path) -> None:
+    # given
+    executable = shutil.which("pysl1c3r", path=sysconfig.get_path("scripts"))
+    assert executable is not None
+    gcode = tmp_path / "bambu.gcode"
+    gcode.write_text(
+        "G90\nM83\n;LAYER_CHANGE\nG1 Z0.2 F1200\nG1 X1 Y2\n"
+        "G1 X11 Y2 E1\nT1000\nT1100\nT255\nG1 X11 Y12 E1\n"
+    )
+    target = tmp_path / "preview.png"
+    command = [executable, "--json", "tool", "gcode-preview", str(gcode)]
+    # when
+    result = subprocess.run(
+        [*command, "--output", str(target)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    invalid = subprocess.run(
+        [*command, "--bad"], capture_output=True, text=True, timeout=60
+    )
+    # then
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"files": [str(target)]}
+    assert target.read_bytes().startswith(b"\x89PNG")
+    assert invalid.returncode != 0
+    assert json.loads(invalid.stdout)["error"]["code"] == "INVALID_SETTING"
+    assert "--bad" in invalid.stderr
+    assert "T1000" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    "backend", ["prusa-fdm", "prusa-sla", "orca", "dragonfruit", "auto"]
+)
+def test_required_checks(backend: str, model: Path) -> None:
+    # given
+    command = [
+        "--json",
+        "slicer",
+        backend,
+        "validate-configuration",
+        str(model),
+    ]
+    if backend == "orca":
+        command += ["--printer", "Bambu Lab X1 Carbon 0.4 nozzle"]
+    if backend == "auto":
+        command += ["--printer", "Original Prusa MINI & MINI+"]
+    runner = CliRunner()
+    invalid = runner.invoke(
+        app, ["slicer", backend, "estimate", str(model), "--strict"]
+    )
+    assert invalid.exit_code == 2
+    # when
+    required = runner.invoke(
+        app,
+        [
+            *command,
+            "--require-check",
+            "supports",
+            "--require-check",
+            "geometry",
+        ],
+    )
+    strict = runner.invoke(app, [*command, "--strict"])
+    # then
+    for result in (required, strict):
+        assert result.exit_code == 1, result.output
+        report = json.loads(result.stdout)
+        assert report["code"] == "VALIDATION_INCOMPLETE", report
+        assert {"geometry", "supports"} <= set(report["missing"])
+
+
+def test_cli_entrypoint(
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+    model: Path,
+) -> None:
+    # given
+    command = ["pysl1c3r", "tool", "info", str(model)]
+    monkeypatch.setattr(sys, "argv", command)
+    with pytest.raises(SystemExit) as normal:
+        execute()
+    assert normal.value.code == 0
+    capfd.readouterr()
+    # when
+    for args, code in ((command[1:], 0), (["tool", "info", "--bad"], 2)):
+        monkeypatch.setattr(sys, "argv", ["pysl1c3r", "--json", *args])
+        stdout = os.dup(1)
+        try:
+            with pytest.raises(SystemExit) as exit_status:
+                execute()
+        finally:
+            os.dup2(stdout, 1)
+            os.close(stdout)
+        # then
+        assert (exit_status.value.code or 0) == code
+        assert json.loads(capfd.readouterr().out)
+
+
+def test_native_exception_details() -> None:
+    # given / when / then
+    assert str(BaseSlicerError(None, "bad model", [], {})) == "bad model"
+    assert str(BaseSlicerError(1, "failed", ["read"], {"a": "b"})) == (
+        "failed (status_code=1) steps=['read'] warnings={'a': 'b'}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("option", "value", "code"),
+    [
+        ("--transform", '{"typo":1}', "UNKNOWN_SETTING"),
+        ("--transform", '{"assemble":true}', "UNSUPPORTED_SETTING"),
+        ("--transform", '{"scale":-2}', "INVALID_SETTING"),
+    ],
+)
+def test_json_settings_errors(
+    model: Path, option: str, value: str, code: str
+) -> None:
+    # given
+    command = [
+        "--json",
+        "slicer",
+        "orca",
+        "estimate",
+        str(model),
+        option,
+        value,
+    ]
+    # when
+    result = CliRunner().invoke(app, command)
+    # then
+    assert result.exit_code == 1
+    assert json.loads(result.stdout)["error"]["code"] == code
+
+
+def test_default_orca_profiles(model: Path, tmp_path: Path) -> None:
+    # given
+    engine = OrcaSlicer()
+    target = tmp_path / "default.gcode.3mf"
+    # when
+    validation = engine.validate_configuration(model)
+    result = CliRunner().invoke(
+        app,
+        [
+            "--json",
+            "slicer",
+            "orca",
+            "slice",
+            str(model),
+            "--output",
+            str(target),
+        ],
+    )
+    # then
+    assert not validation.errors
+    assert result.exit_code == 0, result.output
+    assert (
+        json.loads(result.stdout)["settings"]["print_settings_id"]
+        == engine.slicer_settings.process
+    )
+
+
+def test_unknown_profile_json(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # given
+    monkeypatch.setattr(
+        sys, "argv", ["pysl1c3r", "--json", "slicer", "auto", "estimate"]
+    )
+    # when
+    failure(
+        BaseSlicerError(
+            None, "Plate 1: Cool Plate does not support filament 2", [], {}
+        )
+    )
+    assert (
+        json.loads(capsys.readouterr().out)["error"]["code"]
+        == "BED_INCOMPATIBLE"
+    )
+    failure(ValueError("Unknown profile"))
+    # then
+    assert (
+        json.loads(capsys.readouterr().out)["error"]["code"]
+        == "PROFILE_NOT_FOUND"
+    )
+
+
+def test_publish_without_links(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    source = tmp_path / "source"
+    source.write_bytes(b"gcode")
+    target = tmp_path / "target"
+
+    def unsupported(*paths: Path) -> None:
+        raise OSError(errno.ENOTSUP, "no links")
+
+    def full(*streams: BinaryIO) -> None:
+        raise OSError(errno.ENOSPC, "disk full")
+
+    # when / then
+    target.touch()
+    with pytest.raises(FileExistsError):
+        publish_slice(source, target)
+    target.unlink()
+    monkeypatch.setattr("pysl1c3r.cli.output.link", unsupported)
+    publish_slice(source, target)
+    assert target.read_bytes() == b"gcode"
+    with pytest.raises(FileExistsError):
+        publish_slice(source, target)
+    target.unlink()
+    monkeypatch.setattr("pysl1c3r.cli.output.copyfileobj", full)
+    with pytest.raises(OSError, match="disk full"):
+        publish_slice(source, target)
+    assert not target.exists()
+
+
+def test_explicit_overwrite(
+    model: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    target = tmp_path / "existing.gcode"
+    target.write_bytes(b"existing")
+    command = ["--json", "slicer", "orca", "slice", str(model), "--overwrite"]
+    runner = CliRunner()
+    # when / then
+    assert runner.invoke(app, command).exit_code == 2
+    command.extend(["--output", str(target)])
+    result = runner.invoke(app, command)
+    assert result.exit_code == 0, result.output
+    assert b"G1 " in target.read_bytes()
+    original = target.read_bytes()
+
+    def full() -> None:
+        raise OSError(errno.ENOSPC, "no temporary space")
+
+    monkeypatch.setattr("pysl1c3r.cli.output.TemporaryFile", full)
+    failed = runner.invoke(app, command)
+    assert failed.exit_code == 1
+    assert json.loads(failed.stdout)["error"]["code"] == "IO_ERROR"
+    assert target.read_bytes() == original
+
+
+def test_compact_slice_with_progress(model: Path, tmp_path: Path) -> None:
+    # given
+    target = tmp_path / "short.gcode.3mf"
+    # when
+    result = CliRunner().invoke(
+        app,
+        [
+            "--compact",
+            "--json",
+            "--progress-events",
+            "slicer",
+            "orca",
+            "slice",
+            str(model),
+            "--output",
+            str(target),
+        ],
+    )
+    # then
+    assert result.exit_code == 0, result.output
+    assert len(result.stdout.encode()) < 2048
+    summary = json.loads(result.stdout)
+    assert summary["settings"]["print_settings_id"]
+    assert summary["estimate"]["material_g"] > 0
+    assert "warnings" in summary
+    assert [
+        json.loads(line)["event"] for line in result.stderr.splitlines()
+    ] == ["started", "completed"]
+
+
+def test_orca_shortcuts(model: Path, tmp_path: Path) -> None:
+    # given
+    command = [
+        "slicer",
+        "orca",
+        "slice",
+        str(model),
+        "--output-directory",
+        str(tmp_path),
+    ]
+    runner = CliRunner()
+    # when
+    result = runner.invoke(
+        app,
+        [
+            *command,
+            "--printer",
+            "Bambu Lab X1 0.4 nozzle",
+            "--nozzle",
+            "0.4",
+            "--material",
+            "Bambu PLA Basic @BBL X1",
+            "--quality",
+            "0.20mm Standard @BBL X1C",
+            "--color",
+            "#FF99CC",
+            "--bed-type",
+            "Textured PEI Plate",
+            "--support-type",
+            "tree(auto)",
+        ],
+    )
+    # then
+    assert result.exit_code == 0, result.output
+    settings = json.loads(result.stdout)["settings"]
+    assert settings["enable_support"]
+    assert settings["support_type"] == "tree(auto)"
+    assert settings["curr_bed_type"] == "Textured PEI Plate"
+    assert settings["filament_colour"] == ["#FF99CC"]
+    for invalid in (
+        ["--color", "oops"],
+        ["--nozzle", "0.4"],
+        ["--printer", "Bambu Lab X1 0.4 nozzle", "--nozzle", "0.6"],
+        [
+            "--printer",
+            "Bambu Lab X1 0.4 nozzle",
+            "--nozzle",
+            "0.4",
+            "--options",
+            '{"nozzle_diameter":[0.6]}',
+        ],
+        ["--support-type", "tree(auto)", "--no-supports"],
+        [
+            "--filament",
+            "Generic PLA @BBL P1P",
+            "--color",
+            "#FF99CC",
+            "--color",
+            "#FFFFFF",
+        ],
+    ):
+        assert runner.invoke(app, [*command, *invalid]).exit_code == 1
+    filtered = runner.invoke(
+        app,
+        [
+            "slicer",
+            "orca",
+            "settings-schema",
+            "--search",
+            "enable_support",
+            "--group",
+            "SupportOptions",
+        ],
+    )
+    assert "enable_support" in json.loads(filtered.stdout)["SupportOptions"]
+
+
+def test_compare_settings(model: Path, tmp_path: Path) -> None:
+    # given
+    variant = tmp_path / "variant.json"
+    variant.write_text('{"options":{"layer_height":0.16}}')
+    command = ["--json", "slicer", "orca", "resolve-configuration", str(model)]
+    # when
+    result = CliRunner().invoke(app, [*command, "--compare", str(variant)])
+    # then
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.stdout)
+    assert "layer_height" in report["changed"]
+    assert report["variant"]["effective"]["layer_height"] == 0.16
+    assert report["baseline"]["effective"]["print_settings_id"]
+    assert report["time_delta_s"] != 0
+    assert not list(tmp_path.glob("*.gcode"))
+
+
+def test_configuration_mismatch(model: Path, tmp_path: Path) -> None:
+    # given
+    options = tmp_path / "options.json"
+    options.write_text('{"options":{"enable_support":true}}')
+    command = [
+        "--json",
+        "slicer",
+        "orca",
+        "resolve-configuration",
+        str(model),
+        "--settings",
+        str(options),
+    ]
+    baseline = OrcaSlicer().resolve_configuration(model)
+    assert not baseline.effective.enable_support
+    # when
+    with patch.object(
+        OrcaSlicerSlicer,
+        "run_estimate",
+        return_value=(
+            baseline.estimate,
+            '{"enable_support":true}',
+            baseline.effective.model_dump_json(),
+        ),
+    ):
+        result = CliRunner().invoke(app, command)
+    # then
+    assert result.exit_code == 1
+    assert json.loads(result.stdout)["conflicts"] == ["enable_support"]
+    success = CliRunner().invoke(app, command)
+    assert success.exit_code == 0
+    assert json.loads(success.stdout)["conflicts"] == []
+    options.write_text('{"typo":1}')
+    invalid = CliRunner().invoke(app, command)
+    assert invalid.exit_code == 1
+    assert json.loads(invalid.stdout)["error"]["code"] == "UNKNOWN_SETTING"

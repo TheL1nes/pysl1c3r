@@ -106,6 +106,8 @@ uv tool run pysl1c3r tool auto-orient model.stl --output oriented.stl
 uv tool run pysl1c3r tool thumbnail model.stl --output thumbnail.png --model-color 255 0 0 --background 255 255 255 0
 uv tool run pysl1c3r tool thumbnail project.3mf --output colored.png --material-colors
 uv tool run pysl1c3r tool gcode-preview model.gcode --layer 0 --output layer.png
+uv tool run pysl1c3r tool gcode-preview print.gcode.3mf --plate 1 --layer 64 --output supports.png
+uv tool run pysl1c3r tool gcode-preview model.gcode --color-by tool --no-legend --output tools.png
 uv tool run pysl1c3r tool 3mf-preview project.3mf --index 0 --output embedded.png
 uv tool run pysl1c3r tool 3mf-set-preview project.3mf thumbnail.png --output with-preview.3mf
 uv tool run pysl1c3r tool 3mf-estimate project.3mf
