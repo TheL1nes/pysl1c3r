@@ -356,7 +356,7 @@ github-release:
     KUBERNETES_MEMORY_REQUEST: "512Mi"
     KUBERNETES_MEMORY_LIMIT: "2Gi"
     KUBERNETES_HELPER_MEMORY_REQUEST: "512Mi"
-    KUBERNETES_HELPER_MEMORY_LIMIT: "2Gi"
+    KUBERNETES_HELPER_MEMORY_LIMIT: "1Gi"
   script:
     - test -n "${GITHUB_TOKEN:-}" || { echo "Configure the protected GITHUB_TOKEN variable"; exit 1; }
     - apt-get update -qq && apt-get install -y --no-install-recommends git python3 ca-certificates
