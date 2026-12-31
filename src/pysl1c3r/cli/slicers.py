@@ -32,7 +32,7 @@ from pysl1c3r.schemas.engines.auto import (
     ProcessProfile,
 )
 from pysl1c3r.schemas.engines.configuration_validation import (
-    ConfigurationValidation,
+    ConfigurationCheck,
 )
 from pysl1c3r.schemas.engines.dragonfruit import DragonfruitSliceSettings
 from pysl1c3r.schemas.engines.dragonfruit.models import (
@@ -102,9 +102,13 @@ from pysl1c3r.schemas.engines.prusa_slicer.options.transform_options import (
 from .auto import auto_commands, profile_parser
 from .output import (
     Output,
+    RequiredChecks,
+    Strict,
     display,
+    failure,
     output_path,
     progress,
+    report,
     save_slice,
     saved,
     slice_directory,
@@ -184,7 +188,7 @@ def export_project(
             )
         )
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -224,7 +228,7 @@ def preview_layers(
                 stream.write(image)
         saved(*(output_directory / f"layer-{layer}.png" for layer in images))
     except (BaseSlicerError, OSError, OverflowError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -251,7 +255,7 @@ def create_project(
             )
         saved(result)
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -296,7 +300,7 @@ def info(
             )
         )
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -350,6 +354,8 @@ def orca_group_options(
 def prusa_operation(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    strict: Strict = False,
+    require_check: RequiredChecks = None,
     settings: Annotated[
         Path | None, typer.Option(help="JSON slice settings file.")
     ] = None,
@@ -410,6 +416,10 @@ def prusa_operation(
     """Slice, estimate, or validate using PrusaSlicer."""
     backend = selected_backend(ctx)
     operation = selected_operation(ctx)
+    if (strict or require_check) and operation != "validate-configuration":
+        raise typer.BadParameter(
+            "Validation flags require validate-configuration"
+        )
     output_directory = slice_directory(
         operation, output, output_directory, settings
     )
@@ -430,7 +440,14 @@ def prusa_operation(
             output_directory,
         )
     ):
-        run(backend, files, settings, operation)
+        run(
+            backend,
+            files,
+            settings,
+            operation,
+            strict=strict,
+            require_check=require_check,
+        )
         return
     try:
         data = settings.read_bytes() if settings is not None else None
@@ -530,9 +547,11 @@ def prusa_operation(
             operation,
             merged.model_dump_json(exclude_unset=True).encode(),
             output=output,
+            strict=strict,
+            require_check=require_check,
         )
     except (OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -542,6 +561,8 @@ def prusa_operation(
 def prusa_sla_operation(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    strict: Strict = False,
+    require_check: RequiredChecks = None,
     settings: Annotated[
         Path | None, typer.Option(help="JSON slice settings file.")
     ] = None,
@@ -604,6 +625,8 @@ def prusa_sla_operation(
         supports=supports,
         plate_id=plate_id,
         output=output,
+        strict=strict,
+        require_check=require_check,
         output_directory=output_directory,
     )
 
@@ -614,6 +637,8 @@ def prusa_sla_operation(
 def orca_operation(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    strict: Strict = False,
+    require_check: RequiredChecks = None,
     settings: Annotated[
         Path | None, typer.Option(help="JSON slice settings file.")
     ] = None,
@@ -686,6 +711,10 @@ def orca_operation(
 ) -> None:
     """Slice, estimate, or validate using OrcaSlicer."""
     operation = selected_operation(ctx)
+    if (strict or require_check) and operation != "validate-configuration":
+        raise typer.BadParameter(
+            "Validation flags require validate-configuration"
+        )
     output_directory = slice_directory(
         operation, output, output_directory, settings
     )
@@ -709,7 +738,14 @@ def orca_operation(
             output_directory,
         )
     ):
-        run(OrcaSlicer.__name__, files, settings, operation)
+        run(
+            OrcaSlicer.__name__,
+            files,
+            settings,
+            operation,
+            strict=strict,
+            require_check=require_check,
+        )
         return
     try:
         adapter = TypeAdapter(OrcaSlicerSliceSettingsType)
@@ -824,9 +860,11 @@ def orca_operation(
             operation,
             merged.model_dump_json(exclude_unset=True).encode(),
             output=output,
+            strict=strict,
+            require_check=require_check,
         )
     except (OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -836,6 +874,8 @@ def orca_operation(
 def dragonfruit_operation(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    strict: Strict = False,
+    require_check: RequiredChecks = None,
     settings: Annotated[
         Path | None, typer.Option(help="JSON slice settings file.")
     ] = None,
@@ -938,6 +978,10 @@ def dragonfruit_operation(
 ) -> None:
     """Slice, estimate, or validate using Dragonfruit."""
     operation = selected_operation(ctx)
+    if (strict or require_check) and operation != "validate-configuration":
+        raise typer.BadParameter(
+            "Validation flags require validate-configuration"
+        )
     output_directory = slice_directory(
         operation, output, output_directory, settings
     )
@@ -987,7 +1031,14 @@ def dragonfruit_operation(
         and output_directory is None
         and job_options is None
     ):
-        run(DragonfruitSlicer.__name__, files, settings, operation)
+        run(
+            DragonfruitSlicer.__name__,
+            files,
+            settings,
+            operation,
+            strict=strict,
+            require_check=require_check,
+        )
         return
     try:
         base = (
@@ -1035,9 +1086,11 @@ def dragonfruit_operation(
             operation,
             merged.model_dump_json(exclude_unset=True).encode(),
             output=output,
+            strict=strict,
+            require_check=require_check,
         )
     except (OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -1049,6 +1102,8 @@ def run(
     settings_data: bytes | None = None,
     *,
     output: Path | None = None,
+    strict: bool = False,
+    require_check: list[ConfigurationCheck] | None = None,
 ) -> None:
     try:
         data = (
@@ -1150,11 +1205,7 @@ def run(
             case _:
                 raise typer.BadParameter("A slicer must be selected")
         save_slice(result, files[0], output)
-        display(result.model_dump_json(indent=2))
-        if isinstance(result, ConfigurationValidation) and (
-            not result.fits or result.errors
-        ):
-            raise typer.Exit(1)
+        report(result, strict, require_check)
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error

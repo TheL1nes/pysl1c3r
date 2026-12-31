@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory, gettempdir
 from typing import Literal, Self
 from uuid import uuid4
+from zipfile import ZipFile
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -62,6 +63,7 @@ from pysl1c3r.schemas.engines.project_3mf import (
 )
 from pysl1c3r.utils import save_json_temporary
 from pysl1c3r.utils.project_3mf import inspect_3mf_structure
+from pysl1c3r.utils.project_3mf.estimate import read_saved_estimates
 
 from . import orca
 from .errors import orca_errors
@@ -417,7 +419,7 @@ class OrcaSlicerSlicer(
                     self.options_configuration(
                         settings,
                         profiles,
-                        default_filaments=effective.gcode_3mf
+                        default_profiles=effective.gcode_3mf
                         and all(
                             file.suffix.lower() != THREE_MF_EXTENSION
                             for file in files
@@ -437,7 +439,16 @@ class OrcaSlicerSlicer(
                     self.priority_profiles(profiles, settings),
                     self.filament_option_keys(settings),
                 )
+        warnings = []
+        if effective.gcode_3mf:
+            with ZipFile(result.output_path) as archive:
+                warnings = [
+                    warning
+                    for plate_info in read_saved_estimates(archive) or ()
+                    for warning in plate_info.warnings
+                ]
         return OrcaSliceResult(
+            warnings=warnings,
             estimate=OrcaPrintEstimate.model_validate(
                 result.estimate, from_attributes=True
             ).model_copy(update={"plate": plate}),
@@ -496,7 +507,7 @@ class OrcaSlicerSlicer(
         settings: OrcaSlicerSliceSettingsType | None,
         profiles: tuple[Path | None, ...] = (),
         *,
-        default_filaments: bool = False,
+        default_profiles: bool = False,
     ) -> str:
         options = {}
         if profiles:
@@ -504,10 +515,12 @@ class OrcaSlicerSlicer(
             priorities = self.priority_profiles(profiles, settings)
             if 0 in priorities and effective.printer is not None:
                 options["printer_settings_id"] = effective.printer
-            if 1 in priorities and effective.process is not None:
+            if (
+                default_profiles or 1 in priorities
+            ) and effective.process is not None:
                 options["print_settings_id"] = effective.process
             if (
-                default_filaments or 2 in priorities
+                default_profiles or 2 in priorities
             ) and effective.filaments is not None:
                 options["filament_settings_id"] = effective.filaments
                 options["filament_ids"] = [

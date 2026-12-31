@@ -157,3 +157,24 @@ The old `fuzzy_skin_point_dist` spelling still works as input and serializes
 as `fuzzy_skin_point_distance`. Remove `adaptive_layer_height`,
 `smooth_coefficient`, `internal_bridge_support_thickness` and
 `overhang_totally_speed` from Orca settings. The bundled engine rejects them.
+
+## CLI diagnostics in 1.1.5
+
+```sh
+uv tool run pysl1c3r --json tool gcode-preview print.gcode --layer 0 --output layer.png
+uv tool run pysl1c3r --json tool 3mf-estimate print.gcode.3mf
+uv tool run pysl1c3r --json slicer orca validate-configuration part.stl --require-check build_volume
+uv tool run pysl1c3r --json slicer orca validate-configuration part.stl --strict
+```
+
+Read stdout as one JSON document and inspect the exit status. Diagnostics
+go to stderr. On a command error inspect `error.code` and `error.message`.
+Validation reports use `passed`, `partial`, `failed` or `unsupported`.
+Repeated `--require-check` options select mandatory checks. A skipped
+mandatory check yields `VALIDATION_INCOMPLETE` and a nonzero exit status.
+Strict mode requires every check, including checks the engine cannot run.
+
+Orca's default X1 now uses its matching X1 PLA Basic profile. For sliced
+3MF output, inspect `result.warnings` in Python or `warnings` in CLI JSON.
+Each stored warning retains its plate, level, code and message. A warning
+does not change your print temperatures.

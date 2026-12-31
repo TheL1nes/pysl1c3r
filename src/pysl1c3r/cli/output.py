@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from pydantic import ValidationError
 from rich.console import Console
 from rich.pretty import Pretty
 from rich.progress import BarColumn, Progress, TextColumn, TimeElapsedColumn
@@ -14,8 +15,18 @@ from rich.table import Table
 from rich.text import Text
 
 from pysl1c3r.core.consts.common import GCODE_3MF_SUFFIX
+from pysl1c3r.core.exceptions.common import (
+    BaseSlicerError,
+    BuildPlateExceededError,
+    InvalidModelGeometryError,
+    InvalidSlicerSettingsError,
+    LayerPreviewError,
+    ModelReadError,
+)
+from pysl1c3r.core.exceptions.prusa_slicer import AllObjectsAreOutsideError
 from pysl1c3r.engines.auto import Estimate, Result
 from pysl1c3r.schemas.engines.configuration_validation import (
+    ConfigurationCheck,
     ConfigurationValidation,
 )
 from pysl1c3r.schemas.engines.dragonfruit import SliceResult as ResinSlice
@@ -23,10 +34,14 @@ from pysl1c3r.schemas.engines.slice_result import SliceResult
 
 __all__ = [
     "Output",
+    "RequiredChecks",
+    "Strict",
     "display",
+    "failure",
     "json_mode",
     "output_path",
     "progress",
+    "report",
     "save_slice",
     "saved",
     "slice_directory",
@@ -145,3 +160,98 @@ def display(payload: str) -> None:
             )
         table.add_section()
     console.print(table)
+
+
+ERROR_CODES: dict[type[Exception], str] = {
+    FileExistsError: "OUTPUT_EXISTS",
+    BuildPlateExceededError: "MODEL_OUT_OF_BOUNDS",
+    AllObjectsAreOutsideError: "MODEL_OUT_OF_BOUNDS",
+    InvalidModelGeometryError: "INVALID_GEOMETRY",
+    ModelReadError: "INVALID_GEOMETRY",
+    LayerPreviewError: "PREVIEW_UNSUPPORTED",
+    InvalidSlicerSettingsError: "UNSUPPORTED_SETTING",
+    BaseSlicerError: "NATIVE_ENGINE_ERROR",
+    OSError: "IO_ERROR",
+}
+
+
+def failure(error: Exception) -> None:
+    message = str(error)
+    typer.echo(message, err=True)
+    if not json_mode.get() and sys.argv[1:2] != ["--json"]:
+        return
+    field = None
+    code = "INVALID_SETTING"
+    if isinstance(error, ValidationError):
+        issue = error.errors()[0]
+        field = ".".join(map(str, issue["loc"]))
+        if issue["type"] == "extra_forbidden":
+            code = "UNKNOWN_SETTING"
+        elif "not supported" in issue["msg"]:
+            code = "UNSUPPORTED_SETTING"
+    elif (
+        isinstance(error, ValueError | typer.exceptions.TyperException)
+        and "profile" in message.lower()
+    ):
+        code = (
+            "PROFILE_INCOMPATIBLE"
+            if "compatible" in message.lower()
+            else "PROFILE_NOT_FOUND"
+        )
+    else:
+        code = next(
+            (
+                name
+                for kind, name in ERROR_CODES.items()
+                if isinstance(error, kind)
+            ),
+            code,
+        )
+    args = sys.argv[2:]
+    slicer = args[:1] == ["slicer"]
+    detail = {
+        "code": code,
+        "message": message,
+        "backend": args[1] if slicer and len(args) > 1 else None,
+        "stage": next(iter(args[2:] if slicer else args[1:]), "arguments"),
+        "field": field,
+        "retryable": False,
+    }
+    typer.echo(json.dumps({"success": False, "error": detail}))
+
+
+Strict = Annotated[
+    bool, typer.Option("--strict", help="Require every configuration check.")
+]
+RequiredChecks = Annotated[
+    list[ConfigurationCheck] | None,
+    typer.Option(
+        "--require-check",
+        help="Fail if this check was skipped. Repeat for more checks.",
+    ),
+]
+
+
+def report(
+    result: Result | Estimate | ConfigurationValidation,
+    strict: bool,
+    required: list[ConfigurationCheck] | None,
+) -> None:
+    if not isinstance(result, ConfigurationValidation):
+        display(result.model_dump_json(indent=2))
+        return
+    missing = [
+        check for check in result.skipped if strict or check in (required or ())
+    ]
+    data = result.model_dump(mode="json")
+    if missing:
+        data.update(code="VALIDATION_INCOMPLETE", missing=missing)
+    if result.errors or not result.fits:
+        data["status"] = "failed"
+    elif missing:
+        data["status"] = "unsupported"
+    else:
+        data["status"] = "partial" if result.skipped else "passed"
+    display(json.dumps(data, indent=2))
+    if data["status"] in ("failed", "unsupported"):
+        raise typer.Exit(1)

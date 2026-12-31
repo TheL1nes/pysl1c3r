@@ -5,7 +5,7 @@ from pydantic import ConfigDict, Field
 from pysl1c3r.core import BaseSlicerResult
 from pysl1c3r.schemas.engines.estimate import PrintEstimate
 from pysl1c3r.schemas.engines.orca_slicer.input import PrintOptions
-from pysl1c3r.schemas.engines.project_3mf import Project3MFPlate
+from pysl1c3r.schemas.engines.project_3mf import Project3MFPlate, SliceWarning
 from pysl1c3r.schemas.engines.slice_result import SliceResult
 
 __all__ = ["OrcaFilamentUsage", "OrcaPrintEstimate", "OrcaSliceResult"]
@@ -33,4 +33,4 @@ class OrcaPrintEstimate(PrintEstimate):
 
 
 class OrcaSliceResult(SliceResult[PrintOptions, OrcaPrintEstimate]):
-    pass
+    warnings: list[SliceWarning] = Field(default_factory=list)

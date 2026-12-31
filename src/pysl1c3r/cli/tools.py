@@ -33,7 +33,7 @@ from pysl1c3r.utils.project_3mf import (
 )
 
 from .auto import PrinterOption, matching_profiles
-from .output import Output, display, output_path, progress, saved
+from .output import Output, display, failure, output_path, progress, saved
 
 __all__ = ["tools"]
 
@@ -89,7 +89,7 @@ def profiles(
         ParseError,
         ValueError,
     ) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -103,7 +103,7 @@ def model_info(
             info = OrcaSlicer().info(file)[0]
         display(info.model_dump_json(indent=2))
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -123,7 +123,7 @@ def gcode_preview(
             stream.write(data)
         saved(output)
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -149,7 +149,7 @@ def extract_3mf_preview(
             stream.write(data)
         saved(output)
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -164,7 +164,7 @@ def set_3mf_preview(
         output = output_path(output, file, ".preview" + THREE_MF_EXTENSION)
         saved(write_3mf_preview(file, image, output_file_path=output))
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -184,7 +184,7 @@ def saved_3mf_estimate(
             )
         )
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -211,7 +211,7 @@ def set_3mf_estimate(
         ValidationError,
         ValueError,
     ) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -229,7 +229,7 @@ def normalize_3mf(
             ).model_dump_json(indent=2)
         )
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -266,7 +266,7 @@ def paint_project(
             )
         )
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -315,7 +315,7 @@ def thumbnail(
         ParseError,
         ValueError,
     ) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -333,7 +333,7 @@ def repair(
         report = repair_stl_geometry(file, output_path=output, backend=backend)
         display(report.model_dump_json(indent=2))
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -345,7 +345,7 @@ def inspect_3mf(
     try:
         display(inspect_3mf_structure(file).model_dump_json(indent=2))
     except (BadZipFile, KeyError, OSError, ParseError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -361,7 +361,7 @@ def validate_model_geometry(
         report = validate_geometry(file, backend=backend)
         display(report.model_dump_json(indent=2))
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -384,5 +384,5 @@ def auto_orient(
             builder.center()
         display(builder.save(output).model_dump_json(indent=2))
     except (BaseSlicerError, OSError, ValueError) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error

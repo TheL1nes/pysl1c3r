@@ -19,16 +19,17 @@ from pysl1c3r.schemas.engines.auto import (
     ProcessProfile,
     Technology,
 )
-from pysl1c3r.schemas.engines.configuration_validation import (
-    ConfigurationValidation,
-)
 from pysl1c3r.schemas.engines.project_3mf import Project3MFCreate
 
 from .output import (
     Output,
+    RequiredChecks,
+    Strict,
     display,
+    failure,
     output_path,
     progress,
+    report,
     save_slice,
     saved,
     slice_directory,
@@ -140,7 +141,7 @@ def auto_create_project(
         ParseError,
         ValueError,
     ) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -168,7 +169,7 @@ def auto_export_project(
         ParseError,
         ValueError,
     ) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -199,7 +200,7 @@ def auto_info(
         ParseError,
         ValueError,
     ) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error
 
 
@@ -209,6 +210,8 @@ def auto_info(
 def auto_operation(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    strict: Strict = False,
+    require_check: RequiredChecks = None,
     technology: Annotated[
         Technology | None, typer.Option(help="Print technology.")
     ] = None,
@@ -253,6 +256,10 @@ def auto_operation(
     ] = None,
 ) -> None:
     """Use a slicer selected for the supplied printer or project."""
+    if (strict or require_check) and ctx.info_name != "validate-configuration":
+        raise typer.BadParameter(
+            "Validation flags require validate-configuration"
+        )
     try:
         output_directory = slice_directory(
             ctx.info_name, output, output_directory, None
@@ -286,11 +293,7 @@ def auto_operation(
                     *files, settings=settings
                 )
         save_slice(result, files[0], output)
-        display(result.model_dump_json(indent=2))
-        if isinstance(result, ConfigurationValidation) and (
-            not result.fits or result.errors
-        ):
-            raise typer.Exit(1)
+        report(result, strict, require_check)
     except (
         BadZipFile,
         BaseSlicerError,
@@ -299,5 +302,5 @@ def auto_operation(
         ParseError,
         ValueError,
     ) as error:
-        typer.echo(str(error), err=True)
+        failure(error)
         raise typer.Exit(1) from error

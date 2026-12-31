@@ -8,9 +8,9 @@
 
 ## 2. Diagnostics and validation
 
-- [ ] 2.1 Isolate native logs from stdout. Test installed --json subprocesses for successful and failed operations, including Bambu T1000, T1100 and T255.
+- [x] 2.1 Isolate native logs from stdout. Test installed --json subprocesses for successful and failed operations, including Bambu T1000, T1100 and T255.
 - [ ] 2.2 Return structured native and slice_info.config warnings, preserving 1000C001, severity, source and plate. Verify default and explicit print_settings_id.
-- [ ] 2.3 Add --strict and repeatable --require-check with explicit coverage and nonzero incomplete validation results.
+- [x] 2.3 Add --strict and repeatable --require-check with explicit coverage and nonzero incomplete validation results.
 - [ ] 2.4 Add stable error codes for settings, profiles, bed, geometry, bounds, output, engine, preview, validation and configuration mismatch. Remove empty exception placeholders.
 - [ ] 2.5 Add compact output targeting under 2 KiB for standard single-plate fixtures, full settings export and progress events. Keep warnings intact.
 - [ ] 2.6 Check temporary storage and target conflicts early. Test --overwrite, write failures, races and filesystems without hard links.

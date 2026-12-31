@@ -12,12 +12,12 @@ dependencies = [
     "pydantic-extra-types>=2.10.6",
     "rich>=13.7",
     "semver>=3.0.4",
-    "typer>=0.19.0",
+    "typer>=0.29.5",
     "typing-extensions>=4.14.1",
 ]
 
 [project.scripts]
-pysl1c3r = "pysl1c3r.cli:app"
+pysl1c3r = "pysl1c3r.cli:execute"
 
 [project.urls]
 Documentation = "https://dev.l1nes.com/pysl1c3r/"

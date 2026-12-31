@@ -60,6 +60,16 @@ def read_saved_estimates(
                 "estimated_print_time": metadata.get("prediction") or None,
                 "material_g": metadata.get("weight") or None,
                 "materials": materials,
+                "warnings": [
+                    {
+                        "source": "slice_info",
+                        "plate_id": metadata.get("index"),
+                        "code": warning.get("error_code"),
+                        "level": warning.get("level"),
+                        "message": warning.get("msg"),
+                    }
+                    for warning in plate.findall("warning")
+                ],
             }
         )
         if estimate.plate_id in seen:
