@@ -284,3 +284,26 @@ Layers start at zero. A sliced 3MF with one plate is selected automatically.
 For multiple plates, pass the one-based plate ID from the archive. A model-only
 3MF must be sliced first. The Python defaults remain tool colors and no legend.
 Width and height specify the plot size. The legend can extend the PNG.
+
+### Inspect contact layers
+
+```sh
+uv tool run pysl1c3r --json tool gcode-analyze print.gcode.3mf --plate 1
+uv tool run pysl1c3r --json tool support-analysis print.gcode.3mf --plate 1
+uv tool run pysl1c3r tool gcode-preview print.gcode.3mf --plate 1 --layer 64 --layer 65 --no-travel --output layers.png
+uv tool run pysl1c3r tool gcode-preview print.gcode --layer 64 --show support --show interface --no-travel --output contact.png
+uv tool run pysl1c3r tool gcode-preview print.gcode --layer 64 --layer 65 --overlay --view isometric --color-by flow --output flow.png
+```
+
+Choose layers listed in your file. Repeated layers share a frame and a
+legend. Each selected layer must contain a visible move. The grid supports
+up to 32 layers and 16 megapixels of plot area. The section view projects
+the selected layers onto XZ. Speed and flow use commanded mm/s and mm³/s.
+Role filters depend on slicer annotations. Travel is controlled separately.
+
+`extrusion_mm` sums segment lengths by layer and feature, including bridge
+paths. Arcs are measured as chords between native move endpoints.
+`critical_layers` flags support interfaces, bridges and overhang perimeters
+for review. Support analysis includes only support paths and interfaces.
+An empty list cannot rule out unsupported islands. Removal access and bed
+contact area are unavailable from these moves.

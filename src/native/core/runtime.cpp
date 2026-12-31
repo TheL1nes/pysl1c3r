@@ -63,7 +63,7 @@ public:
 #endif
 
 #ifdef PRUSA
-GCodePreview render_gcode_layer(const std::string& file, unsigned int layer, int width, int height, bool by_feature)
+GCodePreview render_gcode_layer(const std::string& file, const std::vector<unsigned int>& layers, int width, int height, const std::string& palette, const std::string& view, const std::vector<std::string>& roles, bool travel, bool overlay)
 {
     if (width < 32 || width > 4096 || height < 32 || height > 4096)
         throw std::invalid_argument("Invalid preview dimensions");
@@ -85,26 +85,55 @@ GCodePreview render_gcode_layer(const std::string& file, unsigned int layer, int
         throw std::invalid_argument("G-code has multiple heights but no recognized layer markers");
     Vec2d low = Vec2d::Constant(std::numeric_limits<double>::infinity());
     Vec2d high = Vec2d::Constant(-std::numeric_limits<double>::infinity());
-    size_t selected = 0;
+    using Role = GCodeExtrusionRole;
+    GCodePreview preview;
+    const auto project = [&](const Vec3f& p) -> Vec2d {
+        if (!p.allFinite()) throw std::invalid_argument("Invalid G-code coordinates");
+        if (view == "section") return {p.x(), p.z()};
+        if (view == "isometric")
+            return {0.8660254 * (p.x() - p.y()), 0.5 * (p.x() + p.y()) + p.z()};
+        return {p.x(), p.y()};
+    };
+    if (layers.size() > 32 || layers.size() * width * height > 16777216)
+        throw std::invalid_argument("Preview exceeds 32 layers or 16 megapixels");
+    std::map<unsigned int, std::vector<size_t>> selected;
+    std::set<unsigned int> visible_layers;
     for (size_t i = 1; i < moves.size(); ++i) {
         const auto& move = moves[i];
-        if (move.layer_id != layer || (move.type != EMoveType::Travel && move.type != EMoveType::Extrude)) continue;
+        if (move.type != EMoveType::Travel && move.type != EMoveType::Extrude) continue;
+        if (layers.empty()) {
+            if (move.type == EMoveType::Extrude) {
+                const double length = (moves[i - 1].position - move.position).norm();
+                if (!std::isfinite(length)) throw std::invalid_argument("Invalid extrusion length");
+                preview.lengths[move.layer_id][gcode_extrusion_role_to_string(move.extrusion_role)] += length;
+            }
+            continue;
+        }
+        if (std::find(layers.begin(), layers.end(), move.layer_id) == layers.end()) continue;
+        const auto role = move.extrusion_role;
+        const std::string group = role == Role::SupportMaterial ? "support" :
+            role == Role::SupportMaterialInterface ? "interface" :
+            role == Role::BridgeInfill ? "bridge" :
+            role == Role::None || role == Role::Custom ? "unknown" :
+            role == Role::Skirt || role == Role::WipeTower ? "auxiliary" : "model";
+        if (move.type == EMoveType::Travel ? !travel :
+            !roles.empty() && std::find(roles.begin(), roles.end(), group) == roles.end()) continue;
         for (const auto& position : {moves[i - 1].position, move.position}) {
-            if (!std::isfinite(position.x()) || !std::isfinite(position.y())) throw std::invalid_argument("Invalid G-code coordinates");
-            const Vec2d point(position.x(), position.y());
+            const Vec2d point = project(position);
             low = low.cwiseMin(point);
             high = high.cwiseMax(point);
         }
-        ++selected;
+        visible_layers.insert(move.layer_id);
+        selected[overlay ? layers.front() : move.layer_id].push_back(i);
     }
-    if (!selected) throw std::invalid_argument("The requested layer has no printable or travel moves");
+    if (layers.empty()) return preview;
+    if (visible_layers.size() != layers.size())
+        throw std::invalid_argument("The requested layer has no printable or travel moves after filtering");
     const Vec2d extent = high - low, center = (low + high) / 2;
     const double scale = std::min(width * 0.9 / std::max(extent.x(), 0.001), height * 0.9 / std::max(extent.y(), 0.001));
     ThumbnailData thumbnail;
     thumbnail.set(width, height);
-    std::fill(thumbnail.pixels.begin(), thumbnail.pixels.end(), 255);
-    GCodePreview preview;
-    using Role = GCodeExtrusionRole;
+
     using RGB = std::array<unsigned char, 3>;
     static const std::map<Role, RGB> colors_by_role{
         {Role::Perimeter, {54, 118, 211}}, {Role::ExternalPerimeter, {16, 54, 126}},
@@ -115,46 +144,61 @@ GCodePreview render_gcode_layer(const std::string& file, unsigned int layer, int
         {Role::SupportMaterial, {0, 139, 80}}, {Role::SupportMaterialInterface, {213, 20, 118}},
         {Role::WipeTower, {121, 127, 24}}, {Role::Custom, {96, 96, 96}}, {Role::None, {32, 32, 32}}
     };
-    for (const auto type : {EMoveType::Travel, EMoveType::Extrude}) {
-        for (size_t i = 1; i < moves.size(); ++i) {
-            const auto& move = moves[i];
-            if (move.layer_id != layer || move.type != type) continue;
-            const Vec2d a(width / 2.0 + (moves[i - 1].position.x() - center.x()) * scale,
-                          height / 2.0 - (moves[i - 1].position.y() - center.y()) * scale);
-            const Vec2d b(width / 2.0 + (move.position.x() - center.x()) * scale,
-                          height / 2.0 - (move.position.y() - center.y()) * scale);
-            std::string label;
-            RGB color;
-            if (type == EMoveType::Travel) {
-                label = "Travel";
-                color = {190, 190, 190};
-            } else if (by_feature) {
-                label = gcode_extrusion_role_to_string(move.extrusion_role);
-                color = colors_by_role.at(move.extrusion_role);
-            } else {
-                label = "T" + std::to_string(move.extruder_id);
-                const double hue = std::fmod(move.extruder_id * 0.618033988749895, 1.0) * 6;
-                const double fraction = hue - std::floor(hue), low_color = 0.2, down = 1 - 0.8 * fraction, up = low_color + 0.8 * fraction;
-                const std::array<std::array<double, 3>, 6> colors{{{{1, up, low_color}}, {{down, 1, low_color}},
-                    {{low_color, 1, up}}, {{low_color, down, 1}}, {{up, low_color, 1}}, {{1, low_color, down}}}};
-                for (size_t channel = 0; channel < 3; ++channel)
-                    color[channel] = static_cast<unsigned char>(colors[size_t(hue)][channel] * 204);
-            }
-            preview.legend.emplace(label, color);
-            const int steps = std::max(1, int(std::ceil((b - a).cwiseAbs().maxCoeff())));
-            for (int step = 0; step <= steps; ++step) {
-                const Vec2d point = a + (b - a) * (double(step) / steps);
-                const int x = int(std::round(point.x())), y = int(std::round(point.y()));
-                if (x < 0 || x >= width || y < 0 || y >= height) continue;
-                const size_t pixel = (size_t(y) * size_t(width) + size_t(x)) * 4;
-                for (size_t channel = 0; channel < 3; ++channel)
-                    thumbnail.pixels[pixel + channel] = color[channel];
+    for (const auto layer : layers) {
+        std::fill(thumbnail.pixels.begin(), thumbnail.pixels.end(), 255);
+        for (const auto type : {EMoveType::Travel, EMoveType::Extrude}) {
+            for (const auto i : selected.at(layer)) {
+                const auto& move = moves[i];
+                if (move.type != type) continue;
+                const auto pixel_position = [&](const Vec3f& p) -> Vec2d {
+                    const Vec2d delta = (project(p) - center) * scale;
+                    return {width / 2.0 + delta.x(), height / 2.0 - delta.y()};
+                };
+                const Vec2d a = pixel_position(moves[i - 1].position), b = pixel_position(move.position);
+                std::string label;
+                RGB color;
+                if (type == EMoveType::Travel) {
+                    label = "Travel";
+                    color = {190, 190, 190};
+                } else if (palette == "speed" || palette == "flow") {
+                    const bool speed = palette == "speed";
+                    const float value = speed ? move.feedrate : move.volumetric_rate();
+                    if (!std::isfinite(value) || value < 0) throw std::invalid_argument("Invalid extrusion rate");
+                    const int step = speed ? 50 : 5;
+                    const int band = int(std::min(4.0f, value / step));
+                    label = std::to_string(band * step) + (band == 4 ? "+" : "–" + std::to_string((band + 1) * step)) +
+                        (speed ? " mm/s" : " mm³/s");
+                    static constexpr RGB ramp[] = {{35,74,175},{0,152,183},{12,160,91},{232,154,29},{197,40,44}};
+                    color = ramp[band];
+                } else if (palette == "feature") {
+                    label = gcode_extrusion_role_to_string(move.extrusion_role);
+                    color = colors_by_role.at(move.extrusion_role);
+                } else {
+                    label = "T" + std::to_string(move.extruder_id);
+                    const double hue = std::fmod(move.extruder_id * 0.618033988749895, 1.0) * 6;
+                    const double fraction = hue - std::floor(hue), low_color = 0.2, down = 1 - 0.8 * fraction, up = low_color + 0.8 * fraction;
+                    const std::array<std::array<double, 3>, 6> colors{{{{1, up, low_color}}, {{down, 1, low_color}},
+                        {{low_color, 1, up}}, {{low_color, down, 1}}, {{up, low_color, 1}}, {{1, low_color, down}}}};
+                    for (size_t channel = 0; channel < 3; ++channel)
+                        color[channel] = static_cast<unsigned char>(colors[size_t(hue)][channel] * 204);
+                }
+                preview.legend.emplace(label, color);
+                const int steps = std::max(1, int(std::ceil((b - a).cwiseAbs().maxCoeff())));
+                for (int step = 0; step <= steps; ++step) {
+                    const Vec2d point = a + (b - a) * (double(step) / steps);
+                    const int x = int(std::round(point.x())), y = int(std::round(point.y()));
+                    if (x < 0 || x >= width || y < 0 || y >= height) continue;
+                    const size_t pixel = (size_t(y) * size_t(width) + size_t(x)) * 4;
+                    for (size_t channel = 0; channel < 3; ++channel)
+                        thumbnail.pixels[pixel + channel] = color[channel];
+                }
             }
         }
+        const auto png = GCodeThumbnails::compress_thumbnail(thumbnail, GCodeThumbnailsFormat::PNG);
+        if (!png || !png->data || !png->size) throw std::runtime_error("Failed to encode G-code preview");
+        preview.images.emplace_back(static_cast<const char*>(png->data), png->size);
+        if (overlay) break;
     }
-    const auto png = GCodeThumbnails::compress_thumbnail(thumbnail, GCodeThumbnailsFormat::PNG);
-    if (!png || !png->data || !png->size) throw std::runtime_error("Failed to encode G-code preview");
-    preview.png.assign(static_cast<const char*>(png->data), png->size);
     return preview;
 }
 #endif

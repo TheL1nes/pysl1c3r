@@ -1,3 +1,4 @@
+import json
 import struct
 import zlib
 from io import BytesIO
@@ -7,11 +8,13 @@ from zipfile import ZipFile
 import pytest
 from PIL import Image
 from pydantic import ValidationError
+from typer.testing import CliRunner
 
 from pysl1c3r import OrcaSlicer, PrusaSlicer
+from pysl1c3r.cli import app
 from pysl1c3r.schemas.engines.orca_slicer import OrcaSlicerBBLSliceSettings
 from pysl1c3r.schemas.engines.prusa_slicer import PSFDMSliceSettings
-from pysl1c3r.utils.gcode import render_gcode_layer
+from pysl1c3r.utils.gcode import analyze_gcode, render_gcode_layer
 from tests.fixtures.meshes import box_triangles
 
 __all__: list[str] = []
@@ -159,3 +162,59 @@ def test_preview_plate_selection(tmp_path: Path):
     project.write_bytes(b"bad")
     with pytest.raises(ValueError, match="Invalid 3MF"):
         render_gcode_layer(project, layer=0)
+
+
+def test_layer_analysis_and_views(tmp_path: Path):
+    # given
+    file = tmp_path / "test.gcode.3mf"
+    with ZipFile(file, "w") as archive:
+        archive.writestr(
+            "Metadata/plate_1.gcode",
+            "G90\nM83\n;LAYER_CHANGE\nG1 Z0.2 F1200\nG1 X1 Y2\n"
+            ";TYPE:Support material\nG1 X11 Y2 E1\n"
+            ";LAYER_CHANGE\nG1 Z0.4\n;TYPE:Support material interface\nG1 X11 Y12 E1\n"
+            ";TYPE:Bridge infill\nG1 X1 Y12 E1\n",
+        )
+    # when
+    report = analyze_gcode(file)
+    support = analyze_gcode(file, supports_only=True)
+    # then
+    assert report.extrusion_mm[1]["Bridge infill"] == 10
+    assert support.extrusion_mm[1] == {"Support material interface": 10}
+    assert support.critical_layers == [1]
+    assert "support_accessibility" in support.unavailable
+    image = render_gcode_layer(
+        file, layer=[0, 1], travel=False, color_by="feature"
+    )
+    with Image.open(BytesIO(image)) as grid:
+        assert grid.size == (1024, 534)
+    for palette in ("speed", "flow"):
+        png = render_gcode_layer(
+            file,
+            layer=[0, 1],
+            view="isometric",
+            travel=False,
+            overlay=True,
+            color_by=palette,
+            legend=True,
+        )
+        with Image.open(BytesIO(png)) as view:
+            assert view.width == 512 and view.height > 512
+    section = render_gcode_layer(
+        file, layer=1, view="section", roles=["interface"], travel=False
+    )
+    assert section.startswith(b"\x89PNG")
+    with pytest.raises(ValueError, match="unique"):
+        render_gcode_layer(file, layer=[0, 0])
+    with pytest.raises(ValueError, match="filtering"):
+        render_gcode_layer(file, layer=0, roles=["interface"], travel=False)
+    for action in ("support-analysis", "gcode-analyze"):
+        result = CliRunner().invoke(app, ["--json", "tool", action, str(file)])
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.stdout)["critical_layers"] == [1]
+    empty = tmp_path / "empty.gcode"
+    empty.write_text("G90\nG1 X1 Y1\n")
+    assert (
+        CliRunner().invoke(app, ["tool", "gcode-analyze", str(empty)]).exit_code
+        == 1
+    )

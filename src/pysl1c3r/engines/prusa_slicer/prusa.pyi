@@ -28,8 +28,17 @@ __all__ = [
 ]
 
 def render_gcode_layer(
-    file: str, layer: int, width: int, height: int, by_feature: bool, /
-) -> tuple[bytes, dict[str, list[int]]]: ...
+    file: str,
+    layers: list[int],
+    width: int,
+    height: int,
+    palette: str,
+    view: str,
+    roles: list[str],
+    travel: bool,
+    overlay: bool,
+    /,
+) -> tuple[list[bytes], dict[str, list[int]], dict[int, dict[str, float]]]: ...
 
 class PlacementError(Exception): ...
 

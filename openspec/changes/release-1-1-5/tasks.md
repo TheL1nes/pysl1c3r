@@ -26,9 +26,9 @@
 ## 4. Preview and analysis
 
 - [ ] 4.1 Verify direct sliced 3MF input, plate selection, feature and tool colors, support interfaces and an optional embedded legend on installed wheels.
-- [ ] 4.2 Add travel and role filters, adjacent overlays, multiple layers and grids. Test identical framing and correct legends.
-- [ ] 4.3 Add isometric and section views and speed and flow palettes with labelled units.
-- [ ] 4.4 Expose tool gcode-analyze and tool support-analysis, critical layers and native findings for islands, accessibility, bridges and bed contact. Test unsupported metrics explicitly.
+- [x] 4.2 Add travel and role filters, adjacent overlays, multiple layers and grids. Test identical framing and correct legends.
+- [x] 4.3 Add isometric and section views and speed and flow palettes with labelled units.
+- [x] 4.4 Expose tool gcode-analyze and tool support-analysis, critical layers and native findings for islands, accessibility, bridges and bed contact. Test unsupported metrics explicitly.
 
 ## 5. Release verification
 

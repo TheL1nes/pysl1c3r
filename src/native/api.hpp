@@ -10,10 +10,11 @@
 namespace slicer_engine {
 #ifdef PRUSA
 struct GCodePreview {
-    std::string png;
+    std::vector<std::string> images;
+    std::map<unsigned int, std::map<std::string, double>> lengths;
     std::map<std::string, std::array<unsigned char, 3>> legend;
 };
-GCodePreview render_gcode_layer(const std::string& file, unsigned int layer, int width, int height, bool by_feature);
+GCodePreview render_gcode_layer(const std::string& file, const std::vector<unsigned int>& layers, int width, int height, const std::string& palette, const std::string& view, const std::vector<std::string>& roles, bool travel, bool overlay);
 #endif
 struct PlacementError : std::runtime_error { using std::runtime_error::runtime_error; };
 #ifndef PRUSA

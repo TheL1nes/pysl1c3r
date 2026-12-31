@@ -18,7 +18,13 @@ from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPaintRegion,
     Project3MFSavedEstimate,
 )
-from pysl1c3r.utils.gcode import GCodeColorBy, render_gcode_layer
+from pysl1c3r.utils.gcode import (
+    GCodeColorBy,
+    GCodeRole,
+    GCodeView,
+    analyze_gcode,
+    render_gcode_layer,
+)
 from pysl1c3r.utils.geometry_validation import (
     repair_stl_geometry,
     validate_geometry,
@@ -107,19 +113,49 @@ def model_info(
         raise typer.Exit(1) from error
 
 
+@tools.command("support-analysis")
+@tools.command("gcode-analyze")
+def gcode_analysis(
+    ctx: typer.Context,
+    file: Path,
+    plate: Annotated[int | None, typer.Option(min=1)] = None,
+) -> None:
+    """Report extrusion lengths, layers to inspect and unavailable checks."""
+    try:
+        result = analyze_gcode(
+            file, plate=plate, supports_only=ctx.info_name == "support-analysis"
+        )
+        display(result.model_dump_json(indent=2))
+    except (BaseSlicerError, OSError, ValueError) as error:
+        failure(error)
+        raise typer.Exit(1) from error
+
+
 @tools.command("gcode-preview")
 def gcode_preview(
     file: Annotated[
         Path, typer.Argument(help="G-code file or sliced .gcode.3mf archive.")
     ],
     output: Output = Path("."),
-    layer: Annotated[int, typer.Option(help="Zero-based layer number.")] = 0,
+    layer: Annotated[
+        list[int] | None,
+        typer.Option(help="Zero-based layer. Repeat for a grid."),
+    ] = None,
+    view: GCodeView = "top",
+    show: Annotated[
+        list[str] | None,
+        typer.Option(
+            help="Include roles (repeatable): " + ", ".join(get_args(GCodeRole))
+        ),
+    ] = None,
+    travel: bool = True,
+    overlay: bool = False,
     plate: Annotated[
         int | None, typer.Option(min=1, help="Plate ID in a sliced 3MF.")
     ] = None,
     color_by: Annotated[
         GCodeColorBy,
-        typer.Option(help="Color by extrusion feature or tool ID."),
+        typer.Option(help="Color by feature, tool, requested speed or flow."),
     ] = "feature",
     legend: Annotated[
         bool,
@@ -132,10 +168,15 @@ def gcode_preview(
 ) -> None:
     """Render a G-code layer as PNG. The legend adds space below the plot."""
     try:
-        output = output_path(output, file, f".layer-{layer}.png")
+        layers = layer or [0]
+        output = output_path(output, file, f".layer-{layers[0]}.png")
         data = render_gcode_layer(
             file,
-            layer=layer,
+            layer=layers,
+            view=view,
+            roles=TypeAdapter(list[GCodeRole] | None).validate_python(show),
+            travel=travel,
+            overlay=overlay,
             width=width,
             height=height,
             plate=plate,
