@@ -1,3 +1,5 @@
+from pydantic import Field
+
 from pysl1c3r.core import BasePrusaSlicerSchema
 
 __all__ = ["TransformOptions"]
@@ -40,7 +42,7 @@ class TransformOptions(BasePrusaSlicerSchema):
     rotate_y: float | None = None
 
     # --scale N (scalar or percentage)
-    scale: float | None = None
+    scale: float | None = Field(default=None, gt=0, allow_inf_nan=False)
 
     # --scale-to-fit X,Y,Z
     scale_to_fit: tuple[float, float, float] | None = None

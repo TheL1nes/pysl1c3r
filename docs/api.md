@@ -134,3 +134,26 @@ This example requires an existing, unreadable `invalid.stl`. Missing input
 instead raises `FileNotFoundError`. Catch only errors the application can
 handle; do not treat a successful configuration check as proof of printable
 geometry or physical print success.
+
+## Migrating print settings to 1.1.5
+
+Unknown options now raise a validation error, including in nested groups.
+In Python and CLI settings files, put tree supports under
+`process_options.support`.
+
+```python
+from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
+    OrcaSlicerProcessOptions,
+)
+
+options = OrcaSlicerProcessOptions.model_validate(
+    {"support": {"enable_support": True, "support_type": "tree(auto)"}}
+)
+assert options.to_dict()["enable_support"] == "1"
+```
+
+Use whole degrees for `support_threshold_angle` and a positive finite scale.
+The old `fuzzy_skin_point_dist` spelling still works as input and serializes
+as `fuzzy_skin_point_distance`. Remove `adaptive_layer_height`,
+`smooth_coefficient`, `internal_bridge_support_thickness` and
+`overhang_totally_speed` from Orca settings. The bundled engine rejects them.

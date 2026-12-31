@@ -3416,3 +3416,29 @@ def test_output_errors(model: Path, tmp_path: Path) -> None:
     ).is_file()
     assert "without --output-directory" in conflict.output
     assert "Expected a 3MF" in invalid.output
+
+
+def test_misplaced_support_settings(model: Path, tmp_path: Path) -> None:
+    # given
+    settings = tmp_path / "settings.json"
+    settings.write_text(
+        '{"process_options":{"enable_support":true,"support_type":"tree(auto)"}}'
+    )
+    # when
+    result = CliRunner().invoke(
+        app,
+        [
+            "slicer",
+            "orca",
+            "slice",
+            str(model),
+            "--settings",
+            str(settings),
+            "--output",
+            str(tmp_path / "model.gcode"),
+        ],
+    )
+    # then
+    assert result.exit_code == 1
+    assert "process_options.support.enable_support" in result.stderr
+    assert not (tmp_path / "model.gcode").exists()

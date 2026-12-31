@@ -50,6 +50,9 @@ from pysl1c3r.schemas.engines.orca_slicer.input import (
 from pysl1c3r.schemas.engines.orca_slicer.model_info import (
     OrcaPreparedMesh,
 )
+from pysl1c3r.schemas.engines.orca_slicer.options.filament_options import (
+    OrcaSlicerFilamentOptions,
+)
 from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
     LayersAndPerimetersOptions as OrcaLayers,
 )
@@ -197,7 +200,12 @@ def test_prusa_calls_library_with_profiles_and_overrides(
     driver.export_project.assert_called_once_with(
         [str(model.resolve())], str(tmp_path / "project.3mf")
     )
-    engine.slicer_settings.print_profile = "missing profile"
+    with pytest.raises(ValidationError, match="print_profile"):
+        engine.slicer_settings.print_profile = "missing profile"
+    assert isinstance(engine, PrusaSlicer | PrusaSlicerSLA)
+    monkeypatch.setattr(
+        type(engine.slicer), "profile_directories", (tmp_path,) * 3
+    )
     with pytest.raises(FileNotFoundError):
         engine.estimate(model)
     calls = driver.run.call_count
@@ -703,9 +711,6 @@ def test_partial_settings_preserve_instance_values(
     [
         TransformOptions(cut=0),
         TransformOptions(split=True),
-        OrcaTransformOptions(repetitions=1),
-        OrcaTransformOptions(clone_objects=[1]),
-        OrcaTransformOptions(skip_objects=[1]),
     ],
 )
 def test_unsupported_transforms_fail_instead_of_silently_disappearing(
@@ -717,3 +722,85 @@ def test_unsupported_transforms_fail_instead_of_silently_disappearing(
 
 def test_disabled_split_is_a_noop():
     assert json.loads(native_transforms(TransformOptions(split=False))) == {}
+
+
+@pytest.mark.parametrize(
+    "settings_type",
+    [
+        OrcaSlicerBBLSliceSettings,
+        OrcaSlicerBBLSlicerSettings,
+        OrcaSlicerProcessOptions,
+        OrcaSlicerFilamentOptions,
+        OrcaTransformOptions,
+        PSFDMSliceSettings,
+        PSSLASliceSettings,
+        DragonfruitSliceSettings,
+    ],
+)
+def test_unknown_input_rejected(settings_type):
+    # given
+    invalid = {"unknown_setting": True}
+    # when / then
+    with pytest.raises(ValidationError, match="unknown_setting"):
+        settings_type.model_validate(invalid)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("allow_multicolor_oneplate", True),
+        ("convert_unit", True),
+        ("assemble", True),
+        ("repetitions", 1),
+        ("skip_objects", [1]),
+        ("clone_objects", [1]),
+        ("scale", -2),
+        ("scale", 0),
+    ],
+)
+def test_invalid_orca_transform_names_field(field: str, value: int | list[int]):
+    # given
+    values = {field: value}
+    # when / then
+    with pytest.raises(ValidationError) as error:
+        OrcaTransformOptions.model_validate(values)
+    assert error.value.errors()[0]["loc"] == (field,)
+
+
+def test_support_group_and_assignment():
+    # given
+    values = {"enable_support": True, "support_type": "tree(auto)"}
+    # when
+    options = OrcaSlicerProcessOptions.model_validate({"support": values})
+    # then
+    assert options.to_dict() == {
+        "enable_support": "1",
+        "support_type": "tree(auto)",
+    }
+    with pytest.raises(
+        ValidationError, match=r"process_options\.support\.enable_support"
+    ):
+        OrcaSlicerProcessOptions.model_validate(values)
+    assert options.support is not None
+    with pytest.raises(ValidationError, match="support_threshold_angle"):
+        options.support.support_threshold_angle = 91
+    assert options.support.support_threshold_angle is None
+
+
+@pytest.mark.parametrize(
+    ("group", "field"),
+    [
+        ("advanced", "adaptive_layer_height"),
+        ("advanced", "smooth_coefficient"),
+        ("advanced", "internal_bridge_support_thickness"),
+        ("speed", "overhang_totally_speed"),
+        ("support", "support_threshold_angle"),
+    ],
+)
+def test_invalid_process_option(group: str, field: str):
+    # given
+    values = {group: {field: 1.5}}
+    # when / then
+    with pytest.raises(ValidationError) as error:
+        OrcaSlicerProcessOptions.model_validate(values)
+    assert error.value.errors()[0]["loc"] == (group, field)

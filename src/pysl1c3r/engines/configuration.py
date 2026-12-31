@@ -57,14 +57,6 @@ def native_transforms(
         return "{}"
     excluded = set(BaseSlicerSchema.model_fields)
     if isinstance(settings, OrcaTransformOptions):
-        if (
-            settings.allow_multicolor_oneplate
-            or settings.assemble
-            or settings.convert_unit
-        ):
-            raise ValueError(
-                "Requested Orca transform is not supported by the native binding"
-            )
         excluded.update(
             (
                 "allow_multicolor_oneplate",
@@ -75,17 +67,6 @@ def native_transforms(
                 "skip_objects",
             )
         )
-        if any(
-            value is not None
-            for value in (
-                settings.repetitions,
-                settings.clone_objects,
-                settings.skip_objects,
-            )
-        ):
-            raise ValueError(
-                "Requested Orca transform is not supported by the native binding"
-            )
     else:
         if settings.split or any(
             value is not None

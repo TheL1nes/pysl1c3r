@@ -1,6 +1,5 @@
 import json
 from copy import deepcopy
-from pathlib import Path
 from typing import Annotated
 
 import pytest
@@ -156,7 +155,6 @@ def test_profile_files_include_overrides_and_are_cleaned_up(
     settings_class, overrides
 ):
     settings = settings_class(
-        slicer_path=Path("/bin/true"),
         process_options=overrides.process_options,
         filament_options=overrides.filament_options,
     )

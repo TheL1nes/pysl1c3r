@@ -1,6 +1,7 @@
 import json
 import struct
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
@@ -23,6 +24,10 @@ from pysl1c3r.schemas.engines.orca_slicer import (
 )
 from pysl1c3r.schemas.engines.orca_slicer.input import (
     PrintOptions as OrcaOptions,
+)
+from pysl1c3r.schemas.engines.orca_slicer.options import (
+    OrcaSlicerFilamentOptions,
+    OrcaSlicerProcessOptions,
 )
 from pysl1c3r.schemas.engines.prusa_slicer import (
     PSFDMSlicerSettings,
@@ -230,3 +235,50 @@ def test_dragonfruit_height(model: Path) -> None:
         "height"
         in engine.validate_configuration(model, settings=settings).skipped
     )
+
+
+@pytest.mark.native_slicer
+def test_native_orca_accepts_option_catalog(model: Path) -> None:
+    # given
+    options = OrcaOptions(extruder=1, layer_change_gcode="G92 E0").model_dump(
+        mode="json", exclude={"params_priority_"}, by_alias=True
+    )
+    options["wall_infill_order"] = "inner wall/outer wall/infill"
+    for group in (OrcaSlicerProcessOptions, OrcaSlicerFilamentOptions):
+        for field in group.model_fields.values():
+            category = get_args(field.annotation)[0]
+            assert category.model_fields.keys() <= options.keys()
+
+    # when
+    result = orca.validate_configuration(
+        [str(model)], json.dumps(options), [], "{}", "fdm", "", 1, True
+    )
+    # then
+    assert result.print_checked
+    assert not result.error
+
+
+@pytest.mark.native_slicer
+@pytest.mark.parametrize(
+    "name", ["fuzzy_skin_point_dist", "fuzzy_skin_point_distance"]
+)
+def test_orca_legacy_distance_and_supports(model: Path, name: str) -> None:
+    # given
+    settings = OrcaSlicerBBLSliceSettings.model_validate(
+        {
+            "outputdir": model.parent,
+            "process_options": {
+                "fuzzy_skin": {name: 0.45},
+                "support": {
+                    "enable_support": True,
+                    "support_type": "tree(auto)",
+                },
+            },
+        }
+    )
+    # when
+    result = OrcaSlicer().slice(model, settings=settings)
+    # then
+    assert result.settings.fuzzy_skin_point_distance == pytest.approx(0.45)
+    assert result.settings.enable_support
+    assert result.settings.support_type == "tree(auto)"
