@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import gettempdir
 from typing import ClassVar
 
-from pydantic import ConfigDict, DirectoryPath, Field
+from pydantic import ConfigDict, DirectoryPath, Field, field_validator
 
 from pysl1c3r.core import BaseSlicerSettings, BaseSliceSettings
 
@@ -22,6 +22,12 @@ class DragonfruitSliceSettings(BaseSliceSettings):
     output: DirectoryPath = Field(default_factory=lambda: Path(gettempdir()))
     estimate: EstimateSettings | None = None
     job: SliceJob = Field(default_factory=SliceJob)
+
+    @field_validator("output", mode="before")
+    @classmethod
+    def normalize_output(cls, value: str | Path) -> str:
+        # JSON validation expects a string even when the default factory returns a Path.
+        return str(value) if isinstance(value, Path) else value
 
 
 class MaterialTiming(BaseSliceSettings):
