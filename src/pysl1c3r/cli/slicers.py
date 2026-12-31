@@ -6,7 +6,7 @@ from tempfile import gettempdir
 from typing import Annotated, Literal
 
 import typer
-from pydantic import JsonValue, TypeAdapter
+from pydantic import TypeAdapter
 
 from pysl1c3r import (
     DragonfruitSlicer,
@@ -27,6 +27,7 @@ from pysl1c3r.core.types.catalog_profiles import (
     PrusaPrinterProfile,
     PrusaProcessProfile,
 )
+from pysl1c3r.core.utils.orca_slicer import orca_profile
 from pysl1c3r.engines.configuration import merge_settings
 from pysl1c3r.schemas.engines.auto import (
     MaterialProfile,
@@ -574,9 +575,8 @@ def prusa_operation(
         run(
             backend,
             files,
-            None,
+            merged,
             operation,
-            merged.model_dump_json(exclude_unset=True).encode(),
             output=output,
             overwrite=overwrite,
             strict=strict,
@@ -674,6 +674,29 @@ OrcaBed = Literal[
     "Textured Cool Plate",
     "Textured PEI Plate",
 ]
+
+
+def validate_orca_nozzle(
+    merged: OrcaSlicerSliceSettingsType, nozzle: float | None
+) -> None:
+    if nozzle is None:
+        return
+    if not merged.printer:
+        raise ValueError("--nozzle requires a printer profile")
+    machine = orca_profile(
+        merged.profile, merged.printer, "machine", merged.printer
+    )
+    diameters = TypeAdapter(list[float]).validate_python(
+        machine.get("nozzle_diameter")
+    )
+    if (
+        merged.options
+        and "nozzle_diameter" in merged.options.model_fields_set
+        and merged.options.nozzle_diameter != diameters
+    ):
+        raise ValueError("Nozzle override conflicts with the printer profile")
+    if set(diameters) != {nozzle}:
+        raise ValueError("--nozzle conflicts with the printer profile")
 
 
 def apply_orca_options(
@@ -801,9 +824,18 @@ def orca_operation(
             parser=partial(profile_parser, TypeAdapter(OrcaPrinterProfile)),
         ),
     ] = None,
+    nozzle: Annotated[
+        float | None,
+        typer.Option(
+            min=0.01,
+            help="Require this nozzle diameter in the selected printer profile (mm).",
+        ),
+    ] = None,
     filament: Annotated[
         list[MaterialProfile] | None,
         typer.Option(
+            "--filament",
+            "--material",
             help="Filament profiles; repeat for each slot.",
             parser=partial(profile_parser, TypeAdapter(MaterialProfile)),
         ),
@@ -829,6 +861,8 @@ def orca_operation(
     process: Annotated[
         ProcessProfile | None,
         typer.Option(
+            "--process",
+            "--quality",
             help="Print process profile.",
             parser=partial(profile_parser, TypeAdapter(ProcessProfile)),
         ),
@@ -874,6 +908,7 @@ def orca_operation(
             process_options,
             filament_options,
             printer,
+            nozzle,
             filament,
             material_assignment,
             color,
@@ -1009,12 +1044,12 @@ def orca_operation(
         )
         merged.options = remove_overridden_options(merged.options, overridden)
         apply_orca_options(merged, bed_type, color, support_type, supports)
+        validate_orca_nozzle(merged, nozzle)
         run(
             OrcaSlicer.__name__,
             files,
-            None,
+            merged,
             operation,
-            merged.model_dump_json(exclude_unset=True).encode(),
             output=output,
             overwrite=overwrite,
             strict=strict,
@@ -1211,10 +1246,8 @@ def dragonfruit_operation(
             base.job = merge_settings(
                 base.job, SliceJob.model_validate_json(job_options)
             )
-        estimate_values: dict[str, JsonValue] = (
-            TypeAdapter(dict[str, JsonValue]).validate_json(
-                base.estimate.model_dump_json(exclude_unset=True)
-            )
+        estimate_values = (
+            base.estimate.model_dump(exclude_unset=True)
             if base.estimate is not None
             else {}
         )
@@ -1241,9 +1274,8 @@ def dragonfruit_operation(
         run(
             DragonfruitSlicer.__name__,
             files,
-            None,
+            merged,
             operation,
-            merged.model_dump_json(exclude_unset=True).encode(),
             output=output,
             overwrite=overwrite,
             strict=strict,
@@ -1254,12 +1286,27 @@ def dragonfruit_operation(
         raise typer.Exit(1) from error
 
 
+type BackendSettings = (
+    PSFDMSliceSettings
+    | PSSLASliceSettings
+    | OrcaSlicerSliceSettingsType
+    | DragonfruitSliceSettings
+)
+
+
+def read_settings[T: BackendSettings](
+    adapter: TypeAdapter[T], settings: Path | BackendSettings | None
+) -> T | None:
+    if isinstance(settings, Path):
+        return adapter.validate_json(settings.read_bytes(), extra="forbid")
+    return adapter.validate_python(settings) if settings is not None else None
+
+
 def run(
     slicer: str,
     files: list[Path],
-    settings: Path | None,
+    settings: Path | BackendSettings | None,
     operation: Literal["estimate", "slice", "validate-configuration"],
-    settings_data: bytes | None = None,
     *,
     output: Path | None = None,
     overwrite: bool = False,
@@ -1267,19 +1314,11 @@ def run(
     require_check: list[ConfigurationCheck] | None = None,
 ) -> None:
     try:
-        data = (
-            settings_data
-            if settings_data is not None
-            else settings.read_bytes()
-            if settings is not None
-            else None
-        )
         match slicer:
             case _ if slicer == PrusaSlicer.__name__:
-                prusa_fdm = (
-                    PSFDMSliceSettings.model_validate_json(data, extra="forbid")
-                    if data is not None
-                    else None
+                prusa_fdm = read_settings(
+                    TypeAdapter[PSFDMSliceSettings](PSFDMSliceSettings),
+                    settings,
                 )
                 engine = PrusaSlicer()
                 action = (
@@ -1292,10 +1331,9 @@ def run(
                 with progress(operation):
                     result = action(*files, settings=prusa_fdm)
             case _ if slicer == PrusaSlicerSLA.__name__:
-                prusa_sla = (
-                    PSSLASliceSettings.model_validate_json(data, extra="forbid")
-                    if data is not None
-                    else None
+                prusa_sla = read_settings(
+                    TypeAdapter[PSSLASliceSettings](PSSLASliceSettings),
+                    settings,
                 )
                 sla_engine = PrusaSlicerSLA()
                 sla_action = (
@@ -1308,12 +1346,11 @@ def run(
                 with progress(operation):
                     result = sla_action(*files, settings=prusa_sla)
             case _ if slicer == OrcaSlicer.__name__:
-                orca = (
-                    TypeAdapter(OrcaSlicerSliceSettingsType).validate_json(
-                        data, extra="forbid"
-                    )
-                    if data is not None
-                    else None
+                orca = read_settings(
+                    TypeAdapter[OrcaSlicerSliceSettingsType](
+                        OrcaSlicerSliceSettingsType
+                    ),
+                    settings,
                 )
                 if operation == "slice" and orca and orca.outputdir is None:
                     orca.outputdir = Path(".")
@@ -1328,12 +1365,11 @@ def run(
                 with progress(operation):
                     result = orca_action(*files, settings=orca)
             case _ if slicer == DragonfruitSlicer.__name__:
-                dragonfruit = (
-                    DragonfruitSliceSettings.model_validate_json(
-                        data, extra="forbid"
-                    )
-                    if data is not None
-                    else None
+                dragonfruit = read_settings(
+                    TypeAdapter[DragonfruitSliceSettings](
+                        DragonfruitSliceSettings
+                    ),
+                    settings,
                 )
                 if (
                     operation == "slice"

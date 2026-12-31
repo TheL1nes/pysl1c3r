@@ -3770,6 +3770,14 @@ def test_orca_shortcuts(model: Path, tmp_path: Path) -> None:
         app,
         [
             *command,
+            "--printer",
+            "Bambu Lab X1 0.4 nozzle",
+            "--nozzle",
+            "0.4",
+            "--material",
+            "Bambu PLA Basic @BBL X1",
+            "--quality",
+            "0.20mm Standard @BBL X1C",
             "--color",
             "#FF99CC",
             "--bed-type",
@@ -3787,6 +3795,16 @@ def test_orca_shortcuts(model: Path, tmp_path: Path) -> None:
     assert settings["filament_colour"] == ["#FF99CC"]
     for invalid in (
         ["--color", "oops"],
+        ["--nozzle", "0.4"],
+        ["--printer", "Bambu Lab X1 0.4 nozzle", "--nozzle", "0.6"],
+        [
+            "--printer",
+            "Bambu Lab X1 0.4 nozzle",
+            "--nozzle",
+            "0.4",
+            "--options",
+            '{"nozzle_diameter":[0.6]}',
+        ],
         ["--support-type", "tree(auto)", "--no-supports"],
         [
             "--filament",

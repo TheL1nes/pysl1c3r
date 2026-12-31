@@ -224,13 +224,14 @@ uv tool run pysl1c3r slicer orca slice first.stl second.stl \
 uv tool run pysl1c3r slicer orca settings-schema --group SupportOptions --search enable_support
 uv tool run pysl1c3r slicer orca slice part.stl \
   --printer 'Bambu Lab X1 Carbon 0.4 nozzle' \
-  --process '0.20mm Standard @BBL X1C' --filament 'Bambu PLA Basic @BBL X1C' \
+  --nozzle 0.4 --quality '0.20mm Standard @BBL X1C' --material 'Bambu PLA Basic @BBL X1C' \
   --bed-type 'Textured PEI Plate' --color '#FF99CC' --support-type 'tree(auto)' \
   --output part.gcode.3mf
 ```
 
-The printer profile includes the nozzle diameter. The process profile selects
-quality. Repeat `--color` in filament order. Specifying a support type enables
+Use `--nozzle` to check the selected profile's diameter. A mismatch stops the
+operation. `--quality` and `--material` accept the same exact profile names
+as `--process` and `--filament`. Repeat `--color` in filament order. Specifying a support type enables
 supports and conflicts with `--no-supports`.
 
 ### Compare Orca configurations

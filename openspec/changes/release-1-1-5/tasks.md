@@ -9,7 +9,7 @@
 ## 2. Diagnostics and validation
 
 - [x] 2.1 Isolate native logs from stdout. Test installed --json subprocesses for successful and failed operations, including Bambu T1000, T1100 and T255.
-- [ ] 2.2 Return structured native and slice_info.config warnings, preserving 1000C001, severity, source and plate. Verify default and explicit print_settings_id.
+- [x] 2.2 Return structured native and slice_info.config warnings, preserving 1000C001, severity, source and plate. Verify default and explicit print_settings_id.
 - [x] 2.3 Add --strict and repeatable --require-check with explicit coverage and nonzero incomplete validation results.
 - [x] 2.4 Add stable error codes for settings, profiles, bed, geometry, bounds, output, engine, preview, validation and configuration mismatch. Remove empty exception placeholders.
 - [x] 2.5 Add compact output targeting under 2 KiB for standard single-plate fixtures, full settings export and progress events. Keep warnings intact.
@@ -19,9 +19,9 @@
 
 - [x] 3.1 Expose resolve_configuration and compare resolved and observed values. Test disabled supports despite an enabled request separately from enabled supports requiring no extrusion.
 - [x] 3.2 Support independent AMS slot profiles, colors and temperatures. Verify PETG and PLA overrides stay isolated.
-- [ ] 3.3 Add filtered schema search and typed printer, nozzle, material, color, bed, quality and support shortcuts to existing commands.
+- [x] 3.3 Add filtered schema search and typed printer, nozzle, material, color, bed, quality and support shortcuts to existing commands.
 - [x] 3.4 Compare print variants for the same input with reproducible settings and estimates.
-- [ ] 3.5 Simplify CLI delegation and serialization. Measure startup and imports, preserve type information, explicit values and defaults.
+- [x] 3.5 Simplify CLI delegation and serialization. Measure startup and imports, preserve type information, explicit values and defaults.
 
 ## 4. Preview and analysis
 
