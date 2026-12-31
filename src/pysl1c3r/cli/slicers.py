@@ -1,6 +1,7 @@
 import json
 from functools import partial
 from pathlib import Path
+from re import fullmatch
 from tempfile import gettempdir
 from typing import Annotated, Literal
 
@@ -63,6 +64,9 @@ from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
 )
 from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
     SupportOptions as OrcaSupportOptions,
+)
+from pysl1c3r.schemas.engines.orca_slicer.options.process_options.support_options import (
+    SupportType,
 )
 from pysl1c3r.schemas.engines.orca_slicer.options.transform_options import (
     TransformOptions as OrcaTransformOptions,
@@ -266,6 +270,13 @@ def create_project(
 @dragonfruit_commands.command("settings-schema")
 def settings_schema(
     ctx: typer.Context,
+    search: Annotated[
+        str | None, typer.Option(help="Find fields by name.")
+    ] = None,
+    group: Annotated[
+        str | None,
+        typer.Option(help="Restrict results to a schema definition."),
+    ] = None,
 ) -> None:
     """Print the JSON schema of the existing slice settings model."""
     slicer = selected_backend(ctx)
@@ -280,6 +291,23 @@ def settings_schema(
             schema = DragonfruitSliceSettings.model_json_schema()
         case _:
             raise typer.BadParameter("A slicer must be selected")
+    if search or group:
+        query = (search or "").casefold()
+        schema = {
+            name: matches
+            for name, definition in {
+                "root": schema,
+                **schema.get("$defs", {}),
+            }.items()
+            if group is None or group == name
+            if (
+                matches := {
+                    key: field
+                    for key, field in definition.get("properties", {}).items()
+                    if query in key.casefold()
+                }
+            )
+        }
     typer.echo(json.dumps(schema, indent=2))
 
 
@@ -637,6 +665,39 @@ def prusa_sla_operation(
     )
 
 
+OrcaBed = Literal[
+    "Cool Plate",
+    "Default Plate",
+    "Engineering Plate",
+    "High Temp Plate",
+    "Supertack Plate",
+    "Textured Cool Plate",
+    "Textured PEI Plate",
+]
+
+
+def apply_orca_options(
+    merged: OrcaSlicerSliceSettingsType,
+    bed_type: OrcaBed | None,
+    color: list[str] | None,
+    support_type: SupportType | None,
+    supports: bool | None,
+) -> None:
+    if support_type and supports is False:
+        raise ValueError("--support-type conflicts with --no-supports")
+    if bed_type or color:
+        native = merged.options or OrcaPrintOptions()
+        if bed_type:
+            native.curr_bed_type = bed_type
+        if color:
+            if any(not fullmatch(r"#[0-9a-fA-F]{6}", item) for item in color):
+                raise ValueError("Expected #RRGGBB for --color")
+            if merged.filaments and len(color) != len(merged.filaments):
+                raise ValueError("Provide one --color per filament")
+            native.filament_colour = color
+        merged.options = native
+
+
 @orca_commands.command("estimate")
 @orca_commands.command("slice")
 @orca_commands.command("validate-configuration")
@@ -679,6 +740,18 @@ def orca_operation(
             help="Filament profiles; repeat for each slot.",
             parser=partial(profile_parser, TypeAdapter(MaterialProfile)),
         ),
+    ] = None,
+    color: Annotated[
+        list[str] | None,
+        typer.Option(help="Filament #RRGGBB in slot order. Repeat for AMS."),
+    ] = None,
+    bed_type: Annotated[
+        OrcaBed | None,
+        typer.Option(help="Orca build plate."),
+    ] = None,
+    support_type: Annotated[
+        SupportType | None,
+        typer.Option(help="Enable the selected support type."),
     ] = None,
     material_assignment: Annotated[
         list[str] | None,
@@ -736,6 +809,9 @@ def orca_operation(
             printer,
             filament,
             material_assignment,
+            color,
+            bed_type,
+            support_type,
             process,
             layer_height,
             sparse_infill_density,
@@ -796,8 +872,11 @@ def orca_operation(
                 )
                 if sparse_infill_density is not None
                 else None,
-                support=OrcaSupportOptions(enable_support=supports)
-                if supports is not None
+                support=OrcaSupportOptions(
+                    enable_support=True if support_type else supports,
+                    support_type=support_type,
+                )
+                if supports is not None or support_type
                 else None,
             )
             if any(
@@ -807,6 +886,7 @@ def orca_operation(
                     wall_loops,
                     sparse_infill_density,
                     supports,
+                    support_type,
                 )
             )
             else None
@@ -861,6 +941,7 @@ def orca_operation(
             (filament_overrides or OrcaSlicerFilamentOptions()).to_dict()
         )
         merged.options = remove_overridden_options(merged.options, overridden)
+        apply_orca_options(merged, bed_type, color, support_type, supports)
         run(
             OrcaSlicer.__name__,
             files,

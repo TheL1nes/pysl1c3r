@@ -3724,3 +3724,62 @@ def test_compact_slice_with_progress(model: Path, tmp_path: Path) -> None:
     assert [
         json.loads(line)["event"] for line in result.stderr.splitlines()
     ] == ["started", "completed"]
+
+
+def test_orca_shortcuts(model: Path, tmp_path: Path) -> None:
+    # given
+    command = [
+        "slicer",
+        "orca",
+        "slice",
+        str(model),
+        "--output-directory",
+        str(tmp_path),
+    ]
+    runner = CliRunner()
+    # when
+    result = runner.invoke(
+        app,
+        [
+            *command,
+            "--color",
+            "#FF99CC",
+            "--bed-type",
+            "Textured PEI Plate",
+            "--support-type",
+            "tree(auto)",
+        ],
+    )
+    # then
+    assert result.exit_code == 0, result.output
+    settings = json.loads(result.stdout)["settings"]
+    assert settings["enable_support"]
+    assert settings["support_type"] == "tree(auto)"
+    assert settings["curr_bed_type"] == "Textured PEI Plate"
+    assert settings["filament_colour"] == ["#FF99CC"]
+    for invalid in (
+        ["--color", "oops"],
+        ["--support-type", "tree(auto)", "--no-supports"],
+        [
+            "--filament",
+            "Generic PLA @BBL P1P",
+            "--color",
+            "#FF99CC",
+            "--color",
+            "#FFFFFF",
+        ],
+    ):
+        assert runner.invoke(app, [*command, *invalid]).exit_code == 1
+    filtered = runner.invoke(
+        app,
+        [
+            "slicer",
+            "orca",
+            "settings-schema",
+            "--search",
+            "enable_support",
+            "--group",
+            "SupportOptions",
+        ],
+    )
+    assert "enable_support" in json.loads(filtered.stdout)["SupportOptions"]
