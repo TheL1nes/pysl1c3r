@@ -3694,3 +3694,33 @@ def test_explicit_overwrite(
     assert failed.exit_code == 1
     assert json.loads(failed.stdout)["error"]["code"] == "IO_ERROR"
     assert target.read_bytes() == original
+
+
+def test_compact_slice_with_progress(model: Path, tmp_path: Path) -> None:
+    # given
+    target = tmp_path / "short.gcode.3mf"
+    # when
+    result = CliRunner().invoke(
+        app,
+        [
+            "--compact",
+            "--json",
+            "--progress-events",
+            "slicer",
+            "orca",
+            "slice",
+            str(model),
+            "--output",
+            str(target),
+        ],
+    )
+    # then
+    assert result.exit_code == 0, result.output
+    assert len(result.stdout.encode()) < 2048
+    summary = json.loads(result.stdout)
+    assert summary["settings"]["print_settings_id"]
+    assert summary["estimate"]["material_g"] > 0
+    assert "warnings" in summary
+    assert [
+        json.loads(line)["event"] for line in result.stderr.splitlines()
+    ] == ["started", "completed"]

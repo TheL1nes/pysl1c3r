@@ -190,3 +190,15 @@ An explicit file name is reserved for a new result by default. The second
 command replaces an existing output only after the slicer succeeds.
 Without a file name, collisions produce numbered names. On filesystems
 without hard links, a new output can be visible while it is being copied.
+
+### Compact results and progress
+
+```sh
+uv tool run pysl1c3r --json --compact --progress-events slicer orca slice part.stl --output print.gcode.3mf
+uv tool run pysl1c3r --json slicer orca slice part.stl --output full.gcode.3mf > full.json
+```
+
+Compact mode keeps estimates, warnings, file paths and selected settings.
+Omit `--compact` for the complete settings in `full.json`. Progress events
+on stderr mark the start and completion of the engine operation. Check
+the exit status to confirm the final file was saved.

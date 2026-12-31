@@ -1,8 +1,10 @@
 import errno
 import json
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
-from itertools import count
+from itertools import count, dropwhile
 from os import link
 from pathlib import Path
 from shutil import copyfileobj
@@ -40,11 +42,13 @@ __all__ = [
     "Overwrite",
     "RequiredChecks",
     "Strict",
+    "compact_mode",
     "display",
     "failure",
     "json_mode",
     "output_path",
     "progress",
+    "progress_events",
     "publish_slice",
     "report",
     "save_slice",
@@ -65,7 +69,12 @@ Output = Annotated[
 json_mode: ContextVar[bool] = ContextVar("json_mode", default=False)
 
 
-def progress(operation: str) -> Progress:
+compact_mode: ContextVar[bool] = ContextVar("compact_mode", default=False)
+progress_events: ContextVar[bool] = ContextVar("progress_events", default=False)
+
+
+@contextmanager
+def progress(operation: str) -> Iterator[None]:
     labels = {
         "estimate": "Estimating print time and material",
         "slice": "Slicing model",
@@ -78,11 +87,22 @@ def progress(operation: str) -> Progress:
         TimeElapsedColumn(),
         console=Console(stderr=True),
         transient=True,
-        disable=json_mode.get() or not sys.stderr.isatty(),
+        disable=json_mode.get()
+        or progress_events.get()
+        or not sys.stderr.isatty(),
     )
     # shortcut: bindings do not report progress; use native steps when exposed.
     bar.add_task(labels[operation], total=None)
-    return bar
+    if progress_events.get():
+        typer.echo(
+            json.dumps({"operation": operation, "event": "started"}), err=True
+        )
+    with bar:
+        yield
+    if progress_events.get():
+        typer.echo(
+            json.dumps({"operation": operation, "event": "completed"}), err=True
+        )
 
 
 def output_path(output: Path, source: Path, suffix: str) -> Path:
@@ -218,7 +238,7 @@ ERROR_CODES: dict[type[Exception], str] = {
 def failure(error: Exception) -> None:
     message = str(error)
     typer.echo(message, err=True)
-    if not json_mode.get() and sys.argv[1:2] != ["--json"]:
+    if not json_mode.get() and "--json" not in sys.argv[1:]:
         return
     field = None
     code = "INVALID_SETTING"
@@ -247,7 +267,7 @@ def failure(error: Exception) -> None:
             ),
             code,
         )
-    args = sys.argv[2:]
+    args = list(dropwhile(lambda arg: arg.startswith("-"), sys.argv[1:]))
     slicer = args[:1] == ["slicer"]
     detail = {
         "code": code,
@@ -278,7 +298,27 @@ def report(
     required: list[ConfigurationCheck] | None,
 ) -> None:
     if not isinstance(result, ConfigurationValidation):
-        display(result.model_dump_json(indent=2))
+        if compact_mode.get() and isinstance(result, SliceResult | ResinSlice):
+            data = result.model_dump(
+                mode="json", exclude={"settings"}, exclude_none=True
+            )
+            data["settings"] = result.settings.model_dump(
+                mode="json",
+                include={
+                    "printer_settings_id",
+                    "filament_settings_id",
+                    "filament_colour",
+                    "print_settings_id",
+                    "enable_support",
+                    "support_type",
+                    "support_material",
+                    "support_material_style",
+                    "output_format",
+                },
+            )
+            display(json.dumps(data, separators=(",", ":")))
+        else:
+            display(result.model_dump_json(indent=2))
         return
     missing = [
         check for check in result.skipped if strict or check in (required or ())
