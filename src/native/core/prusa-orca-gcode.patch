@@ -1,6 +1,14 @@
 --- a/src/libslic3r/GCode/GCodeProcessor.cpp
 +++ b/src/libslic3r/GCode/GCodeProcessor.cpp
-@@ -2022,7 +2022,7 @@
+@@ -591,6 +591,7 @@
+     { EProducer::CraftWare,   "CraftWare" },
+     { EProducer::ideaMaker,   "ideaMaker" },
+     { EProducer::KissSlicer,  "KISSlicer" },
++    { EProducer::BambuStudio, "OrcaSlicer" },
+     { EProducer::BambuStudio, "BambuStudio" }
+ };
+ 
+@@ -2083,7 +2084,7 @@
      }
  
      // layer change tag
@@ -9,3 +17,41 @@
          ++m_layer_id;
          return;
      }
+@@ -2565,7 +2566,7 @@
+             set_extrusion_role(GCodeExtrusionRole::OverhangPerimeter);
+         else if (type == "Gap infill")
+             set_extrusion_role(GCodeExtrusionRole::GapFill);
+-        else if (type == "Bridge")
++        else if (type == "Bridge" || type == "Internal Bridge")
+             set_extrusion_role(GCodeExtrusionRole::BridgeInfill);
+         else if (type == "Sparse infill")
+             set_extrusion_role(GCodeExtrusionRole::InternalInfill);
+@@ -2574,7 +2575,7 @@
+         else if (type == "Top surface")
+             set_extrusion_role(GCodeExtrusionRole::TopSolidInfill);
+         else if (type == "Bottom surface")
+-            set_extrusion_role(GCodeExtrusionRole::None);
++            set_extrusion_role(GCodeExtrusionRole::SolidInfill);
+         else if (type == "Ironing")
+             set_extrusion_role(GCodeExtrusionRole::Ironing);
+         else if (type == "Skirt")
+@@ -2586,7 +2587,7 @@
+         else if (type == "Support interface")
+             set_extrusion_role(GCodeExtrusionRole::SupportMaterialInterface);
+         else if (type == "Support transition")
+-            set_extrusion_role(GCodeExtrusionRole::None);
++            set_extrusion_role(GCodeExtrusionRole::SupportMaterial);
+         else if (type == "Prime tower")
+             set_extrusion_role(GCodeExtrusionRole::WipeTower);
+         else {
+@@ -3798,6 +3799,10 @@
+ 
+ void GCodeProcessor::process_T(const std::string_view command)
+ {
++    // Bambu control commands do not select a physical tool.
++    if (m_producer == EProducer::BambuStudio &&
++        (command == "T255" || command == "T1000" || command == "T1100"))
++        return;
+     if (command.length() > 1) {
+         int eid = 0;
+         if (! parse_number(command.substr(1), eid) || eid < 0 || eid > 255) {

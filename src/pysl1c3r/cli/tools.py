@@ -18,7 +18,7 @@ from pysl1c3r.schemas.engines.project_3mf import (
     Project3MFPaintRegion,
     Project3MFSavedEstimate,
 )
-from pysl1c3r.utils.gcode import render_gcode_layer
+from pysl1c3r.utils.gcode import GCodeColorBy, render_gcode_layer
 from pysl1c3r.utils.geometry_validation import (
     repair_stl_geometry,
     validate_geometry,
@@ -109,16 +109,39 @@ def model_info(
 
 @tools.command("gcode-preview")
 def gcode_preview(
-    file: Annotated[Path, typer.Argument(help="G-code file.")],
+    file: Annotated[
+        Path, typer.Argument(help="G-code file or sliced .gcode.3mf archive.")
+    ],
     output: Output = Path("."),
     layer: Annotated[int, typer.Option(help="Zero-based layer number.")] = 0,
+    plate: Annotated[
+        int | None, typer.Option(min=1, help="Plate ID in a sliced 3MF.")
+    ] = None,
+    color_by: Annotated[
+        GCodeColorBy,
+        typer.Option(help="Color by extrusion feature or tool ID."),
+    ] = "feature",
+    legend: Annotated[
+        bool,
+        typer.Option(
+            "--legend/--no-legend", help="Label the colors used on this layer."
+        ),
+    ] = True,
     width: Annotated[int, typer.Option(help="Width in pixels.")] = 512,
     height: Annotated[int, typer.Option(help="Height in pixels.")] = 512,
 ) -> None:
-    """Render a G-code layer as PNG."""
+    """Render a G-code layer as PNG. The legend adds space below the plot."""
     try:
         output = output_path(output, file, f".layer-{layer}.png")
-        data = render_gcode_layer(file, layer=layer, width=width, height=height)
+        data = render_gcode_layer(
+            file,
+            layer=layer,
+            width=width,
+            height=height,
+            plate=plate,
+            color_by=color_by,
+            legend=legend,
+        )
         with output.open("xb") as stream:
             stream.write(data)
         saved(output)

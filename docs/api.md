@@ -134,3 +134,26 @@ This example requires an existing, unreadable `invalid.stl`. Missing input
 instead raises `FileNotFoundError`. Catch only errors the application can
 handle; do not treat a successful configuration check as proof of printable
 geometry or physical print success.
+
+### G-code layer previews
+
+```python
+from pathlib import Path
+from pysl1c3r.utils.gcode import render_gcode_layer
+
+png = render_gcode_layer(
+    Path("print.gcode.3mf"), plate=1, layer=64, color_by="feature", legend=True
+)
+Path("supports.png").write_bytes(png)
+```
+
+The CLI defaults to feature colors and a legend below the plot. Green marks
+support material, pink marks the support interface, and grey marks travel.
+The legend lists only categories on the requested layer. Roles come from
+slicer comments. Unlabelled extrusion appears as Unknown. The preview does
+not assess whether supports are sufficient or removable.
+
+Layers start at zero. A sliced 3MF with one plate is selected automatically.
+For multiple plates, pass the one-based plate ID from the archive. A model-only
+3MF must be sliced first. The Python defaults remain tool colors and no legend.
+Width and height specify the plot size. The legend can extend the PNG.
