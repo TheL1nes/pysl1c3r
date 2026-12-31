@@ -178,3 +178,15 @@ Orca's default X1 now uses its matching X1 PLA Basic profile. For sliced
 3MF output, inspect `result.warnings` in Python or `warnings` in CLI JSON.
 Each stored warning retains its plate, level, code and message. A warning
 does not change your print temperatures.
+
+### Saving a slice
+
+```sh
+uv tool run pysl1c3r slicer orca slice part.stl --output part.gcode
+uv tool run pysl1c3r slicer orca slice part.stl --output part.gcode --overwrite
+```
+
+An explicit file name is reserved for a new result by default. The second
+command replaces an existing output only after the slicer succeeds.
+Without a file name, collisions produce numbered names. On filesystems
+without hard links, a new output can be visible while it is being copied.

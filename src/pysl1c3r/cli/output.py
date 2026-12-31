@@ -1,9 +1,12 @@
+import errno
 import json
 import sys
 from contextvars import ContextVar
 from itertools import count
 from os import link
 from pathlib import Path
+from shutil import copyfileobj
+from tempfile import TemporaryFile
 from typing import Annotated
 
 import typer
@@ -34,6 +37,7 @@ from pysl1c3r.schemas.engines.slice_result import SliceResult
 
 __all__ = [
     "Output",
+    "Overwrite",
     "RequiredChecks",
     "Strict",
     "display",
@@ -41,12 +45,20 @@ __all__ = [
     "json_mode",
     "output_path",
     "progress",
+    "publish_slice",
     "report",
     "save_slice",
     "saved",
     "slice_directory",
 ]
 
+Overwrite = Annotated[
+    bool,
+    typer.Option(
+        "--overwrite",
+        help="Replace an explicit slice output after slicing succeeds.",
+    ),
+]
 Output = Annotated[
     Path, typer.Option(help="Output file or existing directory.")
 ]
@@ -82,7 +94,29 @@ def slice_directory(
     output: Path | None,
     directory: Path | None,
     settings: Path | None,
+    overwrite: bool,
 ) -> Path | None:
+    if overwrite and (output is None or output.is_dir()):
+        raise typer.BadParameter(
+            "--overwrite requires an explicit --output file"
+        )
+    if operation == "slice":
+        if (
+            output
+            and not output.is_dir()
+            and not overwrite
+            and (output.exists() or output.is_symlink())
+        ):
+            error = FileExistsError(f"Output already exists: {output}")
+            failure(error)
+            raise typer.Exit(1) from error
+        try:
+            with TemporaryFile() as probe:
+                probe.write(b"1")
+                probe.flush()
+        except OSError as error:
+            failure(error)
+            raise typer.Exit(1) from error
     if output is not None:
         if operation != "slice" or directory is not None:
             raise typer.BadParameter(
@@ -98,6 +132,7 @@ def save_slice(
     result: Result | Estimate | ConfigurationValidation,
     source: Path,
     output: Path | None,
+    overwrite: bool,
 ) -> None:
     if not isinstance(result, SliceResult | ResinSlice):
         return
@@ -117,8 +152,13 @@ def save_slice(
         raise ValueError(
             f"Expected a {suffix} output file; sliced file saved at {temporary}"
         )
-    link(temporary, target)
-    temporary.unlink()
+    try:
+        if overwrite:
+            temporary.replace(target)
+        else:
+            publish_slice(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
     result.output_path = target.absolute()
 
 
@@ -255,3 +295,24 @@ def report(
     display(json.dumps(data, indent=2))
     if data["status"] in ("failed", "unsupported"):
         raise typer.Exit(1)
+
+
+def publish_slice(temporary: Path, target: Path) -> None:
+    try:
+        link(temporary, target)
+    except OSError as error:
+        if error.errno not in {
+            errno.EPERM,
+            errno.ENOTSUP,
+            errno.EXDEV,
+            errno.ENOSYS,
+        }:
+            raise
+        with temporary.open("rb") as source, target.open("xb") as destination:
+            try:
+                copyfileobj(source, destination)
+                destination.flush()
+            except OSError:
+                destination.close()
+                target.unlink(missing_ok=True)
+                raise

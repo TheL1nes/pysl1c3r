@@ -102,6 +102,7 @@ from pysl1c3r.schemas.engines.prusa_slicer.options.transform_options import (
 from .auto import auto_commands, profile_parser
 from .output import (
     Output,
+    Overwrite,
     RequiredChecks,
     Strict,
     display,
@@ -354,6 +355,7 @@ def orca_group_options(
 def prusa_operation(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    overwrite: Overwrite = False,
     strict: Strict = False,
     require_check: RequiredChecks = None,
     settings: Annotated[
@@ -421,7 +423,7 @@ def prusa_operation(
             "Validation flags require validate-configuration"
         )
     output_directory = slice_directory(
-        operation, output, output_directory, settings
+        operation, output, output_directory, settings, overwrite
     )
     if all(
         value is None
@@ -445,6 +447,7 @@ def prusa_operation(
             files,
             settings,
             operation,
+            overwrite=overwrite,
             strict=strict,
             require_check=require_check,
         )
@@ -547,6 +550,7 @@ def prusa_operation(
             operation,
             merged.model_dump_json(exclude_unset=True).encode(),
             output=output,
+            overwrite=overwrite,
             strict=strict,
             require_check=require_check,
         )
@@ -561,6 +565,7 @@ def prusa_operation(
 def prusa_sla_operation(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    overwrite: Overwrite = False,
     strict: Strict = False,
     require_check: RequiredChecks = None,
     settings: Annotated[
@@ -625,6 +630,7 @@ def prusa_sla_operation(
         supports=supports,
         plate_id=plate_id,
         output=output,
+        overwrite=overwrite,
         strict=strict,
         require_check=require_check,
         output_directory=output_directory,
@@ -637,6 +643,7 @@ def prusa_sla_operation(
 def orca_operation(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    overwrite: Overwrite = False,
     strict: Strict = False,
     require_check: RequiredChecks = None,
     settings: Annotated[
@@ -716,7 +723,7 @@ def orca_operation(
             "Validation flags require validate-configuration"
         )
     output_directory = slice_directory(
-        operation, output, output_directory, settings
+        operation, output, output_directory, settings, overwrite
     )
     if all(
         value is None
@@ -743,6 +750,7 @@ def orca_operation(
             files,
             settings,
             operation,
+            overwrite=overwrite,
             strict=strict,
             require_check=require_check,
         )
@@ -860,6 +868,7 @@ def orca_operation(
             operation,
             merged.model_dump_json(exclude_unset=True).encode(),
             output=output,
+            overwrite=overwrite,
             strict=strict,
             require_check=require_check,
         )
@@ -874,6 +883,7 @@ def orca_operation(
 def dragonfruit_operation(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    overwrite: Overwrite = False,
     strict: Strict = False,
     require_check: RequiredChecks = None,
     settings: Annotated[
@@ -983,7 +993,7 @@ def dragonfruit_operation(
             "Validation flags require validate-configuration"
         )
     output_directory = slice_directory(
-        operation, output, output_directory, settings
+        operation, output, output_directory, settings, overwrite
     )
     values = {
         "layer_height_mm": layer_height_mm,
@@ -1036,6 +1046,7 @@ def dragonfruit_operation(
             files,
             settings,
             operation,
+            overwrite=overwrite,
             strict=strict,
             require_check=require_check,
         )
@@ -1086,6 +1097,7 @@ def dragonfruit_operation(
             operation,
             merged.model_dump_json(exclude_unset=True).encode(),
             output=output,
+            overwrite=overwrite,
             strict=strict,
             require_check=require_check,
         )
@@ -1102,6 +1114,7 @@ def run(
     settings_data: bytes | None = None,
     *,
     output: Path | None = None,
+    overwrite: bool = False,
     strict: bool = False,
     require_check: list[ConfigurationCheck] | None = None,
 ) -> None:
@@ -1204,7 +1217,7 @@ def run(
                     result = dragonfruit_action(*files, settings=dragonfruit)
             case _:
                 raise typer.BadParameter("A slicer must be selected")
-        save_slice(result, files[0], output)
+        save_slice(result, files[0], output, overwrite)
         report(result, strict, require_check)
     except (BaseSlicerError, OSError, ValueError) as error:
         failure(error)

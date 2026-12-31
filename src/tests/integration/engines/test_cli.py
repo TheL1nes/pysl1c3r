@@ -9,7 +9,7 @@ import sys
 import sysconfig
 from pathlib import Path
 from threading import Thread
-from typing import Literal
+from typing import BinaryIO, Literal
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -26,7 +26,13 @@ from pysl1c3r import (
     Slicer,
 )
 from pysl1c3r.cli import app, execute
-from pysl1c3r.cli.output import display, failure, json_mode, progress
+from pysl1c3r.cli.output import (
+    display,
+    failure,
+    json_mode,
+    progress,
+    publish_slice,
+)
 from pysl1c3r.cli.slicers import (
     get_engine,
     run,
@@ -3420,7 +3426,7 @@ def test_output_errors(model: Path, tmp_path: Path) -> None:
     invalid = runner.invoke(app, ["tool", "processes", "model.stl", "PLA"])
     # then
     assert collision.exit_code and target.read_text() == "original"
-    assert len(retained) == 1 and next(iter(retained)).stat().st_size
+    assert not retained
     assert "Expected a .gcode" in wrong.output
     assert Path(
         wrong.output.split("sliced file saved at ", 1)[1].strip()
@@ -3631,3 +3637,60 @@ def test_unknown_profile_json(
         json.loads(capsys.readouterr().out)["error"]["code"]
         == "PROFILE_NOT_FOUND"
     )
+
+
+def test_publish_without_links(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    source = tmp_path / "source"
+    source.write_bytes(b"gcode")
+    target = tmp_path / "target"
+
+    def unsupported(*paths: Path) -> None:
+        raise OSError(errno.ENOTSUP, "no links")
+
+    def full(*streams: BinaryIO) -> None:
+        raise OSError(errno.ENOSPC, "disk full")
+
+    # when / then
+    target.touch()
+    with pytest.raises(FileExistsError):
+        publish_slice(source, target)
+    target.unlink()
+    monkeypatch.setattr("pysl1c3r.cli.output.link", unsupported)
+    publish_slice(source, target)
+    assert target.read_bytes() == b"gcode"
+    with pytest.raises(FileExistsError):
+        publish_slice(source, target)
+    target.unlink()
+    monkeypatch.setattr("pysl1c3r.cli.output.copyfileobj", full)
+    with pytest.raises(OSError, match="disk full"):
+        publish_slice(source, target)
+    assert not target.exists()
+
+
+def test_explicit_overwrite(
+    model: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    target = tmp_path / "existing.gcode"
+    target.write_bytes(b"existing")
+    command = ["--json", "slicer", "orca", "slice", str(model), "--overwrite"]
+    runner = CliRunner()
+    # when / then
+    assert runner.invoke(app, command).exit_code == 2
+    command.extend(["--output", str(target)])
+    result = runner.invoke(app, command)
+    assert result.exit_code == 0, result.output
+    assert b"G1 " in target.read_bytes()
+    original = target.read_bytes()
+
+    def full() -> None:
+        raise OSError(errno.ENOSPC, "no temporary space")
+
+    monkeypatch.setattr("pysl1c3r.cli.output.TemporaryFile", full)
+    failed = runner.invoke(app, command)
+    assert failed.exit_code == 1
+    assert json.loads(failed.stdout)["error"]["code"] == "IO_ERROR"
+    assert target.read_bytes() == original

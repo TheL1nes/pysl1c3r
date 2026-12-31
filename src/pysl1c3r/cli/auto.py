@@ -23,6 +23,7 @@ from pysl1c3r.schemas.engines.project_3mf import Project3MFCreate
 
 from .output import (
     Output,
+    Overwrite,
     RequiredChecks,
     Strict,
     display,
@@ -210,6 +211,7 @@ def auto_info(
 def auto_operation(
     ctx: typer.Context,
     files: Annotated[list[Path], typer.Argument(help="Model files.")],
+    overwrite: Overwrite = False,
     strict: Strict = False,
     require_check: RequiredChecks = None,
     technology: Annotated[
@@ -262,7 +264,7 @@ def auto_operation(
         )
     try:
         output_directory = slice_directory(
-            ctx.info_name, output, output_directory, None
+            ctx.info_name, output, output_directory, None, overwrite
         )
         settings = AutoSliceSettings(
             layer_height_mm=layer_height,
@@ -292,7 +294,7 @@ def auto_operation(
                 result = engine.validate_configuration(
                     *files, settings=settings
                 )
-        save_slice(result, files[0], output)
+        save_slice(result, files[0], output, overwrite)
         report(result, strict, require_check)
     except (
         BadZipFile,
