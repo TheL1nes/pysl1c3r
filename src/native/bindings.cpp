@@ -14,13 +14,13 @@ PYBIND11_MODULE(SLICER_ENGINE_MODULE, m)
         throw std::runtime_error("Failed to register OCCT shutdown");
 #endif
 #ifdef PRUSA
-    m.def("render_gcode_layer", [](const std::string& file, unsigned int layer, int width, int height) {
-        std::string png;
+    m.def("render_gcode_layer", [](const std::string& file, unsigned int layer, int width, int height, bool by_feature) {
+        GCodePreview preview;
         {
             py::gil_scoped_release release;
-            png = render_gcode_layer(file, layer, width, height);
+            preview = render_gcode_layer(file, layer, width, height, by_feature);
         }
-        return py::bytes(png);
+        return py::make_tuple(py::bytes(preview.png), preview.legend);
     });
 #endif
     py::register_local_exception<PlacementError>(m, "PlacementError", PyExc_Exception);

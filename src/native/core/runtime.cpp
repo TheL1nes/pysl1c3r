@@ -63,7 +63,7 @@ public:
 #endif
 
 #ifdef PRUSA
-std::string render_gcode_layer(const std::string& file, unsigned int layer, int width, int height)
+GCodePreview render_gcode_layer(const std::string& file, unsigned int layer, int width, int height, bool by_feature)
 {
     if (width < 32 || width > 4096 || height < 32 || height > 4096)
         throw std::invalid_argument("Invalid preview dimensions");
@@ -103,6 +103,18 @@ std::string render_gcode_layer(const std::string& file, unsigned int layer, int 
     ThumbnailData thumbnail;
     thumbnail.set(width, height);
     std::fill(thumbnail.pixels.begin(), thumbnail.pixels.end(), 255);
+    GCodePreview preview;
+    using Role = GCodeExtrusionRole;
+    using RGB = std::array<unsigned char, 3>;
+    static const std::map<Role, RGB> colors_by_role{
+        {Role::Perimeter, {54, 118, 211}}, {Role::ExternalPerimeter, {16, 54, 126}},
+        {Role::OverhangPerimeter, {185, 73, 42}}, {Role::InternalInfill, {220, 147, 12}},
+        {Role::SolidInfill, {198, 93, 10}}, {Role::TopSolidInfill, {151, 42, 24}},
+        {Role::Ironing, {96, 71, 158}}, {Role::BridgeInfill, {128, 42, 169}},
+        {Role::GapFill, {112, 80, 48}}, {Role::Skirt, {44, 131, 147}},
+        {Role::SupportMaterial, {0, 139, 80}}, {Role::SupportMaterialInterface, {213, 20, 118}},
+        {Role::WipeTower, {121, 127, 24}}, {Role::Custom, {96, 96, 96}}, {Role::None, {32, 32, 32}}
+    };
     for (const auto type : {EMoveType::Travel, EMoveType::Extrude}) {
         for (size_t i = 1; i < moves.size(); ++i) {
             const auto& move = moves[i];
@@ -111,11 +123,24 @@ std::string render_gcode_layer(const std::string& file, unsigned int layer, int 
                           height / 2.0 - (moves[i - 1].position.y() - center.y()) * scale);
             const Vec2d b(width / 2.0 + (move.position.x() - center.x()) * scale,
                           height / 2.0 - (move.position.y() - center.y()) * scale);
-            const double hue = std::fmod(move.extruder_id * 0.618033988749895, 1.0) * 6;
-            const double fraction = hue - std::floor(hue), low_color = 0.2, down = 1 - 0.8 * fraction, up = low_color + 0.8 * fraction;
-            const std::array<std::array<double, 3>, 6> colors{{{{1, up, low_color}}, {{down, 1, low_color}},
-                {{low_color, 1, up}}, {{low_color, down, 1}}, {{up, low_color, 1}}, {{1, low_color, down}}}};
-            const auto& color = colors[size_t(hue)];
+            std::string label;
+            RGB color;
+            if (type == EMoveType::Travel) {
+                label = "Travel";
+                color = {190, 190, 190};
+            } else if (by_feature) {
+                label = gcode_extrusion_role_to_string(move.extrusion_role);
+                color = colors_by_role.at(move.extrusion_role);
+            } else {
+                label = "T" + std::to_string(move.extruder_id);
+                const double hue = std::fmod(move.extruder_id * 0.618033988749895, 1.0) * 6;
+                const double fraction = hue - std::floor(hue), low_color = 0.2, down = 1 - 0.8 * fraction, up = low_color + 0.8 * fraction;
+                const std::array<std::array<double, 3>, 6> colors{{{{1, up, low_color}}, {{down, 1, low_color}},
+                    {{low_color, 1, up}}, {{low_color, down, 1}}, {{up, low_color, 1}}, {{1, low_color, down}}}};
+                for (size_t channel = 0; channel < 3; ++channel)
+                    color[channel] = static_cast<unsigned char>(colors[size_t(hue)][channel] * 204);
+            }
+            preview.legend.emplace(label, color);
             const int steps = std::max(1, int(std::ceil((b - a).cwiseAbs().maxCoeff())));
             for (int step = 0; step <= steps; ++step) {
                 const Vec2d point = a + (b - a) * (double(step) / steps);
@@ -123,13 +148,14 @@ std::string render_gcode_layer(const std::string& file, unsigned int layer, int 
                 if (x < 0 || x >= width || y < 0 || y >= height) continue;
                 const size_t pixel = (size_t(y) * size_t(width) + size_t(x)) * 4;
                 for (size_t channel = 0; channel < 3; ++channel)
-                    thumbnail.pixels[pixel + channel] = type == EMoveType::Travel ? 190 : static_cast<unsigned char>(color[channel] * 204);
+                    thumbnail.pixels[pixel + channel] = color[channel];
             }
         }
     }
     const auto png = GCodeThumbnails::compress_thumbnail(thumbnail, GCodeThumbnailsFormat::PNG);
     if (!png || !png->data || !png->size) throw std::runtime_error("Failed to encode G-code preview");
-    return std::string(static_cast<const char*>(png->data), png->size);
+    preview.png.assign(static_cast<const char*>(png->data), png->size);
+    return preview;
 }
 #endif
 

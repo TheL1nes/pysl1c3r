@@ -10,6 +10,8 @@ markdown-it-py==4.4.0
     # via rich
 mdurl==0.1.2
     # via markdown-it-py
+pillow==13.0.0
+    # via pysl1c3r
 pydantic==2.14.4
     # via
     #   pydantic-extra-types

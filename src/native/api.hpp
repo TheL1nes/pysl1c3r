@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <map>
 #include <optional>
 #include <string>
 #include <stdexcept>
@@ -8,7 +9,11 @@
 
 namespace slicer_engine {
 #ifdef PRUSA
-std::string render_gcode_layer(const std::string& file, unsigned int layer, int width, int height);
+struct GCodePreview {
+    std::string png;
+    std::map<std::string, std::array<unsigned char, 3>> legend;
+};
+GCodePreview render_gcode_layer(const std::string& file, unsigned int layer, int width, int height, bool by_feature);
 #endif
 struct PlacementError : std::runtime_error { using std::runtime_error::runtime_error; };
 #ifndef PRUSA

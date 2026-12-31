@@ -1173,6 +1173,7 @@ def test_cli_project_preview_and_gcode(
             "tool",
             "gcode-preview",
             str(gcode),
+            "--no-legend",
             "--output",
             str(rendered),
             "--width",
@@ -3372,6 +3373,22 @@ def test_x1c_gcode_3mf(backend: str, model: Path, tmp_path: Path) -> None:
         assert float(metadata["weight"]) > 0
         filament = plate.find("filament[@type='PLA']")
         assert filament is not None and filament.attrib["tray_info_idx"]
+
+    preview = tmp_path / "plate.png"
+    rendered = CliRunner().invoke(
+        app,
+        [
+            "tool",
+            "gcode-preview",
+            str(target),
+            "--plate",
+            "1",
+            "--output",
+            str(preview),
+        ],
+    )
+    assert rendered.exit_code == 0, rendered.output
+    assert struct.unpack_from(">II", preview.read_bytes(), 16)[1] > 512
 
 
 def test_old_binding_cannot_write_raw_gcode_as_3mf(
