@@ -141,6 +141,12 @@ def gcode_preview(
         list[int] | None,
         typer.Option(help="Zero-based layer. Repeat for a grid."),
     ] = None,
+    inspection_layers: Annotated[
+        bool,
+        typer.Option(
+            help="Preview layers with bridges, interfaces or overhangs."
+        ),
+    ] = False,
     view: GCodeView = "top",
     show: Annotated[
         list[str] | None,
@@ -168,7 +174,19 @@ def gcode_preview(
 ) -> None:
     """Render a G-code layer as PNG. The legend adds space below the plot."""
     try:
-        layers = layer or [0]
+        if inspection_layers and layer:
+            raise ValueError("Choose --layer or --inspection-layers, not both")
+        layers = (
+            analyze_gcode(file, plate=plate).inspection_layers
+            if inspection_layers
+            else layer or [0]
+        )
+        if not layers:
+            raise ValueError("No layers marked for inspection")
+        if len(layers) > 32:
+            raise ValueError(
+                "More than 32 layers need inspection; select layers with --layer"
+            )
         output = output_path(output, file, f".layer-{layers[0]}.png")
         data = render_gcode_layer(
             file,

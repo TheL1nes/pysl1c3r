@@ -20,6 +20,44 @@ from tests.fixtures.meshes import box_triangles
 __all__: list[str] = []
 
 
+def test_cli_preview_inspection_layers(tmp_path: Path):
+    # given
+    gcode = tmp_path / "supports.gcode"
+    gcode.write_text(
+        "G90\nM83\n;LAYER_CHANGE\nG1 Z0.2 F1200\nG1 X1 Y2\n"
+        ";TYPE:Support material interface\nG1 X11 Y2 E1\n"
+    )
+    output = tmp_path / "inspection.png"
+    args = ["tool", "gcode-preview", str(gcode), "--inspection-layers"]
+    # when
+    runner = CliRunner()
+    result = runner.invoke(app, [*args, "--output", str(output)])
+    conflict = runner.invoke(app, [*args, "--layer", "0"])
+    # then
+    assert result.exit_code == 0, result.output
+    assert output.read_bytes().startswith(b"\x89PNG")
+    assert conflict.exit_code != 0
+    assert "Choose --layer or --inspection-layers" in conflict.output
+    # when
+    gcode.write_text(
+        "G90\nM83\n;LAYER_CHANGE\nG1 Z0.2 F1200\nG1 X1 Y2\n"
+        ";TYPE:Perimeter\nG1 X11 Y2 E1\n"
+    )
+    empty = runner.invoke(app, args)
+    gcode.write_text(
+        "G90\nM83\n"
+        + "".join(
+            f";LAYER_CHANGE\nG1 Z{0.2 * (i + 1)} F1200\nG1 X1 Y2\n"
+            ";TYPE:Support material interface\nG1 X11 Y2 E1\n"
+            for i in range(33)
+        )
+    )
+    too_many = runner.invoke(app, args)
+    # then
+    assert empty.exit_code != 0 and "No layers marked" in empty.output
+    assert too_many.exit_code != 0 and "More than 32" in too_many.output
+
+
 def test_preview_colors_and_layer_bounds(tmp_path: Path):
     # given
     file = tmp_path / "model.gcode"
