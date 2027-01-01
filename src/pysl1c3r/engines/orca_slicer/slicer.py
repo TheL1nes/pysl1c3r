@@ -368,13 +368,48 @@ class OrcaSlicerSlicer(
     def resolve_settings(
         self, settings: OrcaSlicerSliceSettingsType | None
     ) -> OrcaSlicerSlicerSettingsType:
-        if settings is None:
-            return self.slicer_settings.model_copy(deep=True)
-        if settings.profile != self.slicer_settings.profile:
+        if (
+            settings is not None
+            and settings.profile != self.slicer_settings.profile
+        ):
             raise ValueError(
                 "Slice settings must use the instance's Orca profile family"
             )
-        return merge_settings(self.slicer_settings, settings)
+        effective = merge_settings(self.slicer_settings, settings)
+        explicit = self.slicer_settings.model_fields_set | (
+            settings.model_fields_set if settings is not None else set()
+        )
+        default_filaments = (
+            type(self.slicer_settings)
+            .model_fields["filaments"]
+            .get_default(call_default_factory=True)
+        )
+        if self.slicer_settings.filaments != default_filaments:
+            explicit.add("filaments")
+        if "printer" in explicit and effective.printer:
+            machine = orca_profile(
+                effective.profile,
+                effective.printer,
+                "machine",
+                effective.printer,
+            )
+            updates = effective.model_dump(exclude_unset=True)
+            if "process" not in explicit:
+                process = machine.get("default_print_profile")
+                if not isinstance(process, str) or not process:
+                    raise ValueError(
+                        f"Provide process profile for {effective.printer}"
+                    )
+                updates["process"] = process
+            if "filaments" not in explicit:
+                filaments = machine.get("default_filament_profile")
+                if not isinstance(filaments, list) or not filaments:
+                    raise ValueError(
+                        f"Provide material profiles for {effective.printer}"
+                    )
+                updates["filaments"] = filaments
+            effective = type(effective).model_validate(updates)
+        return effective
 
     def estimate(
         self,
