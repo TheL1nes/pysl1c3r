@@ -32,8 +32,24 @@ from pysl1c3r.schemas.engines.orca_slicer.options.process_options import (
     OrcaSlicerProcessOptions,
     SupportOptions,
 )
+from pysl1c3r.schemas.engines.orca_slicer.settings.slicer_settings import (
+    OrcaCatalogSlicerSettings,
+)
 
 __all__: list[str] = []
+
+
+def test_missing_printer_defaults_are_reported() -> None:
+    # given
+    settings = OrcaCatalogSlicerSettings(printer="MyMarlin 0.4 nozzle")
+    engine = OrcaSlicer(slicer_settings=settings)
+
+    # when / then
+    with pytest.raises(ValueError, match="Provide process profile"):
+        engine.slicer.resolve_settings(None)
+    with pytest.raises(ValueError, match="Provide material and process"):
+        with generate_orca_slicer_slice_files(settings):
+            pass
 
 
 def test_registered_profile_checks_selected_catalogs() -> None:
