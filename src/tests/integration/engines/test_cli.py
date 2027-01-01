@@ -1297,6 +1297,7 @@ def test_cli_reads_saved_3mf_estimate(tmp_path: Path) -> None:
             "level": 3,
             "code": "1000C001",
             "source": "slice_info",
+            "sources": ["slice_info"],
         }
     ]
 

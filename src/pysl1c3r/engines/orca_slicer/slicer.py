@@ -571,14 +571,28 @@ class OrcaSlicerSlicer(
                     self.filament_option_keys(settings),
                 )
         estimate = native_estimate(result.estimate, plate)
-        warnings = list(estimate.warnings)
+        warnings = [
+            warning.model_copy(deep=True) for warning in estimate.warnings
+        ]
         if effective.gcode_3mf:
             with ZipFile(result.output_path) as archive:
-                warnings.extend(
-                    warning
-                    for plate_info in read_saved_estimates(archive) or ()
-                    for warning in plate_info.warnings
-                )
+                for plate_info in read_saved_estimates(archive) or ():
+                    for warning in plate_info.warnings:
+                        existing = next(
+                            (
+                                item
+                                for item in warnings
+                                if item.plate_id == warning.plate_id
+                                and item.code == warning.code
+                                and item.level == warning.level
+                                and item.message == warning.message
+                            ),
+                            None,
+                        )
+                        if existing is None:
+                            warnings.append(warning)
+                        elif warning.source not in existing.sources:
+                            existing.sources.append(warning.source)
         return OrcaSliceResult(
             warnings=warnings,
             estimate=estimate,

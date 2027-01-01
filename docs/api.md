@@ -312,6 +312,7 @@ Filament length and extruded volume are also unavailable. The Python attributes
 `extrusion_mm` and `critical_layers` remain available for compatibility.
 
 Orca estimates also expose native warnings through `estimate.warnings`.
-A slice combines native and stored warnings in `result.warnings`. The
-same warning may occur in both sources. A bed and filament incompatibility
+A slice combines matching native and stored warnings in `result.warnings`;
+`sources` lists their origins. Warnings with different plates, codes, levels,
+or messages remain separate. A bed and filament incompatibility
 reported by Orca returns `BED_INCOMPATIBLE` in JSON error output.

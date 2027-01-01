@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Annotated, ClassVar, Literal
+from typing import Annotated, ClassVar, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -353,10 +353,17 @@ class Project3MFSavedMaterial(BaseSlicerResult):
 
 class SliceWarning(BaseSlicerResult):
     source: Literal["slice_info", "native"]
+    sources: list[Literal["slice_info", "native"]] = Field(default_factory=list)
     plate_id: int | None = Field(default=None, ge=1)
     code: str | None = None
     level: int | None = None
     message: str
+
+    @model_validator(mode="after")
+    def include_source(self) -> Self:
+        if self.source not in self.sources:
+            self.sources.insert(0, self.source)
+        return self
 
 
 class Project3MFSavedEstimate(BaseSlicerResult):
