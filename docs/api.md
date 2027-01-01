@@ -199,6 +199,8 @@ uv tool run pysl1c3r --json slicer orca slice part.stl --output full.gcode.3mf >
 ```
 
 Compact mode keeps estimates, warnings, file paths and selected settings.
+For Orca, these include layer height, nozzle diameter, bed type and per-material
+temperatures, wall count, infill density and support contact distance.
 Omit `--compact` for the complete settings in `full.json`. Progress events
 on stderr mark the start and completion of the engine operation. Check
 the exit status to confirm the final file was saved.
