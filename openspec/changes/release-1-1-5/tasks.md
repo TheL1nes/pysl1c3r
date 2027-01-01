@@ -33,4 +33,4 @@
 ## 5. Release verification
 
 - [x] 5.1 Document runnable uv tool run examples, migration guidance and Python parity. Exercise the installed CLI on real slicer fixtures.
-- [ ] 5.2 Verify lint, imports, typing, coverage, native builds and package matrix. Prepare the 1.1.5 version and generated changelog after all acceptance checks pass.
+- [x] 5.2 Verify lint, imports, typing, coverage, native builds and package matrix. Prepare the 1.1.5 version and generated changelog after all acceptance checks pass.
