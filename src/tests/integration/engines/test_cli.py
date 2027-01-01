@@ -3748,6 +3748,14 @@ def test_compact_slice_with_progress(model: Path, tmp_path: Path) -> None:
     assert len(result.stdout.encode()) < 2048
     summary = json.loads(result.stdout)
     assert summary["settings"]["print_settings_id"]
+    assert summary["settings"]["layer_height"] > 0
+    assert summary["settings"]["nozzle_diameter"]
+    assert summary["settings"]["curr_bed_type"]
+    assert summary["settings"]["textured_plate_temp"]
+    assert summary["settings"]["nozzle_temperature"]
+    assert summary["settings"]["wall_loops"] >= 0
+    assert summary["settings"]["sparse_infill_density"] >= 0
+    assert summary["settings"]["support_top_z_distance"] >= 0
     assert summary["estimate"]["material_g"] > 0
     assert "warnings" in summary
     assert [
