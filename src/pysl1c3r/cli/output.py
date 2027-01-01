@@ -305,7 +305,9 @@ def report(
     if not isinstance(result, ConfigurationValidation):
         if compact_mode.get() and isinstance(result, SliceResult | ResinSlice):
             data = result.model_dump(
-                mode="json", exclude={"settings"}, exclude_none=True
+                mode="json",
+                exclude={"settings": True, "estimate": {"warnings": True}},
+                exclude_none=True,
             )
             data["settings"] = result.settings.model_dump(
                 mode="json",

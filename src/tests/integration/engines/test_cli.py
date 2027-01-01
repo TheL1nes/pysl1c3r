@@ -3758,6 +3758,7 @@ def test_compact_slice_with_progress(model: Path, tmp_path: Path) -> None:
     assert summary["settings"]["support_top_z_distance"] >= 0
     assert summary["estimate"]["material_g"] > 0
     assert "warnings" in summary
+    assert "warnings" not in summary["estimate"]
     assert [
         json.loads(line)["event"] for line in result.stderr.splitlines()
     ] == ["started", "completed"]
