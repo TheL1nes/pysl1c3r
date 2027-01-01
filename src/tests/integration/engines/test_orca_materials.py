@@ -24,6 +24,42 @@ from tests.fixtures.meshes import box_triangles
 __all__: list[str] = []
 
 
+@pytest.mark.native_slicer
+def test_selected_printer_uses_its_default_profiles(model: Path) -> None:
+    # given
+    engine = OrcaSlicer()
+    settings = OrcaSlicerBBLSliceSettings(
+        printer="Bambu Lab X1 Carbon 0.4 nozzle"
+    )
+
+    # when
+    result = engine.validate_configuration(model, settings=settings)
+
+    # then
+    assert result.errors == []
+
+    # given
+    settings.filaments = ["Bambu PLA Basic @BBL X1"]
+
+    # when
+    result = engine.validate_configuration(model, settings=settings)
+
+    # then
+    assert any("incompatible" in error for error in result.errors)
+
+    # given
+    instance_settings = OrcaSlicerBBLSlicerSettings()
+    instance_settings.filaments[0] = "Bambu PLA Basic @BBL X1C"
+    engine = OrcaSlicer(slicer_settings=instance_settings)
+    settings = OrcaSlicerBBLSliceSettings(printer="Bambu Lab X1 0.4 nozzle")
+
+    # when
+    result = engine.validate_configuration(model, settings=settings)
+
+    # then
+    assert any("incompatible" in error for error in result.errors)
+
+
 def assert_extrusion_mode(gcode: str, relative: bool, tower: bool) -> None:
     mode = ""
     printing = False
