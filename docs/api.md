@@ -302,12 +302,14 @@ up to 32 layers and 16 megapixels of plot area. The section view projects
 the selected layers onto XZ. Speed and flow use commanded mm/s and mm³/s.
 Role filters depend on slicer annotations. Travel is controlled separately.
 
-`extrusion_mm` sums segment lengths by layer and feature, including bridge
+`toolpath_length_mm` sums segment lengths by layer and feature, including bridge
 paths. Arcs are measured as chords between native move endpoints.
-`critical_layers` flags support interfaces, bridges and overhang perimeters
+`inspection_layers` flags support interfaces, bridges and overhang perimeters
 for review. Support analysis includes only support paths and interfaces.
 An empty list cannot rule out unsupported islands. Removal access and bed
 contact area are unavailable from these moves.
+Filament length and extruded volume are also unavailable. The Python attributes
+`extrusion_mm` and `critical_layers` remain available for compatibility.
 
 Orca estimates also expose native warnings through `estimate.warnings`.
 A slice combines native and stored warnings in `result.warnings`. The
