@@ -20,8 +20,11 @@ from tests.fixtures.meshes import box_triangles
 __all__: list[str] = []
 
 
-def test_cli_preview_inspection_layers(tmp_path: Path):
+def test_cli_preview_inspection_layers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
     # given
+    monkeypatch.chdir(tmp_path)
     gcode = tmp_path / "supports.gcode"
     gcode.write_text(
         "G90\nM83\n;LAYER_CHANGE\nG1 Z0.2 F1200\nG1 X1 Y2\n"
@@ -32,10 +35,13 @@ def test_cli_preview_inspection_layers(tmp_path: Path):
     # when
     runner = CliRunner()
     result = runner.invoke(app, [*args, "--output", str(output)])
+    default = runner.invoke(app, args)
     conflict = runner.invoke(app, [*args, "--layer", "0"])
     # then
     assert result.exit_code == 0, result.output
     assert output.read_bytes().startswith(b"\x89PNG")
+    assert default.exit_code == 0, default.output
+    assert (tmp_path / "supports.inspection.png").is_file()
     assert conflict.exit_code != 0
     assert "Choose --layer or --inspection-layers" in conflict.output
     archive_path = tmp_path / "print.gcode.3mf"
