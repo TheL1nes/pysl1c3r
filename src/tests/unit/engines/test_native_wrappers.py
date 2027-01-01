@@ -4,6 +4,7 @@ from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
+from zipfile import ZipFile
 
 import pytest
 from pydantic import ValidationError
@@ -225,9 +226,22 @@ def test_orca_resolves_native_profiles_and_releases_temporary_files(
         profiles.extend(current)
         assert all(path.is_file() for path in current)
         assert json.loads(current[0].read_text())["type"] == "machine"
-        assert json.loads(args[1]) == {"layer_height": 0.15}
+        assert json.loads(args[1])["layer_height"] == 0.15
         if args[5]:
-            Path(args[5]).touch()
+            if str(args[5]).endswith(".3mf"):
+                with ZipFile(args[5], "w") as archive:
+                    archive.writestr(
+                        "Metadata/slice_info.config",
+                        '<config><plate><metadata key="index" value="1"/>'
+                        '<warning msg="bed_temperature_too_high_than_filament" level="3" error_code="1000C001"/>'
+                        '<warning msg="other" level="2" error_code="OTHER"/>'
+                        '<warning msg="other" level="2" error_code="OTHER"/>'
+                        '</plate><plate><metadata key="index" value="2"/>'
+                        '<warning msg="bed_temperature_too_high_than_filament" level="3" error_code="1000C001"/>'
+                        "</plate></config>",
+                    )
+            else:
+                Path(args[5]).touch()
         return SimpleNamespace(
             estimate=SimpleNamespace(
                 **estimate.model_dump(),
@@ -271,6 +285,15 @@ def test_orca_resolves_native_profiles_and_releases_temporary_files(
     assert sliced.settings.layer_height == 0.15
     assert Path(driver.run.call_args.args[5]).parent == tmp_path
     engine.estimate(tmp_path / "model.stl", settings=settings)
+    # when
+    archive_settings = settings.model_copy(update={"gcode_3mf": True})
+    archived = engine.slice(tmp_path / "model.stl", settings=archive_settings)
+    # then
+    assert len(archived.warnings) == 3
+    assert archived.warnings[0].sources == ["native", "slice_info"]
+    assert archived.estimate.warnings[0].sources == ["native"]
+    assert archived.warnings[1].code == "OTHER"
+    assert archived.warnings[2].plate_id == 2
 
 
 def test_typed_options_and_transforms_preserve_values():
