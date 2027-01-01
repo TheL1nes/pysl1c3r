@@ -6,13 +6,13 @@
 
 ## 2. Diagnostics
 
-- [ ] 2.1 Aggregate duplicate warnings and preserve source and plate; test duplicate and distinct warnings.
-- [ ] 2.2 Include effective print parameters in compact output; test a real slice and output size.
-- [ ] 2.3 Rename misleading G-code analysis JSON fields and preserve Python aliases; test both contracts.
+- [x] 2.1 Aggregate duplicate warnings and preserve source and plate; test duplicate and distinct warnings.
+- [x] 2.2 Include effective print parameters in compact output; test a real slice and output size.
+- [x] 2.3 Rename misleading G-code analysis JSON fields and preserve Python aliases; test both contracts.
 
 ## 3. Print inspection
 
-- [ ] 3.1 Generate inspection previews and verify layer selection, limits and failure cases.
+- [x] 3.1 Generate inspection previews and verify layer selection, limits and failure cases.
 - [ ] 3.2 Detect unsupported islands using geometric evidence; test supported and unsupported adjacent-layer cases.
 - [ ] 3.3 Calculate bed contact area from reliable geometry; test known contact areas and unsupported input.
 - [ ] 3.4 Assess support removal accessibility; test open and enclosed supports and insufficient evidence.
