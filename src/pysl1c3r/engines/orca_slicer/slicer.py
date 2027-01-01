@@ -375,7 +375,11 @@ class OrcaSlicerSlicer(
             raise ValueError(
                 "Slice settings must use the instance's Orca profile family"
             )
-        effective = merge_settings(self.slicer_settings, settings)
+        effective = (
+            self.slicer_settings.model_copy(deep=True)
+            if settings is None
+            else merge_settings(self.slicer_settings, settings)
+        )
         explicit = self.slicer_settings.model_fields_set | (
             settings.model_fields_set if settings is not None else set()
         )
@@ -394,6 +398,8 @@ class OrcaSlicerSlicer(
                 effective.printer,
             )
             updates = effective.model_dump(exclude_unset=True)
+            updates["profile"] = effective.profile
+            updates["printer"] = effective.printer
             if "process" not in explicit:
                 process = machine.get("default_print_profile")
                 if not isinstance(process, str) or not process:
