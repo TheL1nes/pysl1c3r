@@ -3764,6 +3764,68 @@ def test_compact_slice_with_progress(model: Path, tmp_path: Path) -> None:
     ] == ["started", "completed"]
 
 
+@pytest.mark.parametrize("backend", ["prusa-fdm", "prusa-sla", "dragonfruit"])
+def test_compact_slice_backends(
+    backend: str, model: Path, tmp_path: Path
+) -> None:
+    # given
+    if backend == "prusa-fdm":
+        target = tmp_path / "prusa.gcode"
+        options: list[str] = []
+    elif backend == "prusa-sla":
+        target = tmp_path / "prusa.sl1"
+        options = [
+            "--options",
+            '{"display_pixels_x":128,"display_pixels_y":128,"sla_archive_format":"SL1"}',
+        ]
+    else:
+        target = tmp_path / "resin.ctb"
+        options = [
+            "--width-px",
+            "128",
+            "--height-px",
+            "128",
+            "--source-width-px",
+            "128",
+            "--source-height-px",
+            "128",
+        ]
+    # when
+    result = CliRunner().invoke(
+        app,
+        [
+            "--compact",
+            "--json",
+            "slicer",
+            backend,
+            "slice",
+            str(model),
+            "--output",
+            str(target),
+            *options,
+        ],
+    )
+    # then
+    assert result.exit_code == 0, result.output
+    settings = json.loads(result.stdout)["settings"]
+    if backend == "prusa-fdm":
+        assert settings["layer_height"] > 0
+        assert settings["nozzle_diameter"]
+        assert settings["bed_temperature"] and settings["temperature"]
+        assert settings["perimeters"] > 0
+        assert settings["fill_density"] >= 0
+        assert settings["support_material_contact_distance"] >= 0
+    elif backend == "prusa-sla":
+        assert settings["layer_height"] > 0
+        assert settings["exposure_time"] > 0
+        assert settings["initial_exposure_time"] > 0
+        assert isinstance(settings["supports_enable"], bool)
+    else:
+        assert settings["layer_height_mm"] > 0
+        assert settings["build_width_mm"] > 0
+        assert settings["build_depth_mm"] > 0
+
+
 def test_orca_shortcuts(model: Path, tmp_path: Path) -> None:
     # given
     command = [
