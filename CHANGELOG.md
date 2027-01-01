@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.5 — 2026-12-31
+
+- Release 1.1.5 with strict print settings, diagnostics and G-code previews with support legends (!495)
+
 ## 1.1.4 — 2026-12-31
 
 - fix: release 1.1.4 with OrcaSlicer G-code 3MF export and typed profiles (!486)
