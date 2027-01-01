@@ -180,8 +180,10 @@ def test_layer_analysis_and_views(tmp_path: Path):
     support = analyze_gcode(file, supports_only=True)
     # then
     assert report.extrusion_mm[1]["Bridge infill"] == 10
+    assert report.toolpath_length_mm == report.extrusion_mm
     assert support.extrusion_mm[1] == {"Support material interface": 10}
     assert support.critical_layers == [1]
+    assert support.inspection_layers == support.critical_layers
     assert "support_accessibility" in support.unavailable
     image = render_gcode_layer(
         file, layer=[0, 1], travel=False, color_by="feature"
@@ -211,7 +213,7 @@ def test_layer_analysis_and_views(tmp_path: Path):
     for action in ("support-analysis", "gcode-analyze"):
         result = CliRunner().invoke(app, ["--json", "tool", action, str(file)])
         assert result.exit_code == 0, result.output
-        assert json.loads(result.stdout)["critical_layers"] == [1]
+        assert json.loads(result.stdout)["inspection_layers"] == [1]
     empty = tmp_path / "empty.gcode"
     empty.write_text("G90\nG1 X1 Y1\n")
     assert (

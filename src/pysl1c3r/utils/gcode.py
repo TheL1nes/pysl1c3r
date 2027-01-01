@@ -35,13 +35,23 @@ Layer = Annotated[int, Field(ge=0, le=4294967295)]
 
 
 class GCodeAnalysis(BaseSlicerResult):
-    extrusion_mm: dict[int, dict[str, float]]
-    critical_layers: list[int]
+    toolpath_length_mm: dict[int, dict[str, float]]
+    inspection_layers: list[int]
     unavailable: tuple[str, ...] = (
         "unsupported_islands",
         "support_accessibility",
         "bed_contact_area",
+        "filament_length_mm",
+        "extruded_volume_mm3",
     )
+
+    @property
+    def extrusion_mm(self) -> dict[int, dict[str, float]]:
+        return self.toolpath_length_mm
+
+    @property
+    def critical_layers(self) -> list[int]:
+        return self.inspection_layers
 
 
 @validate_call
@@ -76,7 +86,7 @@ def analyze_gcode(
         if features.keys()
         & {"Bridge infill", "Support material interface", "Overhang perimeter"}
     ]
-    return GCodeAnalysis(extrusion_mm=lengths, critical_layers=critical)
+    return GCodeAnalysis(toolpath_length_mm=lengths, inspection_layers=critical)
 
 
 @contextmanager
