@@ -38,6 +38,26 @@ def test_cli_preview_inspection_layers(tmp_path: Path):
     assert output.read_bytes().startswith(b"\x89PNG")
     assert conflict.exit_code != 0
     assert "Choose --layer or --inspection-layers" in conflict.output
+    archive_path = tmp_path / "print.gcode.3mf"
+    with ZipFile(archive_path, "w") as archive:
+        archive.write(gcode, "Metadata/plate_2.gcode")
+        archive.write(gcode, "Metadata/plate_3.gcode")
+    archived_output = tmp_path / "archive.png"
+    archived = runner.invoke(
+        app,
+        [
+            "tool",
+            "gcode-preview",
+            str(archive_path),
+            "--inspection-layers",
+            "--plate",
+            "2",
+            "--output",
+            str(archived_output),
+        ],
+    )
+    assert archived.exit_code == 0, archived.output
+    assert archived_output.read_bytes().startswith(b"\x89PNG")
     # when
     gcode.write_text(
         "G90\nM83\n;LAYER_CHANGE\nG1 Z0.2 F1200\nG1 X1 Y2\n"
