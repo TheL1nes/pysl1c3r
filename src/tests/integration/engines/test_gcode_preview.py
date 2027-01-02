@@ -78,10 +78,87 @@ def test_cli_preview_inspection_layers(
             for i in range(33)
         )
     )
-    too_many = runner.invoke(app, args)
+    paged = runner.invoke(
+        app,
+        [
+            "--json",
+            *args,
+            "--page-size",
+            "16",
+            "--width",
+            "64",
+            "--height",
+            "64",
+        ],
+    )
+    collision = runner.invoke(
+        app,
+        [
+            "--json",
+            *args,
+            "--page-size",
+            "16",
+            "--width",
+            "64",
+            "--height",
+            "64",
+        ],
+    )
+    too_many = runner.invoke(
+        app,
+        ["tool", "gcode-preview", str(gcode)]
+        + [item for number in range(33) for item in ("--layer", str(number))],
+    )
+    missing_inspection = runner.invoke(
+        app,
+        ["tool", "gcode-preview", str(gcode), "--inspection-role", "bridge"],
+    )
+    filtered = runner.invoke(
+        app,
+        [
+            "--json",
+            *args,
+            "--inspection-role",
+            "bridge",
+            "--output",
+            "bridge.png",
+        ],
+    )
+    interface = runner.invoke(
+        app,
+        [
+            "--json",
+            *args,
+            "--inspection-role",
+            "support-interface",
+            "--output",
+            "interface.png",
+            "--width",
+            "64",
+            "--height",
+            "64",
+        ],
+    )
     # then
     assert empty.exit_code != 0 and "No layers marked" in empty.output
+    assert paged.exit_code == 0, paged.output
+    result = json.loads(paged.stdout)
+    assert result["total_layers"] == 33
+    assert result["pages"] == 3
+    assert len(result["files"]) == 3
+    assert all(
+        Path(path).read_bytes().startswith(b"\x89PNG")
+        for path in result["files"]
+    )
+    assert filtered.exit_code != 0 and "No layers marked" in filtered.output
+    assert collision.exit_code != 0 and "already exists" in collision.output
     assert too_many.exit_code != 0 and "More than 32" in too_many.output
+    assert (
+        missing_inspection.exit_code != 0
+        and "requires --inspection-layers" in missing_inspection.output
+    )
+    assert interface.exit_code == 0, interface.output
+    assert json.loads(interface.stdout)["total_layers"] == 33
 
 
 def test_preview_colors_and_layer_bounds(tmp_path: Path):

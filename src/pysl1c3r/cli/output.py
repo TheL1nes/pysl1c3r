@@ -35,6 +35,7 @@ from pysl1c3r.schemas.engines.configuration_validation import (
     ConfigurationValidation,
 )
 from pysl1c3r.schemas.engines.dragonfruit import SliceResult as ResinSlice
+from pysl1c3r.schemas.engines.orca_slicer.estimate import OrcaSliceResult
 from pysl1c3r.schemas.engines.slice_result import SliceResult
 
 __all__ = [
@@ -309,19 +310,17 @@ def report(
                 exclude={"settings": True, "estimate": {"warnings": True}},
                 exclude_none=True,
             )
-            data["settings"] = result.settings.model_dump(
-                mode="json",
-                include={
+            if isinstance(result, OrcaSliceResult):
+                fields = {
                     "printer_settings_id",
                     "filament_settings_id",
                     "filament_colour",
                     "print_settings_id",
                     "enable_support",
                     "support_type",
-                    "support_material",
-                    "support_material_style",
                     "output_format",
                     "layer_height",
+                    "initial_layer_print_height",
                     "nozzle_diameter",
                     "curr_bed_type",
                     "cool_plate_temp",
@@ -334,6 +333,31 @@ def report(
                     "wall_loops",
                     "sparse_infill_density",
                     "support_top_z_distance",
+                }
+            elif isinstance(result, ResinSlice):
+                fields = {"layer_height_mm", "build_width_mm", "build_depth_mm"}
+            elif result.settings.printer_technology == "SLA":
+                fields = {
+                    "layer_height",
+                    "initial_layer_height",
+                    "printer_settings_id",
+                    "print_settings_id",
+                    "exposure_time",
+                    "initial_exposure_time",
+                    "faded_layers",
+                    "supports_enable",
+                }
+            else:
+                fields = {
+                    "layer_height",
+                    "first_layer_height",
+                    "printer_settings_id",
+                    "filament_settings_id",
+                    "print_settings_id",
+                    "nozzle_diameter",
+                    "support_material",
+                    "support_material_style",
+                    "output_format",
                     "bed_temperature",
                     "first_layer_bed_temperature",
                     "temperature",
@@ -341,15 +365,9 @@ def report(
                     "perimeters",
                     "fill_density",
                     "support_material_contact_distance",
-                    "exposure_time",
-                    "initial_exposure_time",
-                    "faded_layers",
-                    "layer_height_mm",
-                    "build_width_mm",
-                    "build_depth_mm",
-                    "initial_layer_height",
-                    "supports_enable",
-                },
+                }
+            data["settings"] = result.settings.model_dump(
+                mode="json", include=fields
             )
             display(json.dumps(data, separators=(",", ":")))
         else:
