@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.7 — 2027-01-02
+
+- fix: correct compact settings and paginate inspection previews (!504)
+- docs: refresh changelog for 1.1.6 (!503)
+
 ## 1.1.6 — 2027-01-02
 
 - chore: prepare 1.1.6 release (!502)
