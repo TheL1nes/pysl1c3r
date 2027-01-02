@@ -300,6 +300,7 @@ uv tool run pysl1c3r --json tool support-analysis print.gcode.3mf --plate 1
 uv tool run pysl1c3r tool gcode-preview print.gcode.3mf --plate 1 --layer 64 --layer 65 --no-travel --output layers.png
 uv tool run pysl1c3r tool gcode-preview print.gcode --layer 64 --show support --show interface --no-travel --output contact.png
 uv tool run pysl1c3r tool gcode-preview print.gcode.3mf --inspection-layers --no-travel --output inspection.png
+uv tool run pysl1c3r --json tool gcode-preview print.gcode.3mf --inspection-layers --inspection-role support-interface --page-size 16 --output inspection.png
 uv tool run pysl1c3r tool gcode-preview print.gcode --layer 64 --layer 65 --overlay --view isometric --color-by flow --output flow.png
 ```
 

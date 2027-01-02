@@ -3739,6 +3739,7 @@ def test_compact_slice_with_progress(model: Path, tmp_path: Path) -> None:
             "orca",
             "slice",
             str(model),
+            "--no-supports",
             "--output",
             str(target),
         ],
@@ -3756,6 +3757,25 @@ def test_compact_slice_with_progress(model: Path, tmp_path: Path) -> None:
     assert summary["settings"]["wall_loops"] >= 0
     assert summary["settings"]["sparse_infill_density"] >= 0
     assert summary["settings"]["support_top_z_distance"] >= 0
+    assert summary["settings"]["enable_support"] is False
+    assert summary["settings"]["initial_layer_print_height"] > 0
+    assert "supports_enable" not in summary["settings"]
+    assert "initial_layer_height" not in summary["settings"]
+    assert "exposure_time" not in summary["settings"]
+    with ZipFile(target) as archive:
+        gcode_name = next(
+            name for name in archive.namelist() if name.endswith(".gcode")
+        )
+        gcode = archive.read(gcode_name).decode()
+    first_height = next(
+        float(line.removeprefix("; Z_HEIGHT: "))
+        for line in gcode.splitlines()
+        if line.startswith("; Z_HEIGHT: ")
+    )
+    assert first_height == pytest.approx(
+        summary["settings"]["initial_layer_print_height"]
+    )
+    assert "; enable_support = 0" in gcode
     assert summary["estimate"]["material_g"] > 0
     assert "warnings" in summary
     assert "warnings" not in summary["estimate"]
@@ -3815,11 +3835,15 @@ def test_compact_slice_backends(
         assert settings["perimeters"] > 0
         assert settings["fill_density"] >= 0
         assert settings["support_material_contact_distance"] >= 0
+        assert "supports_enable" not in settings
+        assert "exposure_time" not in settings
     elif backend == "prusa-sla":
         assert settings["layer_height"] > 0
         assert settings["exposure_time"] > 0
         assert settings["initial_exposure_time"] > 0
         assert isinstance(settings["supports_enable"], bool)
+        assert "nozzle_diameter" not in settings
+        assert "support_material" not in settings
     else:
         assert settings["layer_height_mm"] > 0
         assert settings["build_width_mm"] > 0

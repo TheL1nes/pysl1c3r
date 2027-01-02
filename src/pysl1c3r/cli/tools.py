@@ -39,7 +39,15 @@ from pysl1c3r.utils.project_3mf import (
 )
 
 from .auto import PrinterOption, matching_profiles
-from .output import Output, display, failure, output_path, progress, saved
+from .output import (
+    Output,
+    display,
+    failure,
+    json_mode,
+    output_path,
+    progress,
+    saved,
+)
 
 __all__ = ["tools"]
 
@@ -147,6 +155,13 @@ def gcode_preview(
             help="Preview layers with bridges, interfaces or overhangs."
         ),
     ] = False,
+    inspection_role: Annotated[
+        list[str] | None,
+        typer.Option(help="Filter inspection layers by feature. Repeatable."),
+    ] = None,
+    page_size: Annotated[
+        int, typer.Option(min=1, max=32, help="Maximum layers per image.")
+    ] = 32,
     view: GCodeView = "top",
     show: Annotated[
         list[str] | None,
@@ -176,14 +191,32 @@ def gcode_preview(
     try:
         if inspection_layers and layer:
             raise ValueError("Choose --layer or --inspection-layers, not both")
-        layers = (
-            analyze_gcode(file, plate=plate).inspection_layers
-            if inspection_layers
-            else layer or [0]
+        if inspection_role and not inspection_layers:
+            raise ValueError("--inspection-role requires --inspection-layers")
+        analysis = (
+            analyze_gcode(file, plate=plate) if inspection_layers else None
         )
+        layers = (
+            analysis.inspection_layers if analysis is not None else layer or [0]
+        )
+        if inspection_role and analysis is not None:
+            roles = {
+                "support-interface": "Support material interface",
+                "bridge": "Bridge infill",
+                "overhang": "Overhang perimeter",
+            }
+            validated_roles = TypeAdapter(
+                list[Literal["support-interface", "bridge", "overhang"]]
+            ).validate_python(inspection_role)
+            selected = {roles[role] for role in validated_roles}
+            layers = [
+                number
+                for number in layers
+                if analysis.toolpath_length_mm[number].keys() & selected
+            ]
         if not layers:
             raise ValueError("No layers marked for inspection")
-        if len(layers) > 32:
+        if len(layers) > 32 and not inspection_layers:
             raise ValueError(
                 "More than 32 layers need inspection; select layers with --layer"
             )
@@ -193,22 +226,52 @@ def gcode_preview(
             else f".layer-{layers[0]}.png"
         )
         output = output_path(output, file, suffix)
-        data = render_gcode_layer(
-            file,
-            layer=layers,
-            view=view,
-            roles=TypeAdapter(list[GCodeRole] | None).validate_python(show),
-            travel=travel,
-            overlay=overlay,
-            width=width,
-            height=height,
-            plate=plate,
-            color_by=color_by,
-            legend=legend,
+        pages = (
+            [
+                layers[i : i + page_size]
+                for i in range(0, len(layers), page_size)
+            ]
+            if inspection_layers
+            else [layers]
         )
-        with output.open("xb") as stream:
-            stream.write(data)
-        saved(output)
+        outputs = (
+            [
+                output.with_name(f"{output.stem}-{index:03d}{output.suffix}")
+                for index in range(1, len(pages) + 1)
+            ]
+            if len(pages) > 1
+            else [output]
+        )
+        if any(path.exists() or path.is_symlink() for path in outputs):
+            raise FileExistsError("A preview output already exists")
+        for path, page in zip(outputs, pages, strict=True):
+            data = render_gcode_layer(
+                file,
+                layer=page,
+                view=view,
+                roles=TypeAdapter(list[GCodeRole] | None).validate_python(show),
+                travel=travel,
+                overlay=overlay,
+                width=width,
+                height=height,
+                plate=plate,
+                color_by=color_by,
+                legend=legend,
+            )
+            with path.open("xb") as stream:
+                stream.write(data)
+        if inspection_layers and json_mode.get():
+            display(
+                json.dumps(
+                    {
+                        "total_layers": len(layers),
+                        "pages": len(pages),
+                        "files": [str(path) for path in outputs],
+                    }
+                )
+            )
+        else:
+            saved(*outputs)
     except (BaseSlicerError, OSError, ValueError) as error:
         failure(error)
         raise typer.Exit(1) from error
