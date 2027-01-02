@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.6 — 2027-01-02
+
+- chore: prepare 1.1.6 release (!502)
+- fix: improve release diagnostics across slicers (!501)
+- feat: preview G-code inspection layers (!500)
+- feat: include print settings in compact results (!499)
+- fix: aggregate duplicate Orca warnings (!498)
+- fix: clarify G-code analysis names and units (!497)
+- fix: select Orca printer default profiles (!496)
+- ci: respect the 1 GiB GitLab helper limit for GitHub releases (!487)
+
 ## 1.1.5 — 2026-12-31
 
 - Release 1.1.5 with strict print settings, diagnostics and G-code previews with support legends (!495)
