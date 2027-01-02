@@ -187,7 +187,12 @@ def gcode_preview(
             raise ValueError(
                 "More than 32 layers need inspection; select layers with --layer"
             )
-        output = output_path(output, file, f".layer-{layers[0]}.png")
+        suffix = (
+            ".inspection.png"
+            if inspection_layers
+            else f".layer-{layers[0]}.png"
+        )
+        output = output_path(output, file, suffix)
         data = render_gcode_layer(
             file,
             layer=layers,

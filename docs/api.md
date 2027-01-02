@@ -201,6 +201,10 @@ uv tool run pysl1c3r --json slicer orca slice part.stl --output full.gcode.3mf >
 Compact mode keeps estimates, warnings, file paths and selected settings.
 For Orca, these include layer height, nozzle diameter, bed type and per-material
 temperatures, wall count, infill density and support contact distance.
+For Prusa FDM, the corresponding backend fields include bed and nozzle
+temperatures, perimeters, fill density and support contact distance.
+Prusa SLA exposes the effective exposure fields; Dragonfruit exposes the
+layer height and build dimensions recorded in its slice job.
 Omit `--compact` for the complete settings in `full.json`. Progress events
 on stderr mark the start and completion of the engine operation. Check
 the exit status to confirm the final file was saved.

@@ -305,7 +305,9 @@ def report(
     if not isinstance(result, ConfigurationValidation):
         if compact_mode.get() and isinstance(result, SliceResult | ResinSlice):
             data = result.model_dump(
-                mode="json", exclude={"settings"}, exclude_none=True
+                mode="json",
+                exclude={"settings": True, "estimate": {"warnings": True}},
+                exclude_none=True,
             )
             data["settings"] = result.settings.model_dump(
                 mode="json",
@@ -332,6 +334,21 @@ def report(
                     "wall_loops",
                     "sparse_infill_density",
                     "support_top_z_distance",
+                    "bed_temperature",
+                    "first_layer_bed_temperature",
+                    "temperature",
+                    "first_layer_temperature",
+                    "perimeters",
+                    "fill_density",
+                    "support_material_contact_distance",
+                    "exposure_time",
+                    "initial_exposure_time",
+                    "faded_layers",
+                    "layer_height_mm",
+                    "build_width_mm",
+                    "build_depth_mm",
+                    "initial_layer_height",
+                    "supports_enable",
                 },
             )
             display(json.dumps(data, separators=(",", ":")))
